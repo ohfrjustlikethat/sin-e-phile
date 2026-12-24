@@ -263,7 +263,9 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
     await waitFor(() => expect(events.on["player-pointer"]).toBeDefined());
     act(() => events.on["player-state"]?.({ payload: playing }));
     const volumes = () =>
-      commands.playerAction.mock.calls.map((c) => c[0]).filter((a: { kind: string }) => a.kind === "volume");
+      commands.playerAction.mock.calls
+        .map((c) => (c as unknown[])[0] as { kind: string })
+        .filter((a) => a.kind === "volume");
     act(() => events.on["player-pointer"]?.({ payload: "wheel-up" }));
     await waitFor(() => expect(volumes().at(-1)).toEqual({ kind: "volume", percent: 105 }));
     act(() => events.on["player-pointer"]?.({ payload: "wheel-down" }));
