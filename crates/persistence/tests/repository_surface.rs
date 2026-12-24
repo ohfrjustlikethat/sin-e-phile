@@ -3677,3 +3677,145 @@ async fn library_extras_surface() {
     repo.replace_extras(folder, &[]).await.unwrap();
     assert!(repo.extras_of(film).await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn list_repository_surface() {
+    // Phase 20, 20.1 (migration 0038): named lists, an order, priority, notes and tags.
+    use sinephile_persistence::repositories::{ListRef, ListRepository};
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let a = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let b = media
+        .insert(&NewMediaItem::film("L'Atalante", 1934))
+        .await
+        .unwrap();
+    let c = media
+        .insert(&NewMediaItem::film("Ordet", 1955))
+        .await
+        .unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.create("Ada", true).await.unwrap();
+    let them = profiles.create("Jon", false).await.unwrap();
+    let repo = ListRepository::new(&db);
+
+    // create_list, lists
+    let list = repo
+        .create_list(me, " Silent ", Some("before 1930"))
+        .await
+        .unwrap();
+    let lists = repo.lists(me).await.unwrap();
+    assert_eq!(
+        (lists[0].id, lists[0].name.as_str(), lists[0].count),
+        (list, "Silent", 0)
+    );
+    assert!(repo.lists(them).await.unwrap().is_empty());
+
+    // add_to_list (twice: ON CONFLICT), and never into another profile's list
+    assert!(repo.add_to_list(me, list, a).await.unwrap());
+    assert!(!repo.add_to_list(me, list, a).await.unwrap());
+    assert!(repo.add_to_list(me, list, b).await.unwrap());
+    assert!(!repo.add_to_list(them, list, c).await.unwrap());
+
+    // entries: a named list appends
+    let ids = |v: Vec<sinephile_persistence::repositories::ListEntry>| {
+        v.into_iter().map(|e| e.media_item_id).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ids(repo.entries(me, ListRef::Named(list)).await.unwrap()),
+        vec![a, b]
+    );
+    assert!(repo
+        .entries(them, ListRef::Named(list))
+        .await
+        .unwrap()
+        .is_empty());
+
+    // the Watchlist: newest at the top (the trigger places what any writer adds)
+    profiles.add_to_watchlist(me, a, None).await.unwrap();
+    profiles.add_to_watchlist(me, b, None).await.unwrap();
+    profiles.add_to_watchlist(me, c, None).await.unwrap();
+    assert_eq!(
+        ids(repo.entries(me, ListRef::Watchlist).await.unwrap()),
+        vec![c, b, a]
+    );
+    assert_eq!(profiles.watchlist(me).await.unwrap(), vec![c, b, a]);
+
+    // move_entry, on both kinds
+    assert!(repo.move_entry(me, ListRef::Watchlist, a, 0).await.unwrap());
+    assert_eq!(profiles.watchlist(me).await.unwrap(), vec![a, c, b]);
+    assert!(repo
+        .move_entry(me, ListRef::Named(list), a, 9)
+        .await
+        .unwrap());
+    assert_eq!(
+        ids(repo.entries(me, ListRef::Named(list)).await.unwrap()),
+        vec![b, a]
+    );
+    assert!(!repo
+        .move_entry(me, ListRef::Watchlist, 999, 0)
+        .await
+        .unwrap());
+
+    // set_entry: priority clamped, a blank note is none
+    assert!(repo
+        .set_entry(me, ListRef::Watchlist, a, 7, Some(" with Mia "))
+        .await
+        .unwrap());
+    assert!(repo
+        .set_entry(me, ListRef::Named(list), b, 2, Some("  "))
+        .await
+        .unwrap());
+    assert!(!repo
+        .set_entry(them, ListRef::Named(list), b, 1, None)
+        .await
+        .unwrap());
+    let top = &repo.entries(me, ListRef::Watchlist).await.unwrap()[0];
+    assert_eq!((top.priority, top.note.as_deref()), (3, Some("with Mia")));
+    let first = &repo.entries(me, ListRef::Named(list)).await.unwrap()[0];
+    assert_eq!((first.priority, first.note.as_deref()), (2, None));
+    assert!(first.added_at.is_some());
+
+    // set_tags, tags_of, all_tags: one tag regardless of case, carried onto every list
+    repo.set_tags(
+        me,
+        a,
+        &[
+            "Noir".into(),
+            "noir".into(),
+            " ".into(),
+            "date night".into(),
+        ],
+    )
+    .await
+    .unwrap();
+    repo.set_tags(me, b, &["Noir".into()]).await.unwrap();
+    repo.set_tags(them, b, &["mine".into()]).await.unwrap();
+    assert_eq!(
+        repo.tags_of(me, &[a, b]).await.unwrap().get(&a).cloned(),
+        Some(vec!["date night".to_string(), "Noir".to_string()])
+    );
+    assert_eq!(repo.all_tags(me).await.unwrap()[0], ("Noir".to_string(), 2));
+    assert_eq!(
+        repo.entries(me, ListRef::Named(list)).await.unwrap()[1].tags,
+        vec!["date night".to_string(), "Noir".to_string()]
+    );
+
+    // lists_with
+    assert_eq!(repo.lists_with(me, a).await.unwrap(), vec![list]);
+    assert!(repo.lists_with(me, c).await.unwrap().is_empty());
+
+    // remove_from_list
+    assert!(repo.remove_from_list(me, list, a).await.unwrap());
+    assert!(!repo.remove_from_list(them, list, b).await.unwrap());
+
+    // rename_list, delete_list: only one's own
+    assert!(repo.rename_list(me, list, "Silents", None).await.unwrap());
+    assert!(!repo.rename_list(them, list, "Theirs", None).await.unwrap());
+    assert_eq!(repo.lists(me).await.unwrap()[0].name, "Silents");
+    assert!(!repo.delete_list(them, list).await.unwrap());
+    assert!(repo.delete_list(me, list).await.unwrap());
+    assert!(repo.lists(me).await.unwrap().is_empty());
+}

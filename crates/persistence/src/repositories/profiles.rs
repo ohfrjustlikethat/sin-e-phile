@@ -1008,8 +1008,9 @@ impl<'a> ProfileRepository<'a> {
 
     pub async fn watchlist(&self, profile_id: i64) -> Result<Vec<i64>, DbError> {
         Ok(sqlx::query_scalar(
+            // The person's order (Phase 20): the newest at the top until they move something.
             "SELECT media_item_id FROM watchlist_items
-             WHERE profile_id = ? ORDER BY added_at DESC",
+             WHERE profile_id = ? ORDER BY position, added_at DESC, media_item_id",
         )
         .bind(profile_id)
         .fetch_all(self.db.pool())
