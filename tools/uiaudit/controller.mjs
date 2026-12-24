@@ -914,9 +914,25 @@ try {
     "RT seeks forward 30 seconds",
   );
 
+  // E11: leaving shrinks the picture into its tile; every frame meanwhile is recorded.
+  await evalJs(`(() => {
+    window.__frames = [];
+    window.__shrinkSeen = false;
+    let last = performance.now();
+    new MutationObserver(() => {
+      if (document.querySelector("img[data-shrink]")) window.__shrinkSeen = true;
+    }).observe(document.body, { childList: true });
+    const tick = (t) => { window.__frames.push(t - last); last = t; if (window.__frames.length < 90) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  })()`);
   await press(B.B);
   await waitFor(async () => (await calls("player_close")).length > 0, "the player to close", 25);
   check(await evalJs(`document.body.textContent.includes("Sunrise")`), "B leaves the player, back to the film");
+  await sleep(700);
+  const shrink = await evalJs(`({ seen: window.__shrinkSeen, gone: !document.querySelector("img[data-shrink]"),
+    worst: Math.round(Math.max(...window.__frames.slice(1))) })`);
+  check(shrink.seen && shrink.gone, "leaving shrinks the picture into its tile, and it is gone after (E11)");
+  check(shrink.worst <= 25, `the shrink runs at 60 fps: worst frame ${shrink.worst} ms (25 allowed)`);
   await shoot("07-left");
 
   // Phase 13: download from the film page, then pause it on the Downloads page, by pad.

@@ -257,7 +257,8 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
   it("leaves on Escape and closes the player", async () => {
     const { unmount } = render(<PlayerScreen />);
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(useUi.getState().playing).toBeNull();
+    // Leaving first takes the frame on screen, to shrink it into its tile (ADR-0044, E11).
+    await waitFor(() => expect(useUi.getState().playing).toBeNull());
     unmount();
     expect(commands.playerClose).toHaveBeenCalled();
   });

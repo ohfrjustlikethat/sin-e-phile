@@ -1,4 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
+import { shrinkInto } from "@/design-system/focus/leave";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { commands, type ChapterView, type PlayerStateView, type TrackView } from "@/lib/ipc";
@@ -355,9 +356,18 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     await commands.playerResumeVideo();
   }, []);
 
-  const leave = useCallback(() => {
+  // Leaving: the frame on screen goes with the viewer, shrinking into the tile they came from (ADR-0044, E11). Paused,
+  // the still is that frame already; playing, it is asked for first (the video is a native window).
+  const leave = useCallback(async () => {
+    const id = playing?.mediaItemId ?? null;
+    let frame = still;
+    if (!frame) {
+      const r = await commands.playerPauseStill().catch(() => null);
+      frame = r && r.status === "ok" ? r.data : null;
+    }
     stopPlaying();
-  }, [stopPlaying]);
+    if (frame) void shrinkInto(frame, id);
+  }, [playing, still, stopPlaying]);
 
   /** Picture-in-picture (Ctrl+P): the window small, on top, in the corner; again restores. */
   const togglePip = useCallback(async () => {

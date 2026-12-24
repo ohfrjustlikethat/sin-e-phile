@@ -1,18 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POSTER, grow } from "./transition";
 
-type Doc = Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } };
+/** `document` as a plain record, to put a fake `startViewTransition` on it and take it off. */
+const doc = document as unknown as Record<string, unknown>;
 
 describe("a poster grows into its page (ADR-0044)", () => {
   afterEach(() => {
-    delete (document as Doc).startViewTransition;
+    delete doc["startViewTransition"];
     vi.restoreAllMocks();
   });
 
   it("names the card for the picture taken before the change, and gives the name up as the page changes", () => {
     const card = document.createElement("button");
     const seen: string[] = [];
-    (document as Doc).startViewTransition = (update) => {
+    doc["startViewTransition"] = (update: () => void) => {
       seen.push(card.style.viewTransitionName);
       update();
       seen.push(card.style.viewTransitionName);
@@ -29,7 +30,7 @@ describe("a poster grows into its page (ADR-0044)", () => {
     grow(document.createElement("button"), update);
     expect(update).toHaveBeenCalledTimes(1);
     const start = vi.fn();
-    (document as Doc).startViewTransition = start;
+    doc["startViewTransition"] = start;
     grow(null, update);
     const had = window.matchMedia;
     window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia;
