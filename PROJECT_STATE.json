@@ -1,7 +1,7 @@
 {
   "spec_version": "4.10.0",
   "project": "sin-e-phile",
-  "last_updated": "2026-11-22",
+  "last_updated": "2026-12-24",
   "sessions_completed": 22,
   "current_phase": {
     "number": 19,
@@ -20,9 +20,9 @@
       },
       {
         "id": "19.1",
-        "text": "Phase 5 E3 and E4, carried a third time: search by meaning that understands what a query is NOT ('films about grief that aren't depressing'). Split a negated clause ('that aren't', 'but not', 'without', 'not too'), embed it apart, and push down results close to it, chosen on fixtures/search/meaning-tuning.tsv first and judged once on the eight (crates/search-engine/src/lib.rs); the grief and Wong Kar-wai screenshots for docs/case-study/search.md.",
-        "status": "not_started",
-        "commit": null
+        "text": "Phase 5 E3 and E4, carried a third time: search by meaning that understands what a query is NOT ('films about grief that aren't depressing'). Split a negated clause ('that aren't', 'but not', 'without', 'not too'), embed it apart, and push down results close to it, chosen on fixtures/search/meaning-tuning.tsv first and judged once on the eight (crates/search-engine/src/lib.rs); the grief and Wong Kar-wai screenshots for docs/case-study/search.md. DONE 2026-12-24: the split ships at weight 0 (the push measured nothing on the tuning set, rule in docs/eval-results.md 19.1); judged once, E3 0.3276 unchanged, the grief query still 0 (Antichrist gone; 1984 and Cries & Whispers stay). Screenshots not retaken: tools/shots/capture.ps1 types with SendKeys, which the desktop rule forbids (D94); the case study's text records the new list.",
+        "status": "complete",
+        "commit": "87f2100"
       },
       {
         "id": "19.2",
@@ -815,7 +815,7 @@
           "id": "E3",
           "text": "nDCG@10 > 0.75 on the semantic query set.",
           "met": false,
-          "evidence": "MEASURED 2026-11-20 in Phase 18 (18.4) with search by meaning's popularity prior at 0.4, chosen on a separate tuning set (fixtures/search/meaning-tuning.tsv, 0.0215 to 0.4213): `eval search --report` on 890a469 -> meaning nDCG@10 0.3276 over 8 queries (from 0.0472), filter 1.0000, known-item MRR 1.0000 (both first); E2 43/43; E1 p95 24.2 ms. Still below 0.75. History: docs/eval-results.md (Session 19, Phase 17 regression check, 18.4); docs/case-study/search.md.",
+          "evidence": "MEASURED 2026-12-24 in Phase 19 (19.1), the fourth distinct approach: a query's negated clause split off (query::negation), its push chosen on the tuning set at weight 0 (variants A and B, rules committed first in c22b701 and b5e6240). `eval search --report` on 87f2100 -> meaning nDCG@10 0.3276 over 8 queries (unchanged), filter 1.0000, known-item MRR 1.0000; E2 43/43; E1 p95 21.7 ms. Earlier: 0.0472 to 0.3276 with the popularity prior (Phase 18, 18.4). Still below 0.75; blocker B19 has the options. docs/eval-results.md (19.1).",
           "carried_to_phase": 19,
           "carried_reason": "Third carry, flagged to the author. Phase 18 took meaning search from 0.0472 to 0.3276 with a popularity prior (18.4); what is left is query understanding, not ranking: a query that says what it is NOT ('...that aren't depressing') is embedded as one meaning, so the negated idea pulls results toward it. The next approach, untried: split a negated clause, embed it apart, and push down results close to it, chosen on the tuning set first. It is Phase 19's first subtask: Search is one of the browsing surfaces that phase brings to standard."
         },
@@ -823,7 +823,7 @@
           "id": "E4",
           "text": "\"films about grief that aren't depressing\" and \"like Wong Kar-wai but Korean\" both return defensible results — documented with screenshots in the case study.",
           "met": false,
-          "evidence": "HALF MET 2026-11-20 (Phase 18, 18.4, popularity prior 0.4, 890a469): 'like Wong Kar-wai but Korean' now gives Chungking Express, In the Mood for Love, Memories of Murder, 2046, Thirst, 3-Iron (nDCG 0.2385): defensible. 'films about grief that aren't depressing' gives Hereafter, Antichrist, The Queen, Cries & Whispers, 1984 (nDCG 0.0000): the negation is missed. docs/eval-results.md 18.4; earlier screenshots docs/case-study/shots/01-grief.png, 02-wong-kar-wai.png.",
+          "evidence": "HALF MET. 'like Wong Kar-wai but Korean': Chungking Express, In the Mood for Love, Memories of Murder, 2046, Thirst, 3-Iron (Phase 18, 18.4; defensible, unchanged by 19.1). 'films about grief that aren't depressing' on 87f2100 (19.1, the split): Meet Joe Black, Hereafter, The Queen, Cries & Whispers, Take Shelter, 1984, Harold and Maude, The Crying Game, The Haunting, A Matter of Life and Death (nDCG 0.0000): Antichrist gone, two fair answers in, but 1984 and Cries & Whispers stay, so not defensible. docs/case-study/search.md; screenshots from Phase 5 and 18.4 (docs/case-study/shots/01-grief.png, 02-wong-kar-wai.png) not retaken (D94).",
           "carried_to_phase": 19,
           "carried_reason": "With E3, third carry, flagged to the author: 'like Wong Kar-wai but Korean' is defensible since 18.4; 'films about grief that aren't depressing' fails on the negation, which is E3's next approach. Phase 19's first subtask."
         },
@@ -2294,9 +2294,9 @@
         },
         {
           "id": "19.1",
-          "text": "Phase 5 E3 and E4, carried a third time: search by meaning that understands what a query is NOT ('films about grief that aren't depressing'). Split a negated clause ('that aren't', 'but not', 'without', 'not too'), embed it apart, and push down results close to it, chosen on fixtures/search/meaning-tuning.tsv first and judged once on the eight (crates/search-engine/src/lib.rs); the grief and Wong Kar-wai screenshots for docs/case-study/search.md.",
-          "status": "not_started",
-          "commit": null
+          "text": "Phase 5 E3 and E4, carried a third time: search by meaning that understands what a query is NOT ('films about grief that aren't depressing'). Split a negated clause ('that aren't', 'but not', 'without', 'not too'), embed it apart, and push down results close to it, chosen on fixtures/search/meaning-tuning.tsv first and judged once on the eight (crates/search-engine/src/lib.rs); the grief and Wong Kar-wai screenshots for docs/case-study/search.md. DONE 2026-12-24: the split ships at weight 0 (the push measured nothing on the tuning set, rule in docs/eval-results.md 19.1); judged once, E3 0.3276 unchanged, the grief query still 0 (Antichrist gone; 1984 and Cries & Whispers stay). Screenshots not retaken: tools/shots/capture.ps1 types with SendKeys, which the desktop rule forbids (D94); the case study's text records the new list.",
+          "status": "complete",
+          "commit": "87f2100"
         },
         {
           "id": "19.2",
@@ -2736,8 +2736,21 @@
       ]
     }
   ],
-  "next_action": "First, if the author reports anything from the 2026-11-21 22:41 installer (target/release/bundle/nsis; stream cache, person search), fix that before new work. Then Phase 19, 19.1: make search by meaning understand negation for Phase 5 E3/E4. In crates/search-engine/src/lib.rs, split a query's negated clause ('that aren't', 'but not', 'without', 'not too': a small pure function with tests), embed it apart, and subtract a weight times each candidate's cosine to it before the popularity prior; choose the weight on fixtures/search/meaning-tuning.tsv with `eval search --tune-meaning` (rule written into docs/eval-results.md first), then judge once with `eval search --report` (bar nDCG@10 > 0.75) and capture the grief query's results.",
-  "blockers": [],
+  "next_action": "Fix B20 first (rule 13): re-run `SINEPHILE_DATA_DIR=<copy of data/> target/release/eval.exe switch` on a quiet machine to confirm 357.7/878.9 ms p95; find which Home rail costs it (the harness prints liked/seed/nearest/rails; time each rail builder in crates/taste and crates/recommend that Home calls since Phases 17-18); bring switching back under 100 ms p95 with a test or harness line seen to fail, and add `eval switch` to the regression table. Then Phase 19, 19.2: mockups before code (ADR-0023), static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, artwork-free first.",
+  "blockers": [
+    {
+      "id": "B19",
+      "raised": "2026-12-24",
+      "needs_user": false,
+      "description": "Phase 5 E3 (meaning nDCG@10 > 0.75) has had four distinct approaches and sits at 0.3276: the model (bge-small, P13), plot-first documents (v3), a popularity prior (18.4), negation (19.1). By section 10.9 it stops here. Options: (a) thematic documents: Wikidata's main subject (P921) and genre (P136), asked beside P495/P135 in the hourly pass (ADR-0055), added to each title's document, then a re-embed and index rebuild (hours of Tier 2 machine time, and the installer's meaning files re-hashed, ADR-0053); it attacks the cause seen in 19.1: documents say what a film is about, rarely how it feels. (b) a cross-encoder re-ranking the top 50 meaning results: the largest known lever, but a second model (~90 MB) and ~40-120 ms a meaning query on CPU, over E1's 80 ms p95 unless Tier 2 only. (c) E3 recorded as not met at Phase 19's close with its full history, for Phase 28's case study; changing the 0.75 bar is the author's call, never mine. Taken: (a), carried at Phase 19's close to Phase 22 (which also measures search on Tier 0, P8); if (a) fails there, (c). Asked of the author with that default."
+    },
+    {
+      "id": "B20",
+      "raised": "2026-12-24",
+      "needs_user": false,
+      "description": "Phase 14 E5 (profile switching instant, under 100 ms p95) has regressed: `eval switch` on the copy of the development data, 2026-12-24, 357.7 ms (no history) and 878.9 ms (650 films) p95, against 32.3 / 37.3 ms recorded in Phase 16. Its own breakdown (liked 40.6 ms, seed 0.3, nearest 1.8, rails without taste 58.2) leaves most of it in building Home's Phase 17-18 rails (Phase 18 measured Home at 377 ms warm, 18.7). Phase 18's regression check did not run `eval switch`, so it merged unseen. Measured during other builds; a quiet re-run comes first. It blocks Phase 19's merge (rule 13), and 19.3's E1 (Home under 800 ms on Tier 0) depends on the same cost."
+    }
+  ],
   "decisions_pending": [
     {
       "id": "P1",
@@ -3071,10 +3084,10 @@
     "python_version": "3.12.10",
     "msvc_version": "14.50.35717 (VS Enterprise 2026 Insiders — vswhere needs -prerelease to find it)",
     "windows_sdk": "10.0.26100",
-    "webview2": "155.0.4283.45",
+    "webview2": "159.0.4402.78",
     "ffmpeg_version": "9.0",
-    "verified_at": "2026-10-16T00:00:00Z",
-    "verified_how": "tools/doctor/doctor.py --no-fix exit 0, all required present, 2026-10-16. WebView2 moved 151.0.4129.107 -> 155.0.4283.45 while the author was away and nothing depended on the old version. gitleaks is still absent (optional), which is what makes B6 unconfirmable locally.",
+    "verified_at": "2026-12-24T00:00:00Z",
+    "verified_how": "tools/doctor/doctor.py --no-fix exit 0, all required present, 2026-12-24 (cold resume). WebView2 moved 155.0.4283.45 -> 159.0.4402.78 while the author was away; gitleaks now present (8.30.1, optional); cargo-audit 0.x installed for the drift check; target/ 18.6 GB.",
     "configured_services": []
   },
   "known_debt": [
@@ -3532,6 +3545,26 @@
       "id": "D91",
       "phase_raised": 16,
       "text": "Two loose ends of 'Load a file' (round 10, real window): (1) a subtitle the chain picks by itself is still listed in the player as 'sin-e-phile' (src-tauri/src/commands/subtitles.rs CHOSEN_BY_THE_APP); a file a person loads or chooses is named for itself since 1863bcb. Naming the chain's pick needs plan::decide to carry where it came from (beside the film, in the torrent, downloaded). (2) With only a pad, a file cannot be chosen inside Windows' picker; a pad-only path (a typed path on the TV keyboard, as the first run's library folder takes, or a list of subtitle files near the film) would close it. Carried to Phase 19."
+    },
+    {
+      "id": "D92",
+      "phase_raised": 19,
+      "text": "cargo audit (2026-12-24): libsqlite3-sys 0.30 carries SQLite CVE-2026-119375 (RUSTSEC-2026-0459, local, needs user interaction); the fix is libsqlite3-sys 0.39, which needs sqlx 0.9, a major upgrade under every repository method (the repository surface test is what makes it safe). Planned for Phase 22, whose benchmarks measure persistence anyway. ringbuf 0.4 (RUSTSEC-2026-0293) comes with librqbit-utp 0.7.0, the latest; uTP is off (ListenerMode::TcpOnly, librqbit's default, which engine.rs keeps) and the flagged calls only move bytes, which have no Drop. rsa (RUSTSEC-2023-0071) is in Cargo.lock from sqlx's MySQL driver and never compiled."
+    },
+    {
+      "id": "D93",
+      "phase_raised": 19,
+      "text": "SPEC.md's risk register (R8) says `cargo audit`/`npm audit` run in CI; .github/workflows/ci.yml runs neither, which is how 29 Rust and 18 npm advisories built up unseen until the cold resume of 2026-12-24 (cleared to 3 and 0 in 326540b). Add both to CI, with an audit.toml naming the three accepted advisories and why, in Phase 28 (hardening), or sooner if another one lands."
+    },
+    {
+      "id": "D94",
+      "phase_raised": 19,
+      "text": "tools/shots/capture.ps1 types each query with SendKeys after a single foreground check, which the desktop rule (memory: no synthetic input to the author's desktop) forbids: focus can move between the check and the keys. Do not run it. Before 19.9's screenshot set: a launch argument (`--search <query>`, read by the front end at start) so a shot needs only a launch and a capture, and capture.ps1 rewritten to use it."
+    },
+    {
+      "id": "D95",
+      "phase_raised": 19,
+      "text": "Search's keyword half matches a short query as title text: 'horror films' brings 'Understanding Horror Films' and '4 Films of Horror' into the fused page, beside the meaning half's films. A long sentence rarely matches (FTS5 wants every word), so it shows most after 19.1's split, but anyone typing two generic words sees it today. A candidate fix: weigh a keyword match by the title's votes, or let a title match only when it covers most of the title. Measure on the tuning set first; Phase 19 (19.4 search chips) or 22."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."
