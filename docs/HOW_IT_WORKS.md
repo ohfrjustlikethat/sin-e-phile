@@ -270,7 +270,7 @@ wrong film through is worse than a smaller shelf.
 **The analogy:** a good video shop's regulars each have a card; the clerk who knows your card does not
 recommend from someone else's.
 
-### Taste and discovery — the reason to use this at all `✅ Phases 15, 17 · ⬜ Phase 18`
+### Taste and discovery — the reason to use this at all `✅ Phases 15, 17, 18`
 
 The taste model does not average you into one vector, because someone who loves both
 Tarkovsky and slasher films is not described by their midpoint. Positive signals are
