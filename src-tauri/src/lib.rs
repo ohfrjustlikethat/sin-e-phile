@@ -168,6 +168,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::taste::taste_profile,
             commands::taste::correct_taste,
             commands::home::home,
+            commands::home::home_arrangement,
+            commands::home::set_home_arrangement,
             commands::home::watchlist,
             commands::home::library_titles,
             commands::home::catalogue_rails,

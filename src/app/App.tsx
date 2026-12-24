@@ -18,6 +18,7 @@ import { ToastStack } from "@/design-system";
 import { useToasts } from "@/lib/toast";
 import { ProfilePicker } from "@/features/profiles/ProfilePicker";
 import { Onboarding } from "@/features/onboarding/Onboarding";
+import { useFirstRunAgain } from "@/features/onboarding/again";
 import { GettingReady, useCatalogueBuild } from "@/features/onboarding/CatalogueBuild";
 import { PersonScreen } from "@/features/detail/PersonScreen";
 import { AmbientScreen } from "./AmbientScreen";
@@ -95,6 +96,8 @@ export function App() {
   useProfileSync();
   // First run (Phase 14): the wizard, once. `null` until asked.
   const [onboarding, setOnboarding] = useState<boolean | null>(null);
+  // Appendix F, I56: opened again from Settings.
+  const again = useFirstRunAgain();
   // A fresh install's catalogue (Phase 16): Home, Films, TV and search wait until it is built.
   const build = useCatalogueBuild();
   useEffect(() => {
@@ -404,6 +407,7 @@ export function App() {
       <DownloadNotices />
       <Toaster />
       {onboarding && !full && <Onboarding onDone={() => setOnboarding(false)} />}
+      {again.open && !onboarding && !full && <Onboarding onDone={() => again.set(false)} onLeave={() => again.set(false)} />}
       {pickerOpen && !onboarding && !full && (
         <ProfilePicker back={pickerAtLaunch ? null : pageName} onDone={() => setPickerOpen(false)} />
       )}

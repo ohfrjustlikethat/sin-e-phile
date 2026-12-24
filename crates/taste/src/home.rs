@@ -72,6 +72,53 @@ pub struct Rail {
     pub progress: HashMap<i64, f64>,
 }
 
+/// Where a profile's arrangement of Home is kept (Appendix F, I44), in its own settings.
+pub const ARRANGEMENT: &str = "home.arrangement";
+
+/// A rail the profile hid, with the name it had, so Settings can offer it back by name.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HiddenRail {
+    pub key: String,
+    pub title: String,
+}
+
+/// How a profile arranged its Home (I44): rails hidden, and rails pinned to the top in its own order. Everything
+/// else keeps the engine's order beneath them, and Continue watching always comes first.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Arrangement {
+    #[serde(default)]
+    pub hidden: Vec<HiddenRail>,
+    #[serde(default)]
+    pub pinned: Vec<String>,
+}
+
+impl Arrangement {
+    /// What the settings hold; nothing, or something unreadable, is no arrangement at all.
+    pub fn parse(stored: Option<&str>) -> Self {
+        stored
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or_default()
+    }
+}
+
+/// Home's rails as the profile arranged them: hidden ones gone, pinned ones first in the pinned order (after Continue
+/// watching), the rest as the engine ordered them.
+pub fn arrange(mut rails: Vec<Rail>, a: &Arrangement) -> Vec<Rail> {
+    rails.retain(|r| !a.hidden.iter().any(|h| h.key == r.key));
+    // A stable sort: among the unpinned, the engine's order stands.
+    rails.sort_by_key(|r| {
+        if r.key == "continue" {
+            (0, 0)
+        } else {
+            a.pinned
+                .iter()
+                .position(|k| k == r.key)
+                .map_or((2, 0), |i| (1, i))
+        }
+    });
+    rails
+}
+
 /// New episodes count if the catalogue gained them in this many days.
 const NEW_EPISODE_DAYS: i64 = 30;
 /// A new release has this many votes: it has come out and people are watching it.
@@ -723,6 +770,53 @@ pub async fn rails_at(
 mod tests {
     use super::*;
     use sinephile_persistence::model::NewMediaItem;
+
+    fn rail(key: &'static str) -> Rail {
+        Rail {
+            key,
+            title: key.to_string(),
+            items: vec![1],
+            notes: HashMap::new(),
+            progress: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn a_profile_hides_pins_and_orders_its_rails_and_continue_watching_stays_first() {
+        // Appendix F, I44.
+        let engine = || {
+            ["continue", "new", "rising", "taste", "loved", "watchlist"]
+                .into_iter()
+                .map(rail)
+                .collect::<Vec<_>>()
+        };
+        let keys = |rails: Vec<Rail>| rails.iter().map(|r| r.key).collect::<Vec<_>>();
+        assert_eq!(
+            keys(arrange(engine(), &Arrangement::default())),
+            ["continue", "new", "rising", "taste", "loved", "watchlist"],
+            "nothing arranged: the engine's order"
+        );
+        let a = Arrangement {
+            hidden: vec![HiddenRail {
+                key: "rising".into(),
+                title: "Rising now".into(),
+            }],
+            pinned: vec!["watchlist".into(), "taste".into(), "continue".into()],
+        };
+        assert_eq!(
+            keys(arrange(engine(), &a)),
+            ["continue", "watchlist", "taste", "new", "loved"],
+            "hidden gone, pinned first in their order, the rest as they were"
+        );
+        // Kept as JSON in the profile's settings; anything unreadable is no arrangement.
+        let stored = serde_json::to_string(&a).unwrap();
+        assert_eq!(Arrangement::parse(Some(&stored)), a);
+        assert_eq!(
+            Arrangement::parse(Some("{not json")),
+            Arrangement::default()
+        );
+        assert_eq!(Arrangement::parse(None), Arrangement::default());
+    }
 
     #[tokio::test]
     async fn a_home_built_ahead_is_recorded_as_shown_once_when_first_looked_at() {

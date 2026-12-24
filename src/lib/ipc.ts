@@ -450,6 +450,10 @@ export const commands = {
 	 *  discovery engine learns and chooses in (Phase 18).
 	 */
 	home: (hour: number | null) => typedError<RailView[], string>(__TAURI_INVOKE("home", { hour })),
+	/**  How this profile arranged Home (I44). */
+	homeArrangement: () => typedError<HomeArrangement, string>(__TAURI_INVOKE("home_arrangement")),
+	/**  Keep this profile's arrangement of Home (I44). */
+	setHomeArrangement: (arrangement: HomeArrangement) => typedError<null, string>(__TAURI_INVOKE("set_home_arrangement", { arrangement })),
 	/**  The watchlist page (Appendix F, I39): what this profile saved, newest first. */
 	watchlist: () => typedError<HomeCard[], string>(__TAURI_INVOKE("watchlist")),
 	/**
@@ -857,6 +861,18 @@ export type HardwareProfile = {
 	/**  The tier actually in force. Differs only when the user has overridden. */
 	effective_tier: Tier,
 	overridden: boolean,
+};
+
+/**  A rail the profile hid from Home, by its key and the name it had (Appendix F, I44). */
+export type HiddenRailView = {
+	key: string,
+	title: string,
+};
+
+/**  How this profile arranged Home: rails hidden, and rails pinned to the top in order (I44). */
+export type HomeArrangement = {
+	hidden: HiddenRailView[],
+	pinned: string[],
 };
 
 export type HomeCard = {

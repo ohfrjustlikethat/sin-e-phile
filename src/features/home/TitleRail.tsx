@@ -1,3 +1,4 @@
+import { RailArrange } from "./RailArrange";
 import { useEffect, useRef, useState } from "react";
 import { Rail } from "@/design-system";
 import { MenuCard } from "./MenuCard";
@@ -49,6 +50,7 @@ export function TitleRail({
   why,
   number,
   shows = false,
+  arrangeable = false,
 }: {
   rail: RailView;
   lead: boolean;
@@ -56,6 +58,8 @@ export function TitleRail({
   number?: number;
   /** Under TV Shows: a See all with a filter opens the TV index. */
   shows?: boolean;
+  /** On Home: the rail can be pinned, moved and hidden (Appendix F, I44). */
+  arrangeable?: boolean;
 }) {
   const seeAll = useUi((s) => s.seeAll);
   const openDetail = useUi((s) => s.openDetail);
@@ -78,6 +82,9 @@ export function TitleRail({
         why={why}
         {...(number !== undefined ? { number } : {})}
         onSeeAll={() => seeAll(rail, shows)}
+        {...(arrangeable && rail.key !== "continue"
+          ? { actions: <RailArrange railKey={rail.key} title={rail.title} /> }
+          : {})}
         items={near ? rail.items : []}
         keyOf={(c) => String(c.id)}
         itemWidth={194}

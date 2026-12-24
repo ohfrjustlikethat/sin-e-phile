@@ -53,6 +53,71 @@ pub struct HomeCard {
     pub kind: CardKind,
 }
 
+/// A rail the profile hid from Home, by its key and the name it had (Appendix F, I44).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct HiddenRailView {
+    pub key: String,
+    pub title: String,
+}
+
+/// How this profile arranged Home: rails hidden, and rails pinned to the top in order (I44).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct HomeArrangement {
+    pub hidden: Vec<HiddenRailView>,
+    pub pinned: Vec<String>,
+}
+
+/// How this profile arranged Home (I44).
+#[tauri::command]
+#[specta::specta]
+pub async fn home_arrangement(state: State<'_, AppState>) -> Result<HomeArrangement, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    let stored = CredentialRepository::new(&db)
+        .get(me, sinephile_taste::home::ARRANGEMENT)
+        .await
+        .map_err(|e| e.to_string())?;
+    let a = sinephile_taste::home::Arrangement::parse(stored.as_deref());
+    Ok(HomeArrangement {
+        hidden: a
+            .hidden
+            .into_iter()
+            .map(|h| HiddenRailView {
+                key: h.key,
+                title: h.title,
+            })
+            .collect(),
+        pinned: a.pinned,
+    })
+}
+
+/// Keep this profile's arrangement of Home (I44).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_home_arrangement(
+    state: State<'_, AppState>,
+    arrangement: HomeArrangement,
+) -> Result<(), String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    let a = sinephile_taste::home::Arrangement {
+        hidden: arrangement
+            .hidden
+            .into_iter()
+            .map(|h| sinephile_taste::home::HiddenRail {
+                key: h.key,
+                title: h.title,
+            })
+            .collect(),
+        pinned: arrangement.pinned,
+    };
+    let json = serde_json::to_string(&a).map_err(|e| e.to_string())?;
+    CredentialRepository::new(&db)
+        .set(me, sinephile_taste::home::ARRANGEMENT, &json)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct RailView {
     pub key: String,
@@ -93,6 +158,15 @@ pub async fn home(state: State<'_, AppState>, hour: Option<u32>) -> Result<Vec<R
         }
     }
     .map_err(|e| e.to_string())?;
+    // As this profile arranged it (Appendix F, I44).
+    let arranged = CredentialRepository::new(&db)
+        .get(me, sinephile_taste::home::ARRANGEMENT)
+        .await
+        .map_err(|e| e.to_string())?;
+    let rails = sinephile_taste::home::arrange(
+        rails,
+        &sinephile_taste::home::Arrangement::parse(arranged.as_deref()),
+    );
 
     let mut out = Vec::new();
     for r in rails {

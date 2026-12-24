@@ -51,7 +51,8 @@ const STEPS = [
 ] as const;
 type Way = "cards" | "words" | "import";
 
-export function Onboarding({ onDone }: { onDone: () => void }) {
+/** `onLeave`: opened again from Settings (I56), it can be left; the first time it cannot. */
+export function Onboarding({ onDone, onLeave }: { onDone: () => void; onLeave?: () => void }) {
   const client = useQueryClient();
   const { active } = useProfiles();
   const [step, setStep] = useState(0);
@@ -91,11 +92,17 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.key !== "Escape" || (t && ["INPUT", "TEXTAREA"].includes(t.tagName))) return;
-      setStep((s) => Math.max(0, s - 1));
+      // Its own: the app's Back must not also close Settings underneath it.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setStep((s) => {
+        if (s === 0) onLeave?.();
+        return Math.max(0, s - 1);
+      });
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onLeave]);
 
   const saveProfile = useMutation({
     mutationFn: async () => {
@@ -282,6 +289,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {step > 0 && (
             <Button variant="ghost" onClick={() => setStep(step - 1)}>
               Back
+            </Button>
+          )}
+          {step === 0 && onLeave && (
+            <Button variant="ghost" onClick={onLeave}>
+              Leave setup
             </Button>
           )}
           <div className="min-w-0 flex-1 px-4">

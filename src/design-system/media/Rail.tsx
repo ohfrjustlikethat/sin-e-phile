@@ -48,6 +48,8 @@ interface Props<T> {
   /** Items rendered beyond each edge, to cover fast scrolling. */
   overscan?: number;
   onSeeAll?: () => void;
+  /** More in the header, after See all: Home's Arrange (Appendix F, I44). */
+  actions?: ReactNode;
   /** Its place on the page (ADR-0058): "01", set in the index column beside the rail's name. */
   number?: number;
 }
@@ -62,6 +64,7 @@ export function Rail<T>({
   leadWidth,
   overscan = 3,
   onSeeAll,
+  actions,
   number,
 }: Props<T>) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -212,6 +215,7 @@ export function Rail<T>({
                   See all
                 </button>
               )}
+              {actions}
             </div>
             {/* One line under the title (Appendix F, I72): at the far right it wrapped onto
                 two lines and read as a second heading. */}
