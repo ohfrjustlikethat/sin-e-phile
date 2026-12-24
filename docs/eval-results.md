@@ -3926,3 +3926,22 @@ Fixed in d5fff9b: the facts kept in `ModelCache` for an hour (40,000 titles at m
 What is left for a long history is spread over Home: the hybrid rail (~130 ms under load), the base rails (60 ms),
 mood shelves, `liked`, and Phase 17's neighbours read twice. A rebuild of every rail at each switch is the design, and
 it is 19.3's to change (Home, with E1's 800 ms on Tier 0). B20 stays open and blocks Phase 19's merge.
+
+### B20 closed: a kept Home at a switch (2026-12-24)
+
+effc9e6: `home_fingerprint` (everything Home is built from: the taste signals, positions, Continue watching's removals,
+the profile's settings, the library's files and matches, the catalogue refresh, regions, the airing schedule) keys the
+Home that `rails_at` already kept for Surprise me; while it holds, within 15 minutes, in the same part of the day, the
+kept Home is shown again. The launch builds each profile's Home ahead and records its discovery impressions only on the
+first real look. Tests: `a_home_is_shown_again_until_what_it_was_built_from_changes` (seen to fail with the kept Home
+switched off), `a_home_built_ahead_is_recorded_as_shown_once_when_first_looked_at` (seen to fail without the flag),
+`home_fingerprint` in the repository surface test.
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe switch`, then `surprise`:
+
+| | dd08ef8 | d5fff9b | effc9e6 |
+|---|---|---|---|
+| No history, p95 | 320.3 ms | 49.6 ms | **0.8 ms** |
+| 650 films, p95 | 874.4 ms | 334.1 ms | **1.2 ms** (Phase 14 E5 met again) |
+| 650 films, the first build | 992.2 ms | 599.8 ms | 593.2 ms (built ahead at launch) |
+| Home's rails, warm (`eval surprise`) | 377 ms (18.7) | | **0.2 ms** |

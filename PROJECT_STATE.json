@@ -1756,7 +1756,7 @@
           "id": "E5",
           "text": "Profile switching is instant and leaks no state between profiles.",
           "met": true,
-          "evidence": "eval switch (2026-11-07/08): a switch (touch, then the new profile's Home rails with the taste seed) takes 2.1-2.5 ms for an empty profile and 10.9-11.5 ms for one with 650 imported films, warm; 112.1 ms the first time after an import, from disk (D82). No state leaks: crates/persistence/tests/profiles.rs nothing_one_profile_does_is_visible_to_another and deleting_a_profile_takes_all_of_its_own_and_nothing_else (seen to fail with a profile filter removed); browser storage per profile in src/lib/profileStorage.test.ts (seen to fail with reset-then-read). docs/eval-results.md 'E5: switching profiles'."
+          "evidence": "eval switch (2026-11-07/08): a switch (touch, then the new profile's Home rails with the taste seed) takes 2.1-2.5 ms for an empty profile and 10.9-11.5 ms for one with 650 imported films, warm; 112.1 ms the first time after an import, from disk (D82). No state leaks: crates/persistence/tests/profiles.rs nothing_one_profile_does_is_visible_to_another and deleting_a_profile_takes_all_of_its_own_and_nothing_else (seen to fail with a profile filter removed); browser storage per profile in src/lib/profileStorage.test.ts (seen to fail with reset-then-read). docs/eval-results.md 'E5: switching profiles'. RE-MEASURED 2026-12-24 after a regression found by the cold resume (B20: 874.4/887.2 ms p95 on dd08ef8, Phases 17-18 having grown Home): effc9e6 shows a kept Home while nothing it is built from moves; `eval switch` 0.8 ms (no history) and 1.2 ms (650 films) p95. docs/eval-results.md (B20 closed)."
         },
         {
           "id": "E6",
@@ -2743,12 +2743,6 @@
       "raised": "2026-12-24",
       "needs_user": false,
       "description": "Phase 5 E3 (meaning nDCG@10 > 0.75) has had four distinct approaches and sits at 0.3276: the model (bge-small, P13), plot-first documents (v3), a popularity prior (18.4), negation (19.1). By section 10.9 it stops here. Options: (a) thematic documents: Wikidata's main subject (P921) and genre (P136), asked beside P495/P135 in the hourly pass (ADR-0055), added to each title's document, then a re-embed and index rebuild (hours of Tier 2 machine time, and the installer's meaning files re-hashed, ADR-0053); it attacks the cause seen in 19.1: documents say what a film is about, rarely how it feels. (b) a cross-encoder re-ranking the top 50 meaning results: the largest known lever, but a second model (~90 MB) and ~40-120 ms a meaning query on CPU, over E1's 80 ms p95 unless Tier 2 only. (c) E3 recorded as not met at Phase 19's close with its full history, for Phase 28's case study; changing the 0.75 bar is the author's call, never mine. Taken: (a), carried at Phase 19's close to Phase 22 (which also measures search on Tier 0, P8); if (a) fails there, (c). DECIDED 2026-12-24 by the author ('your call'): the default. Option (a) in Phase 22; if E3 is still below 0.75 there, it is recorded as not met (c) and not carried again."
-    },
-    {
-      "id": "B20",
-      "raised": "2026-12-24",
-      "needs_user": false,
-      "description": "Phase 14 E5 (profile switching instant, under 100 ms p95) regressed in Phases 17-18 and was found by the cold resume: `eval switch`, quiet, 320.3/330.7 ms (no history) and 874.4/887.2 ms (650 films) p95 on dd08ef8, against 32.3/37.3 ms in Phase 16; Phase 18's regression check never ran it. HALF FIXED in d5fff9b (the catalogue facts kept between Homes for an hour; axes one batched read; output identical by `eval recommend --whole --limit 500`): 49.6/50.6 ms (met) and 334.1/331.1 ms (NOT met). What is left is Home rebuilding every rail at a switch (hybrid rail, base rails, moods, liked, neighbours read twice): 19.3's design question (Home, E1). Blocks Phase 19's merge (rule 13). docs/eval-results.md (B20)."
     }
   ],
   "decisions_pending": [
