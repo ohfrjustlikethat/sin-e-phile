@@ -3743,8 +3743,14 @@ async fn list_repository_surface() {
     );
     assert_eq!(profiles.watchlist(me).await.unwrap(), vec![c, b, a]);
 
-    // move_entry, on both kinds
+    // move_entry, on both kinds; a moved watchlist title moves Home's fingerprint (its rail's order)
+    let home = profiles.home_fingerprint(me).await.unwrap();
     assert!(repo.move_entry(me, ListRef::Watchlist, a, 0).await.unwrap());
+    assert_ne!(
+        profiles.home_fingerprint(me).await.unwrap(),
+        home,
+        "a reorder moves Home"
+    );
     assert_eq!(profiles.watchlist(me).await.unwrap(), vec![a, c, b]);
     assert!(repo
         .move_entry(me, ListRef::Named(list), a, 9)
