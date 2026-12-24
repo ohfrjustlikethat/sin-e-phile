@@ -159,8 +159,10 @@ interface UiState {
   openPerson: (id: number, name: string) => void;
   /** A title whose page should start playing once it can (Home's feature band, 19.3). */
   playOnOpen: number | null;
-  /** Open a title's page and play it as soon as there is something to play. */
-  openAndPlay: (id: number) => void;
+  /** Open a title's page and play it as soon as there is something to play; `fromStart`, from the beginning. */
+  openAndPlay: (id: number, fromStart?: boolean) => void;
+  /** Whether that play starts over rather than resuming (a tile's Start over, I22). */
+  playFromStart: boolean;
   clearPlayOnOpen: () => void;
   /** Leave the title page that is showing, back to the page before it. */
   closeDetail: () => void;
@@ -283,10 +285,11 @@ export const useUi = create<UiState>()(
         set((s) => ({ personNames: { ...s.personNames, [id]: name } }));
         get().openDetail(-id);
       },
-      openAndPlay: (id) => {
-        set({ playOnOpen: id });
+      openAndPlay: (id, fromStart = false) => {
+        set({ playOnOpen: id, playFromStart: fromStart });
         get().openDetail(id);
       },
+      playFromStart: false,
       clearPlayOnOpen: () => set({ playOnOpen: null }),
       openDetail: (detail) =>
         set((s) => {

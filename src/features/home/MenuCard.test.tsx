@@ -16,6 +16,10 @@ const commands = {
   titleWatchlisted: vi.fn((_id: number) => ok(false)),
   setWatchlisted: vi.fn((_id: number, _on: boolean) => ok(null)),
   setWatched: vi.fn((_scope: unknown, _watched: boolean) => ok(1)),
+  // On this PC only when a test says so (I22's Show in Explorer and Fix the match).
+  libraryTitles: vi.fn((_shows: boolean) => ok([] as { id: number }[])),
+  playableIds: vi.fn(() => ok([] as number[])),
+  titleShow: vi.fn((_id: number) => ok(null)),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 const { MenuCard } = await import("./MenuCard");
@@ -122,6 +126,40 @@ describe("a card's menu (Phase 18, ADR-0056)", () => {
     fireEvent.keyDown(card, { key: "ContextMenu" });
     fireEvent.click(await screen.findByRole("button", { name: "Mark watched" }));
     await waitFor(() => expect(commands.setWatched).toHaveBeenCalledWith({ kind: "title", id: 42 }, true));
+  });
+
+  it("plays, starts over, shows the file and fixes the match from the menu, each where it applies (I22)", async () => {
+    const { useUi } = await import("@/lib/store");
+    const open = () => {
+      const card = screen.getByRole("button", { name: /^Close-Up/ });
+      card.focus();
+      fireEvent.keyDown(card, { key: "ContextMenu" });
+    };
+    // Not on this PC, not in Continue watching: Play only.
+    const first = renderCard();
+    open();
+    expect(await screen.findByRole("button", { name: "Play" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show in Explorer" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(useUi.getState().playOnOpen).toBe(42);
+    expect(useUi.getState().playFromStart).toBe(false);
+    first.unmount();
+
+    // On this PC and half watched: all four.
+    commands.libraryTitles.mockImplementation((shows: boolean) => ok(shows ? [] : [{ id: 42 }]));
+    renderCard({ continuing: true });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Start over" }));
+    expect(useUi.getState().playFromStart).toBe(true);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Show in Explorer" }));
+    await waitFor(() => expect(commands.titleShow).toHaveBeenCalledWith(42));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Fix the match" }));
+    expect(useUi.getState().detail).toBe(42);
+    commands.libraryTitles.mockImplementation(() => ok([]));
+    useUi.setState({ playOnOpen: null, playFromStart: false });
   });
 });
 

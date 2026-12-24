@@ -209,3 +209,19 @@ pub async fn title_extras(state: State<'_, AppState>, id: i32) -> Result<Vec<Ext
             .collect(),
     )
 }
+
+/// Show a title's file on this PC in Explorer (Appendix F, I22: a tile's menu). By the title's id, so only the
+/// library's own files are shown.
+#[tauri::command]
+#[specta::specta]
+pub async fn title_show(state: State<'_, AppState>, id: i32) -> Result<(), String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let file = sinephile_persistence::repositories::LibraryRepository::new(&db)
+        .files_for_item(i64::from(id))
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|f| f.missing_since.is_none())
+        .ok_or("it is not on this PC")?;
+    crate::shell::show_in_explorer(std::path::Path::new(&file.path))
+}

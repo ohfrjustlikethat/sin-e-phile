@@ -150,16 +150,22 @@ export function DetailScreen() {
   // Play pressed on Home's feature band (19.3): once there is something to play it plays, from where it was left,
   // once. With nothing to play the page stays, saying why, as if it had been opened.
   const playOnOpen = useUi((s) => s.playOnOpen);
+  const playFromStart = useUi((s) => s.playFromStart);
   const clearPlayOnOpen = useUi((s) => s.clearPlayOnOpen);
   useEffect(() => {
     if (playOnOpen === null || playOnOpen !== id) return;
     if (plan.phase === "ready") {
       clearPlayOnOpen();
-      play({ target: plan.plan.open, title: item.data?.title ?? "", mediaItemId: id, start: plan.plan.start });
+      play({
+        target: plan.plan.open,
+        title: item.data?.title ?? "",
+        mediaItemId: id,
+        start: playFromStart ? null : plan.plan.start,
+      });
     } else if (plan.phase === "none" || isSeries) {
       clearPlayOnOpen();
     }
-  }, [playOnOpen, id, plan, isSeries, item.data, play, clearPlayOnOpen]);
+  }, [playOnOpen, playFromStart, id, plan, isSeries, item.data, play, clearPlayOnOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

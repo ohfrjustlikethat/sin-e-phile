@@ -146,6 +146,11 @@ export const commands = {
 	castPhotos: (id: number) => typedError<CastPhoto[], string>(__TAURI_INVOKE("cast_photos", { id })),
 	/**  A title's extras found beside it in the library: featurettes, interviews, deleted scenes (I15). */
 	titleExtras: (id: number) => typedError<ExtraView[], string>(__TAURI_INVOKE("title_extras", { id })),
+	/**
+	 *  Show a title's file on this PC in Explorer (Appendix F, I22: a tile's menu). By the title's id, so only the
+	 *  library's own files are shown.
+	 */
+	titleShow: (id: number) => typedError<null, string>(__TAURI_INVOKE("title_show", { id })),
 	/**  Open a catalogue from an address the user supplied. No default exists. */
 	catalogueOpen: (url: string) => typedError<CatalogueView, string>(__TAURI_INVOKE("catalogue_open", { url })),
 	linksList: () => typedError<LinkInfo[], string>(__TAURI_INVOKE("links_list")),

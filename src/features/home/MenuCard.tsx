@@ -5,7 +5,7 @@ import { commands, type Dismissal } from "@/lib/ipc";
 import { toast } from "@/lib/toast";
 import { useUi } from "@/lib/store";
 import { useTitleRating } from "@/features/ratings/useRating";
-import { TitleCard } from "./TitleCard";
+import { TitleCard, useLibraryIds } from "./TitleCard";
 import { useSetWatched } from "@/features/detail/Watched";
 
 /**
@@ -37,6 +37,7 @@ type Props = Parameters<typeof TitleCard>[0] & {
 export function MenuCard({ isShow, dismissible = false, continuing = false, ...props }: Props) {
   const { id, title } = props;
   const client = useQueryClient();
+  const local = useLibraryIds().has(id);
   const [menu, setMenu] = useState(false);
   const [gone, setGone] = useState<Dismissal | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -203,6 +204,58 @@ export function MenuCard({ isShow, dismissible = false, continuing = false, ...p
           {/* After the answers a recommendation's menu has always had, so their places do not move (I22). */}
           <MenuWatchlist id={id} done={() => setMenu(false)} className={item} />
           {!isShow && <MenuWatched id={id} done={() => setMenu(false)} className={item} />}
+          {/* I22's rest, last for the same reason: play it, start it over, find its file, fix what it was taken for. */}
+          {!isShow && (
+            <button
+              type="button"
+              className={item}
+              onClick={() => {
+                setMenu(false);
+                useUi.getState().openAndPlay(id);
+              }}
+            >
+              Play
+            </button>
+          )}
+          {continuing && !isShow && (
+            <button
+              type="button"
+              className={item}
+              onClick={() => {
+                setMenu(false);
+                useUi.getState().openAndPlay(id, true);
+              }}
+            >
+              Start over
+            </button>
+          )}
+          {local && (
+            <button
+              type="button"
+              className={item}
+              onClick={() => {
+                setMenu(false);
+                void commands.titleShow(id).then((r) => {
+                  if (r.status === "error") toast(`Not shown: ${r.error}`, "danger");
+                });
+              }}
+            >
+              Show in Explorer
+            </button>
+          )}
+          {local && (
+            <button
+              type="button"
+              className={item}
+              onClick={() => {
+                setMenu(false);
+                useUi.getState().openDetail(id);
+                revealFixMatch();
+              }}
+            >
+              Fix the match
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -255,4 +308,17 @@ function MenuStars({ id }: { id: number }) {
       <StarRating size="sm" value={halves} onChange={set} label="Your rating" />
     </div>
   );
+}
+
+/** Once the title's page is up, bring its "Fix the match" into view with focus on it (I22). */
+function revealFixMatch(tries = 20): void {
+  requestAnimationFrame(() => {
+    const fix = document.querySelector<HTMLElement>('section[aria-label="Fix the match"]');
+    if (!fix) {
+      if (tries > 0) window.setTimeout(() => revealFixMatch(tries - 1), 50);
+      return;
+    }
+    fix.scrollIntoView({ block: "center" });
+    fix.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  });
 }
