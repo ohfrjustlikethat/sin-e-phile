@@ -27,7 +27,13 @@ export const FAKE = `(() => {
     set_watched: (a) => { window.__watched = a.watched; return 1; },
     item_detail: () => ({ id: 7, title: "Sunrise", year: 1927, kind: "film", runtime_minutes: 94,
       synopsis: "A married farmer falls under the spell of a woman from the city.",
-      credits: [{ name: "F. W. Murnau", role: "director", character: null }] }),
+      credits: [{ person_id: 9, name: "F. W. Murnau", role: "director", character: null }] }),
+    // Phase 19: a person's page, opened from "Directed by".
+    person_works: () => ({ works: [
+      { card: { id: 7, title: "Sunrise", year: 1927, made_by: "F. W. Murnau", runtime_minutes: 94, note: null, progress: null,
+        is_show: false, kind: "film" }, part: "directed" },
+      { card: { id: 8, title: "City Girl", year: 1930, made_by: "F. W. Murnau", runtime_minutes: 89, note: null, progress: null,
+        is_show: false, kind: "film" }, part: "directed" }], seen: [7] }),
     // The paused film's details, long enough to scroll (Phase 16's right stick).
     pause_details: () => ({ cast: Array.from({ length: 40 }, (_, i) => ({ person_id: i + 1, name: "Player " + (i + 1),
       part: "Part " + (i + 1) })), crew: [], ratings: [], more_like_this: [] }),

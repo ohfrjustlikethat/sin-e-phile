@@ -1154,6 +1154,52 @@ try {
   check((await calls("switch_profile")).length === switches, "A on it goes back, keeping whoever is watching");
   check((await active())?.text === "Jon: switch profile", "and focus is back on the avatar");
 
+  // Phase 19, E8: the browsing surfaces by pad alone: the Films index, a title's director, their page, TV Shows, Live.
+  const current = () => evalJs(`document.querySelector('header nav button[aria-current="page"]')?.textContent.trim() ?? null`);
+  const goTab = async (name) => {
+    for (let i = 0; i < 6 && (await current()) !== name; i++) await press(i < 3 ? B.RB : B.LB);
+    for (let i = 0; i < 6 && (await current()) !== name; i++) await press(B.LB);
+    return (await current()) === name;
+  };
+  const cardIn = (where, title) =>
+    evalJs(`[...document.querySelectorAll(${JSON.stringify(where + " button")})].map((b) => b.getAttribute("aria-label") || "")
+      .find((l) => l.startsWith(${JSON.stringify(title)})) ?? null`);
+  check(await goTab("Films"), "RB and LB reach Films");
+  await waitFor(() => cardIn("[data-pad-grid]", "Sunrise"), "the Films index", 25);
+  await press(B.DOWN);
+  await steerToButton(await cardIn("[data-pad-grid]", "Sunrise"));
+  check(((await active())?.text ?? "").startsWith("Sunrise"), `the D-pad reaches a title in the Films index (${(await active())?.text})`);
+  await press(B.A);
+  await waitFor(titleShown, "the film's page from the index", 25);
+  await steerToButton("F. W. Murnau");
+  check((await active())?.text === "F. W. Murnau", "the D-pad reaches the director under Directed by");
+  await press(B.A);
+  await waitFor(() => evalJs(`document.querySelector('main h1')?.textContent === "F. W. Murnau"`), "the director's page", 25);
+  check(await evalJs(`document.body.textContent.includes("seen 1 of 2")`), "A opens their page: their films, and how many were seen");
+  await press(B.DOWN);
+  await steerToButton(await cardIn("[data-pad-grid]", "City Girl"));
+  check(((await active())?.text ?? "").startsWith("City Girl"), `the D-pad reaches one of their films (${(await active())?.text})`);
+  await shoot("19-person");
+  await press(B.B);
+  await waitFor(titleShown, "back to the film's page", 25);
+  await press(B.B);
+  await waitFor(() => cardIn("[data-pad-grid]", "Sunrise"), "back to the Films index", 25);
+  check(true, "B walks back: the director's page, the film, the index");
+  await steerToButton(await cardIn("[data-pad-grid]", "Sunrise"));
+  await press(B.RB);
+  check((await current()) === "Films", "inside the index's grid RB jumps a letter, not a tab (I45)");
+  for (let i = 0; i < 8 && !(await evalJs(`!!document.activeElement?.closest("header")`)); i++) await press(B.UP);
+  check(await goTab("TV Shows"), "Up leaves the grid for the masthead, and RB reaches TV Shows");
+  await waitFor(() => cardIn("[data-pad-grid]", "Sunrise"), "the TV Shows index", 25);
+  check(await goTab("Live"), "RB reaches Live");
+  check(
+    await evalJs(`document.querySelector('section[aria-label="Live Channels"] h1')?.textContent === "Live Channels"`),
+    "Live is a designed page that says it is not built yet, not a placeholder",
+  );
+  await press(B.DOWN);
+  check(await evalJs(`!!document.activeElement?.closest("header")`), "on Live, with nothing to reach, focus stays in the masthead");
+  check(await goTab("Home"), "LB walks back to Home");
+
   // Reduced motion: every transform goes, the ring stops gliding.
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   const still = await tileProbe();
