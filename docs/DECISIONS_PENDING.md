@@ -591,3 +591,7 @@ Option 1, then option 3 if it fails: it is the only one aimed at the cause, and 
 ### The default if the answer is "your call"
 
 Option 1 in Phase 22; if E3 is still below 0.75 there, it is recorded as not met (option 3) and not carried again.
+
+### Decided 2026-12-24
+
+The author: "your call". The default stands: option 1 in Phase 22, then option 3 if it falls short.
