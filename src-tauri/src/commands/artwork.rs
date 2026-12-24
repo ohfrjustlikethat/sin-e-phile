@@ -171,13 +171,12 @@ async fn local_picture(
         .into_iter()
         .find(|f| f.missing_since.is_none() && !f.ignored)?;
     let dir = state.data_dir()?;
-    let cache = LOCAL
-        .get_or_init(|| {
-            ArtworkCache::new(
-                dir.join("cache").join("local-art"),
-                ArtworkCache::DEFAULT_BUDGET,
-            )
-        });
+    let cache = LOCAL.get_or_init(|| {
+        ArtworkCache::new(
+            dir.join("cache").join("local-art"),
+            ArtworkCache::DEFAULT_BUDGET,
+        )
+    });
     let kind = match (art, frame) {
         (Art::Poster, false) => "poster",
         (Art::Backdrop, false) => "backdrop",
