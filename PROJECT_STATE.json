@@ -3068,6 +3068,11 @@
       "id": "0058",
       "title": "The browsing surfaces follow the Index interpretation",
       "date": "2026-12-24"
+    },
+    {
+      "id": "0059",
+      "title": "Trakt through each person's own Trakt app; sync rules written before code",
+      "date": "2026-12-25"
     }
   ],
   "environment": {
