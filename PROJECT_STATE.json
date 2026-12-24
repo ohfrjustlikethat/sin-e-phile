@@ -44,9 +44,9 @@
       },
       {
         "id": "19.5",
-        "text": "Title pages and tiles: hero artwork and backdrops (I80), cast and crew with links and a person's page (I46), availability badges with quality and language, more like this, a second column of facts without artwork (I73), extras (I15), fixing a match from the page (I23); a menu on every tile (I22, beyond Phase 18's), marks for on this PC and can stream (I43), hover previews.",
-        "status": "not_started",
-        "commit": null
+        "text": "Title pages and tiles: hero artwork and backdrops (I80), cast and crew with links and a person's page (I46), availability badges with quality and language, more like this, a second column of facts without artwork (I73), extras (I15), fixing a match from the page (I23); a menu on every tile (I22, beyond Phase 18's), marks for on this PC and can stream (I43), hover previews. DONE 2026-12-24 (8c1d11b): a person's page from the title page's names (I46, 'seen N of M'), the facts column with or without artwork (I73), More like this from the meaning index, the on-this-PC mark on every tile (I43; 'can stream' waits for I41's list in 19.8), Watchlist and Mark watched in every tile's menu (I22), Fix the match from the page (I23). Availability: the page's source line, its language and quality choices (Phase 9) and the on-this-PC mark. Moved to 19.8: extras (I15: the scan drops extras by design, crates/library/src/scan.rs:148, so they need storing first) and cast photos (I80). Hover previews carried to Phase 22 (D96).",
+        "status": "complete",
+        "commit": "8c1d11b"
       },
       {
         "id": "19.6",
@@ -2318,9 +2318,9 @@
         },
         {
           "id": "19.5",
-          "text": "Title pages and tiles: hero artwork and backdrops (I80), cast and crew with links and a person's page (I46), availability badges with quality and language, more like this, a second column of facts without artwork (I73), extras (I15), fixing a match from the page (I23); a menu on every tile (I22, beyond Phase 18's), marks for on this PC and can stream (I43), hover previews.",
-          "status": "not_started",
-          "commit": null
+          "text": "Title pages and tiles: hero artwork and backdrops (I80), cast and crew with links and a person's page (I46), availability badges with quality and language, more like this, a second column of facts without artwork (I73), extras (I15), fixing a match from the page (I23); a menu on every tile (I22, beyond Phase 18's), marks for on this PC and can stream (I43), hover previews. DONE 2026-12-24 (8c1d11b): a person's page from the title page's names (I46, 'seen N of M'), the facts column with or without artwork (I73), More like this from the meaning index, the on-this-PC mark on every tile (I43; 'can stream' waits for I41's list in 19.8), Watchlist and Mark watched in every tile's menu (I22), Fix the match from the page (I23). Availability: the page's source line, its language and quality choices (Phase 9) and the on-this-PC mark. Moved to 19.8: extras (I15: the scan drops extras by design, crates/library/src/scan.rs:148, so they need storing first) and cast photos (I80). Hover previews carried to Phase 22 (D96).",
+          "status": "complete",
+          "commit": "8c1d11b"
         },
         {
           "id": "19.6",
@@ -2736,7 +2736,7 @@
       ]
     }
   ],
-  "next_action": "Phase 19, 19.5: add src-tauri/src/commands/title.rs (person_works from SearchRepository::works_of with the profile's seen titles; more_like_this from Engine::similar, as src-tauri/src/commands/overlay.rs does), give CreditView a person_id and ItemDetail its rating, votes, genres and countries (src-tauri/src/commands/playback.rs, from MediaRepository::facts); then src/features/detail: names link to a person's page (I46; a person rides the tab's trail as a negative id in src/lib/store.ts), the facts column under the poster (I73), a More like this rail; tiles get the on-this-PC mark (I43) and Watchlist and Mark watched in their menu (I22, src/features/home/MenuCard.tsx). Hover previews: weigh a carry to Phase 22.",
+  "next_action": "Phase 19, 19.6: motion and continuity (ADR-0043, ADR-0044). Seamless resume first (E12): keep the tab, the trail, each page's scroll and focus (src/lib/scrollMemory.ts already keys them) and the film's position across a restart, in localStorage guarded as src/lib/profileStorage.ts does, restored at launch in src/app/App.tsx; a crash (no clean-exit mark) says so once. Then the ambient screen after 5 idle minutes in TV mode (src/design-system/focus or src/app), no launch intro (check the first frame is Home), leaving the player shrinking into its tile (a still frame animated in the webview, dissolve under reduced motion; E11), shared-element motion with the View Transitions API.",
   "blockers": [
     {
       "id": "B19",
@@ -3564,6 +3564,11 @@
       "id": "D95",
       "phase_raised": 19,
       "text": "Search's keyword half matches a short query as title text: 'horror films' brings 'Understanding Horror Films' and '4 Films of Horror' into the fused page, beside the meaning half's films. A long sentence rarely matches (FTS5 wants every word), so it shows most after 19.1's split, but anyone typing two generic words sees it today. A candidate fix: weigh a keyword match by the title's votes, or let a title match only when it covers most of the title. Measure on the tuning set first; Phase 19 (19.4 search chips) or 22."
+    },
+    {
+      "id": "D96",
+      "phase_raised": 19,
+      "text": "Hover previews (Phase 19's goal: muted, 400 ms dwell, still frame then motion, disableable) are carried to Phase 22: a stream has nothing to show without fetching video on hover, and a file on this PC needs frames cut and cached (FFmpeg) and a muted clip played in the webview; both are the performance trap Phase 19's learning note names, to be built where Tier 0's budgets are measured. Phase 22 builds them for files on this PC first, measured, or records why not."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."
