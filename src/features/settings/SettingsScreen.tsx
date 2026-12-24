@@ -16,6 +16,7 @@ import { ArtworkSection } from "./ArtworkSection";
 import { ProfilesSection } from "./ProfilesSection";
 import { SETTINGS_HEADING } from "./heading";
 import { ResetSection, reveal, SettingsSearch } from "./SettingsSearch";
+import { SystemStatus } from "./SystemStatus";
 
 /**
  * Settings — SPEC.md Phase 1, subtask 1.9.
@@ -134,6 +135,8 @@ function AboutSection() {
 
   return (
     <div>
+      {/* Appendix F, I54: what the app depends on, first. */}
+      <SystemStatus />
       {profile.isPending && <Skeleton />}
       {profile.isError && (
         <p className="text-sm text-danger">

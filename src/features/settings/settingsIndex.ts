@@ -54,6 +54,7 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "controller", label: "Rumble", says: "A light rumble when you select something." },
   { section: "controller", label: "Full screen when the controller is picked up", says: "TV mode fills the screen." },
   { section: "controller", label: "Always show button hints", says: "The hints stay instead of fading once learnt." },
+  { section: "about", label: "System status", says: "FFmpeg, the player, keys, add-ons, the disk: each with its fix." },
   { section: "about", label: "Processor", says: "This PC, and what its tier enables." },
   { section: "about", label: "Location", says: "Where the app keeps its data." },
 ];

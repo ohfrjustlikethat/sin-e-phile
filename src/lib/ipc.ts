@@ -138,6 +138,7 @@ export const commands = {
 	 *  the streamed-films cache size stays, it is set under Downloads) or "downloads" (how many at once, the space).
 	 */
 	resetSettings: (section: string) => typedError<null, string>(__TAURI_INVOKE("reset_settings", { section })),
+	systemTools: () => typedError<SystemTools, string>(__TAURI_INVOKE("system_tools")),
 	/**  Open a catalogue from an address the user supplied. No default exists. */
 	catalogueOpen: (url: string) => typedError<CatalogueView, string>(__TAURI_INVOKE("catalogue_open", { url })),
 	linksList: () => typedError<LinkInfo[], string>(__TAURI_INVOKE("links_list")),
@@ -1371,6 +1372,16 @@ export type SurpriseView = {
 	note: string | null,
 	/**  In the library: it plays at once. */
 	on_this_pc: boolean,
+};
+
+/**  What System status checks beyond the other commands (Appendix F, I54). */
+export type SystemTools = {
+	/**  FFprobe's version; `None` when it is not on the PATH. */
+	ffprobe: string | null,
+	/**  libmpv is where the player looks for it. */
+	libmpv: boolean,
+	/**  Free space on the drive the data is on, in bytes. */
+	free_bytes: number | null,
 };
 
 export type TasteInputView = {

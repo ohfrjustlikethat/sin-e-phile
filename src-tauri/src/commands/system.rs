@@ -41,6 +41,33 @@ pub fn log_ui_error(message: String, stack: Option<String>) {
     tracing::error!(message = %cut(&message), stack = %cut(stack.as_deref().unwrap_or("")), "interface error");
 }
 
+/// What System status checks beyond the other commands (Appendix F, I54).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct SystemTools {
+    /// FFprobe's version; `None` when it is not on the PATH.
+    pub ffprobe: Option<String>,
+    /// libmpv is where the player looks for it.
+    pub libmpv: bool,
+    /// Free space on the drive the data is on, in bytes.
+    pub free_bytes: Option<f64>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn system_tools(state: State<'_, AppState>) -> Result<SystemTools, String> {
+    let dir = state.data_dir();
+    tokio::task::spawn_blocking(move || SystemTools {
+        ffprobe: sinephile_library::probe::ffprobe_version(),
+        libmpv: sinephile_player::dll_path().is_file(),
+        free_bytes: dir
+            .as_deref()
+            .and_then(sinephile_downloads::measure::free_space)
+            .map(|b| b as f64),
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn get_data_dir() -> String {
