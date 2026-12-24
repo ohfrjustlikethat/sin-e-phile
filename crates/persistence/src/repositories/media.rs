@@ -14,6 +14,25 @@ pub const RISING_KEY: &str = "catalogue.rising";
 
 /// Genres a kids profile never shows, whatever else a title is filed under.
 const KIDS_EXCLUDED: &str = "'Adult', 'Horror', 'Thriller', 'Crime', 'War', 'Film-Noir'";
+
+/// What a kids profile may see, by genre (Phase 14), as data for whatever filters outside SQL (Phase 19's browse
+/// index): in one of these…
+pub const KIDS_GENRES: [&str; 2] = ["Children", "Family"];
+/// …and in none of these. The same list as the SQL above, kept in step by a test.
+pub const KIDS_EXCLUDED_GENRES: [&str; 6] =
+    ["Adult", "Horror", "Thriller", "Crime", "War", "Film-Noir"];
+
+#[cfg(test)]
+mod kids_rule {
+    #[test]
+    fn the_list_and_the_sql_agree() {
+        let listed: Vec<String> = super::KIDS_EXCLUDED_GENRES
+            .iter()
+            .map(|g| format!("'{g}'"))
+            .collect();
+        assert_eq!(listed.join(", "), super::KIDS_EXCLUDED);
+    }
+}
 use crate::model::{IdSource, MediaItem, MediaKind, NewMediaItem, Title, TitleVariant};
 
 /// One credit as the detail page lists it.

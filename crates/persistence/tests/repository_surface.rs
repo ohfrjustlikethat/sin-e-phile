@@ -3457,3 +3457,136 @@ async fn search_person_surface() {
         "best known first; directing, writing and acting only, never producing"
     );
 }
+
+#[tokio::test]
+async fn browse_repository_surface() {
+    // Phase 19 (I79): what the Films and TV Shows index is read from, above the votes floor only.
+    use sinephile_persistence::repositories::{BrowseRepository, RegionRepository, Regions};
+    let db = Db::in_memory().await.unwrap();
+    let media = MediaRepository::new(&db);
+    let mut known = NewMediaItem::film("In the Mood for Love", 2000);
+    known.rating_votes = Some(180_000);
+    let known = media.insert(&known).await.unwrap();
+    let mut show = NewMediaItem::film("Twin Peaks", 1990);
+    show.kind = Some(MediaKind::Series);
+    show.rating_votes = Some(250_000);
+    let show = media.insert(&show).await.unwrap();
+    let mut obscure = NewMediaItem::film("A Home Video", 2011);
+    obscure.rating_votes = Some(12);
+    media.insert(&obscure).await.unwrap();
+    for (id, genre) in [(known, "Romance"), (known, "Drama"), (show, "Mystery")] {
+        sqlx::query("INSERT INTO genres (name) VALUES (?) ON CONFLICT DO NOTHING")
+            .bind(genre)
+            .execute(db.pool())
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO media_genres (media_item_id, genre_id) SELECT ?, id FROM genres WHERE name = ?")
+            .bind(id)
+            .bind(genre)
+            .execute(db.pool())
+            .await
+            .unwrap();
+    }
+    for (id, name, role) in [
+        (known, "Wong Kar-wai", "director"),
+        (show, "David Lynch", "creator"),
+        (show, "Kyle MacLachlan", "actor"),
+    ] {
+        let person: i64 = sqlx::query_scalar("INSERT INTO people (name) VALUES (?) RETURNING id")
+            .bind(name)
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO credits (media_item_id, person_id, role, character) VALUES (?, ?, ?, '')",
+        )
+        .bind(id)
+        .bind(person)
+        .bind(role)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    }
+    sqlx::query("UPDATE media_items SET rating = 81 WHERE id = ?")
+        .bind(known)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    RegionRepository::new(&db)
+        .record(&[Regions {
+            media_item_id: known,
+            countries: vec!["Hong Kong".into()],
+            movements: vec!["Hong Kong Second Wave".into()],
+        }])
+        .await
+        .unwrap();
+
+    // rows — the titles at or over the floor, their genres, regions and makers (actors are not makers)
+    let rows = BrowseRepository::new(&db).rows(100).await.expect("rows");
+    let mut titles = rows.titles.clone();
+    titles.sort_by_key(|t| t.0);
+    assert_eq!(
+        titles,
+        vec![
+            (
+                known,
+                MediaKind::Film,
+                Some(2000),
+                180_000,
+                Some(81),
+                "In the Mood for Love".to_string()
+            ),
+            (
+                show,
+                MediaKind::Series,
+                Some(1990),
+                250_000,
+                None,
+                "Twin Peaks".to_string()
+            ),
+        ],
+        "the home video under the floor is left out"
+    );
+    let mut genres = rows.genres.clone();
+    genres.sort();
+    assert_eq!(
+        genres,
+        vec![
+            (known, "Drama".to_string()),
+            (known, "Romance".to_string()),
+            (show, "Mystery".to_string())
+        ]
+    );
+    let mut regions = rows.regions.clone();
+    regions.sort();
+    assert_eq!(
+        regions,
+        vec![
+            (known, "country".to_string(), "Hong Kong".to_string()),
+            (
+                known,
+                "movement".to_string(),
+                "Hong Kong Second Wave".to_string()
+            ),
+        ]
+    );
+    let mut makers: Vec<(i64, String)> = rows
+        .makers
+        .iter()
+        .map(|(id, _, name)| (*id, name.clone()))
+        .collect();
+    makers.sort();
+    assert_eq!(
+        makers,
+        vec![
+            (known, "Wong Kar-wai".to_string()),
+            (show, "David Lynch".to_string())
+        ]
+    );
+    assert!(BrowseRepository::new(&db)
+        .rows(1_000_000)
+        .await
+        .unwrap()
+        .titles
+        .is_empty());
+}

@@ -11,6 +11,7 @@
 use std::path::Path;
 
 mod advise;
+mod browse;
 mod discovery;
 mod embed;
 mod error;
@@ -128,6 +129,7 @@ async fn main() {
         "switch" => switching::run(Path::new(&data_dir)).await,
         "update" => update::run(Path::new(&data_dir)).await,
         "surprise" => surprise::run(Path::new(&data_dir)).await,
+        "browse" => browse::run(Path::new(&data_dir)).await,
         "tvlayouts" if args.iter().any(|a| a == "--folder") => {
             let at = args.iter().position(|a| a == "--folder").unwrap_or(0) + 1;
             let root = args.get(at).cloned().unwrap_or_default();

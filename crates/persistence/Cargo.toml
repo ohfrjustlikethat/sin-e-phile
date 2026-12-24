@@ -34,6 +34,8 @@ time = { version = "0.3", features = ["formatting", "parsing", "macros", "serde"
 tracing = "0.1"
 windows-sys = { version = "0.61.2", features = ["Win32_Security_Cryptography", "Win32_Foundation"] }
 unicode-normalization = "0.1"
+# Already in the tree through sqlx's runtime; `try_join!` runs the browse index's four reads at once (Phase 19).
+tokio = { version = "1", features = ["macros"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
