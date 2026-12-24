@@ -3,6 +3,7 @@ import { DESTINATIONS, type Destination, useUi } from "@/lib/store";
 import { inProgress } from "@/features/downloads/format";
 import { useDownloads } from "@/features/downloads/useDownloads";
 import { surpriseMe } from "@/features/home/surprise";
+import { ScanProgress } from "./ScanProgress";
 import { ProfileAvatar } from "@/features/profiles/ProfileAvatar";
 import { useProfiles } from "@/features/profiles/useProfiles";
 
@@ -150,6 +151,7 @@ export function Masthead() {
       <div data-tauri-drag-region className="flex-1" />
 
       <div className={`flex shrink-0 items-center pr-3 ${compact ? "gap-1.5" : "gap-2"}`}>
+        <ScanProgress compact={compact} />
         <button
           type="button"
           onClick={() => void surpriseMe()}
