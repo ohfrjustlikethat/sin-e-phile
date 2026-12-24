@@ -62,9 +62,9 @@
       },
       {
         "id": "19.8",
-        "text": "Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). IN PROGRESS 2026-12-25: done so far, each with a test seen to fail: I57 hints fade (464af27), I75 locale and tabular figures (89e3d29), I25 scan progress in the masthead (5cf73f7), I74 layout shift audited, Home's late setup card fixed (a378aa8), I44 rails pinned/moved/hidden and I56 the first run again (d4d47f7), I41 Playable now with I43's Free to stream mark and search's chip (8e869a0). Left: I14, I15, I24, I54, I55, I80, I81, I86.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). DONE 2026-12-25 (464af27 .. 856a79e): all 27 of Phase 19's Appendix F items done, each with a test seen to fail, their commits in SPEC.md Appendix F's Done column; I77 and I78 declined by the author (ADR-0058). Since the half-way note: I14 the wheel is volume (3dfc91e), I86 one Artwork choice (dcf775f), I81 add-on logos (87d2faf), I55 Settings search and section reset (338f1b7), I54 System status (6366893), I80 cast photos (75055c6), I15 extras (80922aa), I24 pictures without a key (5960619), I22's menu completed (856a79e).",
+        "status": "complete",
+        "commit": "856a79e"
       },
       {
         "id": "19.9",
@@ -2336,9 +2336,9 @@
         },
         {
           "id": "19.8",
-          "text": "Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). IN PROGRESS 2026-12-25: done so far, each with a test seen to fail: I57 hints fade (464af27), I75 locale and tabular figures (89e3d29), I25 scan progress in the masthead (5cf73f7), I74 layout shift audited, Home's late setup card fixed (a378aa8), I44 rails pinned/moved/hidden and I56 the first run again (d4d47f7), I41 Playable now with I43's Free to stream mark and search's chip (8e869a0). Left: I14, I15, I24, I54, I55, I80, I81, I86.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). DONE 2026-12-25 (464af27 .. 856a79e): all 27 of Phase 19's Appendix F items done, each with a test seen to fail, their commits in SPEC.md Appendix F's Done column; I77 and I78 declined by the author (ADR-0058). Since the half-way note: I14 the wheel is volume (3dfc91e), I86 one Artwork choice (dcf775f), I81 add-on logos (87d2faf), I55 Settings search and section reset (338f1b7), I54 System status (6366893), I80 cast photos (75055c6), I15 extras (80922aa), I24 pictures without a key (5960619), I22's menu completed (856a79e).",
+          "status": "complete",
+          "commit": "856a79e"
         },
         {
           "id": "19.9",
@@ -2736,7 +2736,7 @@
       ]
     }
   ],
-  "next_action": "Phase 19, 19.8, the rest of Appendix F's backlog, each with a test: I14 the mouse in the player (src/features/player/PlayerScreen.tsx), I86 one Artwork choice in the first run (src/features/onboarding/Onboarding.tsx), I81 add-on logos fetched like posters (crates/sources/src/addons.rs, src/features/settings/SourcesSection.tsx), I54 a System status page and I55 Settings search with one-line explanations and a section reset (src/features/settings/SettingsScreen.tsx), I24 pictures without a key (crates/artwork/), I15 extras (crates/library/src/scan.rs:148), I80 cast photos with the profile's TMDB key (src-tauri/src/commands/title.rs).",
+  "next_action": "Phase 19, 19.9: write tools/shots (the screenshot review set: every surface, 1280x800 and 1920x1080, with and without artwork, captured headless from the built app with tools/uiaudit/fake.mjs, never by clicks on the desktop; D94 retires tools/shots/capture.ps1), then ask the author for E13's sign-off and the understanding gate's five questions (docs/learning/phase-19-notes.md), batch the manual checks in docs/MANUAL_TESTS.md (E11 real window), write README screenshots and docs/HOW_IT_WORKS.md, run the regression check against docs/eval-results.md, close the phase.",
   "blockers": [
     {
       "id": "B19",

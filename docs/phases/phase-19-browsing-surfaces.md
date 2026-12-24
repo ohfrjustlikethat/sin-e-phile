@@ -39,40 +39,40 @@ Home, Films, and TV Shows become the beautiful, navigable front of the whole sys
 - [x] **19.5** Title pages and tiles: hero artwork and backdrops (I80), cast and crew with links and a person's page (I46), availability badges with quality and language, more like this, a second column of facts without artwork (I73), extras (I15), fixing a match from the page (I23); a menu on every tile (I22, beyond Phase 18's), marks for on this PC and can stream (I43), hover previews. DONE 2026-12-24 (8c1d11b): a person's page from the title page's names (I46, 'seen N of M'), the facts column with or without artwork (I73), More like this from the meaning index, the on-this-PC mark on every tile (I43; 'can stream' waits for I41's list in 19.8), Watchlist and Mark watched in every tile's menu (I22), Fix the match from the page (I23). Availability: the page's source line, its language and quality choices (Phase 9) and the on-this-PC mark. Moved to 19.8: extras (I15: the scan drops extras by design, crates/library/src/scan.rs:148, so they need storing first) and cast photos (I80). Hover previews carried to Phase 22 (D96).
 - [x] **19.6** Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle minutes in TV mode; leaving the player shrinks the picture into its tile at 60 fps (dissolve under reduced motion); shared-element motion; seamless resume and crash restore (E11, E12). DONE 2026-12-24 (f4ac860, 26d3413, e9b1a34, ec95e49): seamless resume and crash restore (E12); the ambient screen after five idle minutes in TV mode (src/app/AmbientScreen.tsx); a poster grows into its page (View Transitions, src/design-system/focus/transition.ts); leaving the player shrinks the frame into its tile (src/design-system/focus/leave.ts, E11 measured headless; the real window waits for the author's batch). No launch intro: nothing paints before Home or the first run (no intro component exists). The page's artwork growing into the player is not built: the player is a native window that the webview cannot animate into.
 - [x] **19.7** The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholder screen anywhere, Live's empty state designed (E7); keyboard and pad across every surface, the masthead's tab order, the masthead at 1024x640, Search from everywhere (E4, E5, E6, E8); 180 ms page changes and a moving tab underline. DONE 2026-12-24 (32e2fb0, 19890af, dacca9a): tools/design-lint with its selftest, in CI and the pre-push list, src brought to it (E10 awaits CI); Live's designed page (E7); the window's buttons out of the Tab order, and home.mjs measuring E4, E5, E6; the browsing surfaces by pad in controller.mjs (E8); one tab underline that slides (src/app/Masthead.tsx) and a 180 ms page fade (.page-in, src/app/App.tsx).
-- [ ] **19.8** Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). IN PROGRESS 2026-12-25: done so far, each with a test seen to fail: I57 hints fade (464af27), I75 locale and tabular figures (89e3d29), I25 scan progress in the masthead (5cf73f7), I74 layout shift audited, Home's late setup card fixed (a378aa8), I44 rails pinned/moved/hidden and I56 the first run again (d4d47f7), I41 Playable now with I43's Free to stream mark and search's chip (8e869a0). Left: I14, I15, I24, I54, I55, I80, I81, I86.
+- [x] **19.8** Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). DONE 2026-12-25 (464af27 .. 856a79e): all 27 of Phase 19's Appendix F items done, each with a test seen to fail, their commits in SPEC.md Appendix F's Done column; I77 and I78 declined by the author (ADR-0058). Since the half-way note: I14 the wheel is volume (3dfc91e), I86 one Artwork choice (dcf775f), I81 add-on logos (87d2faf), I55 Settings search and section reset (338f1b7), I54 System status (6366893), I80 cast photos (75055c6), I15 extras (80922aa), I24 pictures without a key (5960619), I22's menu completed (856a79e).
 - [ ] **19.9** The screenshot review set (tools/shots: every surface at 1024x640 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close.
 
 ## Improvements assigned (SPEC.md Appendix F)
 
 Deliverables, not exit criteria: each is done or carried by name at close (ADR-0046).
 
-- [ ] **I14** (S) The mouse in the player, verified and completed: a click pauses, a double-click is full screen, the wheel is volume, the pointer hides when idle
-- [ ] **I15** (M) Extras (featurettes, deleted scenes) offered under "Extras" on the film or show's page instead of being left out
-- [ ] **I22** (M) A menu on every tile (hold A, right-click, or the Menu key): Play, Start over, Watchlist, Mark watched, Not interested, Show in Explorer, Fix the match
-- [ ] **I23** (S) Fix a wrong match from the film's own page
-- [ ] **I24** (M) Pictures without a key: `poster.jpg`, `folder.jpg` or `fanart.jpg` beside the file, cover art inside the file, else a frame from the film
-- [ ] **I25** (S) Scan progress in the masthead
-- [ ] **I34** (M) Filter chips under the search field: films, series, in my library, playable now, decade
-- [ ] **I35** (S) Example searches in the empty search state
-- [ ] **I41** (M) "Playable now": a rail of public-domain films from the built-in Internet Archive source, so a fresh install can play something at once
-- [ ] **I43** (S) A mark on every tile for "on this PC" and "can stream"
-- [ ] **I44** (M) Home per profile: hide, pin and reorder rails
-- [ ] **I45** (S) Jump by letter (LB/RB) and by page (LT/RT) in long grids
-- [ ] **I46** (S) A person's page: the filmography in order, with "seen 4 of 23"
-- [ ] **I54** (M) A System status page: catalogue age, FFmpeg, libmpv, model files, each add-on, keys, subtitle quota, VPN binding, disk; each line with its fix
-- [ ] **I55** (M) Search inside Settings; a one-line explanation of each setting; reset a section
-- [ ] **I56** (S) Run the first run again from Settings
-- [ ] **I57** (S) Button hints fade after a few sessions, with a setting to keep them
-- [ ] **I73** (M) The film page without artwork: a second column of facts (ratings, leading cast, genres, where it plays) so the page is not half empty
-- [ ] **I74** (S) Every page's skeleton matches its final layout; nothing jumps when content arrives
-- [ ] **I75** (S) Dates and numbers in the viewer's locale; tabular figures for every time
-- [ ] **I76** (S) ⚑ Typographic cards tinted by kind (film, series, anime) in flat tones
-- [ ] **I77** (S) ⚑ A true-black option for OLED screens
-- [ ] **I78** (S) ⚑ A tab hidden until its phase builds it (Live until Phase 25)
-- [ ] **I79** (M) Films and TV Shows browsed by decade, country and director; the genres too slow for the votes index today (documentaries, westerns, war) from a genre-and-votes index
-- [x] **I80** (M) Backdrops on title pages, from the poster sources (ADR-0052; built in Phase 16, round 9), and with the profile's TMDB key cast photos (posters are built, ADR-0048) · `backdrops: Phase 16 (ADR-0052); cast photos open`
-- [ ] **I81** (S) Add-on logos on the add-on cards, fetched by the backend like posters (a monogram stands in)
-- [ ] **I86** (S) The keyless poster switch and the TMDB key as one "Artwork" choice in the first run, after Phase 19's mockups
+- [x] **I14** (S) The mouse in the player, verified and completed: a click pauses, a double-click is full screen, the wheel is volume, the pointer hides when idle · `3dfc91e`
+- [x] **I15** (M) Extras (featurettes, deleted scenes) offered under "Extras" on the film or show's page instead of being left out · `80922aa`
+- [x] **I22** (M) A menu on every tile (hold A, right-click, or the Menu key): Play, Start over, Watchlist, Mark watched, Not interested, Show in Explorer, Fix the match · `8c1d11b, 856a79e`
+- [x] **I23** (S) Fix a wrong match from the film's own page · `8c1d11b`
+- [x] **I24** (M) Pictures without a key: `poster.jpg`, `folder.jpg` or `fanart.jpg` beside the file, cover art inside the file, else a frame from the film · `5960619`
+- [x] **I25** (S) Scan progress in the masthead · `5cf73f7`
+- [x] **I34** (M) Filter chips under the search field: films, series, in my library, playable now, decade · `1e25582, 8e869a0`
+- [x] **I35** (S) Example searches in the empty search state · `1e25582`
+- [x] **I41** (M) "Playable now": a rail of public-domain films from the built-in Internet Archive source, so a fresh install can play something at once · `8e869a0`
+- [x] **I43** (S) A mark on every tile for "on this PC" and "can stream" · `8c1d11b, 8e869a0`
+- [x] **I44** (M) Home per profile: hide, pin and reorder rails · `d4d47f7`
+- [x] **I45** (S) Jump by letter (LB/RB) and by page (LT/RT) in long grids · `58cf1cc`
+- [x] **I46** (S) A person's page: the filmography in order, with "seen 4 of 23" · `8c1d11b`
+- [x] **I54** (M) A System status page: catalogue age, FFmpeg, libmpv, model files, each add-on, keys, subtitle quota, VPN binding, disk; each line with its fix · `6366893`
+- [x] **I55** (M) Search inside Settings; a one-line explanation of each setting; reset a section · `338f1b7`
+- [x] **I56** (S) Run the first run again from Settings · `d4d47f7`
+- [x] **I57** (S) Button hints fade after a few sessions, with a setting to keep them · `464af27`
+- [x] **I73** (M) The film page without artwork: a second column of facts (ratings, leading cast, genres, where it plays) so the page is not half empty · `8c1d11b`
+- [x] **I74** (S) Every page's skeleton matches its final layout; nothing jumps when content arrives · `a378aa8`
+- [x] **I75** (S) Dates and numbers in the viewer's locale; tabular figures for every time · `89e3d29`
+- [x] **I76** (S) ⚑ Typographic cards tinted by kind (film, series, anime) in flat tones · `408c1c5`
+- [x] **I77** (S) ⚑ A true-black option for OLED screens · `declined by the author, no change (ADR-0058)`
+- [x] **I78** (S) ⚑ A tab hidden until its phase builds it (Live until Phase 25) · `declined by the author, no change (ADR-0058)`
+- [x] **I79** (M) Films and TV Shows browsed by decade, country and director; the genres too slow for the votes index today (documentaries, westerns, war) from a genre-and-votes index · `58cf1cc`
+- [x] **I80** (M) Backdrops on title pages, from the poster sources (ADR-0052; built in Phase 16, round 9), and with the profile's TMDB key cast photos (posters are built, ADR-0048) · `backdrops: Phase 16 (ADR-0052); cast photos 75055c6`
+- [x] **I81** (S) Add-on logos on the add-on cards, fetched by the backend like posters (a monogram stands in) · `87d2faf`
+- [x] **I86** (S) The keyless poster switch and the TMDB key as one "Artwork" choice in the first run, after Phase 19's mockups · `dcf775f`
 
 ## Risks named by this phase
 
@@ -95,3 +95,4 @@ Virtualised rendering; how rail ordering is itself a ranking problem; why hover 
 - **19.5** Title pages and tiles: hero artwork and backdrops (I80), cast and crew with links and a person's · `8c1d11b`
 - **19.6** Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle  · `ec95e49`
 - **19.7** The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholde · `dacca9a`
+- **19.8** Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside S · `856a79e`
