@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchHit, SearchResponse } from "@/lib/ipc";
@@ -207,3 +207,36 @@ describe("a person's name", () => {
   });
 });
 
+
+describe("SearchScreen's chips and examples (I34, I35)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useUi.setState({ searchQuery: "" });
+  });
+
+  it("offers example searches while nothing is typed, and one fills the field", async () => {
+    commands.search.mockReturnValue(ok(FOUND));
+    render(<SearchScreen />);
+    const tries = screen.getByRole("region", { name: "Try" });
+    fireEvent.click(within(tries).getByRole("button", { name: "like Wong Kar-wai but Korean" }));
+    expect(screen.getByLabelText("Search the catalogue")).toHaveValue("like Wong Kar-wai but Korean");
+    await waitFor(() => expect(commands.search).toHaveBeenCalled());
+    expect(screen.queryByRole("region", { name: "Try" })).toBeNull();
+  });
+
+  it("narrows the results to films, to series, or to a decade", async () => {
+    const old = { ...hit(12, "Häxan", "film"), year: 1922 };
+    commands.search.mockReturnValue(ok({ ...FOUND, hits: [hit(11, "Twin Peaks", "series"), old] }));
+    render(<SearchScreen />);
+    fireEvent.change(screen.getByLabelText("Search the catalogue"), { target: { value: "peaks" } });
+    await screen.findByText("Häxan");
+    const chips = screen.getByRole("group", { name: "Narrow the results" });
+    fireEvent.click(within(chips).getByRole("button", { name: "Series" }));
+    expect(screen.queryByText("Häxan")).toBeNull();
+    expect(screen.getByText("Twin Peaks")).toBeInTheDocument();
+    fireEvent.click(within(chips).getByRole("button", { name: "Series" }));
+    fireEvent.click(within(chips).getByRole("button", { name: "1920s" }));
+    expect(screen.queryByText("Twin Peaks")).toBeNull();
+    expect(screen.getByText("Häxan")).toBeInTheDocument();
+  });
+});

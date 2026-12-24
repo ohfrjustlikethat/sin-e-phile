@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { commands, type SearchHit, type SearchResponse, type Why } from "@/lib/ipc";
 import { Skeleton, EmptyState } from "@/design-system";
 import { TitleCard } from "@/features/home/TitleCard";
@@ -129,6 +130,34 @@ function status(response: SearchResponse | null, searching: boolean): string {
   return `${count} · ${response.semantic ? "titles, people and meaning" : "titles and people only"}`;
 }
 
+/** What a few words can find (Appendix F, I35): a title, a person, a description, a filter, what it is not. */
+export const EXAMPLES = [
+  "Heat",
+  "christopher nolan",
+  "films about grief that aren't depressing",
+  "like Wong Kar-wai but Korean",
+  "Kurosawa samurai films from the 50s",
+  "comedies under 90 minutes",
+];
+
+/** The chips under the field (Appendix F, I34): they narrow the results shown. */
+interface Chips {
+  kind: "films" | "series" | null;
+  local: boolean;
+  decade: number | null;
+}
+const NO_CHIPS: Chips = { kind: null, local: false, decade: null };
+
+/** Whether a result passes the chips; `local` is what is on this PC. */
+export function passes(hit: SearchHit, chips: Chips, local: Set<number>): boolean {
+  const series = hit.kind === "series" || hit.kind === "anime_series";
+  if (chips.kind === "films" && series) return false;
+  if (chips.kind === "series" && !series) return false;
+  if (chips.local && !local.has(hit.id)) return false;
+  if (chips.decade !== null && (hit.year === null || Math.floor(hit.year / 10) * 10 !== chips.decade)) return false;
+  return true;
+}
+
 export function SearchScreen() {
   const openDetail = useUi((s) => s.openDetail);
   // Opened from a search: a light signal for the taste model (Phase 15). Never in the way.
@@ -213,7 +242,21 @@ export function SearchScreen() {
       });
   }
 
-  const hits = filmsFirst(response?.hits ?? []);
+  const found_hits = filmsFirst(response?.hits ?? []);
+  const [chips, setChips] = useState<Chips>(NO_CHIPS);
+  // New words, new results: the chips start again.
+  useEffect(() => setChips(NO_CHIPS), [query]);
+  const library = useQuery({
+    queryKey: ["library-ids"],
+    queryFn: async () => {
+      const [films, shows] = await Promise.all([commands.libraryTitles(false), commands.libraryTitles(true)]);
+      const ids = [films, shows].flatMap((r) => (r.status === "ok" ? r.data.map((c) => c.id) : []));
+      return new Set(ids);
+    },
+    enabled: chips.local,
+  });
+  const hits = found_hits.filter((h) => passes(h, chips, library.data ?? new Set()));
+  const decades = [...new Set(found_hits.flatMap((h) => (h.year ? [Math.floor(h.year / 10) * 10] : [])))].sort();
 
   /** Down or Enter in the field goes to the first result; the arrows then move through the grid. */
   function onKeyDown(event: React.KeyboardEvent) {
@@ -263,6 +306,64 @@ export function SearchScreen() {
       {!query.trim() && (
         <div className="mt-6">
           <MeaningDownload />
+        </div>
+      )}
+      {/* I35: what a few words can find, while nothing is typed. */}
+      {!query.trim() && (
+        <section aria-label="Try" className="mt-8">
+          <h2 className="label mb-3">Try</h2>
+          <div className="flex flex-wrap gap-2">
+            {EXAMPLES.map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => setQuery(e)}
+                className="rounded-full border border-line-strong px-3.5 py-1.5 text-[13px] text-ink-muted hover:border-ink hover:text-ink"
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {/* I34: chips that narrow what was found. */}
+      {found_hits.length > 0 && (
+        <div role="group" aria-label="Narrow the results" className="mt-5 flex flex-wrap gap-2">
+          {(
+            [
+              ["Films", chips.kind === "films", () => setChips((c) => ({ ...c, kind: c.kind === "films" ? null : "films" }))],
+              ["Series", chips.kind === "series", () => setChips((c) => ({ ...c, kind: c.kind === "series" ? null : "series" }))],
+              ["On this PC", chips.local, () => setChips((c) => ({ ...c, local: !c.local }))],
+            ] as [string, boolean, () => void][]
+          ).map(([label, on, toggle]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={on}
+              onClick={toggle}
+              className={[
+                "rounded-full border px-3 py-1 text-[12.5px]",
+                on ? "border-ink text-ink" : "border-line-strong text-ink-muted hover:text-ink",
+              ].join(" ")}
+            >
+              {label}
+            </button>
+          ))}
+          {decades.length > 1 &&
+            decades.map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={chips.decade === d}
+                onClick={() => setChips((c) => ({ ...c, decade: c.decade === d ? null : d }))}
+                className={[
+                  "rounded-full border px-3 py-1 text-[12.5px]",
+                  chips.decade === d ? "border-ink text-ink" : "border-line-strong text-ink-muted hover:text-ink",
+                ].join(" ")}
+              >
+                {d}s
+              </button>
+            ))}
         </div>
       )}
 
