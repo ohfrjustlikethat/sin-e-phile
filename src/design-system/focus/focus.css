@@ -118,6 +118,14 @@ html[data-input="pad"]:not([data-playing]) #root {
   font-weight: 600;
   color: var(--ink);
 }
+/* I57: once learnt, the hints fade a few seconds after a screen change. */
+.hints-bar {
+  transition: opacity 600ms var(--ease-standard);
+}
+.hints-bar[data-faded] {
+  opacity: 0;
+}
+
 html[data-playing] .hints-bar {
   display: none;
 }
