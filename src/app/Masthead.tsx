@@ -3,6 +3,7 @@ import { DESTINATIONS, type Destination, useUi } from "@/lib/store";
 import { inProgress } from "@/features/downloads/format";
 import { useDownloads } from "@/features/downloads/useDownloads";
 import { surpriseMe } from "@/features/home/surprise";
+import { ScanProgress } from "./ScanProgress";
 import { ProfileAvatar } from "@/features/profiles/ProfileAvatar";
 import { useProfiles } from "@/features/profiles/useProfiles";
 
@@ -77,6 +78,25 @@ export function Masthead() {
     return () => ro.disconnect();
   }, [compact]);
 
+  // Where the underline goes: under the active tab's label, its padding left out (px-4, or px-2 when compact).
+  const tabs = useRef<HTMLUListElement>(null);
+  const [line, setLine] = useState({ left: 0, width: 0 });
+  const nothingActive = searching || settingsOpen || downloadsOpen || rateOpen;
+  useLayoutEffect(() => {
+    const measure = () => {
+      const active = tabs.current?.querySelector<HTMLElement>("button[aria-current='page']");
+      if (!active || nothingActive) {
+        setLine((l) => ({ ...l, width: 0 }));
+        return;
+      }
+      const pad = compact ? 8 : 16;
+      setLine({ left: active.offsetLeft + pad, width: Math.max(0, active.offsetWidth - pad * 2) });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [destination, compact, nothingActive]);
+
   return (
     <header
       ref={bar}
@@ -96,8 +116,8 @@ export function Masthead() {
         </span>
       </button>
 
-      <nav aria-label="Primary" className="flex">
-        <ul className="flex">
+      <nav aria-label="Primary" className="relative flex">
+        <ul ref={tabs} className="flex">
           {DESTINATIONS.map((d) => {
             // Nothing is active while search or settings is showing: a tab claiming
             // "Films" behind a page of search results says you are somewhere you are not.
@@ -113,24 +133,25 @@ export function Masthead() {
                   }`}
                 >
                   {LABELS[d]}
-                  {/* Sits ON the bar's bottom rule, so the active tab reads as part of
-                      the page below it. */}
-                  <span
-                    aria-hidden
-                    className={`absolute inset-x-4 -bottom-px h-0.5 bg-oxblood-bright transition-opacity duration-[var(--dur-standard)] ${
-                      active ? "opacity-100" : "opacity-0"
-                    }`}
-                  />
                 </button>
               </li>
             );
           })}
         </ul>
+        {/* One underline that moves to the active tab (Phase 19): sits ON the bar's bottom rule, so the active tab
+            reads as part of the page below it; slides in 180 ms, and simply moves under reduced motion. */}
+        <span
+          aria-hidden
+          data-tab-underline
+          className="absolute -bottom-px left-0 h-0.5 bg-oxblood-bright transition-[transform,width,opacity] duration-[var(--dur-standard)] ease-[var(--ease-standard)]"
+          style={{ transform: `translateX(${line.left}px)`, width: line.width, opacity: line.width > 0 ? 1 : 0 }}
+        />
       </nav>
 
       <div data-tauri-drag-region className="flex-1" />
 
       <div className={`flex shrink-0 items-center pr-3 ${compact ? "gap-1.5" : "gap-2"}`}>
+        <ScanProgress compact={compact} />
         <button
           type="button"
           onClick={() => void surpriseMe()}
@@ -314,6 +335,9 @@ function WindowButton({
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
+      // The window's own buttons are the mouse's: out of the Tab order, so Settings is followed by the page (E4). A pad
+      // has View for full screen, a keyboard Alt+F4.
+      tabIndex={-1}
       className={[
         "grid h-full w-12 place-items-center text-ink-muted transition-colors group-data-[compact]/bar:w-10",
         "disabled:cursor-default disabled:opacity-40",

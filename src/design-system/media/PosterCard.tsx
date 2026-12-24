@@ -34,7 +34,16 @@ export interface PosterFilm {
   tag?: string | undefined;
   /** A quieter line beside it: why a search result matched, when the card does not show it. */
   note?: string | undefined;
+  /** What kind of title: a typographic card takes its kind's flat tone (Appendix F, I76; ADR-0058). */
+  kind?: "film" | "series" | "anime" | undefined;
 }
+
+/** Each kind's tone for a typographic card (I76): flat, close in value, told apart by hue. */
+const TONE: Record<NonNullable<PosterFilm["kind"]>, string> = {
+  film: "var(--tone-film)",
+  series: "var(--tone-series)",
+  anime: "var(--tone-anime)",
+};
 
 /** `fill` takes its cell's width: the search grid (round 9), where the columns set the size. */
 export type PosterSize = "sm" | "md" | "lead" | "fill";
@@ -43,8 +52,9 @@ const AVAILABILITY: Record<
   NonNullable<PosterFilm["availability"]>,
   { label: string; tone: "success" | "info" | "neutral" }
 > = {
-  local: { label: "On disk", tone: "success" },
-  stream: { label: "Stream", tone: "info" },
+  local: { label: "On this PC", tone: "success" },
+  // Appendix F, I43: what the built-in source serves whole, free.
+  stream: { label: "Free to stream", tone: "info" },
   download: { label: "Download", tone: "neutral" },
 };
 
@@ -116,6 +126,7 @@ export function PosterCard({
         {film.artwork && (
           <span
             aria-hidden
+            // design-lint: gradient a legibility scrim over artwork, which §9.0 allows (not decoration)
             className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-void/70 to-transparent"
           />
         )}
@@ -186,10 +197,21 @@ export function TypographicCard({
   const titleSize =
     size === "lead" ? "text-[34px]" : size === "sm" || size === "fill" ? "text-[21px]" : "text-[26px]";
   return (
-    <div className="flex h-full flex-col justify-between border-l-2 border-oxblood bg-surface p-4">
+    <div
+      data-kind={film.kind}
+      className="relative flex h-full flex-col justify-between border-l-2 border-oxblood bg-surface p-4"
+      style={film.kind ? { backgroundColor: TONE[film.kind] } : undefined}
+    >
       <span className="spine">
-        {film.spine !== undefined ? `№ ${String(film.spine).padStart(3, "0")}` : "Uncatalogued"}
+        {/* Every card is a catalogue title: without a place to number, the line is left blank, never "Uncatalogued". */}
+        {film.spine !== undefined ? `№ ${String(film.spine).padStart(3, "0")}` : "\u00a0"}
       </span>
+      {/* The kind in words too, never the tone alone (WCAG 1.4.1): a film needs no mark. */}
+      {film.kind && film.kind !== "film" && (
+        <span className="absolute right-3.5 top-4 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-faint">
+          {film.kind}
+        </span>
+      )}
       <span
         className={[
           "font-serif leading-[1.02] tracking-[-0.02em] text-ink",

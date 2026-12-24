@@ -3777,3 +3777,245 @@ What 18.6 and 18.7 touched that earlier harnesses measure, run again on the scra
 | Search (Phase 5 E1, E2, E3) | as recorded in 18.4 | no search code changed since |
 
 Nothing regressed. The full workspace suite: 960 passed; the front end: 294.
+
+## Between Phases 18 and 19 — disk use and searching a person (ADR-0057, 2026-11-21)
+
+### Disk, measured before and after (`du -sh`)
+
+| Where | Before | After |
+|---|---|---|
+| The installed app's `data/torrents` (streamed, not downloaded: 43 torrents) | 524 GB | 0 (and their 43 session entries removed) |
+| The repository's `target/` (`cargo clean`: 343,106 files) | 295 GB (325 GiB) | rebuilt lean on demand |
+| `src-tauri/target` (stale), the spikes' build output | 6.5 GB, 4.4 GB | 0 |
+| Stale data (the previous model's files, a backup of the meaning file) | 0.7 GB | 0 |
+| Scratch copies of data in Temp | 40 GB | 2 MB |
+| **Free on C:** | about 157 GB (not measured: 681 GB measured once the streams were gone, less their 524) | **1,028 GB** |
+
+After the new profiles, everything built again (the workspace's tests, the debug app, the release installer, the
+evaluation tool): **`target/` 18 GB** (`du -sh target`, 2026-11-21 22:41), against 295 GB before. The author's Downloads
+(11 GB) were not touched. `tools/doctor` now warns when `target/` passes 60 GB: seen to fail at
+295 GB before the clean, 0.0 GB after.
+
+### Streaming fetches only the watched file (`cargo test -p sinephile-torrent --test swarm`)
+
+`streaming_fetches_only_the_file_watched`: a three-file torrent (a 12 MB film, a 2 MB sample, a readme) streamed by its
+film fetched **at most the film plus 1 MB**; without the fix it fetched 14,693,309 bytes for the 12,595,257-byte film
+(seen to fail). `the_stream_cache_keeps_to_its_cap_and_clears_what_nothing_owns`: over a 1 MB cap the stream playing is
+kept and a stray folder removed; not playing, it is removed with its file. The cache's order (`cache::evictions`, unit
+tests): least recently watched first, never what plays, a stream never recorded first.
+
+### Person search (`eval search --query`, the full catalogue)
+
+| Query | Top results now |
+|---|---|
+| zendaya | Zendaya (a series of that exact name), then Dune: Part One, Spider-Man: No Way Home, Spider-Man: Homecoming, Dune: Part Two, Spider-Man: Far from Home (Starring) |
+| timothee chalamet (no accent) | Interstellar, Dune: Part One, Dune: Part Two, Don't Look Up, Lady Bird, Call Me by Your Name |
+| christopher nolan | The Dark Knight, Inception, Interstellar, The Dark Knight Rises, Batman Begins, The Prestige (Directed) |
+| tom hanks | Forrest Gump, Saving Private Ryan, The Green Mile |
+| drive / heat (titles) | Drive (2011) / Heat (1995) first, unchanged |
+
+Before: "zendaya" returned none of her films (titles and episodes *named* Zendaya outranked them in the text tier).
+
+**The Phase 5 harness, regression** (`eval search --report`): E2 exact titles **43/43**; E3 filter 1.0000, known-item MRR
+1.0000, meaning queries unchanged; **E1 p95 20.8 ms** (17.2 ms without the person lookup; the first version read 400
+titles' credits per query and took p95 to 38.8 ms, so it now reads 50 and only for queries of four words or fewer).
+
+## Phase 19 — Browsing Surfaces
+
+### 19.1: queries that say what they are NOT, the rule fixed before any run (2026-12-24)
+
+Phase 5's E3 (meaning nDCG@10 0.3276 against 0.75) and E4 (the grief query, 0.0000) are carried to 19.1. "Films about
+grief that aren't depressing" is embedded as one meaning, so "depressing" pulls results toward itself (Hereafter,
+Antichrist, Cries & Whispers). The tuning set gains seven queries of the same shape, graded before any run
+(`fixtures/search/meaning-tuning.tsv`, 25 answers, every id checked against the catalogue's title): 17 meaning queries.
+
+- **The change tried**: `query::negation` splits the text left after the filters at the first of "that aren't", "that
+  are not", "which aren't", "that isn't", "that is not", "but not", "not too" or "without", when both sides keep words.
+  The part before goes to BM25 and the embedder as the query; the part after is embedded alone. Over the meaning
+  half's 200 nearest, each title scores `cosine(query, title) + 0.4 * popularity - w * cosine(negated, title)`; the best
+  50 go to the fusion as now. The popularity prior stays at 0.4 (one thing changed at a time).
+- **Chosen** on the tuning set: `w` from {0, 0.1, 0.2, 0.3, 0.5} (0 is the split with no push), against today's search
+  (no split) as the baseline. The best mean meaning nDCG@10 over all 17 wins, a tie to the smaller; if the best is 0.5,
+  0.8 is tried once and the grid stops there. The ten queries without a negation must score the same at every `w`.
+  If no `w` beats the baseline on the seven negated queries' mean, the split does not ship and is recorded as tried.
+- **Judged** once on `semantic-queries.tsv` (`eval search --report`): E3's bar is 0.75; E4's grief query by its list.
+  E2 (43/43 exact titles) must hold, and E1's p95 stay inside 80 ms with the second embedding counted.
+
+### 19.1: the negation weight on the tuning set, variant A (2026-12-24)
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe search --tune-negation`, release build of c22b701's tree plus the
+split (variant A: both halves search the part before the negation), meaning nDCG@10 on the tuning set:
+
+| Setting | All 17 | The 7 negated | The 10 plain |
+|---|---|---|---|
+| No split (today) | 0.2879 | 0.0975 | 0.4213 |
+| Split, weight 0, 0.1, 0.2, 0.3 | **0.3005** | **0.1279** | 0.4213 |
+| Split, weight 0.5 | 0.2879 | 0.0975 | 0.4213 |
+
+Only "Christmas films that aren't romantic" moves (0.2131 to 0.4262); five of the seven score 0 everywhere. By the
+rule: **weight 0**, the split ships (0.0975 to 0.1279), the plain queries unchanged at every weight. Looking at a tuning
+query's list: the push works on the meaning half ("horror films that aren't gory" at 0.3 drops Scream and The Evil Dead,
+gains Paranormal Activity), but the graded answers are not among the 200 nearest, so nDCG cannot see it; and the split
+lets the keyword half match the short leftover as text ("Understanding Horror Films", "4 Films of Horror"), which the
+whole sentence never matched, since BM25 wants every word.
+
+**Variant B, the rule fixed before its run**: the keyword half searches the whole text as before 19.1; only the meaning
+half is split and pushed. The same grid; B's best by the same rule against A's best (0.3005); the better ships, a tie
+to A. Then judged once on the eight, as above.
+
+### 19.1: variant B on the tuning set, and the judgement on the eight (2026-12-24)
+
+**Variant B** (the keyword half on the whole text; `--tune-negation` on b5e6240's rule): no split 0.2879; weight 0 to
+0.3 **0.3005** (negated 0.1279); 0.5 0.2912. B's best ties A's, so **A ships, at weight 0** (`NEGATION_WEIGHT =
+Some(0.0)`): the clause after the negation is kept out of both halves, and nothing is pushed.
+
+**Judged once** (`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe search --report`, release build, Tier 2 dev machine):
+
+| | Before 19.1 (18.4) | 19.1 |
+|---|---|---|
+| E3 meaning nDCG@10, 8 queries | 0.3276 | **0.3276** (NOT met; target 0.75) |
+| "films about grief that aren't depressing" | 0.0000 | **0.0000** |
+| E2 exact titles | 43/43 | 43/43 |
+| E1 p95 | 20.8 ms | 21.7 ms |
+
+The grief query's ten now: Meet Joe Black, Hereafter, The Queen, Cries & Whispers, Take Shelter, 1984, Harold and Maude,
+The Crying Game, The Haunting, A Matter of Life and Death. Antichrist is gone, and Harold and Maude and A Matter of Life
+and Death are fair answers to it; 1984, Cries & Whispers and The Haunting are not, and none of the four graded answers is
+in the ten (Truly Madly Deeply is not in the meaning index at all: its synopsis is under 300 characters). E4's grief half
+is still not defensible. **E3 has now had four distinct approaches** (the model, plot-first documents, a popularity
+prior, negation); by §10.9 it stops here, with the options costed in `PROJECT_STATE.json` (B19) and put to the author.
+
+### Cold resume, 2026-12-24: every harness against its last record (rule 13, §10.11)
+
+32 days since the last session. The tree of dd08ef8 (no code changes since), release build, the development data's copy:
+
+| Harness | Last recorded | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 | 43/43, 20.8 ms, 0.3276 | 43/43, 21.4 and 20.9 ms (a first run during a compile: 72.3 ms), 0.3276 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | 80/80, 0/10 |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `taste` as shipped / popularity | 40.71% / 34.73% (18.6) | 40.62% / 34.73%, lift 1.17x: the development catalogue was replaced in 19.0 |
+| `update` slowest | 113.2 to 120.9 ms | 92.3 to 100.8 ms |
+| `import` 600 films | 598 right, 0 wrong, 2 asked | the same |
+| `tvlayouts` | 71/71 | 71/71 |
+| `advise` | 10/10 | 10/10 |
+| `modes` purity | 96.6% | 96.6% |
+| `recommend` Recall@20 | +74.1% over popularity | +74.1% |
+| `switch` p95, empty / 650 films (Phase 14 E5, under 100 ms) | 32.3 / 37.3 ms (Phase 16) | **357.7 / 878.9 ms: a regression** (below) |
+| `discovery` (Phase 18 E3, E4; 15,640 test users, 2,077 s) | +40.0%, +1.71 bits, 467,741 labels true | the same |
+
+### B20: profile switching, found by the cold resume, half fixed (2026-12-24)
+
+Phase 14 E5 (switching under 100 ms p95) was last measured in Phase 16 (32.3 / 37.3 ms); Phases 17 and 18 added the
+taste, discovery and mood rails to Home and their regression checks did not run `eval switch`. Timed section by section
+in place (temporary probes, removed): `discover::gather` re-read the acclaimed list (209 ms) and a ~6,800-title pool's
+facts (174 ms) on every Home, though neither depends on the profile; `axes` made three queries a title (140 ms for 650).
+Fixed in d5fff9b: the facts kept in `ModelCache` for an hour (40,000 titles at most), the axes one batched read;
+`eval recommend --whole --limit 500` printed every line the same before and after (only its timings moved: axes 6 s to
+1 s over 500 users). `eval taste` and `eval import` the same on zip 9 (40.62%; 598 right, 0 wrong).
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe switch`, quiet machine, the old build and the new one alternated:
+
+| | Before (dd08ef8) | After (d5fff9b) |
+|---|---|---|
+| No history, p95 | 320.3 / 330.7 ms | **49.6 / 50.6 ms** (met) |
+| 650 films, p95 | 874.4 / 887.2 ms | **334.1 / 331.1 ms** (NOT met) |
+| 650 films, first build (the model too) | 992.2 / 891.1 ms | 599.8 / 596.7 ms |
+
+What is left for a long history is spread over Home: the hybrid rail (~130 ms under load), the base rails (60 ms),
+mood shelves, `liked`, and Phase 17's neighbours read twice. A rebuild of every rail at each switch is the design, and
+it is 19.3's to change (Home, with E1's 800 ms on Tier 0). B20 stays open and blocks Phase 19's merge.
+
+### B20 closed: a kept Home at a switch (2026-12-24)
+
+effc9e6: `home_fingerprint` (everything Home is built from: the taste signals, positions, Continue watching's removals,
+the profile's settings, the library's files and matches, the catalogue refresh, regions, the airing schedule) keys the
+Home that `rails_at` already kept for Surprise me; while it holds, within 15 minutes, in the same part of the day, the
+kept Home is shown again. The launch builds each profile's Home ahead and records its discovery impressions only on the
+first real look. Tests: `a_home_is_shown_again_until_what_it_was_built_from_changes` (seen to fail with the kept Home
+switched off), `a_home_built_ahead_is_recorded_as_shown_once_when_first_looked_at` (seen to fail without the flag),
+`home_fingerprint` in the repository surface test.
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe switch`, then `surprise`:
+
+| | dd08ef8 | d5fff9b | effc9e6 |
+|---|---|---|---|
+| No history, p95 | 320.3 ms | 49.6 ms | **0.8 ms** |
+| 650 films, p95 | 874.4 ms | 334.1 ms | **1.2 ms** (Phase 14 E5 met again) |
+| 650 films, the first build | 992.2 ms | 599.8 ms | 593.2 ms (built ahead at launch) |
+| Home's rails, warm (`eval surprise`) | 377 ms (18.7) | | **0.2 ms** |
+
+### 19.4: the Films and TV Shows index, SQL against memory (I79, 2026-12-24)
+
+Before (read-only SQL on the development catalogue, `scratchpad/browse_bench.py`, three runs, the best): the first page
+of a broad filter was fast (all films 0 ms, Documentary 47, Western 56, 1990s 67), the selective ones walked the whole
+votes index: **Wong Kar-wai 3,694 ms, Cinema Novo 1,925 ms, newest 1,477 ms, Western page 20 935 ms, counting the
+westerns 2,254 ms**; `sort_title` is NULL on every row, so A to Z had no index.
+
+After (`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe browse`, 58cf1cc): 238,421 titles with 100 votes or more read
+in **5.1 s** (four reads at once; 17.6 s one after another, cold) and built in 226 ms, in the background at launch and
+after a catalogue refresh. Every question, best of five:
+
+| Question | ms | found |
+|---|---|---|
+| all films, most seen / page 50 | 1.29 / 1.27 | 194,246 |
+| Documentary / Western / War | 0.76 / 0.53 / 0.55 | 20,435 / 2,892 / 3,894 |
+| Western, page 20 | 0.54 | 2,892 |
+| 1990s / France / Cinema Novo | 0.72 / 0.04 / 0.00 | 17,915 / 4,805 / 6 |
+| letter M (A to Z) | 2.05 | page 2,152 of 4,047 |
+| highest rated (5,000+ votes) / newest | 0.12 / 1.87 | 20,439 / 194,246 |
+| Wong Kar-wai / France, 1990s, Drama | 0.00 / 0.02 | 21 / 370 |
+| TV shows A to Z / kids | 0.80 / 0.67 | 44,175 / 13,151 |
+
+Slowest 2.05 ms, against 3.7 s; counts exact. Facets: 28 genres, 16 decades, 178 countries, 22 movements.
+
+### Phase 19, 19.7: the masthead and the design lint (2026-12-24, 19890af and dacca9a)
+
+`node tools/uiaudit/home.mjs` (built app, fake backend, headless Chrome, 4x CPU throttle for E1 and E9):
+
+| Metric | Value |
+|---|---|
+| E1 Home, 20 rails painted (three loads) | 492 / 215 / 191 ms (budget 800) |
+| E9 band cross-fade, plate / artwork | 249 / 234 ms, worst frame 17 ms (budgets 300, 25) |
+| E4 Tab order | wordmark, five destinations, Surprise me, Search, Downloads, profile, Settings, then the page |
+| E5 masthead at 1024x640 | every destination, Search, Downloads and Settings on screen, no overflow |
+| E6 `/` opens search | 6 of 6 surfaces; the button on 6 |
+
+`python tools/design-lint/lint.py`: 40 findings on its first scan (5 unmarked gradients, 3 inset shadows, 32 stray radii),
+0 after; 131 files. `--selftest`: 7 of 7 rules fire on their bad example and stay quiet on their good one.
+`node tools/uiaudit/controller.mjs`: the whole flow by pad, now including the Films index, a person's page, TV Shows
+and Live.
+
+### Phase 19, 19.8 so far (2026-12-25)
+
+`node tools/uiaudit/home.mjs`, I74 (every backend answer 700 ms late; the browser's layout shift as each page arrives):
+before a378aa8 Home **0.0548** (the setup card arriving after the rails and pushing them down), after **0.0004**;
+Films 0, a title page 0.0018, Settings 0 (budget 0.05 each). E1 in the same run: 582–636 ms cold first load, 168–256 warm
+(budget 800; 492 before 19.8: Home now also waits for the setup card's facts, and each rail has its Arrange).
+
+### Regression check before merging Phase 19 (rule 13), 2026-12-25
+
+Every harness, release build of 8b9a59e's tree (nothing measured changed after it: b376590 and 9ffc981 touch the first
+run's scrolling and the shots tool), the development data's copy, `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe <harness>`,
+against the cold resume's run at the start of the phase:
+
+| Harness | Recorded (cold resume, 2026-12-24) | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 21.4 ms, 0.3276 | 43/43, **22.1 and 20.0 ms** quiet (50.5 ms in the first run, straight after the compile, as the cold resume's 72.3), 0.3276 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | 80/80, 0/10 |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` (19.4) read / slowest question | 5.1 s / 2.05 ms | 5.1 s quiet (10.0 s under load) / 2.02 ms |
+| `switch` p95, empty / 650 films (B20) | 0.8 / 1.2 ms | 1.3 / 1.4 ms |
+| `surprise` slowest press | 1.5 to 1.8 ms | 2.4 ms |
+| `taste` as shipped / popularity | 40.62% / 34.73% | 40.62% / 34.73% |
+| `update` slowest | 92.3 to 100.8 ms | 93.2 to 100.5 ms |
+| `import` 600 films | 598 right, 0 wrong, 2 asked | the same |
+| `tvlayouts` | 71/71; extras kept out | 71/71; 106/106 extras kept out (I15's walk changed nothing here) |
+| `advise` | 10/10 | **9/10** (target 8): the 4 x 0.22 swarm for a 0.8 MB/s film, one pause on loopback; the same case missed in its first record (2026-11-07), no torrent code changed in Phase 19 |
+| `modes` purity | 96.6% | 96.6% (E1 met) |
+| `recommend` Recall@20 | +74.1% over popularity | +74.1% |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line; 1,808 s |
+
+No regression. E3 stays at 0.3276, carried to Phase 22 (B19).

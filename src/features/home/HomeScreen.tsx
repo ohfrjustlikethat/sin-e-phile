@@ -1,20 +1,49 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@/design-system";
 import { useScreenHints, type Hint } from "@/design-system/focus/FocusLayer";
 import { commands } from "@/lib/ipc";
 import { onEvent } from "@/lib/events";
-import { SetupCard } from "./SetupCard";
+import { SetupCard, setupKnown, useSetupFacts } from "./SetupCard";
 import { RateCard } from "@/features/ratings/RateCard";
 import { TitleRail } from "./TitleRail";
+import { FeatureBand, type Featured } from "./FeatureBand";
+import type { RailView } from "@/lib/ipc";
 
 /**
- * Home, first version (SPEC.md Phase 14; Phase 18 overhauls it). Continue watching, where
- * your taste points, your watchlist, and what is widely loved: the last needs only the
- * offline catalogue, so Home is never empty. Typographic title cards: a default install has
- * no artwork, and §9.4 makes that state the designed one. The first rail leads with a
- * larger card, so the page is not a grid of identical tiles (§9.0).
+ * Home (Phases 14, 16, 18; brought to the Index form in Phase 19, ADR-0058). The feature band first, following focus;
+ * then Continue watching and the discovery engine's rails as numbered sections; widely loved last, which needs only
+ * the offline catalogue, so Home is never empty. Typographic title cards: a default install has no artwork, and §9.4
+ * makes that state the designed one. The first rail leads with a larger card, so the page is not a grid of identical
+ * tiles (§9.0).
  */
+
+/** Rails whose cards make a good first feature: recommendations before anything else. */
+const FIRST = ["taste", "stretch", "bridge", "canon", "deep_cut", "new", "loved"];
+
+/** The card the band opens on: the first recommendation, else the first card on the page. */
+function opening(rails: RailView[]): Featured | null {
+  for (const key of FIRST) {
+    const rail = rails.find((r) => r.key === key && r.items.length > 0);
+    const card = rail?.items[0];
+    if (rail && card) return { card, rail, index: 0 };
+  }
+  const rail = rails.find((r) => r.items.length > 0);
+  const card = rail?.items[0];
+  return rail && card ? { card, rail, index: 0 } : null;
+}
+
+/** The card an element belongs to, read from the page: its rail's key and its title's id. */
+function cardOf(el: Element | null, rails: RailView[]): Featured | null {
+  const tile = el?.closest<HTMLElement>("[data-focus-key^='title-']");
+  const key = el?.closest<HTMLElement>("[data-rail-key]")?.dataset["railKey"];
+  if (!tile || !key) return null;
+  const id = Number(tile.dataset["focusKey"]?.slice("title-".length));
+  const rail = rails.find((r) => r.key === key);
+  const index = rail ? rail.items.findIndex((c) => c.id === id) : -1;
+  const card = rail?.items[index];
+  return rail && card ? { card, rail, index } : null;
+}
 
 async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "error"; error: string }>) {
   const r = await p;
@@ -40,6 +69,8 @@ const MOOD = "A mood, found by what films are about rather than their genre";
 const WHY: Record<string, string> = {
   new_episodes: "New in the shows you follow",
   library: "On this PC, newest first",
+  // Appendix F, I41.
+  playable: "Free to watch now: public-domain films from the Internet Archive",
   new: "Out this year, by your taste",
   rising: "Gaining the most ratings since the last update",
   taste: "From what you liked and what you said you love",
@@ -53,6 +84,31 @@ const WHY: Record<string, string> = {
   watchlist: "What you saved",
   loved: "The films most people have seen and rated",
 };
+
+/**
+ * The band, following whichever card the keyboard, the pad or the pointer is on (ADR-0042). It holds the focused card
+ * itself, so a move re-renders the band and nothing else: held by Home, every move re-rendered twenty rails, and the
+ * cross-fade dropped frames (a 67 ms frame at Tier 0's pace, `tools/uiaudit/home.mjs`).
+ */
+function FollowingBand({ rails, page }: { rails: RailView[]; page: RefObject<HTMLDivElement | null> }) {
+  const [featured, setFeatured] = useState<Featured | null>(null);
+  useEffect(() => {
+    const root = page.current;
+    if (!root) return;
+    const follow = (e: Event) => {
+      const next = cardOf(e.target as Element, rails);
+      if (next) setFeatured((was) => (was && was.card.id === next.card.id && was.rail.key === next.rail.key ? was : next));
+    };
+    root.addEventListener("focusin", follow);
+    root.addEventListener("pointerover", follow);
+    return () => {
+      root.removeEventListener("focusin", follow);
+      root.removeEventListener("pointerover", follow);
+    };
+  }, [rails, page]);
+  const band = featured ?? opening(rails);
+  return band ? <FeatureBand featured={band} /> : null;
+}
 
 export function HomeScreen() {
   // The hour: the part of the day the discovery engine learns and chooses in (Phase 18).
@@ -74,7 +130,10 @@ export function HomeScreen() {
     ];
     return () => offs.forEach((off) => off());
   }, [client]);
-  if (home.isPending) {
+  const page = useRef<HTMLDivElement>(null);
+  // The setup card's facts too: it sits above the rails, and arriving late it pushed them down (I74).
+  const setup = useSetupFacts();
+  if (home.isPending || !setupKnown(setup)) {
     return (
       <div className="flex flex-col gap-10 px-16 pt-12">
         <Skeleton className="h-6 w-56" />
@@ -86,11 +145,19 @@ export function HomeScreen() {
     return <p className="px-16 pt-12 text-sm text-ink-muted">{home.error.message}</p>;
   }
   return (
-    <div className="flex flex-col gap-12 pt-10 pb-24">
-      <SetupCard />
+    <div ref={page} className="flex flex-col gap-12 pt-2 pb-24">
+      <FollowingBand rails={home.data} page={page} />
+      <SetupCard facts={setup} />
       <RateCard />
       {home.data.map((r, i) => (
-        <TitleRail key={r.key} rail={r} lead={i === 0} why={WHY[r.key] ?? (r.key.startsWith("mood_") ? MOOD : "")} />
+        <TitleRail
+          key={r.key}
+          rail={r}
+          lead={i === 0}
+          number={i + 1}
+          why={WHY[r.key] ?? (r.key.startsWith("mood_") ? MOOD : "")}
+          arrangeable
+        />
       ))}
     </div>
   );

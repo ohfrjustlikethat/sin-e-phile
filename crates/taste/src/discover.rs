@@ -81,6 +81,36 @@ pub struct Cache {
 }
 
 impl Cache {
+    /// How many titles' facts are kept.
+    pub fn len(&self) -> usize {
+        self.facts.len()
+    }
+
+    /// Whether nothing is kept yet.
+    pub fn is_empty(&self) -> bool {
+        self.facts.is_empty()
+    }
+
+    /// A cache holding `n` titles' empty facts, for tests of what keeps it.
+    #[cfg(test)]
+    pub(crate) fn with_facts(n: usize) -> Self {
+        let facts = (0..n as i64)
+            .map(|id| {
+                (
+                    id,
+                    Facts {
+                        id,
+                        ..Facts::default()
+                    },
+                )
+            })
+            .collect();
+        Self {
+            facts,
+            acclaimed: None,
+        }
+    }
+
     /// Read the facts of whichever of `ids` are not kept yet.
     async fn read(&mut self, media: &MediaRepository<'_>, ids: &[i64]) -> Result<(), DbError> {
         let mut missing: Vec<i64> = ids

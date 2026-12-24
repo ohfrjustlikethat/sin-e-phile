@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchHit, SearchResponse } from "@/lib/ipc";
@@ -9,7 +9,7 @@ import { useUi } from "@/lib/store";
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
 
 const EMPTY: SearchResponse = {
-  hits: [], searchable_titles: 900_000, catalogue_partial: false, semantic: true, ready: true,
+  hits: [], searchable_titles: 900_000, catalogue_partial: false, semantic: true, ready: true, person: null,
 };
 const FOUND: SearchResponse = {
   ...EMPTY,
@@ -27,9 +27,11 @@ const commands = {
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
   poster: vi.fn(() => ok(null)),
   recordSignal: vi.fn(() => ok(null)),
+  // Appendix F, I41: what plays free now.
+  playableIds: vi.fn(() => ok([12])),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
-const { SearchScreen, filmsFirst } = await import("./SearchScreen");
+const { SearchScreen, filmsFirst, personNote } = await import("./SearchScreen");
 
 function render(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -169,5 +171,97 @@ describe("SearchScreen backfill", () => {
         Promise.resolve({ assets: [], outstanding_bytes: 0, complete: true, running: false }),
       );
     }
+  });
+});
+
+/** ADR-0057, the author: "i searched zendaya and it did not display a single movie of hers". */
+describe("a person's name", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("shows their work, each card saying what they did in it", async () => {
+    commands.search.mockReturnValue(
+      ok({
+        ...EMPTY,
+        person: "Zendaya",
+        hits: [hit(1, "Dune: Part Two", "film", "starring"), hit(2, "Euphoria", "series", "starring")],
+      }),
+    );
+    useUi.setState({ searchQuery: "zendaya" });
+    render(<SearchScreen />);
+    expect(await screen.findByText("Dune: Part Two")).toBeInTheDocument();
+    expect(screen.getAllByText("With Zendaya")).toHaveLength(2);
+  });
+
+  it("says directed and written too, and nothing without a person", () => {
+    expect(personNote("directed", "Christopher Nolan")).toBe("Directed by Christopher Nolan");
+    expect(personNote("written", "Charlie Kaufman")).toBe("Written by Charlie Kaufman");
+    expect(personNote("keyword", "Zendaya")).toBeUndefined();
+    expect(personNote("starring", null)).toBeUndefined();
+  });
+
+  it("puts a person's work after an exact title and before words that merely matched", () => {
+    const order = filmsFirst([
+      hit(1, "Zendaya Talks", "film", "keyword"),
+      hit(2, "Challengers", "film", "starring"),
+      hit(3, "Zendaya", "series", "exact_title"),
+    ]).map((h) => h.id);
+    expect(order).toEqual([3, 2, 1]);
+  });
+});
+
+
+describe("SearchScreen's chips and examples (I34, I35)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useUi.setState({ searchQuery: "" });
+  });
+
+  it("offers example searches while nothing is typed, and one fills the field", async () => {
+    commands.search.mockReturnValue(ok(FOUND));
+    render(<SearchScreen />);
+    const tries = screen.getByRole("region", { name: "Try" });
+    fireEvent.click(within(tries).getByRole("button", { name: "like Wong Kar-wai but Korean" }));
+    expect(screen.getByLabelText("Search the catalogue")).toHaveValue("like Wong Kar-wai but Korean");
+    await waitFor(() => expect(commands.search).toHaveBeenCalled());
+    expect(screen.queryByRole("region", { name: "Try" })).toBeNull();
+  });
+
+  it("numbers the results by their place, as a rail does, never 'Uncatalogued'", async () => {
+    commands.search.mockReturnValue(ok({ ...FOUND, hits: [hit(11, "Twin Peaks", "series"), hit(12, "Häxan", "film")] }));
+    render(<SearchScreen />);
+    fireEvent.change(screen.getByLabelText("Search the catalogue"), { target: { value: "peaks" } });
+    await screen.findByText("Häxan");
+    expect(screen.getByText("№ 001")).toBeInTheDocument();
+    expect(screen.getByText("№ 002")).toBeInTheDocument();
+    expect(screen.queryByText("Uncatalogued")).toBeNull();
+  });
+
+  it("narrows the results to films, to series, or to a decade", async () => {
+    const old = { ...hit(12, "Häxan", "film"), year: 1922 };
+    commands.search.mockReturnValue(ok({ ...FOUND, hits: [hit(11, "Twin Peaks", "series"), old] }));
+    render(<SearchScreen />);
+    fireEvent.change(screen.getByLabelText("Search the catalogue"), { target: { value: "peaks" } });
+    await screen.findByText("Häxan");
+    const chips = screen.getByRole("group", { name: "Narrow the results" });
+    fireEvent.click(within(chips).getByRole("button", { name: "Series" }));
+    expect(screen.queryByText("Häxan")).toBeNull();
+    expect(screen.getByText("Twin Peaks")).toBeInTheDocument();
+    fireEvent.click(within(chips).getByRole("button", { name: "Series" }));
+    fireEvent.click(within(chips).getByRole("button", { name: "1920s" }));
+    expect(screen.queryByText("Twin Peaks")).toBeNull();
+    expect(screen.getByText("Häxan")).toBeInTheDocument();
+  });
+
+  it("narrows the results to what plays free now, and says so on its tile (I41, I43)", async () => {
+    const old = { ...hit(12, "Häxan", "film"), year: 1922 };
+    commands.search.mockReturnValue(ok({ ...FOUND, hits: [hit(11, "Twin Peaks", "series"), old] }));
+    render(<SearchScreen />);
+    fireEvent.change(screen.getByLabelText("Search the catalogue"), { target: { value: "haxan" } });
+    await screen.findByText("Häxan");
+    await waitFor(() => expect(screen.getByText("Free to stream")).toBeInTheDocument());
+    const chips = screen.getByRole("group", { name: "Narrow the results" });
+    fireEvent.click(within(chips).getByRole("button", { name: "Playable now" }));
+    expect(screen.queryByText("Twin Peaks")).toBeNull();
+    expect(screen.getByText("Häxan")).toBeInTheDocument();
   });
 });

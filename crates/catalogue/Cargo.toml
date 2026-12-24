@@ -51,7 +51,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # MovieLens ships .zip and GroupLens publishes no gzip alternative. Pinned like every
 # other dependency (standing rule 15), and cut down to deflate-over-flate2 so it reuses
 # the decompressor already here rather than pulling in bzip2, zstd, lzma and AES.
-zip = { version = "=8.6.0", default-features = false, features = ["deflate-flate2"] }
+zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2"] }
 # The model moved to crates/embedder so the application can use it too; this tool
 # keeps only the producer around it.
 sinephile-embedder = { path = "../embedder" }

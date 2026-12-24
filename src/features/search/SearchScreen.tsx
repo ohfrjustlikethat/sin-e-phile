@@ -1,4 +1,6 @@
+import { usePlayableIds } from "@/features/home/TitleCard";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { commands, type SearchHit, type SearchResponse, type Why } from "@/lib/ipc";
 import { Skeleton, EmptyState } from "@/design-system";
 import { TitleCard } from "@/features/home/TitleCard";
@@ -57,6 +59,18 @@ const WHY_NOTE: Partial<Record<Why, string>> = {
 };
 
 /**
+ * A person's work, when the query was their name (ADR-0057: "zendaya" found none of her films): what they did in
+ * it, by name.
+ */
+export function personNote(why: Why, person: string | null): string | undefined {
+  if (!person) return undefined;
+  if (why === "starring") return `With ${person}`;
+  if (why === "directed") return `Directed by ${person}`;
+  if (why === "written") return `Written by ${person}`;
+  return undefined;
+}
+
+/**
  * The order kinds appear in: films first because that is what most searches are for, then shows, then episodes.
  * An anime film is a film and an anime series a show: split, "anime about loneliness" put every live-action film
  * the engine ranked lower ahead of the anime films it ranked higher (seen in the release build).
@@ -73,7 +87,18 @@ const KIND_MARK: Record<string, string> = {
 };
 
 /** How well a result matched, best first: its exact title, its words, a near spelling, its meaning. */
-const TIER: Record<Why, number> = { exact_title: 0, both: 1, keyword: 1, filter: 1, fuzzy: 2, semantic: 3 };
+const TIER: Record<Why, number> = {
+  exact_title: 0,
+  // A person's work, ahead of words that merely matched: the engine put it there.
+  starring: 1,
+  directed: 1,
+  written: 1,
+  both: 2,
+  keyword: 2,
+  filter: 2,
+  fuzzy: 3,
+  semantic: 4,
+};
 
 /**
  * Films first among results that matched equally well; the engine's rank decides everything else (see above).
@@ -104,6 +129,37 @@ function status(response: SearchResponse | null, searching: boolean): string {
   if (!response?.ready || response.hits.length === 0) return "";
   const count = `${response.hits.length} ${response.hits.length === 1 ? "result" : "results"}`;
   return `${count} · ${response.semantic ? "titles, people and meaning" : "titles and people only"}`;
+}
+
+/** What a few words can find (Appendix F, I35): a title, a person, a description, a filter, what it is not. */
+export const EXAMPLES = [
+  "Heat",
+  "christopher nolan",
+  "films about grief that aren't depressing",
+  "like Wong Kar-wai but Korean",
+  "Kurosawa samurai films from the 50s",
+  "comedies under 90 minutes",
+];
+
+/** The chips under the field (Appendix F, I34): they narrow the results shown. */
+interface Chips {
+  kind: "films" | "series" | null;
+  local: boolean;
+  /** Appendix F, I41: what the built-in source serves whole, free. */
+  playable: boolean;
+  decade: number | null;
+}
+const NO_CHIPS: Chips = { kind: null, local: false, playable: false, decade: null };
+
+/** Whether a result passes the chips; `local` is what is on this PC, `free` what plays free now. */
+export function passes(hit: SearchHit, chips: Chips, local: Set<number>, free: Set<number> = new Set()): boolean {
+  const series = hit.kind === "series" || hit.kind === "anime_series";
+  if (chips.kind === "films" && series) return false;
+  if (chips.kind === "series" && !series) return false;
+  if (chips.local && !local.has(hit.id)) return false;
+  if (chips.playable && !free.has(hit.id)) return false;
+  if (chips.decade !== null && (hit.year === null || Math.floor(hit.year / 10) * 10 !== chips.decade)) return false;
+  return true;
 }
 
 export function SearchScreen() {
@@ -190,7 +246,22 @@ export function SearchScreen() {
       });
   }
 
-  const hits = filmsFirst(response?.hits ?? []);
+  const found_hits = filmsFirst(response?.hits ?? []);
+  const [chips, setChips] = useState<Chips>(NO_CHIPS);
+  // New words, new results: the chips start again.
+  useEffect(() => setChips(NO_CHIPS), [query]);
+  const library = useQuery({
+    queryKey: ["library-ids"],
+    queryFn: async () => {
+      const [films, shows] = await Promise.all([commands.libraryTitles(false), commands.libraryTitles(true)]);
+      const ids = [films, shows].flatMap((r) => (r.status === "ok" ? r.data.map((c) => c.id) : []));
+      return new Set(ids);
+    },
+    enabled: chips.local,
+  });
+  const free = usePlayableIds();
+  const hits = found_hits.filter((h) => passes(h, chips, library.data ?? new Set(), free));
+  const decades = [...new Set(found_hits.flatMap((h) => (h.year ? [Math.floor(h.year / 10) * 10] : [])))].sort();
 
   /** Down or Enter in the field goes to the first result; the arrows then move through the grid. */
   function onKeyDown(event: React.KeyboardEvent) {
@@ -240,6 +311,65 @@ export function SearchScreen() {
       {!query.trim() && (
         <div className="mt-6">
           <MeaningDownload />
+        </div>
+      )}
+      {/* I35: what a few words can find, while nothing is typed. */}
+      {!query.trim() && (
+        <section aria-label="Try" className="mt-8">
+          <h2 className="label mb-3">Try</h2>
+          <div className="flex flex-wrap gap-2">
+            {EXAMPLES.map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => setQuery(e)}
+                className="rounded-full border border-line-strong px-3.5 py-1.5 text-[13px] text-ink-muted hover:border-ink hover:text-ink"
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {/* I34: chips that narrow what was found. */}
+      {found_hits.length > 0 && (
+        <div role="group" aria-label="Narrow the results" className="mt-5 flex flex-wrap gap-2">
+          {(
+            [
+              ["Films", chips.kind === "films", () => setChips((c) => ({ ...c, kind: c.kind === "films" ? null : "films" }))],
+              ["Series", chips.kind === "series", () => setChips((c) => ({ ...c, kind: c.kind === "series" ? null : "series" }))],
+              ["On this PC", chips.local, () => setChips((c) => ({ ...c, local: !c.local }))],
+              ["Playable now", chips.playable, () => setChips((c) => ({ ...c, playable: !c.playable }))],
+            ] as [string, boolean, () => void][]
+          ).map(([label, on, toggle]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={on}
+              onClick={toggle}
+              className={[
+                "rounded-full border px-3 py-1 text-[12.5px]",
+                on ? "border-ink text-ink" : "border-line-strong text-ink-muted hover:text-ink",
+              ].join(" ")}
+            >
+              {label}
+            </button>
+          ))}
+          {decades.length > 1 &&
+            decades.map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={chips.decade === d}
+                onClick={() => setChips((c) => ({ ...c, decade: c.decade === d ? null : d }))}
+                className={[
+                  "rounded-full border px-3 py-1 text-[12.5px]",
+                  chips.decade === d ? "border-ink text-ink" : "border-line-strong text-ink-muted hover:text-ink",
+                ].join(" ")}
+              >
+                {d}s
+              </button>
+            ))}
         </div>
       )}
 
@@ -314,8 +444,10 @@ export function SearchScreen() {
                     title: hit.title,
                     year: hit.year ?? 0,
                     director: hit.made_by ?? "",
+                    // Its place in the results, as a rail numbers its cards (the author: never "Uncatalogued").
+                    spine: i + 1,
                     tag: KIND_MARK[hit.kind],
-                    note: WHY_NOTE[hit.why],
+                    note: personNote(hit.why, response?.person ?? null) ?? WHY_NOTE[hit.why],
                   }}
                   onOpen={() => open(hit.id)}
                 />

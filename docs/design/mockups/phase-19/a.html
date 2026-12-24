@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · Marquee — Phase 19 mockups</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+  /* ── A · Marquee: the billboard leads, the masthead lies over it ── */
+  .mast {
+    position: absolute; left: 0; right: 0; z-index: 10;
+    display: flex; align-items: center; gap: 44px;
+    height: 72px; padding: 0 var(--gutter);
+  }
+  .mast .tools { margin-left: auto; }
+  .stage { position: relative; }
+
+  .bill {
+    position: relative; height: clamp(420px, 64vh, 680px);
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 0 var(--gutter) 56px; overflow: hidden;
+    background: var(--surface);
+  }
+  /* The designed tint, the default (no key): flat fields and a hairline, no gradient. */
+  .bill .plate { position: absolute; inset: 0; }
+  .bill .plate::before {
+    content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 38%;
+    background: var(--raised);
+  }
+  .bill .plate .ghost {
+    position: absolute; right: var(--gutter); bottom: 42px;
+    font: 400 clamp(120px, 15vw, 260px)/0.8 var(--font-mono); color: rgba(245, 242, 237, 0.05);
+    letter-spacing: -0.04em;
+  }
+  .bill .plate .rule { position: absolute; left: var(--gutter); right: var(--gutter); top: 72px; height: 1px; background: var(--line); }
+  /* With a key: the focused film's artwork, and only a legibility scrim over it. */
+  .bill img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.62); }
+  .bill .scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,10,10,0.92) 0%, rgba(10,10,10,0.55) 42%, rgba(10,10,10,0) 70%), linear-gradient(0deg, var(--base) 0%, rgba(10,10,10,0) 30%); }
+  .bill .copy { position: relative; max-width: 760px; }
+  .bill .eyebrow { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+  .bill h1 { margin: 0; font: 400 clamp(64px, 7.4vw, 124px)/0.9 var(--font-serif); letter-spacing: -0.02em; }
+  .bill .meta { margin-top: 18px; }
+  .bill .why { margin-top: 12px; font-size: 17px; color: var(--ink-muted); }
+  .bill .acts { display: flex; gap: 12px; margin-top: 28px; }
+  .bill .follow { position: absolute; right: var(--gutter); top: 96px; text-align: right; }
+
+  /* Landscape cards: Continue watching and Playable now. */
+  .lrow { grid-auto-columns: calc((100% - 3 * 14px) / 3.6); }
+  .prow { grid-auto-columns: calc((100% - 7 * 14px) / 7.6); }
+  .land { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--surface); border-radius: var(--radius-sm); overflow: hidden; }
+  .land img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .land .lt { position: absolute; left: 16px; right: 16px; bottom: 16px; font: 400 26px/1 var(--font-serif); }
+  .land .ln { position: absolute; left: 16px; top: 14px; }
+  .land.art .lt { display: none; }
+  .landwrap .under { display: flex; justify-content: space-between; margin-top: 9px; font-size: 13px; }
+  .landwrap .under span:last-child { color: var(--ink-faint); }
+  .landwrap .progress { margin-top: 7px; }
+
+  /* Films: browse axes as tabs, then rails per value. */
+  .page-head { padding: 112px var(--gutter) 0; display: flex; align-items: baseline; gap: 20px; }
+  .page-head h1 { margin: 0; font: 800 44px/1 var(--font-display); letter-spacing: -0.04em; }
+  .axes { display: flex; gap: 6px; padding: 26px var(--gutter) 0; flex-wrap: wrap; }
+  .axes a { padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-muted); font-size: 13px; }
+  .axes a.on { background: var(--ink); color: var(--base); border-color: var(--ink); }
+  .sortline { display: flex; gap: 18px; padding: 16px var(--gutter) 0; color: var(--ink-faint); font-size: 13px; }
+  .sortline b { color: var(--ink); font-weight: 500; }
+
+  /* Title page: a full-bleed hero, then two columns. */
+  .hero { position: relative; min-height: clamp(460px, 70vh, 720px); display: flex; flex-direction: column; justify-content: flex-end; padding: 0 var(--gutter) 48px; background: var(--surface); overflow: hidden; }
+  .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.55); }
+  .hero .copy { position: relative; }
+  .hero .scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,10,10,0.9) 0%, rgba(10,10,10,0.5) 45%, rgba(10,10,10,0) 75%), linear-gradient(0deg, var(--base) 0%, rgba(10,10,10,0) 35%); }
+  .hero h1 { margin: 0; font: 400 clamp(60px, 7vw, 116px)/0.9 var(--font-serif); letter-spacing: -0.02em; }
+  .stars { display: flex; gap: 6px; align-items: center; margin-top: 18px; color: var(--ink-muted); }
+  .stars svg { width: 22px; height: 22px; }
+  .acts2 { display: flex; gap: 22px; align-items: flex-start; margin-top: 28px; }
+  .round { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-muted); width: 74px; }
+  .round span.o { width: 52px; height: 52px; border: 1px solid var(--line-interactive); border-radius: 50%; display: grid; place-items: center; font-size: 18px; color: var(--ink); }
+  .body2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 64px; padding: 44px var(--gutter) 0; }
+  .synopsis { font-size: 17px; line-height: 1.6; color: var(--ink-muted); max-width: 64ch; margin: 0; }
+  .people { margin-top: 30px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 24px; }
+  .people a { display: block; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .people a small { display: block; color: var(--ink-faint); font-size: 12px; margin-top: 2px; }
+  .facts dl { margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 12px 16px; font-size: 13px; }
+  .facts dt { color: var(--ink-faint); }
+  .facts dd { margin: 0; }
+  .footnote { padding: 56px var(--gutter) 64px; color: var(--ink-faint); font-size: 12px; max-width: 90ch; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script src="mock.js"></script>
+<script>
+  const star = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
+  const mast = (on) => `<header class="mast">
+      <span class="wordmark"><i></i>sin-e-phile</span>
+      <nav class="dest">
+        <a class="${on === "home" ? "on" : ""}" href="?${q({ screen: "home" })}">Home</a>
+        <a class="${on === "films" ? "on" : ""}" href="?${q({ screen: "films" })}">Films</a>
+        <a href="#">TV Shows</a><a href="#">Watchlist</a><a class="live" href="#">Live</a>
+      </nav>
+      <span class="tools">
+        <a href="#">Surprise me</a>
+        <span class="search-btn">Search <span class="kbd">/</span></span>
+        <a class="downloads-label" href="#">Downloads</a>
+        <span class="avatar">${PROFILE.name}</span>
+        <span title="Settings"><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></span>
+      </span>
+    </header>`;
+
+  const land = (c, i) => {
+    const f = c.f();
+    const art = withArt() && still(f, 2);
+    return `<div class="landwrap"><a class="land${art ? " art" : ""}" href="?${q({ screen: "title" })}">
+        ${art ? `<img src="${art}" alt="">` : `<span class="ln spine">${String(i + 1).padStart(3, "0")}</span><span class="lt">${esc(f.title)}</span>`}
+      </a>
+      <div class="progress"><i style="width:${c.progress * 100}%"></i></div>
+      <div class="under"><span>${esc(f.title)}</span><span>${esc(c.note)}</span></div></div>`;
+  };
+  const playLand = (f, i) => {
+    const art = withArt() && still(f, 1);
+    return `<div class="landwrap"><a class="land${art ? " art" : ""}" href="?${q({ screen: "title" })}">
+        ${art ? `<img src="${art}" alt="">` : `<span class="ln spine">PD</span><span class="lt">${esc(f.title)}</span>`}
+      </a><div class="under"><span>${esc(f.title)}</span><span>${f.year} · Internet Archive</span></div></div>`;
+  };
+  const rail = (title, why, items, opts = {}) => `<section class="rail">
+      <div class="rail-head"><h2>${title}</h2><span class="why">${why}</span><a class="all" href="#">See all →</a></div>
+      <div class="row ${opts.cls || "prow"}">${items}</div></section>`;
+
+  function home() {
+    // The focused card fills the billboard. With artwork on, a public-domain film is focused, so the
+    // backdrop shown is truly its own (only public-domain stills are in the repo).
+    const feat = withArt() ? DATA.playable[3] : DATA.director[1];
+    const art = withArt() ? still(feat, 1) : null;
+    const why = withArt()
+      ? "Because you rated <i>Scarlet Street</i> 4½ stars"
+      : "Loved by people who loved <i>In the Mood for Love</i> and <i>Fallen Angels</i>";
+    const place = (feat.countries || [])[0] || "";
+    return `<div class="stage">${mast("home")}
+      <section class="bill">
+        ${art ? `<img src="${art}" alt=""><div class="scrim"></div>` : `<div class="plate"><div class="rule"></div><div class="ghost">002</div></div>`}
+        <div class="follow label">The billboard follows focus<br>cross-fading in 300 ms</div>
+        <div class="copy">
+          <div class="eyebrow"><span class="spine">FOR YOU · 002</span></div>
+          <h1>${esc(feat.title)}</h1>
+          <div class="meta label">${esc(feat.directors?.[0])} · ${feat.year} · ${minutes(feat.runtime)}${place ? " · " + esc(place) : ""}</div>
+          <div class="why">${why}</div>
+          <div class="acts"><a class="btn play" href="?${q({ screen: "title" })}">▶ Play</a><a class="btn quiet" href="?${q({ screen: "title" })}">More</a></div>
+        </div>
+      </section></div>
+      ${rail("Continue watching", "", PROFILE.continuing.map(land).join(""), { cls: "lrow" })}
+      ${rail("Where your taste points", "From what you rated and what you said you love",
+        DATA.director.slice(0, 1).map((f) => card(f, { n: 1, marks: "s" })).join("") +
+        card(withArt() ? DATA.playable[3] : DATA.director[1], { n: 2, focused: true, marks: "ls" }) +
+        DATA.korea.slice(0, 7).map((f, i) => card(f, { n: i + 3, marks: i % 3 ? "s" : "" })).join(""))}
+      ${rail("Playable now", "Public-domain films, free to watch at once", DATA.playable.map(playLand).join(""), { cls: "lrow" })}
+      ${rail("New releases", "This year's, most watched first", DATA.new.slice(0, 9).map((f, i) => card(f, { n: i + 1 })).join(""))}
+      ${rail("Wong Kar-wai", "Who made <i>In the Mood for Love</i>, which you rated 5 stars", DATA.director.slice(2, 10).map((f, i) => card(f, { n: i + 1, marks: "s" })).join(""))}
+      ${rail("Deep cuts", "Rated highly by the few who found them", DATA.deep.slice(0, 9).map((f, i) => card(f, { n: i + 1 })).join(""))}
+      ${rail("Widely loved", "The films most people have seen and rated", DATA.loved.slice(0, 9).map((f, i) => card(f, { n: i + 1 })).join(""))}
+      <p class="footnote">A · Marquee. Home leads with one film at a time: the billboard is the focused card, so moving along a rail is also choosing what fills the screen. Continue watching and Playable now use landscape stills, everything else posters. Without a TMDB key the billboard is the designed tint above (flat fields, a ghosted spine number), never an empty hole.</p>`;
+  }
+
+  function films() {
+    const crime = DATA.loved.filter((f) => f.genres?.includes("Crime"));
+    return `<div class="stage">${mast("films")}</div>
+      <div class="page-head"><h1>Films</h1><span class="label">${DATA.counts.films.toLocaleString("en-GB")} in the catalogue</span></div>
+      <nav class="axes">${["Genres", "Decades", "Countries", "Languages", "Directors", "Movements", "Collections", "Awards", "Lists"].map((a, i) => `<a class="${i === 0 ? "on" : ""}" href="#">${a}</a>`).join("")}</nav>
+      <div class="sortline">Each rail: <b>Most seen</b><span>Highest rated</span><span>Newest</span><span>A–Z</span></div>
+      ${rail("Continue watching", "Films only", PROFILE.continuing.slice(1).map(land).join(""), { cls: "lrow" })}
+      ${rail("Crime", "", crime.concat(DATA.korea.slice(0, 4)).slice(0, 9).map((f, i) => card(f, { n: i + 1 })).join(""))}
+      ${rail("Sci-Fi", "", DATA.loved.filter((f) => f.genres?.includes("Sci-Fi")).concat(DATA.new).slice(0, 9).map((f, i) => card(f, { n: i + 1 })).join(""))}
+      ${rail("Horror", "", [DATA.playable[0], DATA.korea[3], DATA.new[3]].concat(DATA.deep.slice(6)).map((f, i) => card(f, { n: i + 1, focused: i === 0 })).join(""))}
+      ${rail("Romance", "", DATA.director.slice(0, 6).concat(DATA.playable.slice(4, 6)).map((f, i) => card(f, { n: i + 1 })).join(""))}
+      <p class="footnote">A · Marquee. Films is rails: pick an axis (genre, decade, country…), and each value is a rail with its own "See all", which opens the full grid with filters and sorting. Three interactions from Home reach any film: Films → an axis value's See all → the film (or Search).</p>`;
+  }
+
+  function title() {
+    const f = DATA.playable[4]; // His Girl Friday: public domain, so its artwork is in the repo
+    const art = withArt() && still(f, 1);
+    const people = (f.directors || []).map((d) => `<a href="#">${esc(d)}<small>Director</small></a>`).join("") +
+      (f.cast || []).slice(0, 6).map((c) => `<a href="#">${esc(c)}<small>Cast</small></a>`).join("");
+    return `<div class="stage">${mast("")}
+      <section class="hero">
+        ${art ? `<img src="${art}" alt=""><div class="scrim"></div>` : `<div class="bill" style="position:absolute;inset:0;padding:0"><div class="plate"><div class="rule"></div><div class="ghost">005</div></div></div>`}
+        <div class="copy">
+          <div class="label" style="margin-bottom:16px">← Search results</div>
+          <h1>${esc(f.title)}</h1>
+          <div class="label" style="margin-top:16px">${esc(f.directors?.[0])} · ${f.year} · ${minutes(f.runtime)} · ${esc((f.genres || []).join(", "))}</div>
+          <div class="stars">${star.repeat(5)}<span class="label" style="margin-left:8px">Rate</span></div>
+          <div class="acts2">
+            <a class="btn play focused" href="#" style="height:52px;padding:0 34px">▶ Play</a>
+            <span class="round"><span class="o">↓</span>Download</span>
+            <span class="round"><span class="o">+</span>Watchlist</span>
+            <span class="round"><span class="o">◉</span>Mark watched</span>
+            <span class="round"><span class="o">≡</span>Streams · 2</span>
+          </div>
+          <div style="margin-top:14px;color:var(--ink-muted);font-size:13px">From Internet Archive · 1080p · English</div>
+        </div>
+      </section></div>
+      <div class="body2">
+        <div><p class="synopsis">${esc(f.synopsis || "")}</p><div class="people">${people}</div></div>
+        <aside class="facts"><dl>
+          <dt>IMDb</dt><dd>${f.rating?.toFixed(1) ?? "—"} · ${(f.votes || 0).toLocaleString("en-GB")} votes</dd>
+          <dt>Your rating</dt><dd>Not yet</dd>
+          <dt>Genres</dt><dd>${esc((f.genres || []).join(", "))}</dd>
+          <dt>Country</dt><dd>${esc((f.countries || ["—"]).join(", "))}</dd>
+          <dt>Runtime</dt><dd>${minutes(f.runtime)}</dd>
+          <dt>Where it plays</dt><dd>Internet Archive (1080p), 1 add-on</dd>
+          <dt>Extras</dt><dd>Trailer · 2 min</dd>
+        </dl></aside>
+      </div>
+      ${rail("More like this", "Close in meaning, and loved by the same people", DATA.playable.filter((x) => x !== f).map((x, i) => card(x, { n: i + 1, marks: "s" })).join("") + DATA.loved.slice(4, 7).map((x, i) => card(x, { n: i + 8 })).join(""))}
+      <p class="footnote">A · Marquee. The title page is a hero first: artwork full-bleed behind the title when there is a key, the tint when there is not; facts sit in a column beside the synopsis either way, so the page is never half empty (I73).</p>`;
+  }
+
+  document.getElementById("app").innerHTML =
+    reviewBar("A · Marquee", { href: "b.html", label: "switch to B · Index" }) +
+    `<div class="screen" data-screen="home">${home()}</div><div class="screen" data-screen="films">${films()}</div><div class="screen" data-screen="title">${title()}</div>`;
+  applyState();
+</script>
+</body>
+</html>

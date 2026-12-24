@@ -1064,7 +1064,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 
 **Goal.** Search that understands meaning, is instant, works offline, and never gets an exact title wrong.
 
-**Deliverables.** FTS5 index over titles, alternative titles, people, and keywords, with BM25 ranking and trigram fuzzy matching for typos. `ort` (ONNX Runtime) running a quantised sentence-transformer; a document text builder that composes each item's embedding input from synopsis, genres, keywords, director, mood descriptors, and era. HNSW index over the embeddings, persisted to disk, memory-mapped. **Reciprocal rank fusion** combining BM25 and vector results, with an exact-title short-circuit that guarantees a literal title match always ranks first. Query understanding: detect and extract structured filters from natural language (year ranges, "in Japanese", "under 100 minutes", "directed by") and apply them as constraints rather than as embedding input. Tier 0 path: **catalogue document** embeddings precomputed and downloaded, never generated on device — but the user's query *is* embedded on device on every tier, since that is one forward pass over ~30 tokens (§8, ADR-0015). The 80 ms p95 budget below includes it. Search UI: instant results as you type, grouped by kind, with keyboard navigation and a "why this matched" hint on semantic results. `fixtures/search/` corpus and the relevance eval harness.
+**Deliverables.** FTS5 index over titles, alternative titles, people, and keywords, with BM25 ranking and trigram fuzzy matching for typos. `ort` (ONNX Runtime) running a quantised sentence-transformer; a document text builder that composes each item's embedding input from synopsis, genres, keywords, director, mood descriptors, and era. HNSW index over the embeddings, persisted to disk, memory-mapped. **Reciprocal rank fusion** combining BM25 and vector results, with an exact-title short-circuit that guarantees a literal title match always ranks first. Query understanding: detect and extract structured filters from natural language (year ranges, "in Japanese", "under 100 minutes", "directed by") and apply them as constraints rather than as embedding input. Tier 0 path: **catalogue document** embeddings precomputed and downloaded, never generated on device — but the user's query *is* embedded on device on every tier, since that is one forward pass over ~30 tokens (§8, ADR-0015). The 80 ms p95 budget below includes it. Search UI: instant results as you type, grouped by kind, with keyboard navigation and a "why this matched" hint on semantic results. `fixtures/search/` corpus and the relevance eval harness. **A person's name** (ADR-0057, the author: "i searched zendaya and it did not display a single movie of hers"): a query that is exactly a credited person's name, case and accents aside, shows their films and shows best known first, each saying why ("With Zendaya", "Directed by …"), never single episodes, after exact titles and before other matches.
 
 **Exit criteria.**
 - [ ] p95 keystroke-to-results < 80 ms over the full catalogue.
@@ -1103,7 +1103,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 
 **Goal.** Torrents that stream, not torrents that download. This is the hardest engineering in the project.
 
-**Deliverables.** `librqbit` integrated in-process. Magnet and `.torrent` parsing, DHT, peer discovery, trackers. **The streaming scheduler** — the heart of it: a deadline-driven piece prioritisation window that keeps the pieces just ahead of the playhead at highest priority, maintains a rarest-first background fetch for the rest, and re-prioritises within 2 s when the user seeks to an unbuffered region. A local HTTP server exposing an in-progress torrent as a seekable stream with correct HTTP range support, so libmpv can treat it as an ordinary file. File selection within multi-file torrents (pick the episode, ignore the sample and the readme). Swarm health probing: measure achievable throughput on the first pieces and expose it. Bandwidth limits, connection limits, and seeding policy, all user-configurable with sane defaults — **seeding stops at completion by default**, because seeding is uploading and uploading is distribution, and that is the side enforcement actually targets. **Network interface binding**: the engine binds to a chosen adapter so that if a VPN drops, torrent traffic stops rather than silently falling back to the real connection. This is the single highest-value user-safety feature in the phase and qBittorrent has it for the same reason. Session persistence across restarts. Per-torrent state and progress events streamed to the frontend.
+**Deliverables.** `librqbit` integrated in-process. Magnet and `.torrent` parsing, DHT, peer discovery, trackers. **The streaming scheduler** — the heart of it: a deadline-driven piece prioritisation window that keeps the pieces just ahead of the playhead at highest priority, maintains a rarest-first background fetch for the rest, and re-prioritises within 2 s when the user seeks to an unbuffered region. A local HTTP server exposing an in-progress torrent as a seekable stream with correct HTTP range support, so libmpv can treat it as an ordinary file. File selection within multi-file torrents (pick the episode, ignore the sample and the readme). Swarm health probing: measure achievable throughput on the first pieces and expose it. Bandwidth limits, connection limits, and seeding policy, all user-configurable with sane defaults — **seeding stops at completion by default**, because seeding is uploading and uploading is distribution, and that is the side enforcement actually targets. **Network interface binding**: the engine binds to a chosen adapter so that if a VPN drops, torrent traffic stops rather than silently falling back to the real connection. This is the single highest-value user-safety feature in the phase and qBittorrent has it for the same reason. Session persistence across restarts. Per-torrent state and progress events streamed to the frontend. **Disk** (ADR-0057, the author's answers after 524 GB of streams were found kept): streaming fetches only the file being watched, never the rest of a pack; streamed torrents are a cache of at most 20 GB (a setting), the least recently watched deleted first, never what is playing and never a download.
 
 **Exit criteria.**
 - [ ] Playback begins in < 8 s on a healthy swarm (measured against a legal, well-seeded Internet Archive or Linux ISO torrent).
@@ -1683,8 +1683,8 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I11 | "Try the next subtitle": one press when the chosen one is wrong | 24 | S | |
 | I12 | Play a random episode of a show | 24 | S | |
 | I13 | A whole season downloaded in one press; optionally the next N unwatched episodes of a followed show kept downloaded, from the user's own sources | 24 | M | |
-| I14 | The mouse in the player, verified and completed: a click pauses, a double-click is full screen, the wheel is volume, the pointer hides when idle | 19 | S | |
-| I15 | Extras (featurettes, deleted scenes) offered under "Extras" on the film or show's page instead of being left out | 19 | M | |
+| I14 | The mouse in the player, verified and completed: a click pauses, a double-click is full screen, the wheel is volume, the pointer hides when idle | 19 | S | 3dfc91e |
+| I15 | Extras (featurettes, deleted scenes) offered under "Extras" on the film or show's page instead of being left out | 19 | M | 80922aa |
 | I16 | A screenshot key, saved to Pictures, with or without subtitles | 21 | S | |
 | I17 | A choice of audio output device, and passthrough to a receiver | 21 | M | |
 | I18 | The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests` | 21 | S | |
@@ -1696,10 +1696,10 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | ID | Improvement | Phase | Size | Done |
 |---|---|---|---|---|
 | I21 | Mark watched and unwatched: a film, an episode, a season, a show | 16 | M | 643e750 |
-| I22 | A menu on every tile (hold A, right-click, or the Menu key): Play, Start over, Watchlist, Mark watched, Not interested, Show in Explorer, Fix the match | 19 | M | |
-| I23 | Fix a wrong match from the film's own page | 19 | S | |
-| I24 | Pictures without a key: `poster.jpg`, `folder.jpg` or `fanart.jpg` beside the file, cover art inside the file, else a frame from the film | 19 | M | |
-| I25 | Scan progress in the masthead | 19 | S | |
+| I22 | A menu on every tile (hold A, right-click, or the Menu key): Play, Start over, Watchlist, Mark watched, Not interested, Show in Explorer, Fix the match | 19 | M | 8c1d11b, 856a79e |
+| I23 | Fix a wrong match from the film's own page | 19 | S | 8c1d11b |
+| I24 | Pictures without a key: `poster.jpg`, `folder.jpg` or `fanart.jpg` beside the file, cover art inside the file, else a frame from the film | 19 | M | 5960619 |
+| I25 | Scan progress in the masthead | 19 | S | 5cf73f7 |
 | I26 | `.nfo` files (an IMDb or TMDB id inside) read as the strongest identification signal | 21 | M | |
 | I27 | Library health: duplicates (keep the better copy), episodes missing from a season, files that will not play | 21 | M | |
 | I28 | A drive that is not connected shows its films as "drive not connected", not gone; missing files purged after a quiet period (D74) | 21 | S | |
@@ -1713,8 +1713,8 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | ID | Improvement | Phase | Size | Done |
 |---|---|---|---|---|
 | I33 | Result rows: the number and the match label padded inside the focus ring | 16 | S | 7776473 |
-| I34 | Filter chips under the search field: films, series, in my library, playable now, decade | 19 | M | |
-| I35 | Example searches in the empty search state | 19 | S | |
+| I34 | Filter chips under the search field: films, series, in my library, playable now, decade | 19 | M | 1e25582, 8e869a0 |
+| I35 | Example searches in the empty search state | 19 | S | 1e25582 |
 | I36 | Typo tolerance that works: a weak keyword hit no longer blocks a good fuzzy one (D31), within the budget (D30) | 22 | M | |
 | I37 | Exact-title searches skip the embedding (D35); the indices warmed after launch (D34, D82) | 22 | S | |
 
@@ -1725,12 +1725,12 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I38 | A "Finish setting up" card on Home until it is done: library, a source, subtitles, downloads; each line opens its setting | 16 | M | 6000ceb |
 | I39 | A working Watchlist page now (a grid of what was saved); Phase 20 deepens it | 16 | S | 2cd797f |
 | I40 | Films and TV Shows show a simple working grid (the library first, then widely loved) until Phase 19 builds them | 17 | M | 0fc2922 |
-| I41 | "Playable now": a rail of public-domain films from the built-in Internet Archive source, so a fresh install can play something at once | 19 | M | |
+| I41 | "Playable now": a rail of public-domain films from the built-in Internet Archive source, so a fresh install can play something at once | 19 | M | 8e869a0 |
 | I42 | ~~"I have 90 minutes": a length limit on Surprise me and on Home~~ Removed by the author (ADR-0056) after it was built | 18 | S | |
-| I43 | A mark on every tile for "on this PC" and "can stream" | 19 | S | |
-| I44 | Home per profile: hide, pin and reorder rails | 19 | M | |
-| I45 | Jump by letter (LB/RB) and by page (LT/RT) in long grids | 19 | S | |
-| I46 | A person's page: the filmography in order, with "seen 4 of 23" | 19 | S | |
+| I43 | A mark on every tile for "on this PC" and "can stream" | 19 | S | 8c1d11b, 8e869a0 |
+| I44 | Home per profile: hide, pin and reorder rails | 19 | M | d4d47f7 |
+| I45 | Jump by letter (LB/RB) and by page (LT/RT) in long grids | 19 | S | 58cf1cc |
+| I46 | A person's page: the filmography in order, with "seen 4 of 23" | 19 | S | 8c1d11b |
 | I47 | Follow a show, and an Upcoming page: new episodes of followed shows by date | 20 | M | |
 
 **Downloads and the network**
@@ -1748,10 +1748,10 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 
 | ID | Improvement | Phase | Size | Done |
 |---|---|---|---|---|
-| I54 | A System status page: catalogue age, FFmpeg, libmpv, model files, each add-on, keys, subtitle quota, VPN binding, disk; each line with its fix | 19 | M | |
-| I55 | Search inside Settings; a one-line explanation of each setting; reset a section | 19 | M | |
-| I56 | Run the first run again from Settings | 19 | S | |
-| I57 | Button hints fade after a few sessions, with a setting to keep them | 19 | S | |
+| I54 | A System status page: catalogue age, FFmpeg, libmpv, model files, each add-on, keys, subtitle quota, VPN binding, disk; each line with its fix | 19 | M | 6366893 |
+| I55 | Search inside Settings; a one-line explanation of each setting; reset a section | 19 | M | 338f1b7 |
+| I56 | Run the first run again from Settings | 19 | S | d4d47f7 |
+| I57 | Button hints fade after a few sessions, with a setting to keep them | 19 | S | 464af27 |
 | I58 | Back up and restore: one file of profiles, history, ratings, watchlist and settings (never the catalogue); a daily backup kept seven days; an integrity check at launch | 20 | M | |
 | I59 | Private session: watch without recording history or changing taste; hide a title from history | 20 | S | |
 | I60 | Import a Netflix viewing-activity CSV, and watched state from Kodi and Jellyfin | 20 | M | |
@@ -1772,30 +1772,38 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 |---|---|---|---|---|
 | I71 | One title face: the pause panel and the player use the display face, as the film page does | 16 | S | 7776473 |
 | I72 | Home's rail descriptors on one line under the rail title | 16 | S | 7776473 |
-| I73 | The film page without artwork: a second column of facts (ratings, leading cast, genres, where it plays) so the page is not half empty | 19 | M | |
-| I74 | Every page's skeleton matches its final layout; nothing jumps when content arrives | 19 | S | |
-| I75 | Dates and numbers in the viewer's locale; tabular figures for every time | 19 | S | |
-| I76 | ⚑ Typographic cards tinted by kind (film, series, anime) in flat tones | 19 | S | |
-| I77 | ⚑ A true-black option for OLED screens | 19 | S | |
-| I78 | ⚑ A tab hidden until its phase builds it (Live until Phase 25) | 19 | S | |
+| I73 | The film page without artwork: a second column of facts (ratings, leading cast, genres, where it plays) so the page is not half empty | 19 | M | 8c1d11b |
+| I74 | Every page's skeleton matches its final layout; nothing jumps when content arrives | 19 | S | a378aa8 |
+| I75 | Dates and numbers in the viewer's locale; tabular figures for every time | 19 | S | 89e3d29 |
+| I76 | ⚑ Typographic cards tinted by kind (film, series, anime) in flat tones | 19 | S | 408c1c5 |
+| I77 | ⚑ A true-black option for OLED screens | 19 | S | declined by the author, no change (ADR-0058) |
+| I78 | ⚑ A tab hidden until its phase builds it (Live until Phase 25) | 19 | S | declined by the author, no change (ADR-0058) |
 
 **From the author's fix list** (ADR-0049, 2026-11-17: Phase 16 built the usable core; these deepen it)
 
 | ID | Improvement | Phase | Size | Done |
 |---|---|---|---|---|
-| I79 | Films and TV Shows browsed by decade, country and director; the genres too slow for the votes index today (documentaries, westerns, war) from a genre-and-votes index | 19 | M | |
-| I80 | Backdrops on title pages, from the poster sources (ADR-0052; built in Phase 16, round 9), and with the profile's TMDB key cast photos (posters are built, ADR-0048) | 19 | M | backdrops: Phase 16 (ADR-0052); cast photos open |
-| I81 | Add-on logos on the add-on cards, fetched by the backend like posters (a monogram stands in) | 19 | S | |
+| I79 | Films and TV Shows browsed by decade, country and director; the genres too slow for the votes index today (documentaries, westerns, war) from a genre-and-votes index | 19 | M | 58cf1cc |
+| I80 | Backdrops on title pages, from the poster sources (ADR-0052; built in Phase 16, round 9), and with the profile's TMDB key cast photos (posters are built, ADR-0048) | 19 | M | backdrops: Phase 16 (ADR-0052); cast photos 75055c6 |
+| I81 | Add-on logos on the add-on cards, fetched by the backend like posters (a monogram stands in) | 19 | S | 87d2faf |
 | I82 | TMDB's poster address cached per title on disk (one `find` call per title per session today) | 22 | S | |
 | I83 | HEIC and AVIF profile pictures, through Windows' own decoder | 22 | S | |
 | I84 | Two episodes of one season pack downloading at once (D87) | 22 | M | |
 | I85 | Logs and Downloads follow the data folder the app opened (D88) | 22 | S | |
-| I86 | The keyless poster switch and the TMDB key as one "Artwork" choice in the first run, after Phase 19's mockups | 19 | S | |
+| I86 | The keyless poster switch and the TMDB key as one "Artwork" choice in the first run, after Phase 19's mockups | 19 | S | dcf775f |
 
 ---
 ## Amendments
 
 Every change to this document is recorded here: date, section, what changed, ADR.
+
+### spec_version 4.10.0 — 2026-11-21 (disk use, and searching a person)
+
+Minor: behaviour the author decided, question by question; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A47 | §15 Phases 5 and 7 | **The stream cache and person search.** Streaming fetches only the watched file; streamed torrents are a cache of at most 20 GB, least recently watched out first, never a download; every streamed torrent so far deleted (524 GB). A query that is a credited person's name shows their films and shows, best known first. Build output kept small by Cargo profiles and a doctor warning. | [0057](docs/adr/0057-storage-and-person-search.md) |
 
 ### spec_version 4.9.0 — 2026-11-20 (ratings, and the author's interface answers)
 

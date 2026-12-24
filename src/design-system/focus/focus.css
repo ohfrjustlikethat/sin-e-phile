@@ -118,6 +118,14 @@ html[data-input="pad"]:not([data-playing]) #root {
   font-weight: 600;
   color: var(--ink);
 }
+/* I57: once learnt, the hints fade a few seconds after a screen change. */
+.hints-bar {
+  transition: opacity 600ms var(--ease-standard);
+}
+.hints-bar[data-faded] {
+  opacity: 0;
+}
+
 html[data-playing] .hints-bar {
   display: none;
 }
@@ -134,4 +142,15 @@ html[data-playing] .hints-bar {
   [data-focus-tile]::after {
     display: none;
   }
+}
+
+/* Shared-element motion (ADR-0044): a poster growing into its page moves on the focus curve; the rest of the page
+ * cross-fades at the standard page change. Reduced motion has no transition at all (transition.ts never starts one). */
+::view-transition-group(title-poster) {
+  animation-duration: 350ms;
+  animation-timing-function: var(--ease-focus);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-standard);
 }

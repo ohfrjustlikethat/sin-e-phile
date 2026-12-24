@@ -69,6 +69,7 @@ Served at any address you like, by `GET`, as `application/json`, UTF-8.
 | `transports` | yes | 1–8 of `"http"`, `"p2p"`, `"local"` — how your candidates' bytes travel. Shown to the user as sentences. |
 | `endpoints.find`, `endpoints.resolve` | yes | See §2.1. |
 | `homepage` | no | An address shown as a link. Same address rules as endpoints, except it may be on any host. |
+| `logo` | no | A square image for the add-on's card in Settings, fetched only when the profile has chosen artwork (Appendix F, I81); a monogram stands in otherwise. Same address rules as `homepage`. |
 
 **No other field is allowed**, at the top level or in `endpoints`. A manifest with an
 unknown field is refused. This is what keeps a manifest declarative: there is nowhere

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 19 mockups</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+  main { max-width: 980px; padding: 64px var(--gutter) 96px; }
+  h1 { font: 800 44px/1 var(--font-display); letter-spacing: -0.04em; margin: 0 0 14px; }
+  p { color: var(--ink-muted); font-size: 15px; line-height: 1.6; max-width: 70ch; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 36px 0; }
+  .two a { display: block; padding: 22px; background: var(--surface); border-radius: var(--radius-sm); }
+  .two a:hover { background: var(--raised); }
+  .two h2 { margin: 6px 0 10px; font: 400 38px/1 var(--font-serif); }
+  .two p { font-size: 13.5px; margin: 0; }
+  h3 { font: 800 16px/1 var(--font-display); margin: 40px 0 10px; }
+  ul { color: var(--ink-muted); font-size: 14px; line-height: 1.7; padding-left: 18px; }
+  li b { color: var(--ink); font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <span class="label">Phase 19 · 19.2 · mockups before code (ADR-0023)</span>
+  <h1>Two ways to bring Home, Films and a title page to one standard</h1>
+  <p>Both keep everything already chosen: the palette, the faces, the focus ring and its glide, the masthead with a labelled Search button, Surprise me beside it. They differ in what leads. Each opens with no artwork, which is what a default install shows; press <b>With artwork</b> in the bar at the top to see it with a key. Real catalogue data throughout; the artwork shown is the public-domain stills already in the repo, so only public-domain films have pictures here.</p>
+
+  <div class="two">
+    <a href="a.html"><span class="spine">A</span><h2>Marquee</h2><p>TV first. A full-width billboard is whatever card has focus, and the masthead lies over it. Continue watching and Playable now are landscape stills; Films is browsed as rails by genre, decade, country and the rest, each with its "See all". The title page is a full-bleed hero with the facts beside the synopsis.</p></a>
+    <a href="b.html"><span class="spine">B</span><h2>Index</h2><p>Catalogue first, closest to today. A solid masthead; a feature band with the type on the left and the picture on the right; numbered sections of posters with titles and years printed under them. Films is one filterable index with a letter strip and pages. The title page keeps its two columns, with a facts column that is always full.</p></a>
+  </div>
+
+  <h3>Three taste calls, settled here (Appendix F, ⚑)</h3>
+  <ul>
+    <li><b>I76 tinted cards</b>: a typographic card takes a flat tone by kind (film, series, anime). Default: no change.</li>
+    <li><b>I77 true black</b>: an option for OLED screens; the greys step down from pure black. Default: no change (it would be a setting, off).</li>
+    <li><b>I78 hide Live</b>: the Live tab hidden until Phase 25 builds it. Default: no change (it stays, with a designed empty page).</li>
+  </ul>
+  <p>Each is a switch in the bar, on either interpretation.</p>
+
+  <h3>Fixed whichever is chosen</h3>
+  <ul>
+    <li>Continue watching first; then the discovery engine's rails in order of predicted engagement.</li>
+    <li>Every rail's "See all" opens a full grid with filters; anything is three interactions from Home.</li>
+    <li>Marks on every card for on this PC (a filled square) and can stream (a ring), never colour alone (I43).</li>
+    <li>The pad, the keyboard and the mouse reach everything; the masthead holds at 1024 × 640.</li>
+  </ul>
+</main>
+</body>
+</html>

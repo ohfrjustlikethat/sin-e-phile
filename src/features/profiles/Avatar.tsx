@@ -47,6 +47,7 @@ export function Avatar({
         src={picture}
         alt=""
         aria-hidden
+        // design-lint: radius the author's rounded-square profile picture (brief, round 5), not a card
         className={`shrink-0 object-cover ${size === "lg" ? "rounded-xl" : "rounded-md"} ${box}`}
       />
     );

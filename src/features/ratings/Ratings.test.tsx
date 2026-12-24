@@ -5,7 +5,7 @@ import { useUi } from "@/lib/store";
 
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
 const card = (id: number, title: string) => ({
-  id, title, year: 1994, made_by: "Frank Darabont", runtime_minutes: 142, note: null, progress: null, is_show: false,
+  id, title, year: 1994, made_by: "Frank Darabont", runtime_minutes: 142, note: null, progress: null, is_show: false, kind: "film" as const,
 });
 const commands = {
   toRate: vi.fn((_n: number) => ok([card(1, "The Shawshank Redemption"), card(2, "Pulp Fiction")])),

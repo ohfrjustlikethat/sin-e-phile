@@ -146,6 +146,11 @@ guaranteeing an exact title match always comes first. Both run locally. The whol
 path, embedding included, must finish in under 80 ms at the 95th percentile — on a
 weak machine.
 
+A query that says what it is **not** — *"films about grief that aren't depressing"* —
+is split at the negation (Phase 19): both searches look for *"films about grief"*, and
+*"depressing"* is kept out, since one embedding cannot hold "not" and the word would
+otherwise pull results toward itself.
+
 **The analogy:** one librarian who remembers exact titles, and one who understands
 what you are in the mood for. You ask both, then combine their answers.
 
@@ -265,7 +270,7 @@ wrong film through is worse than a smaller shelf.
 **The analogy:** a good video shop's regulars each have a card; the clerk who knows your card does not
 recommend from someone else's.
 
-### Taste and discovery — the reason to use this at all `✅ Phases 15, 17 · ⬜ Phase 18`
+### Taste and discovery — the reason to use this at all `✅ Phases 15, 17, 18`
 
 The taste model does not average you into one vector, because someone who loves both
 Tarkovsky and slasher films is not described by their midpoint. Positive signals are
@@ -437,6 +442,16 @@ for titles without it (`crates/catalogue/src/meaning.rs`), AniList's and TMDB's 
 (`crates/catalogue/src/live.rs`), "Rising now", and each source's last update in Settings. Judged on MovieLens users it
 never learned from (`eval recommend --whole`). How it all fits: `docs/specs/recommender.md`; the story:
 `docs/case-studies/recommender.md`.
+
+### Browsing surfaces ✅ `Phase 19`
+
+The screens a person browses, in the Index design the author chose (ADR-0058): Home's feature band and numbered rails
+(arranged per profile), Films and TV Shows as an index held in memory (`crates/search-engine/src/browse.rs`), title
+and person pages, and Live's designed empty page. Continuity across a relaunch or a crash (`src/lib/continuity.ts`), a
+design lint for §9.0's banned list in CI (`tools/design-lint`), and Appendix F's 27 items, from Playable now
+(`crates/sources/src/playable.rs`) to System status and a title's extras. Measured in the built app by
+`tools/uiaudit/home.mjs` (render, cross-fade, Tab order, 1024x640, layout shift) and walked by pad alone in
+`controller.mjs`; reviewed by the author on `tools/shots`'s screenshot set.
 
 ### Ready to watch ✅ `Phase 16`
 

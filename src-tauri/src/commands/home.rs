@@ -17,6 +17,26 @@ const ONBOARDED: &str = "onboarding.done";
 pub(crate) static MODELS: std::sync::LazyLock<sinephile_taste::model::ModelCache> =
     std::sync::LazyLock::new(Default::default);
 
+/// What kind of title a card is, for its tone and its mark (Appendix F, I76).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CardKind {
+    Film,
+    Series,
+    Anime,
+}
+
+impl From<sinephile_persistence::MediaKind> for CardKind {
+    fn from(kind: sinephile_persistence::MediaKind) -> Self {
+        use sinephile_persistence::MediaKind as K;
+        match kind {
+            K::Series | K::Episode => CardKind::Series,
+            K::AnimeFilm | K::AnimeSeries => CardKind::Anime,
+            _ => CardKind::Film,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct HomeCard {
     pub id: i32,
@@ -30,6 +50,89 @@ pub struct HomeCard {
     pub progress: Option<f64>,
     /// A show, rated season by season (ADR-0056); anything else is rated as a whole.
     pub is_show: bool,
+    pub kind: CardKind,
+}
+
+/// A rail the profile hid from Home, by its key and the name it had (Appendix F, I44).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct HiddenRailView {
+    pub key: String,
+    pub title: String,
+}
+
+/// How this profile arranged Home: rails hidden, and rails pinned to the top in order (I44).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct HomeArrangement {
+    pub hidden: Vec<HiddenRailView>,
+    pub pinned: Vec<String>,
+}
+
+/// The films the built-in source serves whole (Appendix F, I41): the tiles' "Free to stream" mark (I43) and search's
+/// Playable now chip.
+#[tauri::command]
+#[specta::specta]
+pub async fn playable_ids(state: State<'_, AppState>) -> Result<Vec<u32>, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    Ok(
+        sinephile_persistence::repositories::PlayableRepository::new(&db)
+            .list(10_000)
+            .await
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .filter_map(|id| u32::try_from(id).ok())
+            .collect(),
+    )
+}
+
+/// How this profile arranged Home (I44).
+#[tauri::command]
+#[specta::specta]
+pub async fn home_arrangement(state: State<'_, AppState>) -> Result<HomeArrangement, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    let stored = CredentialRepository::new(&db)
+        .get(me, sinephile_taste::home::ARRANGEMENT)
+        .await
+        .map_err(|e| e.to_string())?;
+    let a = sinephile_taste::home::Arrangement::parse(stored.as_deref());
+    Ok(HomeArrangement {
+        hidden: a
+            .hidden
+            .into_iter()
+            .map(|h| HiddenRailView {
+                key: h.key,
+                title: h.title,
+            })
+            .collect(),
+        pinned: a.pinned,
+    })
+}
+
+/// Keep this profile's arrangement of Home (I44).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_home_arrangement(
+    state: State<'_, AppState>,
+    arrangement: HomeArrangement,
+) -> Result<(), String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    let a = sinephile_taste::home::Arrangement {
+        hidden: arrangement
+            .hidden
+            .into_iter()
+            .map(|h| sinephile_taste::home::HiddenRail {
+                key: h.key,
+                title: h.title,
+            })
+            .collect(),
+        pinned: arrangement.pinned,
+    };
+    let json = serde_json::to_string(&a).map_err(|e| e.to_string())?;
+    CredentialRepository::new(&db)
+        .set(me, sinephile_taste::home::ARRANGEMENT, &json)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -44,7 +147,7 @@ pub struct RailView {
 #[tauri::command]
 #[specta::specta]
 pub async fn home(state: State<'_, AppState>, hour: Option<u32>) -> Result<Vec<RailView>, String> {
-    let ask = sinephile_taste::home::Ask { hour };
+    let ask = sinephile_taste::home::Ask { hour, ahead: false };
     let db = state.db().ok_or("the library is still opening")?;
     let me = state.profile().await?;
     let kids = crate::commands::profiles::kids(&state).await;
@@ -72,6 +175,15 @@ pub async fn home(state: State<'_, AppState>, hour: Option<u32>) -> Result<Vec<R
         }
     }
     .map_err(|e| e.to_string())?;
+    // As this profile arranged it (Appendix F, I44).
+    let arranged = CredentialRepository::new(&db)
+        .get(me, sinephile_taste::home::ARRANGEMENT)
+        .await
+        .map_err(|e| e.to_string())?;
+    let rails = sinephile_taste::home::arrange(
+        rails,
+        &sinephile_taste::home::Arrangement::parse(arranged.as_deref()),
+    );
 
     let mut out = Vec::new();
     for r in rails {
@@ -114,7 +226,7 @@ pub async fn surprise_me(
         .get(me, "taste.love")
         .await
         .map_err(|e| e.to_string())?;
-    let ask = sinephile_taste::home::Ask { hour };
+    let ask = sinephile_taste::home::Ask { hour, ahead: false };
     // A new draw at each press.
     let seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -237,37 +349,38 @@ pub async fn set_discovery_budget(state: State<'_, AppState>, value: f64) -> Res
 }
 
 /// What a card shows for each title, in the order given; a title the catalogue no longer
-/// holds is left out.
+/// holds is left out. One read for all of them (`MediaRepository::cards`).
 pub(crate) async fn home_cards(
     db: &sinephile_persistence::Db,
     ids: &[i64],
 ) -> Result<Vec<HomeCard>, String> {
-    let mut cards = sinephile_search_engine::card::cards(db, ids)
-        .await
-        .map_err(|e| e.to_string())?;
-    let media = MediaRepository::new(db);
-    let mut out = Vec::new();
-    for &id in ids {
-        let Some(m) = media.by_id(id).await.map_err(|e| e.to_string())? else {
-            continue;
-        };
-        let card = cards.remove(&id).unwrap_or_default();
-        out.push(HomeCard {
-            id: id as i32,
-            title: m.primary_title,
-            year: m.release_year.map(|y| y as i32),
-            made_by: card.made_by,
-            runtime_minutes: m.runtime_minutes.map(|r| r as i32),
+    let by_id: std::collections::HashMap<i64, sinephile_persistence::repositories::CardFacts> =
+        MediaRepository::new(db)
+            .cards(ids)
+            .await
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|c| (c.id, c))
+            .collect();
+    Ok(ids
+        .iter()
+        .filter_map(|id| by_id.get(id).cloned())
+        .map(|c| HomeCard {
+            id: c.id as i32,
+            title: c.title,
+            year: c.year.map(|y| y as i32),
+            made_by: c.made_by,
+            runtime_minutes: c.runtime_minutes.map(|r| r as i32),
             note: None,
             progress: None,
             is_show: matches!(
-                m.kind,
+                c.kind,
                 sinephile_persistence::MediaKind::Series
                     | sinephile_persistence::MediaKind::AnimeSeries
             ),
-        });
-    }
-    Ok(out)
+            kind: c.kind.into(),
+        })
+        .collect())
 }
 
 /// The watchlist page (Appendix F, I39): what this profile saved, newest first.
@@ -419,12 +532,40 @@ pub async fn warm_models(app: tauri::AppHandle) {
         return;
     };
     let today = sinephile_taste::model::day_of(&sinephile_downloads::now_iso()).unwrap_or(0.0);
+    // Each profile's Home too, for this part of the day, so even the first switch to a
+    // profile shows its Home at once (B20): a Home is kept while nothing it is built from moves.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let offset = sinephile_downloads::measure::utc_offset_seconds();
+    let ask = sinephile_taste::home::Ask {
+        hour: Some(sinephile_downloads::measure::local_hour(now, offset) as u32),
+        ahead: true,
+    };
     for p in profiles {
         let mut engine = engine.lock().await;
         if let Some(s) = engine.semantic_mut() {
             if let Err(error) = MODELS.get(&db, s, p.id, today).await {
                 tracing::warn!(%error, profile = p.id, "taste model not built");
             }
+        }
+        let love = CredentialRepository::new(&db)
+            .get(p.id, "taste.love")
+            .await
+            .ok()
+            .flatten();
+        let built = sinephile_taste::home::rails_at(
+            &db,
+            engine.semantic_mut(),
+            p.id,
+            p.is_kids,
+            love.as_deref(),
+            &MODELS,
+            ask,
+        )
+        .await;
+        if let Err(error) = built {
+            tracing::warn!(%error, profile = p.id, "home not built ahead");
         }
     }
 }

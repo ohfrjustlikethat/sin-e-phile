@@ -50,6 +50,12 @@ export function ControllerSection() {
           label="Full screen when the controller is picked up"
           description="The View button switches full screen on and off at any time."
         />
+        <Toggle
+          checked={s.keepHints}
+          onChange={(keepHints) => s.set({ keepHints })}
+          label="Always show button hints"
+          description="After your first five sessions with a controller the hints fade a few seconds after each screen opens."
+        />
       </div>
     </section>
   );

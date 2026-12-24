@@ -30,6 +30,9 @@ pub enum ManagerError {
     Io(String),
 }
 
+/// How many downloads run at once until the person chooses (Settings, Downloads).
+pub const DEFAULT_MAX_ACTIVE: usize = 3;
+
 /// What one tick did, for the log and the tests.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tick {
@@ -92,7 +95,7 @@ impl Manager {
             db,
             backends,
             dir,
-            max_active: 3,
+            max_active: DEFAULT_MAX_ACTIVE,
             probe,
             live: Mutex::new(HashMap::new()),
             kept: Mutex::new(std::collections::HashSet::new()),

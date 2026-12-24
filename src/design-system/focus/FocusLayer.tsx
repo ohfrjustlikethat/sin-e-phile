@@ -1,3 +1,4 @@
+import { HINT_SESSIONS, HINT_SHOW_MS, padSessionsBefore, useControllerSettings } from "@/lib/controllerSettings";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
@@ -100,7 +101,7 @@ export function FocusRing() {
   return createPortal(<div ref={ring} className="focus-ring" aria-hidden data-focus-ring-el />, document.body);
 }
 
-export type Hint = [button: "A" | "B" | "X" | "Y" | "LB" | "RB" | "RT" | "View" | "Menu", action: string];
+export type Hint = [button: "A" | "B" | "X" | "Y" | "LB" | "RB" | "LT" | "RT" | "View" | "Menu", action: string];
 
 export const DEFAULT_HINTS: Hint[] = [
   ["A", "Select"],
@@ -128,9 +129,20 @@ export function useScreenHints(hints: Hint[]): void {
 export function HintsBar() {
   const pad = usePadMode();
   const hints = useHints((s) => s.stack.at(-1) ?? DEFAULT_HINTS);
+  const keep = useControllerSettings((s) => s.keepHints);
+  // I57: for the first few sessions with a pad the hints stay; after that they show when the screen changes (its
+  // hints change) or the pad is picked up, then fade. A setting keeps them.
+  const learnt = pad && !keep && padSessionsBefore() >= HINT_SESSIONS;
+  const [faded, setFaded] = useState(false);
+  useEffect(() => {
+    setFaded(false);
+    if (!learnt) return;
+    const t = window.setTimeout(() => setFaded(true), HINT_SHOW_MS);
+    return () => window.clearTimeout(t);
+  }, [learnt, hints]);
   if (!pad) return null;
   return createPortal(
-    <div className="hints-bar" aria-label="Controller buttons" role="note">
+    <div className="hints-bar" aria-label="Controller buttons" role="note" data-faded={faded || undefined}>
       {hints.map(([button, action]) => (
         <span key={button} className="flex items-center gap-2">
           <span className="hint-glyph" aria-hidden>

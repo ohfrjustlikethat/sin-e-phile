@@ -46,3 +46,32 @@ meaning	a boxer fighting for a comeback	tt0352248	2	Cinderella Man
 meaning	a boxer fighting for a comeback	tt0964517	1	The Fighter
 meaning	a boxer fighting for a comeback	tt0405159	1	Million Dollar Baby
 meaning	a boxer fighting for a comeback	tt0081398	1	Raging Bull
+# Phase 19 (19.1): queries that say what they are NOT, added before any run of the negation weight.
+# The split takes the clause after "that aren't", "but not", "without" or "not too"; these give the
+# weight something to be chosen on. Grades say what fits the WHOLE query, negation included.
+meaning	horror films that aren't gory	tt0230600	2	The Others
+meaning	horror films that aren't gory	tt0055018	2	The Innocents
+meaning	horror films that aren't gory	tt0167404	1	The Sixth Sense
+meaning	horror films that aren't gory	tt0057129	1	The Haunting (1963)
+meaning	zombie films that aren't scary	tt0365748	2	Shaun of the Dead
+meaning	zombie films that aren't scary	tt1156398	2	Zombieland
+meaning	zombie films that aren't scary	tt1588173	2	Warm Bodies
+meaning	crime films that aren't violent	tt0070735	2	The Sting
+meaning	crime films that aren't violent	tt0264464	2	Catch Me If You Can
+meaning	crime films that aren't violent	tt0240772	1	Ocean's Eleven (2001)
+meaning	crime films that aren't violent	tt0064505	1	The Italian Job (1969)
+meaning	family films that aren't animated	tt0083866	2	E.T. the Extra-Terrestrial
+meaning	family films that aren't animated	tt0059742	1	The Sound of Music
+meaning	family films that aren't animated	tt0099785	1	Home Alone
+meaning	family films that aren't animated	tt0112431	1	Babe
+meaning	detective mysteries without gore	tt8946378	2	Knives Out
+meaning	detective mysteries without gore	tt0071877	2	Murder on the Orient Express (1974)
+meaning	detective mysteries without gore	tt0025878	1	The Thin Man
+meaning	detective mysteries without gore	tt0077413	1	Death on the Nile (1978)
+meaning	a thriller but not too violent	tt0047396	2	Rear Window
+meaning	a thriller but not too violent	tt0053125	2	North by Northwest
+meaning	a thriller but not too violent	tt0056923	1	Charade
+meaning	Christmas films that aren't romantic	tt0099785	2	Home Alone
+meaning	Christmas films that aren't romantic	tt0319343	2	Elf
+meaning	Christmas films that aren't romantic	tt0085334	2	A Christmas Story
+meaning	Christmas films that aren't romantic	tt0087363	1	Gremlins

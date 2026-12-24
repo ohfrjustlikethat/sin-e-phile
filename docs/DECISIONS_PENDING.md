@@ -564,3 +564,34 @@ evidence (0.0472, not "deferred").
 
 Write the ADR and the schema/validator change as a **proposal**, uncommitted to `main`.
 SPEC.md is not amended until you approve (§2.8), so Phase 5 stays open meanwhile.
+
+## B19 — Search by meaning's E3 after four approaches (raised 2026-12-24)
+
+### The decision
+
+Phase 5's E3 (meaning nDCG@10 above 0.75) is at 0.3276 after four distinct approaches (the model, plot-first documents,
+a popularity prior, negation in 19.1). What is tried next, and what happens if that fails too?
+
+### Options
+
+1. **Thematic documents** (taken unless you say otherwise): ask Wikidata for each title's main subject (P921) and
+   genre (P136) in the hourly pass that already asks for countries and movements (ADR-0055), add them to each title's
+   meaning document, re-embed and rebuild the index, in Phase 22. *Cost:* hours of machine time for the re-embed; the
+   installer's meaning files re-hashed and republished (ADR-0053); Wikidata's subjects are sparse for obscure films.
+   It attacks what 19.1 showed: the documents say what a film is about, rarely how it feels.
+2. **A re-ranking model** over the top 50 meaning results. *Cost:* a second model of about 90 MB, and 40 to 120 ms a
+   meaning query on a CPU, which breaks the 80 ms search budget unless it runs on Tier 2 only.
+3. **Record E3 as not met** at Phase 19's close, with its full history, as a case study of what did not work. Lowering
+   the 0.75 bar is yours to decide, never mine.
+
+### Recommendation
+
+Option 1, then option 3 if it fails: it is the only one aimed at the cause, and the bar stays where it is.
+
+### The default if the answer is "your call"
+
+Option 1 in Phase 22; if E3 is still below 0.75 there, it is recorded as not met (option 3) and not carried again.
+
+### Decided 2026-12-24
+
+The author: "your call". The default stands: option 1 in Phase 22, then option 3 if it falls short.

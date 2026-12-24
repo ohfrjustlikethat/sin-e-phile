@@ -180,6 +180,28 @@ pub async fn addon_remove(state: State<'_, AppState>, id: String) -> Result<(), 
 /// Open an installed add-on's own settings page in the browser (Settings → Add-ons, Phase 16).
 /// By id, never by address: the app opens only the page of an add-on the person installed,
 /// as its manifest names it.
+/// An add-on's logo for its card, as a `data:` URL (Appendix F, I81): fetched like a poster and kept, and only once
+/// the profile has chosen artwork; `None` then, or without a logo, and the card's monogram stands in.
+#[tauri::command]
+#[specta::specta]
+pub async fn addon_logo(state: State<'_, AppState>, id: String) -> Result<Option<String>, String> {
+    let db = db(&state)?;
+    let me = state.profile().await?;
+    if !crate::commands::artwork::artwork_chosen(&db, me).await {
+        return Ok(None);
+    }
+    let (ctx, _) = context(&state, &db).await?;
+    let Some(logo) = ctx
+        .addons
+        .iter()
+        .find(|(_, m)| sinephile_sources::backends::addon::backend_id(m) == id)
+        .and_then(|(_, m)| m.logo())
+    else {
+        return Ok(None);
+    };
+    Ok(crate::commands::artwork::cached_image(&state, &[logo.to_string()]).await)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn addon_configure(state: State<'_, AppState>, id: String) -> Result<(), String> {

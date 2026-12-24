@@ -22,6 +22,13 @@ const SHOW_POSTERS: &str = "artwork.posters";
 /// One fetcher for the app's life: its session memory of misses and its limit of four at
 /// once are shared by every card.
 static POSTERS: OnceLock<Posters> = OnceLock::new();
+/// A library title's own pictures, made once and kept (Appendix F, I24).
+static LOCAL: OnceLock<ArtworkCache> = OnceLock::new();
+/// FFmpeg runs for two pictures at most at once: a rail of new titles must not start twenty.
+static LOCAL_TURNS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+/// Files with no picture of that kind to give, this run: not asked of FFmpeg again.
+static LOCAL_MISSES: std::sync::Mutex<Option<std::collections::HashSet<String>>> =
+    std::sync::Mutex::new(None);
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct ArtworkView {
@@ -29,6 +36,28 @@ pub struct ArtworkView {
     pub posters: bool,
     /// This profile has a TMDB key, so TMDB's posters are used.
     pub tmdb: bool,
+}
+
+/// Whether this profile chose artwork at all (posters without a key, or its own TMDB key): until it does, the app
+/// fetches no remote image, an add-on's logo included (Appendix F, I81).
+pub(crate) async fn artwork_chosen(db: &sinephile_persistence::Db, me: i64) -> bool {
+    keyless_on(db, me).await
+        || matches!(
+            CredentialRepository::new(db).tmdb_access(me).await,
+            Ok(TmdbAccess::Configured(_))
+        )
+}
+
+/// The first of `urls` that gives an image, as a `data:` URL, through the poster cache.
+pub(crate) async fn cached_image(state: &State<'_, AppState>, urls: &[String]) -> Option<String> {
+    let dir = state.data_dir()?;
+    let posters = POSTERS.get_or_init(|| {
+        Posters::new(ArtworkCache::new(
+            dir.join("cache").join("posters"),
+            ArtworkCache::DEFAULT_BUDGET,
+        ))
+    });
+    posters.first(urls).await.map(|webp| data_url(&webp))
 }
 
 async fn keyless_on(db: &sinephile_persistence::Db, me: i64) -> bool {
@@ -86,13 +115,18 @@ pub async fn backdrop(state: State<'_, AppState>, id: i32) -> Result<Option<Stri
 async fn image(state: &State<'_, AppState>, id: i32, art: Art) -> Result<Option<String>, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let me = state.profile().await?;
+    // Appendix F, I24: a library title's own chosen picture first, whatever the profile chose about artwork (it
+    // asks no one anything); a frame from the film only when nothing better is found.
+    if let Some(own) = local_picture(state, &db, id, art, false).await {
+        return Ok(Some(own));
+    }
     let keyless = keyless_on(&db, me).await;
     let key = match CredentialRepository::new(&db).tmdb_access(me).await {
         Ok(TmdbAccess::Configured(key)) => Some(key),
         _ => None,
     };
     if !keyless && key.is_none() {
-        return Ok(None);
+        return Ok(local_picture(state, &db, id, art, true).await);
     }
     let Some(imdb) = MediaRepository::new(&db)
         .external_id(i64::from(id), "imdb")
@@ -115,16 +149,86 @@ async fn image(state: &State<'_, AppState>, id: i32, art: Art) -> Result<Option<
         None => None,
     };
     let urls = sources(art, tmdb, keyless, &imdb);
-    let Some(dir) = state.data_dir() else {
-        return Ok(None);
-    };
-    let posters = POSTERS.get_or_init(|| {
-        Posters::new(ArtworkCache::new(
-            dir.join("cache").join("posters"),
+    match cached_image(state, &urls).await {
+        Some(found) => Ok(Some(found)),
+        None => Ok(local_picture(state, &db, id, art, true).await),
+    }
+}
+
+/// A library title's own picture (Appendix F, I24), kept once made: `frame` false asks only for its chosen one (beside
+/// the file, or its cover), true for a frame from the film. `None` when the title has no file on this PC.
+async fn local_picture(
+    state: &State<'_, AppState>,
+    db: &sinephile_persistence::Db,
+    id: i32,
+    art: Art,
+    frame: bool,
+) -> Option<String> {
+    let file = sinephile_persistence::repositories::LibraryRepository::new(db)
+        .files_for_item(i64::from(id))
+        .await
+        .ok()?
+        .into_iter()
+        .find(|f| f.missing_since.is_none() && !f.ignored)?;
+    let dir = state.data_dir()?;
+    let cache = LOCAL.get_or_init(|| {
+        ArtworkCache::new(
+            dir.join("cache").join("local-art"),
             ArtworkCache::DEFAULT_BUDGET,
-        ))
+        )
     });
-    Ok(posters.first(&urls).await.map(|webp| data_url(&webp)))
+    let kind = match (art, frame) {
+        (Art::Poster, false) => "poster",
+        (Art::Backdrop, false) => "backdrop",
+        (_, true) => "frame",
+    };
+    let key = format!(
+        "local:{kind}:{}:{}:{}",
+        file.path,
+        file.size_bytes,
+        file.modified_at.as_deref().unwrap_or("")
+    );
+    if let Some(p) = cache.get(&key) {
+        if let Ok(webp) = std::fs::read(p) {
+            return Some(data_url(&webp));
+        }
+    }
+    if LOCAL_MISSES
+        .lock()
+        .ok()?
+        .get_or_insert_with(Default::default)
+        .contains(&key)
+    {
+        return None;
+    }
+    let _turn = LOCAL_TURNS.acquire().await.ok()?;
+    let path = std::path::PathBuf::from(&file.path);
+    let duration = file.duration_seconds;
+    let at = key.clone();
+    let made = tokio::task::spawn_blocking(move || {
+        let bytes = if frame {
+            sinephile_artwork::local::ffmpeg(&sinephile_artwork::local::frame_args(
+                &path,
+                sinephile_artwork::local::frame_at(duration),
+            ))
+        } else {
+            sinephile_artwork::local::curated(&path, art)
+        }?;
+        let stored = cache.put(&at, &bytes).ok()?;
+        std::fs::read(stored.path).ok()
+    })
+    .await
+    .ok()
+    .flatten();
+    match made {
+        Some(webp) => Some(data_url(&webp)),
+        None => {
+            if let Ok(mut misses) = LOCAL_MISSES.lock() {
+                misses.get_or_insert_with(Default::default).insert(key);
+            }
+            None
+        }
+    }
 }
 
 // ── Profile pictures (Phase 16, brief item 11) ─────────────────────────────────────────

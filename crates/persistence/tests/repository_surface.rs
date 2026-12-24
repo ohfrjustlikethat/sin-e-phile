@@ -676,6 +676,69 @@ async fn profile_repository_surface() {
     discovery.undismiss(first, film).await.unwrap();
     assert_eq!(repo.signal_fingerprint(first).await.unwrap(), f0);
 
+    // home_fingerprint (B20) — moves with what Home shows beyond the taste signals: how far
+    // into a title, Continue watching's removals, the profile's settings; and with a rating
+    let h0 = repo
+        .home_fingerprint(first)
+        .await
+        .expect("home_fingerprint");
+    assert_eq!(repo.home_fingerprint(first).await.unwrap(), h0, "stable");
+    let mut part = PlaybackPosition {
+        media_item_id: film,
+        position_seconds: 30,
+        duration_seconds: Some(600),
+        audio_language: None,
+        subtitle_language: None,
+    };
+    repo.save_position(first, &part).await.unwrap();
+    let h1 = repo.home_fingerprint(first).await.unwrap();
+    assert_ne!(h1, h0, "a position moves it");
+    part.position_seconds = 31;
+    repo.save_position(first, &part).await.unwrap();
+    assert_ne!(
+        repo.home_fingerprint(first).await.unwrap(),
+        h1,
+        "a second position in the same second moves it too"
+    );
+    let h2 = repo.home_fingerprint(first).await.unwrap();
+    repo.hide_from_continue(first, film).await.unwrap();
+    assert_ne!(
+        repo.home_fingerprint(first).await.unwrap(),
+        h2,
+        "a removal from Continue watching moves it"
+    );
+    let h3 = repo.home_fingerprint(first).await.unwrap();
+    CredentialRepository::new(&db)
+        .set(first, "discovery.budget", "0.8")
+        .await
+        .unwrap();
+    assert_ne!(
+        repo.home_fingerprint(first).await.unwrap(),
+        h3,
+        "a setting moves it"
+    );
+    let h4 = repo.home_fingerprint(first).await.unwrap();
+    repo.rate(first, film, Some(4)).await.unwrap();
+    assert_ne!(
+        repo.home_fingerprint(first).await.unwrap(),
+        h4,
+        "so does a rating"
+    );
+    repo.rate(first, film, None).await.unwrap();
+    assert_eq!(repo.home_fingerprint(first).await.unwrap(), h4);
+    // Leave the profile as it was for what follows.
+    for sql in [
+        "DELETE FROM continue_hidden WHERE profile_id = ?",
+        "DELETE FROM playback_positions WHERE profile_id = ?",
+        "DELETE FROM profile_settings WHERE profile_id = ?",
+    ] {
+        sqlx::query(sql)
+            .bind(first)
+            .execute(db.pool())
+            .await
+            .unwrap();
+    }
+
     // ratings — every rating with its date, in stars
     repo.rate(first, film, Some(3)).await.unwrap();
     let rated = repo.ratings(first).await.expect("ratings");
@@ -2540,6 +2603,27 @@ async fn media_facts_surface() {
     assert!(facts[1].genres.is_empty() && facts[1].directors.is_empty());
     assert!(media.facts(&[]).await.unwrap().is_empty());
 
+    // cards (Phase 19) — what a card shows, many titles in one read
+    let mut cards = media.cards(&[heat, thief, 999_999]).await.expect("cards");
+    cards.sort_by_key(|c| c.id);
+    assert_eq!(cards.len(), 2, "an id the catalogue lacks is left out");
+    assert_eq!(
+        (
+            cards[0].title.as_str(),
+            cards[0].year,
+            cards[0].runtime_minutes,
+            cards[0].kind
+        ),
+        ("Heat", Some(1995), Some(170), MediaKind::Film)
+    );
+    assert_eq!(
+        cards[0].made_by.as_deref(),
+        Some("Michael Mann, A. Second"),
+        "directors in billing order, two at most"
+    );
+    assert_eq!(cards[1].made_by, None, "an actor is not a maker");
+    assert!(media.cards(&[]).await.unwrap().is_empty());
+
     // Phase 18: its rating, and the countries and movements Wikidata gave (migration 0033).
     sqlx::query("UPDATE media_items SET rating = 83 WHERE id = ?")
         .bind(heat)
@@ -3279,4 +3363,317 @@ async fn discovery_repository_surface() {
     assert!(repo.undismiss(me, f[4]).await.unwrap());
     assert!(!repo.undismiss(me, f[4]).await.unwrap());
     assert!(repo.dismissed(me).await.unwrap().is_empty());
+}
+
+/// `SearchRepository::person_named` and `works_of` (ADR-0057), on a database of their own:
+/// the shared one above counts its searchable titles.
+#[tokio::test]
+async fn search_person_surface() {
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let search = SearchRepository::new(&db);
+    let probe = media
+        .insert(&NewMediaItem::film("Probe Title", 1970))
+        .await
+        .unwrap();
+    // person_named / works_of (ADR-0057: a search for Zendaya found none of her films) —
+    // a person named exactly, case and accents aside, and their work best known first
+    let mut known = NewMediaItem::film("Known Film", 2021);
+    known.rating_votes = Some(900_000);
+    let known = media.insert(&known).await.unwrap();
+    let mut show = NewMediaItem::film("Known Show", 2019);
+    show.kind = Some(MediaKind::Series);
+    show.rating_votes = Some(300_000);
+    let show = media.insert(&show).await.unwrap();
+    let mut chat = NewMediaItem::film("A Talk Show", 2015);
+    chat.kind = Some(MediaKind::Series);
+    chat.rating_votes = Some(5_000_000);
+    let chat = media.insert(&chat).await.unwrap();
+    for (id, name) in [(9001, "Timothée Chalamet"), (9002, "Timothée Chalamet")] {
+        sqlx::query("INSERT INTO people (id, name) VALUES (?, ?)")
+            .bind(id)
+            .bind(name)
+            .execute(db.pool())
+            .await
+            .unwrap();
+    }
+    for (item, person, role) in [
+        (known, 9001, "actor"),
+        (show, 9001, "director"),
+        (chat, 9001, "producer"),
+        (probe, 9002, "actor"),
+    ] {
+        sqlx::query(
+            "INSERT INTO credits (media_item_id, person_id, role, billing) VALUES (?, ?, ?, 1)",
+        )
+        .bind(item)
+        .bind(person)
+        .bind(role)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    }
+    for (item, title) in [
+        (known, "Known Film"),
+        (show, "Known Show"),
+        (chat, "A Talk Show"),
+    ] {
+        search
+            .index_item(item, title, "", "Timothée Chalamet", "drama")
+            .await
+            .unwrap();
+    }
+    search
+        .index_item(
+            probe,
+            "Probe Title",
+            "Alt Probe",
+            "A Person Timothée Chalamet",
+            "drama",
+        )
+        .await
+        .unwrap();
+    let person = search
+        .person_named("timothee chalamet")
+        .await
+        .expect("person_named")
+        .expect("named, without the accent");
+    assert_eq!(person.id, 9001, "of two with the name, the better known");
+    assert!(
+        search.person_named("timothee").await.unwrap().is_none(),
+        "a whole name only"
+    );
+    assert!(search.person_named("probe title").await.unwrap().is_none());
+    let works = search.works_of(person.id, 10).await.expect("works_of");
+    assert_eq!(
+        works
+            .iter()
+            .map(|h| (h.media_item_id, h.why))
+            .collect::<Vec<_>>(),
+        vec![
+            (known, MatchReason::Starring),
+            (show, MatchReason::Directed)
+        ],
+        "best known first; directing, writing and acting only, never producing"
+    );
+}
+
+#[tokio::test]
+async fn browse_repository_surface() {
+    // Phase 19 (I79): what the Films and TV Shows index is read from, above the votes floor only.
+    use sinephile_persistence::repositories::{BrowseRepository, RegionRepository, Regions};
+    let db = Db::in_memory().await.unwrap();
+    let media = MediaRepository::new(&db);
+    let mut known = NewMediaItem::film("In the Mood for Love", 2000);
+    known.rating_votes = Some(180_000);
+    let known = media.insert(&known).await.unwrap();
+    let mut show = NewMediaItem::film("Twin Peaks", 1990);
+    show.kind = Some(MediaKind::Series);
+    show.rating_votes = Some(250_000);
+    let show = media.insert(&show).await.unwrap();
+    let mut obscure = NewMediaItem::film("A Home Video", 2011);
+    obscure.rating_votes = Some(12);
+    media.insert(&obscure).await.unwrap();
+    for (id, genre) in [(known, "Romance"), (known, "Drama"), (show, "Mystery")] {
+        sqlx::query("INSERT INTO genres (name) VALUES (?) ON CONFLICT DO NOTHING")
+            .bind(genre)
+            .execute(db.pool())
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO media_genres (media_item_id, genre_id) SELECT ?, id FROM genres WHERE name = ?")
+            .bind(id)
+            .bind(genre)
+            .execute(db.pool())
+            .await
+            .unwrap();
+    }
+    for (id, name, role) in [
+        (known, "Wong Kar-wai", "director"),
+        (show, "David Lynch", "creator"),
+        (show, "Kyle MacLachlan", "actor"),
+    ] {
+        let person: i64 = sqlx::query_scalar("INSERT INTO people (name) VALUES (?) RETURNING id")
+            .bind(name)
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO credits (media_item_id, person_id, role, character) VALUES (?, ?, ?, '')",
+        )
+        .bind(id)
+        .bind(person)
+        .bind(role)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    }
+    sqlx::query("UPDATE media_items SET rating = 81 WHERE id = ?")
+        .bind(known)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    RegionRepository::new(&db)
+        .record(&[Regions {
+            media_item_id: known,
+            countries: vec!["Hong Kong".into()],
+            movements: vec!["Hong Kong Second Wave".into()],
+        }])
+        .await
+        .unwrap();
+
+    // rows — the titles at or over the floor, their genres, regions and makers (actors are not makers)
+    let rows = BrowseRepository::new(&db).rows(100).await.expect("rows");
+    let mut titles = rows.titles.clone();
+    titles.sort_by_key(|t| t.0);
+    assert_eq!(
+        titles,
+        vec![
+            (
+                known,
+                MediaKind::Film,
+                Some(2000),
+                180_000,
+                Some(81),
+                "In the Mood for Love".to_string()
+            ),
+            (
+                show,
+                MediaKind::Series,
+                Some(1990),
+                250_000,
+                None,
+                "Twin Peaks".to_string()
+            ),
+        ],
+        "the home video under the floor is left out"
+    );
+    let mut genres = rows.genres.clone();
+    genres.sort();
+    assert_eq!(
+        genres,
+        vec![
+            (known, "Drama".to_string()),
+            (known, "Romance".to_string()),
+            (show, "Mystery".to_string())
+        ]
+    );
+    let mut regions = rows.regions.clone();
+    regions.sort();
+    assert_eq!(
+        regions,
+        vec![
+            (known, "country".to_string(), "Hong Kong".to_string()),
+            (
+                known,
+                "movement".to_string(),
+                "Hong Kong Second Wave".to_string()
+            ),
+        ]
+    );
+    let mut makers: Vec<(i64, String)> = rows
+        .makers
+        .iter()
+        .map(|(id, _, name)| (*id, name.clone()))
+        .collect();
+    makers.sort();
+    assert_eq!(
+        makers,
+        vec![
+            (known, "Wong Kar-wai".to_string()),
+            (show, "David Lynch".to_string())
+        ]
+    );
+    assert!(BrowseRepository::new(&db)
+        .rows(1_000_000)
+        .await
+        .unwrap()
+        .titles
+        .is_empty());
+}
+
+#[tokio::test]
+async fn playable_repository_surface() {
+    // Appendix F, I41 (migration 0036): the films the built-in Internet Archive source serves whole.
+    use sinephile_persistence::repositories::PlayableRepository;
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let mut f = Vec::new();
+    for k in 0..3 {
+        f.push(
+            media
+                .insert(&NewMediaItem::film(format!("Film {k}"), 1920 + k))
+                .await
+                .unwrap(),
+        );
+    }
+    let repo = PlayableRepository::new(&db);
+    assert!(repo.list(10).await.unwrap().is_empty());
+    assert_eq!(repo.fetched_at().await.unwrap(), None);
+
+    // replace: rank order kept, a repeat keeps its first place
+    repo.replace(&[f[2], f[0], f[2]], "2026-12-25T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(repo.list(10).await.unwrap(), vec![f[2], f[0]]);
+    assert_eq!(repo.list(1).await.unwrap(), vec![f[2]]);
+    assert_eq!(
+        repo.fetched_at().await.unwrap().as_deref(),
+        Some("2026-12-25T00:00:00Z")
+    );
+
+    // a refresh replaces the whole list
+    repo.replace(&[f[1]], "2027-01-01T00:00:00Z").await.unwrap();
+    assert_eq!(repo.list(10).await.unwrap(), vec![f[1]]);
+    assert_eq!(
+        repo.fetched_at().await.unwrap().as_deref(),
+        Some("2027-01-01T00:00:00Z")
+    );
+}
+
+#[tokio::test]
+async fn library_extras_surface() {
+    // Appendix F, I15 (migration 0037): a release's extras, kept with their title.
+    use sinephile_persistence::repositories::LibraryRepository;
+    let db = Db::in_memory().await.expect("open");
+    let film = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder("D:/Films").await.unwrap();
+    assert!(repo.extras_of(film).await.unwrap().is_empty());
+    repo.replace_extras(
+        folder,
+        &[
+            (
+                "D:/Films/Sunrise/Extras/b.mkv".into(),
+                film,
+                "Making of".into(),
+            ),
+            (
+                "D:/Films/Sunrise/Extras/a.mkv".into(),
+                film,
+                "an interview".into(),
+            ),
+        ],
+    )
+    .await
+    .unwrap();
+    // By label, whatever its case.
+    assert_eq!(
+        repo.extras_of(film).await.unwrap(),
+        vec![
+            (
+                "D:/Films/Sunrise/Extras/a.mkv".to_string(),
+                "an interview".to_string()
+            ),
+            (
+                "D:/Films/Sunrise/Extras/b.mkv".to_string(),
+                "Making of".to_string()
+            ),
+        ]
+    );
+    // A rescan replaces the folder's extras.
+    repo.replace_extras(folder, &[]).await.unwrap();
+    assert!(repo.extras_of(film).await.unwrap().is_empty());
 }

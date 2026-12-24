@@ -254,10 +254,32 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
     }
   });
 
+  it("the wheel is volume, over the picture and over the page (I14)", async () => {
+    const playing = {
+      position: 60, duration: 5700, paused: false, buffered_until: null, volume: 100,
+      muted: false, speed: 1, hwdec: null, ended: false, started: true, tracks: [],
+    };
+    render(<PlayerScreen />);
+    await waitFor(() => expect(events.on["player-pointer"]).toBeDefined());
+    act(() => events.on["player-state"]?.({ payload: playing }));
+    const volumes = () =>
+      commands.playerAction.mock.calls
+        .map((c) => (c as unknown[])[0] as { kind: string })
+        .filter((a) => a.kind === "volume");
+    act(() => events.on["player-pointer"]?.({ payload: "wheel-up" }));
+    await waitFor(() => expect(volumes().at(-1)).toEqual({ kind: "volume", percent: 105 }));
+    act(() => events.on["player-pointer"]?.({ payload: "wheel-down" }));
+    await waitFor(() => expect(volumes().at(-1)).toEqual({ kind: "volume", percent: 95 }));
+    fireEvent.wheel(screen.getByLabelText(/^Playing /), { deltaY: -100 });
+    await waitFor(() => expect(volumes()).toHaveLength(3));
+    expect(volumes().at(-1)).toEqual({ kind: "volume", percent: 105 });
+  });
+
   it("leaves on Escape and closes the player", async () => {
     const { unmount } = render(<PlayerScreen />);
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(useUi.getState().playing).toBeNull();
+    // Leaving first takes the frame on screen, to shrink it into its tile (ADR-0044, E11).
+    await waitFor(() => expect(useUi.getState().playing).toBeNull());
     unmount();
     expect(commands.playerClose).toHaveBeenCalled();
   });

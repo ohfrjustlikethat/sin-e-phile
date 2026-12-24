@@ -15,7 +15,10 @@ import { StreamsPanel } from "./StreamsPanel";
 import { DOWNLOADS, useDownloads } from "@/features/downloads/useDownloads";
 import { WATCHLIST } from "@/features/watchlist/WatchlistScreen";
 import { HOME } from "@/features/home/HomeScreen";
-import { useArtworkOn } from "@/features/home/TitleCard";
+import { useImagesOn, useTitleImage } from "@/features/home/TitleCard";
+import { POSTER } from "@/design-system/focus/transition";
+import { FixMatch } from "./FixMatch";
+import { TitleRail } from "@/features/home/TitleRail";
 import { ContinueRemoval, RateRow, ShowAverage } from "@/features/ratings/TitleRating";
 
 /**
@@ -144,6 +147,26 @@ export function DetailScreen() {
     if (!active || active === document.body) document.getElementById("detail-play")?.focus();
   }, [plan.phase, item.data]);
 
+  // Play pressed on Home's feature band (19.3): once there is something to play it plays, from where it was left,
+  // once. With nothing to play the page stays, saying why, as if it had been opened.
+  const playOnOpen = useUi((s) => s.playOnOpen);
+  const playFromStart = useUi((s) => s.playFromStart);
+  const clearPlayOnOpen = useUi((s) => s.clearPlayOnOpen);
+  useEffect(() => {
+    if (playOnOpen === null || playOnOpen !== id) return;
+    if (plan.phase === "ready") {
+      clearPlayOnOpen();
+      play({
+        target: plan.plan.open,
+        title: item.data?.title ?? "",
+        mediaItemId: id,
+        start: playFromStart ? null : plan.plan.start,
+      });
+    } else if (plan.phase === "none" || isSeries) {
+      clearPlayOnOpen();
+    }
+  }, [playOnOpen, playFromStart, id, plan, isSeries, item.data, play, clearPlayOnOpen]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Escape and Backspace are the app's one way back (App.tsx, `back` in src/lib/store.ts).
@@ -159,8 +182,12 @@ export function DetailScreen() {
   if (id === null) return null;
   if (item.isPending) {
     return (
-      <div className="px-16 pt-14">
-        <Skeleton className="h-14 w-2/3" />
+      <div className="flex items-start gap-14 px-16 pt-14">
+        <Skeleton className="h-14 flex-1" />
+        {/* The poster's place, named so a card growing into the page lands here before the page has loaded. */}
+        <div className="hidden w-[300px] shrink-0 lg:block" style={{ viewTransitionName: POSTER }}>
+          <div className="aspect-[2/3] rounded-sm border border-line-subtle bg-surface" />
+        </div>
       </div>
     );
   }
@@ -329,38 +356,41 @@ export function DetailScreen() {
         <p className="mt-12 max-w-[68ch] text-[17px] leading-[1.65] text-ink-muted">{d.synopsis}</p>
       )}
 
-      {cast.length > 0 && (
-        <section className="mt-14" aria-label="Cast">
-          <h2 className="label mb-4 border-t border-line-strong pt-3">Cast</h2>
-          <ul className="grid grid-cols-2 gap-x-10 gap-y-2.5 text-[15px] md:grid-cols-3">
-            {cast.map((c) => (
-              <li key={`${c.name}-${c.character ?? ""}`}>
-                <span className="text-ink">{c.name}</span>
-                {c.character && <span className="block text-[13px] text-ink-faint">{c.character}</span>}
+      {makers.length > 0 && (
+        <section className="mt-14" aria-label={isSeries ? "Created by" : "Directed by"}>
+          <h2 className="label mb-4 border-t border-line-strong pt-3">{isSeries ? "Created by" : "Directed by"}</h2>
+          <ul className="flex flex-wrap gap-x-10 gap-y-2.5 text-[15px]">
+            {makers.map((m) => (
+              <li key={m.person_id}>
+                <button
+                  type="button"
+                  className="text-left text-ink hover:underline"
+                  onClick={() => useUi.getState().openPerson(m.person_id, m.name)}
+                >
+                  {m.name}
+                </button>
               </li>
             ))}
           </ul>
         </section>
       )}
+      {cast.length > 0 && (
+        <section className="mt-14" aria-label="Cast">
+          <h2 className="label mb-4 border-t border-line-strong pt-3">Cast</h2>
+          <CastList id={d.id} cast={cast} />
+        </section>
+      )}
+      <Extras id={d.id} title={d.title} />
+      <FixMatch id={d.id} title={d.title} />
       </div>
-      <TitlePoster id={d.id} film={film} />
+      <aside className="hidden w-[300px] shrink-0 lg:block">
+        <TitlePoster id={d.id} film={film} />
+        <Facts d={d} cast={cast.slice(0, 3).map((c) => c.name)} from={plan.phase === "ready" ? plan.plan.from : null} />
+      </aside>
       </div>
+      <MoreLikeThis id={d.id} />
     </article>
   );
-}
-
-/** One of a title's images from the person's chosen sources, or null: none chosen, or none found. */
-function useTitleImage(kind: "poster" | "backdrop", id: number, on: boolean) {
-  return useQuery({
-    // The same key and shape as the cards' poster (TitleCard), so a poster seen in a rail is not fetched again.
-    queryKey: [kind, id],
-    queryFn: async () => {
-      const r = await (kind === "poster" ? commands.poster(id) : commands.backdrop(id));
-      return r.status === "ok" ? r.data : null;
-    },
-    enabled: on,
-    staleTime: Infinity,
-  });
 }
 
 /**
@@ -368,7 +398,7 @@ function useTitleImage(kind: "poster" | "backdrop", id: number, on: boolean) {
  * legible, as on a card's artwork: §9.0 bans shadow for depth, not a scrim for legibility. Nothing without one.
  */
 function Backdrop({ id }: { id: number }) {
-  const on = useArtworkOn();
+  const on = useImagesOn(id);
   const still = useTitleImage("backdrop", id, on);
   if (!on || !still.data) return null;
   return (
@@ -377,9 +407,11 @@ function Backdrop({ id }: { id: number }) {
       data-backdrop
       className="pointer-events-none absolute inset-x-0 top-0 h-[640px] overflow-hidden"
       // Its top edge fades in too: a hard line under the back arrow read as a band laid over the page.
+      // design-lint: gradient a mask fading the backdrop into the page, not a painted gradient
       style={{ maskImage: "linear-gradient(to bottom, transparent, black 160px)" }}
     >
       <img src={still.data} alt="" className="h-full w-full object-cover object-top opacity-45" />
+      {/* design-lint: gradient the two legibility scrims over the backdrop, which §9.0 allows */}
       <span className="absolute inset-0 bg-gradient-to-b from-base/10 via-base/55 to-base" />
       <span className="absolute inset-0 bg-gradient-to-r from-base/90 via-base/45 to-transparent" />
     </div>
@@ -388,11 +420,11 @@ function Backdrop({ id }: { id: number }) {
 
 /** The poster on the right of the page (round 9); the lettered card when there is none. Hidden on narrow windows. */
 function TitlePoster({ id, film }: { id: number; film: Omit<PosterFilm, "artwork"> }) {
-  const on = useArtworkOn();
+  const on = useImagesOn(id);
   const poster = useTitleImage("poster", id, on);
   return (
     // Decorative: the heading names the title, and a focus stop that does nothing would be in the D-pad's way.
-    <aside aria-hidden data-title-poster className="hidden w-[300px] shrink-0 pt-2 lg:block">
+    <div aria-hidden data-title-poster className="pt-2" style={{ viewTransitionName: POSTER }}>
       <div className="aspect-[2/3] overflow-hidden rounded-sm border border-line-subtle bg-surface">
         {on && poster.data ? (
           <img src={poster.data} alt="" className="h-full w-full object-cover" />
@@ -400,7 +432,61 @@ function TitlePoster({ id, film }: { id: number; film: Omit<PosterFilm, "artwork
           <TypographicCard film={film} size="lead" />
         )}
       </div>
-    </aside>
+    </div>
+  );
+}
+
+/**
+ * The facts beside the page (Appendix F, I73): with artwork or without, the right column is never half empty — the
+ * rating and its votes, genres, where it comes from, the leading cast, how long, where it plays.
+ */
+function Facts({
+  d,
+  cast,
+  from,
+}: {
+  d: { rating: number | null; votes: number | null; genres: string[]; countries: string[]; runtime_minutes: number | null };
+  cast: string[];
+  from: string | null;
+}) {
+  const rows: [string, string][] = [];
+  // Read defensively: a page cached before these facts existed has none of them.
+  if (d.rating != null) {
+    rows.push(["IMDb", `${d.rating.toFixed(1)}${d.votes ? ` · ${d.votes.toLocaleString()} votes` : ""}`]);
+  }
+  if (d.genres?.length) rows.push(["Genres", d.genres.join(", ")]);
+  if (d.countries?.length) rows.push(["From", d.countries.join(", ")]);
+  if (cast.length) rows.push(["With", cast.join(", ")]);
+  if (d.runtime_minutes) rows.push(["Runtime", `${Math.floor(d.runtime_minutes / 60)} h ${String(d.runtime_minutes % 60).padStart(2, "0")}`]);
+  if (from) rows.push(["Plays from", from]);
+  if (rows.length === 0) return null;
+  return (
+    <dl data-title-facts className="mt-6 grid grid-cols-[96px_1fr] gap-x-4 gap-y-2.5 text-[13px]">
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-ink-faint">{k}</dt>
+          <dd className="text-ink">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** More like this (Phase 19): the meaning index's nearest titles, as a rail; nothing without the meaning index. */
+function MoreLikeThis({ id }: { id: number }) {
+  const near = useQuery({
+    queryKey: ["more-like-this", id],
+    queryFn: async () => {
+      const r = await commands.moreLikeThis(id);
+      return r.status === "ok" ? r.data : [];
+    },
+    staleTime: 5 * 60_000,
+  });
+  if (!near.data || near.data.length === 0) return null;
+  return (
+    <div className="relative pb-16">
+      <TitleRail rail={{ key: "more_like", title: "More like this", items: near.data }} lead={false} why="Close in what it is about" />
+    </div>
   );
 }
 
@@ -500,5 +586,75 @@ function WatchlistAction({ id }: { id: number }) {
       disabled={saved.data === undefined || set.isPending}
       onClick={() => set.mutate(!on)}
     />
+  );
+}
+
+/**
+ * The cast, each a link to their page; with the profile's TMDB key the leading players' photos beside their names
+ * (Appendix F, I80). Without one the list is set in type, as designed.
+ */
+function CastList({ id, cast }: { id: number; cast: { person_id: number; name: string; character: string | null }[] }) {
+  const photos = useQuery({
+    queryKey: ["cast-photos", id],
+    queryFn: async () => {
+      const r = await commands.castPhotos(id);
+      return new Map(r.status === "ok" ? (r.data ?? []).map((p) => [p.name, p.url] as const) : []);
+    },
+    staleTime: Infinity,
+  });
+  return (
+    <ul className="grid grid-cols-2 gap-x-10 gap-y-2.5 text-[15px] md:grid-cols-3">
+      {cast.map((c) => {
+        const photo = photos.data?.get(c.name);
+        return (
+          <li key={`${c.name}-${c.character ?? ""}`} className="flex items-center gap-3">
+            {photo && <img src={photo} alt="" data-cast-photo className="h-10 w-10 shrink-0 rounded-full object-cover" />}
+            <span className="min-w-0">
+              <button
+                type="button"
+                className="text-left text-ink hover:underline"
+                onClick={() => useUi.getState().openPerson(c.person_id, c.name)}
+              >
+                {c.name}
+              </button>
+              {c.character && <span className="block text-[13px] text-ink-faint">{c.character}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * A title's extras from the library (Appendix F, I15): featurettes, interviews and deleted scenes found beside it,
+ * each played as it is. Nothing shows when there are none.
+ */
+function Extras({ id, title }: { id: number; title: string }) {
+  const extras = useQuery({
+    queryKey: ["title-extras", id],
+    queryFn: async () => {
+      const r = await commands.titleExtras(id);
+      return r.status === "ok" ? (r.data ?? []) : [];
+    },
+  });
+  if (!extras.data?.length) return null;
+  return (
+    <section className="mt-14" aria-label="Extras">
+      <h2 className="label mb-4 border-t border-line-strong pt-3">Extras</h2>
+      <ul className="grid grid-cols-2 gap-x-10 gap-y-2.5 text-[15px] md:grid-cols-3">
+        {extras.data.map((x) => (
+          <li key={x.path}>
+            <button
+              type="button"
+              className="text-left text-ink hover:underline"
+              onClick={() => useUi.getState().play({ target: x.path, title: `${title}: ${x.label}`, mediaItemId: null, start: null })}
+            >
+              {x.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -25,14 +25,27 @@ export const useSetupCard = create<{ hidden: boolean; hide: () => void }>()(
   }),
 );
 
-export function SetupCard() {
-  const hidden = useSetupCard((s) => s.hidden);
-  const hide = useSetupCard((s) => s.hide);
-  // The same keys as the Settings sections, so a change there is seen here at once.
+/**
+ * The card's facts. The same keys as the Settings sections, so a change there is seen here at once. Home reads them
+ * once and waits for them (Appendix F, I74): the card sits above the rails, and arriving late it pushed them down.
+ */
+export function useSetupFacts() {
   const folders = useQuery({ queryKey: ["library-folders"], queryFn: () => ok(commands.libraryFolders()) });
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => ok(commands.sourcesOverview()) });
   const subtitles = useQuery({ queryKey: ["subtitle-settings"], queryFn: () => ok(commands.subtitleSettings()) });
   const network = useQuery({ queryKey: ["torrent-settings"], queryFn: () => ok(commands.torrentSettings()) });
+  return { folders, sources, subtitles, network };
+}
+
+export type SetupFacts = ReturnType<typeof useSetupFacts>;
+
+/** Whether the facts are in (or failed), so the card knows whether to show. */
+export const setupKnown = (facts: SetupFacts) => Object.values(facts).every((q) => !q.isPending);
+
+export function SetupCard({ facts }: { facts: SetupFacts }) {
+  const hidden = useSetupCard((s) => s.hidden);
+  const hide = useSetupCard((s) => s.hide);
+  const { folders, sources, subtitles, network } = facts;
   // Until every fact is in, say nothing: a card that flashes "0 of 4" and then goes is noise.
   if (!folders.data || !sources.data || !subtitles.data || !network.data) return null;
 

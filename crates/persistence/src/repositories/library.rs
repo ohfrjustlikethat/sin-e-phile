@@ -351,6 +351,43 @@ impl<'a> LibraryRepository<'a> {
     }
 
     /// Every file under a folder, missing ones included (the scanner diffs against it).
+    /// Replace a folder's extras with this scan's (Appendix F, I15): each its path, its title and its label.
+    pub async fn replace_extras(
+        &self,
+        folder_id: i64,
+        extras: &[(String, i64, String)],
+    ) -> Result<(), DbError> {
+        let mut tx = self.db.pool().begin().await?;
+        sqlx::query("DELETE FROM local_extras WHERE folder_id = ?1")
+            .bind(folder_id)
+            .execute(&mut *tx)
+            .await?;
+        for (path, title, label) in extras {
+            sqlx::query(
+                "INSERT OR REPLACE INTO local_extras (path, folder_id, media_item_id, label)
+                 VALUES (?1, ?2, ?3, ?4)",
+            )
+            .bind(path)
+            .bind(folder_id)
+            .bind(title)
+            .bind(label)
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// A title's extras, by label: (path, label).
+    pub async fn extras_of(&self, media_item_id: i64) -> Result<Vec<(String, String)>, DbError> {
+        Ok(sqlx::query_as(
+            "SELECT path, label FROM local_extras WHERE media_item_id = ?1 ORDER BY label COLLATE NOCASE",
+        )
+        .bind(media_item_id)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
     pub async fn files_in_folder(&self, folder_id: i64) -> Result<Vec<LocalFile>, DbError> {
         let rows = sqlx::query(&format!(
             "SELECT {FILE_COLUMNS} FROM local_files WHERE folder_id = ?1 ORDER BY path"

@@ -10,8 +10,7 @@ import { LibrarySection } from "@/features/settings/LibrarySection";
 import { SourcesSection } from "@/features/settings/SourcesSection";
 import { SubtitlesSection } from "@/features/settings/SubtitlesSection";
 import { NetworkSection } from "@/features/settings/NetworkSection";
-import { TmdbSection } from "@/features/settings/TmdbSection";
-import { ArtworkSection } from "@/features/settings/ArtworkSection";
+import { ArtworkChoice } from "./ArtworkChoice";
 import { Settings as DownloadsSettings } from "@/features/downloads/DownloadsScreen";
 import { TitleCards } from "./TitleCards";
 import { PickStrip } from "./PickStrip";
@@ -46,12 +45,13 @@ const STEPS = [
   "Your films on this PC",
   "Where films come from",
   "Subtitles",
-  "Posters and what's on",
+  "Artwork",
   "Downloads",
 ] as const;
 type Way = "cards" | "words" | "import";
 
-export function Onboarding({ onDone }: { onDone: () => void }) {
+/** `onLeave`: opened again from Settings (I56), it can be left; the first time it cannot. */
+export function Onboarding({ onDone, onLeave }: { onDone: () => void; onLeave?: () => void }) {
   const client = useQueryClient();
   const { active } = useProfiles();
   const [step, setStep] = useState(0);
@@ -61,6 +61,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   // The films picked in "What do you like?", shown back in the steps after it (Phase 16: imagery from the picks).
   const [picks, setPicks] = useState<TastePick[]>([]);
   const first = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   // The profile's picture, if one is chosen here (Phase 16): the large avatar shows it.
   const picture = useQuery({
     queryKey: PICTURE(active?.id ?? 0),
@@ -82,20 +83,32 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     }
   }, [active]); // the name is filled once, from the profile
 
-  // Each step starts with focus on its first control, for the pad.
+  // Each step starts at its top, with focus on its first control, for the pad. The wizard scrolls
+  // as one, so without the reset a step reached from a scrolled one opened part-way down, its
+  // "N of 7" and heading out of view; focusing without scrolling, then scrolling only as far as
+  // the control needs, keeps the heading in view whenever the control fits below it.
   useEffect(() => {
-    first.current?.querySelector<HTMLElement>("input, button, textarea")?.focus();
+    dialog.current?.scrollTo?.({ top: 0 });
+    const control = first.current?.querySelector<HTMLElement>("input, button, textarea");
+    control?.focus({ preventScroll: true });
+    control?.scrollIntoView?.({ block: "nearest" });
   }, [step, way]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.key !== "Escape" || (t && ["INPUT", "TEXTAREA"].includes(t.tagName))) return;
-      setStep((s) => Math.max(0, s - 1));
+      // Its own: the app's Back must not also close Settings underneath it.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setStep((s) => {
+        if (s === 0) onLeave?.();
+        return Math.max(0, s - 1);
+      });
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onLeave]);
 
   const saveProfile = useMutation({
     mutationFn: async () => {
@@ -123,6 +136,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   return (
     <div
+      ref={dialog}
       role="dialog"
       aria-modal="true"
       aria-label="Setting up sin·e·phile"
@@ -256,13 +270,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {step === 5 && (
             <div className="flex flex-col gap-2">
               <p className="mb-6 max-w-[62ch] text-[15px] leading-relaxed text-ink-muted">
-                Optional. Without either, every title is set in type, as designed. Posters with no key come from
-                Stremio&apos;s poster images, if you switch them on. A TMDB key is free and takes about a minute: it
-                adds posters, cast photos and what is in cinemas and on the air this week, so New releases is
-                really new.
+                How titles look. Set in type is the design itself, not a fallback; either can be changed later in
+                Settings, Library.
               </p>
-              <ArtworkSection />
-              <TmdbSection />
+              <ArtworkChoice />
             </div>
           )}
           {step === 6 && (
@@ -282,6 +293,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {step > 0 && (
             <Button variant="ghost" onClick={() => setStep(step - 1)}>
               Back
+            </Button>
+          )}
+          {step === 0 && onLeave && (
+            <Button variant="ghost" onClick={onLeave}>
+              Leave setup
             </Button>
           )}
           <div className="min-w-0 flex-1 px-4">

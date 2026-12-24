@@ -15,6 +15,8 @@ import { TmdbSection } from "./TmdbSection";
 import { ArtworkSection } from "./ArtworkSection";
 import { ProfilesSection } from "./ProfilesSection";
 import { SETTINGS_HEADING } from "./heading";
+import { ResetSection, reveal, SettingsSearch } from "./SettingsSearch";
+import { SystemStatus } from "./SystemStatus";
 
 /**
  * Settings — SPEC.md Phase 1, subtask 1.9.
@@ -60,6 +62,13 @@ export function SettingsScreen() {
     <div className="flex gap-12 px-16 pt-6 pb-24">
       <nav ref={nav} aria-label="Settings sections" className="sticky top-6 w-48 shrink-0 self-start">
         <h1 className="mb-6 font-serif text-[40px] leading-none tracking-[-0.015em] text-ink">Settings</h1>
+        <SettingsSearch
+          names={NAMES}
+          onChoose={(s) => {
+            setSection(s.section);
+            reveal(s.label);
+          }}
+        />
         <ul className="flex flex-col">
           {SETTINGS_SECTIONS.map((s) => (
             <li key={s}>
@@ -81,7 +90,7 @@ export function SettingsScreen() {
         </ul>
         <p className="mt-8 text-[12px] leading-relaxed text-ink-faint">Everything here stays on this machine.</p>
       </nav>
-      <div className="min-w-0 max-w-3xl flex-1 pt-2" aria-label={NAMES[section]}>
+      <div data-settings-content className="min-w-0 max-w-3xl flex-1 pt-2" aria-label={NAMES[section]}>
         {section === "profile" && <ProfilesSection />}
         {section === "library" && (
           <>
@@ -99,6 +108,7 @@ export function SettingsScreen() {
         {section === "network" && <NetworkSection />}
         {section === "controller" && <ControllerSection />}
         {section === "about" && <AboutSection />}
+        <ResetSection key={section} section={section} name={NAMES[section]} />
       </div>
     </div>
   );
@@ -125,6 +135,8 @@ function AboutSection() {
 
   return (
     <div>
+      {/* Appendix F, I54: what the app depends on, first. */}
+      <SystemStatus />
       {profile.isPending && <Skeleton />}
       {profile.isError && (
         <p className="text-sm text-danger">
@@ -279,7 +291,7 @@ function HardwareSection({
   return (
     <>
       <Section title="Your machine">
-        <div className="mb-5 rounded-xl border border-line bg-surface p-5">
+        <div className="mb-5 rounded-sm border border-line bg-surface p-5">
           <div className="flex items-baseline gap-2.5">
             <span className="text-lg font-semibold text-ink">{effective.name}</span>
             {profile.overridden && (
@@ -353,7 +365,7 @@ function OverrideButton({
       disabled={disabled}
       aria-pressed={active}
       className={[
-        "rounded-lg border px-4 py-2 text-sm transition-colors disabled:opacity-50",
+        "rounded-sm border px-4 py-2 text-sm transition-colors disabled:opacity-50",
         active
           ? "border-oxblood-bright bg-[var(--oxblood-wash)] text-ink"
           : "border-line text-ink-muted hover:bg-raised hover:text-ink",
@@ -388,7 +400,7 @@ function Skeleton() {
   return (
     <div className="space-y-3" aria-busy>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="h-11 animate-pulse rounded-lg bg-surface" />
+        <div key={i} className="h-11 animate-pulse rounded-sm bg-surface" />
       ))}
     </div>
   );

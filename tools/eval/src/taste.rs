@@ -72,7 +72,7 @@ pub async fn run(data_dir: &Path, tune: bool) -> Result<bool, EvalError> {
         let i = (0..zip.len())
             .find(|i| {
                 zip.name_for_index(*i)
-                    .is_some_and(|n| n.ends_with("ratings.csv"))
+                    .is_some_and(|n| n.is_ok_and(|n| n.ends_with("ratings.csv")))
             })
             .ok_or_else(|| missing("no ratings.csv"))?;
         let reader = BufReader::with_capacity(1 << 20, zip.by_index(i).map_err(missing)?);
@@ -99,7 +99,7 @@ pub async fn run(data_dir: &Path, tune: bool) -> Result<bool, EvalError> {
         let i = (0..zip.len())
             .find(|i| {
                 zip.name_for_index(*i)
-                    .is_some_and(|n| n.ends_with("movies.csv"))
+                    .is_some_and(|n| n.is_ok_and(|n| n.ends_with("movies.csv")))
             })
             .ok_or_else(|| missing("no movies.csv"))?;
         zip.by_index(i)
@@ -364,7 +364,7 @@ pub async fn import_user(
         let i = (0..zip.len())
             .find(|i| {
                 zip.name_for_index(*i)
-                    .is_some_and(|n| n.ends_with("ratings.csv"))
+                    .is_some_and(|n| n.is_ok_and(|n| n.ends_with("ratings.csv")))
             })
             .ok_or_else(|| missing("no ratings.csv"))?;
         let reader = BufReader::with_capacity(1 << 20, zip.by_index(i).map_err(missing)?);
@@ -393,7 +393,7 @@ pub async fn import_user(
         let i = (0..zip.len())
             .find(|i| {
                 zip.name_for_index(*i)
-                    .is_some_and(|n| n.ends_with("movies.csv"))
+                    .is_some_and(|n| n.is_ok_and(|n| n.ends_with("movies.csv")))
             })
             .ok_or_else(|| missing("no movies.csv"))?;
         zip.by_index(i)

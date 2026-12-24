@@ -88,3 +88,19 @@ films; or the stars under any film's title, or X / right click on any card.
 
 **Not yet run.** Asked of the author in the Phase 19 batch.
 
+
+## Browsing surfaces (Phase 19: E11 in the real window, E13 the screenshot set)
+
+The author, on the installed release (or `npm run tauri dev`), with a real library folder and a controller to hand.
+
+- [ ] **E11, leaving the player:** play any film, then B (or Escape). The picture shrinks into the film's poster on its
+      page, smoothly (no stutter, no flash of the page behind it). With Windows' animation effects off (Settings,
+      Accessibility, Visual effects), the same leave is a quick dissolve instead.
+- [ ] **E13, the screenshot set:** look through `docs/design/review/phase-19/` (`index.html` lays it out: every surface,
+      1280 and 1920 wide, without artwork and with stand-in pictures) against §9.0's question, *would this pass as a
+      MUBI or Criterion screen?* Say which screens pass and which do not, and why; that is E13's evidence.
+- [ ] A rail's Arrange: pin one, move it, hide one; Settings, Profile shows it back.
+- [ ] Settings, About: System status says FFmpeg, the player, the keys and the disk truly for this PC.
+- [ ] A film with an `Extras` folder beside it shows them under Extras on its page, and one plays.
+
+**Not yet run.** Asked of the author with Phase 18's discovery check above, in one batch.

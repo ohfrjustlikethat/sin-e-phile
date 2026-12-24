@@ -1,8 +1,9 @@
 # Case study — search
 
 **Phase 5.** Screenshots are of the release build on the real 2,702,737-title catalogue,
-captured by `tools/shots/capture.ps1`, which launches the binary and types into it. They
-are re-takeable: `powershell -ExecutionPolicy Bypass -File tools/shots/capture.ps1`.
+captured by `tools/shots/capture.ps1`, which launched the binary and typed into it. That script was retired in
+Phase 19 (D94: typing into the real window is never done on the author's desktop); screenshots are now taken headless
+by `tools/shots/shots.mjs`.
 
 ---
 
@@ -64,6 +65,19 @@ and *A Sparrow's Song* about loss. *Good Grief* (2023), the comedy about bereave
 the graded answer, has fallen from #1 to #8. *Cries & Whispers* at #9 is about as
 depressing as cinema gets, and the clause "that aren't depressing" still has no effect
 whatsoever. Negation is not represented.
+
+**Phase 19 (19.1) tried negation directly, and it was not enough.** The query is split at
+"that aren't" (and "but not", "without", "not too"): "films about grief" is searched for,
+and "depressing" is embedded on its own so results close to it can be pushed down, by a
+weight chosen on seven *other* negated queries before this one was looked at. On those,
+splitting helped (0.0975 to 0.1279) and the push did nothing measurable, so what ships is
+the split alone: the negated word no longer pulls results toward itself. Here that removed
+*Antichrist* and brought in *Harold and Maude* and *A Matter of Life and Death*, two films
+about death that are anything but depressing; but *1984* and *Cries & Whispers* stay, and
+nDCG@10 is still 0. The graded answers are not near enough to the query in meaning to be
+found at all: the documents say what a film is about, rarely how it feels. Four distinct
+approaches have now been spent on this metric (model, document layout, popularity, negation);
+docs/eval-results.md (19.1) has the numbers.
 
 ![Searching for "like Wong Kar-wai but Korean"](shots/02-wong-kar-wai.png)
 

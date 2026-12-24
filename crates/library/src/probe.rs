@@ -57,6 +57,30 @@ pub fn ffprobe(path: &Path) -> Option<Probe> {
     parse(&out.stdout)
 }
 
+/// FFprobe's version, as System status shows it (Appendix F, I54); `None` when it is not on the PATH.
+pub fn ffprobe_version() -> Option<String> {
+    let mut cmd = Command::new("ffprobe");
+    cmd.arg("-version");
+    no_window(&mut cmd);
+    let out = cmd.output().ok()?;
+    out.status
+        .success()
+        .then(|| version_of(&out.stdout))
+        .flatten()
+}
+
+/// "7.1" from FFprobe's first line, `ffprobe version 7.1-full_build-www.gyan.dev Copyright ...`: the version up to
+/// its build tag.
+pub fn version_of(stdout: &[u8]) -> Option<String> {
+    let first = String::from_utf8_lossy(stdout).lines().next()?.to_string();
+    let word = first
+        .strip_prefix("ffprobe version ")?
+        .split_whitespace()
+        .next()?;
+    let version = word.split(['-', '+']).next()?.trim_start_matches('n');
+    (!version.is_empty()).then(|| version.to_string())
+}
+
 /// A console program started from a windowed app opens a console window of its own
 /// unless told not to; the release build has no console to share.
 pub fn no_window(cmd: &mut Command) {
@@ -146,6 +170,21 @@ fn two_letter(code: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ffprobes_version_is_read_from_its_first_line() {
+        // Appendix F, I54. The build tag after the version is left out.
+        assert_eq!(
+            version_of(b"ffprobe version 7.1-full_build Copyright (c) 2007-2024\nbuilt with gcc"),
+            Some("7.1".into())
+        );
+        assert_eq!(
+            version_of(b"ffprobe version n6.0 Copyright"),
+            Some("6.0".into())
+        );
+        assert_eq!(version_of(b"something else"), None);
+        assert_eq!(version_of(b""), None);
+    }
 
     #[test]
     fn ffprobe_json_becomes_a_probe() {

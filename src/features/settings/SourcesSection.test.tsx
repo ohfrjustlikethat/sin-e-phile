@@ -40,6 +40,8 @@ const commands = {
   addonInstall: vi.fn(() => ok("addon:com.example.films")),
   addonRemove: vi.fn(() => ok(null)),
   addonConfigure: vi.fn(() => ok(null)),
+  // Appendix F, I81: nothing until artwork is chosen.
+  addonLogo: vi.fn((_id: string) => ok<string | null>(null)),
   catalogueOpen: vi.fn(),
   linksList: vi.fn(() => ok([])),
   linksImport: vi.fn(),
@@ -128,6 +130,22 @@ describe("SourcesSection", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: "Remove Example Films" }));
       await waitFor(() => expect(useToasts.getState().toasts.at(-1)?.text).toBe("Example Films was removed."));
+      commands.sourcesOverview.mockImplementation(() => ok(VIEW));
+    });
+
+    it("shows the add-on's logo once there is one, its monogram until then (I81)", async () => {
+      commands.sourcesOverview.mockImplementation(() => ok({ ...VIEW, sources: [...VIEW.sources, STREMIO] }));
+      const first = renderIt();
+      let card = await screen.findByRole("listitem", { name: "Example Films" });
+      await waitFor(() => expect(commands.addonLogo).toHaveBeenCalledWith("addon:org.example.films"));
+      expect(card.querySelector("[data-addon-logo]")).toBeNull();
+      expect(card).toHaveTextContent("E");
+      first.unmount();
+      commands.addonLogo.mockImplementation(() => ok("data:image/webp;base64,UklGRg=="));
+      renderIt();
+      card = await screen.findByRole("listitem", { name: "Example Films" });
+      await waitFor(() => expect(card.querySelector("[data-addon-logo]")?.getAttribute("src")).toMatch(/^data:image\/webp/));
+      commands.addonLogo.mockImplementation(() => ok(null));
       commands.sourcesOverview.mockImplementation(() => ok(VIEW));
     });
 

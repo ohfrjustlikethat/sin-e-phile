@@ -128,8 +128,9 @@ export function SourcesSection() {
 }
 
 /**
- * One add-on as a card (Phase 16, the author's round 4): a monogram (the add-on's own logo comes with artwork,
- * item 10: the app loads no remote images), its name and version, what it serves and how it speaks, the health
+ * One add-on as a card (Phase 16, the author's round 4): its logo once the profile has chosen artwork (Appendix F, I81:
+ * fetched by the backend like a poster; the app loads no remote image before), a monogram otherwise, its name and
+ * version, what it serves and how it speaks, the health
  * line, on/off, earlier/later (the order its streams are listed in), its own settings page, and remove.
  */
 function AddonCard({
@@ -147,6 +148,14 @@ function AddonCard({
   onConfigure: () => void;
 }) {
   const facts = [source.protocol, source.serves, source.addon_host && `asks ${source.addon_host}`].filter(Boolean);
+  const logo = useQuery({
+    queryKey: ["addon-logo", source.id],
+    queryFn: async () => {
+      const r = await commands.addonLogo(source.id);
+      return r.status === "ok" ? r.data : null;
+    },
+    staleTime: Infinity,
+  });
   return (
     <li
       aria-label={source.name}
@@ -154,12 +163,21 @@ function AddonCard({
         added ? "border-success" : "border-line-subtle"
       }`}
     >
-      <span
-        aria-hidden
-        className="grid h-12 w-12 place-items-center rounded-sm border border-line-strong font-display text-[20px] font-bold text-ink"
-      >
-        {source.name.trim().charAt(0).toUpperCase() || "?"}
-      </span>
+      {logo.data ? (
+        <img
+          src={logo.data}
+          alt=""
+          data-addon-logo
+          className="h-12 w-12 rounded-sm border border-line-strong bg-void object-contain"
+        />
+      ) : (
+        <span
+          aria-hidden
+          className="grid h-12 w-12 place-items-center rounded-sm border border-line-strong font-display text-[20px] font-bold text-ink"
+        >
+          {source.name.trim().charAt(0).toUpperCase() || "?"}
+        </span>
+      )}
       <div className="min-w-0">
         <div className="flex items-baseline gap-3">
           <span className="label tabular-nums text-ink-faint" aria-hidden>
@@ -366,7 +384,7 @@ function Confirm({
 }) {
   return (
     <div role="region" aria-label={`About ${preview.name}`}
-      className="mt-4 rounded-md border border-line bg-surface p-5">
+      className="mt-4 rounded-sm border border-line bg-surface p-5">
       <p className="text-[17px] text-ink">
         {preview.name} <span className="text-[13px] text-ink-faint">version {preview.version}</span>
       </p>

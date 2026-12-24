@@ -116,3 +116,32 @@ describe("ui store", () => {
     expect(fresh.tab).toBe("home");
   });
 });
+
+describe("the page survives a restart (ADR-0044, E12)", () => {
+  it("comes back on the tab, its trail and the page at its end, with filters, names and search words", async () => {
+    const { useUi } = await import("./store");
+    localStorage.setItem(
+      "sin-e-phile.ui",
+      JSON.stringify({
+        state: {
+          destination: "films",
+          tab: "films",
+          trails: { films: [7, -9] },
+          browse: { films: { genre: "Crime", decade: 1980, country: null, movement: null, maker: null, on_this_pc: false, sort: "newest", page: 2 } },
+          personNames: { 9: "Michael Mann" },
+          searchQuery: "heat",
+        },
+        version: 0,
+      }),
+    );
+    await useUi.persist.rehydrate();
+    const s = useUi.getState();
+    expect([s.destination, s.tab, s.detail]).toEqual(["films", "films", -9]);
+    expect(s.trails.films).toEqual([7, -9]);
+    expect(s.trails.home).toEqual([]);
+    expect(s.browse.films).toMatchObject({ genre: "Crime", page: 2 });
+    expect(s.personNames[9]).toBe("Michael Mann");
+    expect(s.searchQuery).toBe("heat");
+    expect(s.settingsOpen).toBe(false);
+  });
+});

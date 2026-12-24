@@ -120,7 +120,12 @@ fn zip_names(path: &Path) -> Result<Vec<String>, ImportError> {
     let file =
         std::fs::File::open(path).map_err(|e| ImportError::Read(name.clone(), e.to_string()))?;
     let zip = zip::ZipArchive::new(file).map_err(|e| ImportError::Read(name, e.to_string()))?;
-    Ok(zip.file_names().map(|n| n.to_ascii_lowercase()).collect())
+    // zip 9: a name that does not decode is an error, not a mangled string; such an entry
+    // cannot be one of the files an export is recognised by, so it is left out.
+    Ok(zip
+        .file_names()
+        .filter_map(|n| n.ok().map(|n| n.to_ascii_lowercase()))
+        .collect())
 }
 
 /// Every text file in a `.zip`, by its lower-case name.
@@ -139,9 +144,12 @@ pub(crate) fn zip_texts(path: &Path) -> Result<HashMap<String, String>, ImportEr
         if f.is_dir() {
             continue;
         }
+        let Ok(entry) = f.name().map(|n| n.to_ascii_lowercase()) else {
+            continue;
+        };
         let mut text = String::new();
         if f.read_to_string(&mut text).is_ok() {
-            out.insert(f.name().to_ascii_lowercase(), text);
+            out.insert(entry, text);
         }
     }
     Ok(out)

@@ -32,8 +32,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetWindowThreadProcessId,
     IsChild, LoadCursorW, PostMessageW, RegisterClassW, SetCursor, SetWindowPos, ShowWindow,
     WindowFromPoint, HTCLIENT, HWND_TOP, IDC_ARROW, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNA,
-    WINDOW_EX_STYLE, WM_APP, WM_ERASEBKGND, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_SETCURSOR, WNDCLASSW,
-    WS_CHILD, WS_CLIPSIBLINGS,
+    WINDOW_EX_STYLE, WM_APP, WM_ERASEBKGND, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_SETCURSOR, WNDCLASSW, WS_CHILD, WS_CLIPSIBLINGS,
 };
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -42,7 +42,8 @@ use std::time::{Duration, Instant};
 
 /// Who hears about the mouse over the picture: `"click"` for each press of the left button
 /// (the page decides what two in quick succession mean), `"move"` at most every
-/// [`MOVE_EVERY`]. One player at a time, so one listener for the process.
+/// [`MOVE_EVERY`], `"wheel-up"` and `"wheel-down"` for each notch of the wheel (Appendix F,
+/// I14: the wheel is volume). One player at a time, so one listener for the process.
 pub type PointerListener = Arc<dyn Fn(&str) + Send + Sync>;
 
 static POINTER: Mutex<Option<PointerListener>> = Mutex::new(None);
@@ -66,6 +67,18 @@ fn tell(what: &str) {
     let listener = POINTER.lock().expect("pointer").clone();
     if let Some(l) = listener {
         l(what);
+    }
+}
+
+/// What one `WM_MOUSEWHEEL` says, a report per notch: its `wParam`'s high word is the
+/// distance turned, signed, 120 a notch (a precision wheel sends less, which still counts as one).
+pub fn wheel(wparam: usize) -> Vec<&'static str> {
+    let delta = i32::from((wparam >> 16) as u16 as i16);
+    let notches = (delta.unsigned_abs() as usize).div_ceil(120).clamp(1, 5);
+    match delta.signum() {
+        1 => vec!["wheel-up"; notches],
+        -1 => vec!["wheel-down"; notches],
+        _ => Vec::new(),
     }
 }
 
@@ -189,6 +202,13 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_MOUSEMOVE => {
             if pointer_moved() {
                 tell("move");
+            }
+            return LRESULT(0);
+        }
+        // Windows sends the wheel to the window under the pointer (its default since Windows 10).
+        WM_MOUSEWHEEL => {
+            for what in wheel(wp.0) {
+                tell(what);
             }
             return LRESULT(0);
         }
@@ -404,6 +424,18 @@ pub(crate) unsafe fn region(width: i32, height: i32, cutouts: &[Cutout]) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_notch_of_the_wheel_is_one_report_up_or_down() {
+        // Appendix F, I14. The distance is the high word of wParam, signed; 120 a notch.
+        let turned = |delta: i16| (delta as u16 as usize) << 16;
+        assert_eq!(wheel(turned(120)), ["wheel-up"]);
+        assert_eq!(wheel(turned(-240)), ["wheel-down", "wheel-down"]);
+        // A precision wheel's small turn still counts once; a flung one at most five.
+        assert_eq!(wheel(turned(30)), ["wheel-up"]);
+        assert_eq!(wheel(turned(i16::MIN)).len(), 5);
+        assert!(wheel(0).is_empty());
+    }
     use windows::Win32::Graphics::Gdi::PtInRegion;
     use windows::Win32::UI::WindowsAndMessaging::WS_OVERLAPPEDWINDOW;
 

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { forgetScroll } from "./scrollMemory";
+import type { BrowseSort, RailView } from "./ipc";
 
 /**
  * The five top-level surfaces from SPEC.md §3.1. Live Channels exists from
@@ -36,6 +37,36 @@ const NO_TRAILS = Object.fromEntries(TABS.map((t) => [t, [] as number[]])) as un
 const last = (trail: number[]): number | null => (trail.length > 0 ? trail[trail.length - 1]! : null);
 
 /** What the player is showing. Not persisted: a restart resumes from the saved position. */
+/** What the Films or TV Shows index is showing (Phase 19, ADR-0058): kept per tab, as the rest of a tab is. */
+export interface BrowseFilter {
+  genre: string | null;
+  decade: number | null;
+  country: string | null;
+  movement: string | null;
+  maker: string | null;
+  on_this_pc: boolean;
+  sort: BrowseSort;
+  page: number;
+}
+
+const NO_FILTER: BrowseFilter = {
+  genre: null,
+  decade: null,
+  country: null,
+  movement: null,
+  maker: null,
+  on_this_pc: false,
+  sort: "most_seen",
+  page: 0,
+};
+
+/** Rails whose "See all" is the index with a filter (E3): the rest open a grid of their own. */
+const SEE_ALL: Record<string, Partial<BrowseFilter>> = {
+  loved: { sort: "most_seen" },
+  new: { sort: "newest" },
+  library: { on_this_pc: true },
+};
+
 export interface Playing {
   /** An http(s) address or a file path, as the player opens it. */
   target: string;
@@ -91,6 +122,13 @@ interface UiState {
   setDownloadsOpen: (open: boolean) => void;
   /** Rate films one after another (ADR-0056), over the page it was opened from (Home, or Your taste). */
   rateOpen: boolean;
+  /** The Films and TV Shows indexes' filters. */
+  browse: { films: BrowseFilter; tv: BrowseFilter };
+  setBrowse: (kind: "films" | "tv", filter: BrowseFilter) => void;
+  /** A rail shown whole as a grid: its "See all" when no filter says the same (Phase 19, E3). */
+  railOpen: RailView | null;
+  /** A rail's "See all": the index with its filter, the watchlist's page, or the rail as a grid. */
+  seeAll: (rail: RailView, shows?: boolean) => void;
   setRateOpen: (open: boolean) => void;
   /** Who's watching? (Phase 14): `null` until launch has decided whether to ask. */
   pickerOpen: boolean | null;
@@ -112,6 +150,20 @@ interface UiState {
   play: (p: Playing) => void;
   /** Open a title's page on top of the current tab's trail. */
   openDetail: (id: number) => void;
+  /** The ambient screen is showing (ADR-0043): the next press only brings the page back. */
+  ambient: boolean;
+  setAmbient: (on: boolean) => void;
+  /** People's names by id, for their pages and the Back bar (Phase 19, I46). */
+  personNames: Record<number, string>;
+  /** Open a person's page on the current tab's trail, as `-id`: Back walks film, person, film as it walks films. */
+  openPerson: (id: number, name: string) => void;
+  /** A title whose page should start playing once it can (Home's feature band, 19.3). */
+  playOnOpen: number | null;
+  /** Open a title's page and play it as soon as there is something to play; `fromStart`, from the beginning. */
+  openAndPlay: (id: number, fromStart?: boolean) => void;
+  /** Whether that play starts over rather than resuming (a tile's Start over, I22). */
+  playFromStart: boolean;
+  clearPlayOnOpen: () => void;
   /** Leave the title page that is showing, back to the page before it. */
   closeDetail: () => void;
   stopPlaying: () => void;
@@ -129,6 +181,21 @@ export const useUi = create<UiState>()(
       setSearchQuery: (searchQuery) => set({ searchQuery }),
       navSeq: 0,
       panelBack: null,
+      browse: { films: NO_FILTER, tv: NO_FILTER },
+      setBrowse: (kind, filter) => set((s) => ({ browse: { ...s.browse, [kind]: filter } })),
+      railOpen: null,
+      seeAll: (rail, shows = false) => {
+        const filter = SEE_ALL[rail.key];
+        if (filter) {
+          const kind = shows ? "tv" : "films";
+          set((s) => ({ browse: { ...s.browse, [kind]: { ...NO_FILTER, ...filter } } }));
+          get().goTab(kind);
+        } else if (rail.key === "watchlist") {
+          get().goTab("watchlist");
+        } else {
+          set((s) => ({ railOpen: rail, navSeq: s.navSeq + 1 }));
+        }
+      },
       goTab: (tab) =>
         set((s) => {
           const overlay = s.settingsOpen || s.downloadsOpen || s.reviewOpen || s.tasteOpen;
@@ -146,6 +213,7 @@ export const useUi = create<UiState>()(
             reviewOpen: false,
             tasteOpen: false,
             rateOpen: false,
+            railOpen: null,
             navSeq: s.navSeq + 1,
           };
         }),
@@ -173,7 +241,8 @@ export const useUi = create<UiState>()(
         else if (s.trails[s.tab].length > 0) {
           const trail = s.trails[s.tab].slice(0, -1);
           set({ ...step, trails: { ...s.trails, [s.tab]: trail }, detail: last(trail) });
-        } else if (s.tab === "search") {
+        } else if (s.railOpen) set({ ...step, railOpen: null });
+        else if (s.tab === "search") {
           set({ ...step, tab: s.destination, detail: last(s.trails[s.destination]) });
         } else return false;
         return true;
@@ -208,6 +277,20 @@ export const useUi = create<UiState>()(
             : { settingsOpen, reviewOpen: false, tasteOpen: false },
         ),
       play: (playing) => set({ playing }),
+      playOnOpen: null,
+      ambient: false,
+      setAmbient: (ambient) => set({ ambient }),
+      personNames: {},
+      openPerson: (id, name) => {
+        set((s) => ({ personNames: { ...s.personNames, [id]: name } }));
+        get().openDetail(-id);
+      },
+      openAndPlay: (id, fromStart = false) => {
+        set({ playOnOpen: id, playFromStart: fromStart });
+        get().openDetail(id);
+      },
+      playFromStart: false,
+      clearPlayOnOpen: () => set({ playOnOpen: null }),
       openDetail: (detail) =>
         set((s) => {
           const trail = s.trails[s.tab];
@@ -233,13 +316,32 @@ export const useUi = create<UiState>()(
     }),
     {
       name: "sin-e-phile.ui",
-      // Only persist what should survive a restart. `settingsOpen` deliberately
-      // does not: reopening the app into a settings modal would be surprising.
-      partialize: (s) => ({ destination: s.destination }),
-      // The app opens on the destination it was left on, never on search or a title page.
+      // What survives a restart (ADR-0044, E12: the same page): the tab, every tab's trail (a title's or a person's
+      // page comes back), the indexes' filters, people's names and search's words. Settings and other overlays do not:
+      // reopening into a modal would be surprising.
+      partialize: (s) => ({
+        destination: s.destination,
+        tab: s.tab,
+        trails: s.trails,
+        browse: s.browse,
+        personNames: s.personNames,
+        searchQuery: s.searchQuery,
+      }),
       merge: (saved, current) => {
-        const destination = (saved as { destination?: Destination } | undefined)?.destination ?? current.destination;
-        return { ...current, destination, tab: destination };
+        const s = (saved ?? {}) as Partial<UiState>;
+        const destination = s.destination ?? current.destination;
+        const tab = s.tab ?? destination;
+        const trails = { ...current.trails, ...(s.trails ?? {}) };
+        return {
+          ...current,
+          destination,
+          tab,
+          trails,
+          detail: last(trails[tab] ?? []),
+          browse: { ...current.browse, ...(s.browse ?? {}) },
+          personNames: { ...current.personNames, ...(s.personNames ?? {}) },
+          searchQuery: s.searchQuery ?? current.searchQuery,
+        };
       },
     },
   ),

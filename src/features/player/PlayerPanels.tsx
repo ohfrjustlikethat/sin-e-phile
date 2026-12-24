@@ -82,7 +82,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
       data-cutout
       role="dialog"
       aria-label="Player menu"
-      className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(420px,38%)] flex-col gap-5 overflow-y-auto rounded-md bg-surface px-5 py-5"
+      className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(420px,38%)] flex-col gap-5 overflow-y-auto rounded-sm bg-surface px-5 py-5"
     >
       {audio.length > 1 && (
         <section aria-label="Sound">
@@ -201,7 +201,7 @@ export const StatsPanel = forwardRef<HTMLDivElement, object>(function StatsPanel
     };
   }, []);
   return (
-    <div ref={ref} data-cutout aria-label="Statistics" className="absolute top-[68px] left-3 rounded-md bg-surface px-4 py-3">
+    <div ref={ref} data-cutout aria-label="Statistics" className="absolute top-[68px] left-3 rounded-sm bg-surface px-4 py-3">
       <table className="text-[12px]">
         <tbody>
           {stats.map((s) => (
@@ -225,7 +225,7 @@ export const ShortcutsPanel = forwardRef<HTMLDivElement, { onClose: () => void }
       data-cutout
       role="dialog"
       aria-label="Shortcuts"
-      className="absolute top-1/2 left-1/2 max-h-[80%] w-[min(720px,90%)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md bg-surface px-6 py-5"
+      className="absolute top-1/2 left-1/2 max-h-[80%] w-[min(720px,90%)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sm bg-surface px-6 py-5"
     >
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="font-display text-[20px] font-semibold">Shortcuts</h2>

@@ -4,7 +4,8 @@
 local film library behind one semantic search engine and a discovery-first
 recommender.**
 
-> **Status: Phases 0–10 of 28 closed — Tier A complete, Tier B under way.** The
+> **Status: Phases 0–19 of 29 closed — Tier A complete; of Tier B, Phases 22 and 28 remain; Phase 20 (watchlist
+> and sync, Tier C) is under way.** The
 > catalogue is real: 2.7 million titles ingested offline from public datasets, with no
 > API key of any kind, searchable by title, person, filter and meaning. And now it plays:
 > search, open a film, press Play, and it streams — from the Internet Archive's
@@ -12,7 +13,8 @@ recommender.**
 > player with hardware decoding, drivable end to end with an Xbox controller. Every copy
 > a source offers is now scored and ranked — fakes caught, your language and quality
 > honoured, a broken copy replaced by the next without a word. Subtitles find themselves
-> and line themselves up with the film's speech.
+> and line themselves up with the film's speech. Home recommends from your own tastes and, on purpose, one step
+> beyond them, and the whole app is browsed like a film archive's index, every screen by an Xbox controller too.
 > This README describes what is being built and is updated at
 > the end of every phase that changes what the app can do. It is never allowed to
 > over-claim; the [feature list](#what-actually-works-today) below says exactly what
@@ -229,9 +231,10 @@ off means the pause overlay shows the full cast list, beautifully.
 
 ## What actually works today
 
-**Phases 0–16 — the shell, the design system, the catalogue, search, sources, torrents,
+**Phases 0–19 — the shell, the design system, the catalogue, search, sources, torrents,
 the player, choosing a source, subtitles, the player experience, the local library,
-downloads, profiles, the taste model, and making it ready to watch.**
+downloads, profiles, the taste model, making it ready to watch, the recommender,
+discovery, and the browsing surfaces.**
 Honestly:
 
 - ✅ Posture guard, secret scanner, and prerequisite doctor — all three verified by
@@ -365,6 +368,14 @@ Honestly:
   Search is one poster grid, a title's page shows its backdrop and poster, and search by meaning comes
   inside the installer, building its index by itself on first launch.
   [`SETUP.md`](SETUP.md) lists every prerequisite with its official link.
+- ✅ **The browsing surfaces** (Phase 19), in the design the author chose from two mockups: Home's
+  feature band follows focus over numbered rails you can pin, move and hide; Films and TV Shows are an
+  index of 238,421 titles held in memory, filtered and sorted in 2 ms; a person's page; a title's cast
+  photos and extras; Playable now, public-domain films that play on a fresh install. Relaunching, even
+  after a crash, comes back to the same page, scroll, focus and film. A design lint holds the banned
+  list in CI; every surface is measured in the built app and walked by a simulated pad. The author signed off the
+  screenshot set ([`docs/design/review/phase-19/`](docs/design/review/phase-19/index.html)) against the MUBI/Criterion test.
+  ![Home without artwork: the feature band over numbered rails.](docs/design/review/phase-19/01-home-1920.jpg)
 - ⬜ Everything else described above this section
 
 ---

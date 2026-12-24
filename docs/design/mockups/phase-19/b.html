@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · Index — Phase 19 mockups</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+  /* ── B · Index: a solid masthead, numbered sections, a catalogue you can filter ── */
+  .mast {
+    position: sticky; top: 33px; z-index: 10;
+    display: flex; align-items: center; gap: 44px;
+    height: 64px; padding: 0 var(--gutter);
+    background: var(--base); border-bottom: 1px solid var(--line);
+  }
+  .mast .tools { margin-left: auto; }
+
+  /* Home's feature band: type on the left, the plate on the right. */
+  .band { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; padding: 44px var(--gutter) 8px; align-items: stretch; }
+  .band .copy { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 6px; }
+  .band .kicker { display: flex; gap: 14px; align-items: baseline; border-top: 1px solid var(--line-strong); padding-top: 12px; }
+  .band h1 { margin: 22px 0 0; font: 400 clamp(52px, 5.6vw, 96px)/0.92 var(--font-serif); letter-spacing: -0.02em; }
+  .band .meta { margin-top: 16px; }
+  .band .why { margin-top: 14px; color: var(--ink-muted); font-size: 16px; max-width: 46ch; }
+  .band .acts { display: flex; gap: 12px; margin-top: 26px; }
+  .band .plate { position: relative; aspect-ratio: 16 / 9; background: var(--surface); border-radius: var(--radius-sm); overflow: hidden; }
+  .band .plate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* Without artwork the plate is set like a title card: the name in the display face. */
+  .band .plate .set { position: absolute; inset: 0; padding: 28px; display: flex; flex-direction: column; justify-content: space-between; }
+  .band .plate .set .ghost { font: 400 clamp(110px, 12vw, 220px)/0.8 var(--font-mono); color: rgba(245, 242, 237, 0.06); letter-spacing: -0.04em; align-self: flex-end; }
+  .band .plate .grid { position: absolute; inset: 0; background-image: linear-gradient(var(--line-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--line-subtle) 1px, transparent 1px); background-size: 25% 33.34%; opacity: 0.8; }
+
+  /* Numbered sections of captioned posters. */
+  .sec { margin-top: 52px; }
+  .sec-head { display: grid; grid-template-columns: 46px 1fr auto; align-items: baseline; padding: 0 var(--gutter); border-top: 1px solid var(--line); padding-top: 14px; }
+  .sec-head .n { font: 500 12px/1 var(--font-mono); color: var(--oxblood-text); }
+  .sec-head h2 { margin: 0; font: 800 17px/1.1 var(--font-display); letter-spacing: -0.015em; }
+  .sec-head .why { grid-column: 2; color: var(--ink-faint); font-size: 12.5px; margin-top: 4px; }
+  .sec-head .all { grid-row: 1; grid-column: 3; color: var(--ink-muted); font-size: 12.5px; }
+  .crow { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 7 * 16px) / 8.3); gap: 16px; padding: 18px var(--gutter) 6px calc(var(--gutter) + 46px); overflow: hidden; }
+  .cardwrap { display: block; }
+  .cap { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; font-size: 12.5px; }
+  .cap-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cap-y { color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .cw { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 3 * 16px) / 4); gap: 16px; padding: 18px var(--gutter) 6px calc(var(--gutter) + 46px); }
+  .cwc { display: grid; grid-template-columns: 74px 1fr; gap: 14px; align-items: center; padding: 10px; background: var(--surface); border-radius: var(--radius-sm); }
+  .cwc .tcard .t { font-size: 13px; -webkit-line-clamp: 3; }
+  .cwc .tcard { padding: 8px; }
+  .cwc .tcard .by, .cwc .tcard .spine, .cwc .tcard .kind { display: none; }
+  .cwc .nm { font: 400 21px/1.05 var(--font-serif); }
+  .cwc .nt { color: var(--ink-faint); font-size: 12px; margin: 5px 0 9px; }
+
+  /* Films: the index. */
+  .index { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 40px; padding: 36px var(--gutter) 0; }
+  .filters { font-size: 13px; }
+  .filters h3 { margin: 22px 0 8px; font: 500 11px/1 var(--font-ui); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-faint); }
+  .filters h3:first-child { margin-top: 0; }
+  .filters ul { list-style: none; margin: 0; padding: 0; }
+  .filters li { display: flex; justify-content: space-between; padding: 5px 0; color: var(--ink-muted); }
+  .filters li.on { color: var(--ink); box-shadow: inset 3px 0 0 var(--oxblood-bright); padding-left: 10px; margin-left: -10px; }
+  .filters li small { color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips span { padding: 5px 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-muted); font-size: 12px; }
+  .chips span.on { border-color: var(--ink); color: var(--ink); }
+  .field { height: 34px; border: 1px solid var(--line-interactive); border-radius: var(--radius-sm); padding: 0 10px; display: flex; align-items: center; color: var(--ink-faint); }
+  .ihead { display: flex; align-items: baseline; gap: 16px; }
+  .ihead h1 { margin: 0; font: 800 40px/1 var(--font-display); letter-spacing: -0.04em; }
+  .active { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .active span { padding: 6px 10px; background: var(--raised); border-radius: var(--radius-sm); font-size: 12.5px; }
+  .active span::after { content: " ×"; color: var(--ink-faint); }
+  .ibar { display: flex; align-items: center; gap: 16px; margin-top: 22px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-faint); }
+  .ibar b { color: var(--ink); font-weight: 500; }
+  .ibar > span { white-space: nowrap; }
+  .letters { flex-wrap: wrap; justify-content: flex-end; }
+  .letters { display: flex; gap: 2px; margin-left: auto; font: 500 11px/1 var(--font-mono); }
+  .letters span { width: 18px; text-align: center; padding: 4px 0; color: var(--ink-faint); }
+  .letters span.on { color: var(--ink); background: var(--raised); }
+  .igrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 26px 16px; margin-top: 22px; }
+  .pager { display: flex; justify-content: space-between; margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 13px; }
+
+  /* Title page: two columns, the facts column always present (I73). */
+  .tp { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 64px; padding: 34px var(--gutter) 0; }
+  .tp h1 { margin: 22px 0 0; font: 400 clamp(56px, 6vw, 104px)/0.92 var(--font-serif); letter-spacing: -0.02em; }
+  .stars { display: flex; gap: 6px; align-items: center; margin-top: 18px; color: var(--ink-muted); }
+  .stars svg { width: 22px; height: 22px; }
+  .wide { display: flex; justify-content: center; width: min(100%, 520px); height: 54px; margin-top: 28px; font-size: 15px; letter-spacing: 0.18em; }
+  .src { margin-top: 10px; color: var(--ink-muted); font-size: 13px; }
+  .acts2 { display: flex; gap: 22px; margin-top: 26px; }
+  .round { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-muted); width: 74px; }
+  .round span.o { width: 52px; height: 52px; border: 1px solid var(--line-interactive); border-radius: 50%; display: grid; place-items: center; font-size: 18px; color: var(--ink); }
+  .synopsis { margin: 34px 0 0; font-size: 17px; line-height: 1.6; color: var(--ink-muted); max-width: 64ch; }
+  .people { margin-top: 26px; columns: 2; column-gap: 32px; font-size: 14px; }
+  .people a { display: flex; justify-content: space-between; break-inside: avoid; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .people a small { color: var(--ink-faint); }
+  .side .poster { width: 100%; max-width: 360px; }
+  .side .poster .tcard .t { font-size: clamp(28px, 2.6vw, 44px); }
+  .facts { margin-top: 26px; max-width: 360px; }
+  .facts dl { margin: 0; display: grid; grid-template-columns: 112px 1fr; gap: 11px 16px; font-size: 13px; }
+  .facts dt { color: var(--ink-faint); }
+  .facts dd { margin: 0; }
+  .tpwrap { position: relative; }
+  .fade { position: absolute; left: 0; right: 0; top: 0; height: 560px; overflow: hidden; opacity: 0.3; pointer-events: none; }
+  .fade img { width: 100%; height: 100%; object-fit: cover; }
+  .fade::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, var(--base) 0%, rgba(10,10,10,0) 60%); }
+  .tp { position: relative; }
+  .footnote { padding: 56px var(--gutter) 64px; color: var(--ink-faint); font-size: 12px; max-width: 90ch; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script src="mock.js"></script>
+<script>
+  const star = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
+  const mast = (on) => `<header class="mast">
+      <span class="wordmark"><i></i>sin-e-phile</span>
+      <nav class="dest">
+        <a class="${on === "home" ? "on" : ""}" href="?${q({ screen: "home" })}">Home</a>
+        <a class="${on === "films" ? "on" : ""}" href="?${q({ screen: "films" })}">Films</a>
+        <a href="#">TV Shows</a><a href="#">Watchlist</a><a class="live" href="#">Live</a>
+      </nav>
+      <span class="tools">
+        <a href="#">Surprise me</a>
+        <span class="search-btn">Search <span class="kbd">/</span></span>
+        <a class="downloads-label" href="#">Downloads</a>
+        <span class="avatar">${PROFILE.name}</span>
+        <span title="Settings"><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></span>
+      </span>
+    </header>`;
+
+  let sn = 0;
+  const sec = (title, why, items, cls = "crow") => `<section class="sec">
+      <div class="sec-head"><span class="n">${String(++sn).padStart(2, "0")}</span><h2>${title}</h2><a class="all" href="#">See all →</a>${why ? `<span class="why">${why}</span>` : ""}</div>
+      <div class="${cls}">${items}</div></section>`;
+  const cap = (list, start = 1, opts = {}) => list.map((f, i) => card(f, { n: start + i, caption: true, ...opts(f, i) })).join("");
+  const none = () => ({});
+
+  function home() {
+    sn = 0;
+    const feat = withArt() ? DATA.playable[3] : DATA.director[1];
+    const art = withArt() ? still(feat, 1) : null;
+    const why = withArt()
+      ? "Because you rated <i>Scarlet Street</i> 4½ stars"
+      : "Loved by people who loved <i>In the Mood for Love</i> and <i>Fallen Angels</i>";
+    const cw = PROFILE.continuing.map((c) => {
+      const f = c.f();
+      return `<a class="cwc" href="?${q({ screen: "title" })}">${cover(f)}<span><span class="nm">${esc(f.title)}</span><span class="nt" style="display:block">${esc(c.note)}</span><span class="progress" style="display:block"><i style="width:${c.progress * 100}%"></i></span></span></a>`;
+    }).join("");
+    return `${mast("home")}
+      <section class="band">
+        <div class="copy">
+          <div class="kicker"><span class="spine">TONIGHT · 002</span><span class="label">The billboard follows focus</span></div>
+          <h1>${esc(feat.title)}</h1>
+          <div class="meta label">${esc(feat.directors?.[0])} · ${feat.year} · ${minutes(feat.runtime)}</div>
+          <div class="why">${why}</div>
+          <div class="acts"><a class="btn play" href="?${q({ screen: "title" })}">▶ Play</a><a class="btn quiet" href="?${q({ screen: "title" })}">More</a></div>
+        </div>
+        <div class="plate">${art ? `<img src="${art}" alt="">` : `<div class="grid"></div><div class="set"><span class="spine">002 · NO ARTWORK WITHOUT A KEY</span><span class="ghost">002</span><span class="label">${esc((feat.countries || [])[0] || "")} · ${esc((feat.genres || []).slice(0, 2).join(", "))}</span></div>`}</div>
+      </section>
+      ${sec("Continue watching", "", cw, "cw")}
+      ${sec("Where your taste points", "From what you rated and what you said you love",
+        cap([DATA.director[0]], 1, () => ({ marks: "s" })) + card(feat, { n: 2, caption: true, focused: true, marks: "ls" }) + cap(DATA.korea.slice(0, 7), 3, (f, i) => ({ marks: i % 3 ? "s" : "" })))}
+      ${sec("Playable now", "Public-domain films, free to watch at once", cap(DATA.playable, 1, () => ({ marks: "s" })))}
+      ${sec("New releases", "This year's, most watched first", cap(DATA.new.slice(0, 9), 1, none))}
+      ${sec("Wong Kar-wai", "Who made <i>In the Mood for Love</i>, which you rated 5 stars", cap(DATA.director.slice(2, 10), 1, () => ({ marks: "s" })))}
+      ${sec("Deep cuts", "Rated highly by the few who found them", cap(DATA.deep.slice(0, 9), 1, none))}
+      ${sec("Widely loved", "The films most people have seen and rated", cap(DATA.loved.slice(0, 9), 1, none))}
+      <p class="footnote">B · Index. Home reads like a catalogue: a feature band (type left, plate right) instead of a full-bleed billboard, then numbered sections of posters with their titles and years printed under them, so a rail is legible without artwork and without focusing each card. The masthead is solid and stays put.</p>`;
+  }
+
+  function films() {
+    const pool = DATA.loved.concat(DATA.korea, DATA.director, DATA.deep, DATA.playable, DATA.new)
+      .filter((f, i, all) => all.findIndex((g) => g["id"] === f["id"]) === i).slice(0, 24);
+    const li = (items, on) => items.map((x, i) => `<li class="${on === i ? "on" : ""}"><span>${esc(x)}</span></li>`).join("");
+    return `${mast("films")}
+      <div class="index">
+        <aside class="filters">
+          <h3>Sort</h3><ul>${li(["Most seen", "Highest rated", "Newest", "A–Z"], 0)}</ul>
+          <h3>Genre</h3><ul>${li(DATA.genres.slice(0, 9), 3)}</ul>
+          <h3>Decade</h3><div class="chips">${["1920s", "30s", "40s", "50s", "60s", "70s", "80s", "90s", "2000s", "2010s", "2020s"].map((d) => `<span class="${d === "90s" ? "on" : ""}">${d}</span>`).join("")}</div>
+          <h3>Country</h3><ul>${li(DATA.countries.slice(0, 6))}</ul>
+          <h3>Director</h3><div class="field">Type a name</div>
+          <h3>Movement</h3><ul>${li(DATA.movements.slice(0, 5))}</ul>
+          <h3>Also</h3><ul>${li(["Collections", "Awards", "Lists"])}</ul>
+        </aside>
+        <main>
+          <div class="ihead"><h1>Films</h1><span class="label">Crime · 1990s · 41,208 films</span></div>
+          <div class="active"><span>Crime</span><span>1990s</span></div>
+          <div class="ibar"><span>Sorted by <b>most seen</b></span><span>Page 1 of 1,717</span>
+            <span class="letters">${"#ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((c) => `<span class="${c === "A" ? "on" : ""}">${c}</span>`).join("")}</span></div>
+          <div class="igrid">${pool.map((f, i) => card(f, { n: i + 1, caption: true, focused: i === 9, marks: i % 4 === 0 ? "ls" : i % 3 === 0 ? "s" : "" })).join("")}</div>
+          <div class="pager"><span>LB / RB jump a letter · LT / RT a page</span><span>Next page →</span></div>
+        </main>
+      </div>
+      <p class="footnote">B · Index. Films is one browsable index: filters on the left (genre, decade, country, language, director, movement, collections, awards, lists), sorted and paged, with a letter strip. Every rail's "See all" elsewhere opens this same page with its filter set. (The pool shown is real titles, not filtered: the mockup shows the page, not the query.)</p>`;
+  }
+
+  function title() {
+    const f = DATA.playable[4];
+    const people = (f.directors || []).map((d) => `<a href="#">${esc(d)}<small>Director</small></a>`).join("") +
+      (f.cast || []).slice(0, 6).map((c) => `<a href="#">${esc(c)}<small>Cast</small></a>`).join("");
+    const art = withArt() && still(f, 2);
+    return `${mast("")}
+      <div class="tpwrap">${art ? `<div class="fade"><img src="${art}" alt=""></div>` : ""}
+      <div class="tp">
+        <div>
+          <div class="label">← Search results</div>
+          <h1>${esc(f.title)}</h1>
+          <div class="label" style="margin-top:16px">${esc(f.directors?.[0])} · ${f.year} · ${minutes(f.runtime)}</div>
+          <div class="stars">${star.repeat(5)}<span class="label" style="margin-left:8px">Rate</span></div>
+          <a class="btn play wide focused" href="#">Play</a>
+          <div class="src">From Internet Archive · 1080p · English</div>
+          <div class="acts2">
+            <span class="round"><span class="o">↓</span>Download</span>
+            <span class="round"><span class="o">+</span>Watchlist</span>
+            <span class="round"><span class="o">◉</span>Mark watched</span>
+            <span class="round"><span class="o">≡</span>Streams · 2</span>
+          </div>
+          <p class="synopsis">${esc(f.synopsis || "")}</p>
+          <div class="people">${people}</div>
+        </div>
+        <aside class="side">
+          <div class="poster">${card(f, { n: 5 })}</div>
+          <div class="facts"><dl>
+            <dt>IMDb</dt><dd>${f.rating?.toFixed(1) ?? "—"} · ${(f.votes || 0).toLocaleString("en-GB")} votes</dd>
+            <dt>Your rating</dt><dd>Not yet</dd>
+            <dt>Genres</dt><dd>${esc((f.genres || []).join(", "))}</dd>
+            <dt>Country</dt><dd>${esc((f.countries || ["—"]).join(", "))}</dd>
+            <dt>Where it plays</dt><dd>Internet Archive (1080p), 1 add-on</dd>
+            <dt>Extras</dt><dd>Trailer · 2 min</dd>
+          </dl></div>
+        </aside>
+      </div></div>
+      ${sec("More like this", "Close in meaning, and loved by the same people", cap(DATA.playable.filter((x) => x !== f), 1, () => ({ marks: "s" })))}
+      <p class="footnote">B · Index. The title page keeps today's two columns and finishes them: the poster (or its typographic card) heads a facts column that is always there, so without artwork the page is still full (I73). The backdrop of ADR-0052 stays, faded behind the left column, when there is artwork.</p>`;
+  }
+
+  document.getElementById("app").innerHTML =
+    reviewBar("B · Index", { href: "a.html", label: "switch to A · Marquee" }) +
+    `<div class="screen" data-screen="home">${home()}</div><div class="screen" data-screen="films">${films()}</div><div class="screen" data-screen="title">${title()}</div>`;
+  applyState();
+</script>
+</body>
+</html>

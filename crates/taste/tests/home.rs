@@ -475,7 +475,10 @@ async fn surprise_me_picks_from_homes_rails_while_they_are_current() {
     let _b = film(&db, "Beta", 1991, 800_000, &["Drama"]).await;
     let me = ProfileRepository::new(&db).ensure_default().await.unwrap();
     let models = sinephile_taste::model::ModelCache::default();
-    let evening = Ask { hour: Some(20) };
+    let evening = Ask {
+        hour: Some(20),
+        ..Ask::default()
+    };
     assert!(
         from_recent(&db, me, false, None, &models, evening, 1)
             .await
@@ -497,7 +500,10 @@ async fn surprise_me_picks_from_homes_rails_while_they_are_current() {
         .expect("from the rails")
         .is_some());
     // Another part of the day, another love, or a profile that has changed since: built again.
-    let morning = Ask { hour: Some(9) };
+    let morning = Ask {
+        hour: Some(9),
+        ..Ask::default()
+    };
     assert!(recent(&db, me, false, None, &models, morning)
         .await
         .unwrap()
@@ -519,4 +525,47 @@ async fn surprise_me_picks_from_homes_rails_while_they_are_current() {
             .is_none(),
         "a rating moves what Home would show"
     );
+}
+
+#[tokio::test]
+async fn a_home_is_shown_again_until_what_it_was_built_from_changes() {
+    // B20: a profile switch rebuilt every rail (881 ms p95 for 650 films). A Home built from
+    // exactly what is there now is shown again; anything it is built from moving rebuilds it.
+    let db = Db::in_memory().await.unwrap();
+    let heat = film(&db, "Heat", 1995, 900_000, &["Crime"]).await;
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.ensure_default().await.unwrap();
+    let cache = Default::default();
+    let first = rails(&db, None, me, false, None, &cache).await.unwrap();
+
+    // A film the catalogue gains between two looks, without anything Home is built from
+    // being told: the kept Home is shown, so it is not there yet.
+    let new = film(&db, "Thief", 1981, 950_000, &["Crime"]).await;
+    let again = rails(&db, None, me, false, None, &cache).await.unwrap();
+    let keys = |r: &[sinephile_taste::home::Rail]| {
+        r.iter()
+            .map(|x| (x.key, x.items.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(keys(&again), keys(&first), "the kept Home, shown again");
+
+    // A position saved moves what Home is built from: it is built again, and finds both.
+    profiles
+        .save_position(
+            me,
+            &PlaybackPosition {
+                media_item_id: heat,
+                position_seconds: 60,
+                duration_seconds: Some(6_000),
+                audio_language: None,
+                subtitle_language: None,
+            },
+        )
+        .await
+        .unwrap();
+    let rebuilt = rails(&db, None, me, false, None, &cache).await.unwrap();
+    let loved = rebuilt.iter().find(|r| r.key == "loved").unwrap();
+    assert!(loved.items.contains(&new), "{rebuilt:?}");
+    let continuing = rebuilt.iter().find(|r| r.key == "continue").unwrap();
+    assert_eq!(continuing.items, vec![heat]);
 }

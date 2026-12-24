@@ -15,6 +15,8 @@ use crate::state::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct CreditView {
+    /// For a link to their page (Phase 19, I46).
+    pub person_id: i32,
     pub name: String,
     pub role: String,
     pub character: Option<String>,
@@ -32,6 +34,12 @@ pub struct ItemDetail {
     pub runtime_minutes: Option<i64>,
     pub synopsis: Option<String>,
     pub credits: Vec<CreditView>,
+    /// IMDb's rating out of ten, and its votes: the facts column (Phase 19, I73).
+    pub rating: Option<f64>,
+    pub votes: Option<i32>,
+    pub genres: Vec<String>,
+    /// As Wikidata names them; empty until asked (ADR-0055).
+    pub countries: Vec<String>,
 }
 
 #[tauri::command]
@@ -62,6 +70,13 @@ pub async fn item_detail(
         .credits(item.id, 14)
         .await
         .map_err(|e| e.to_string())?;
+    let facts = media
+        .facts(&[item.id])
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .next()
+        .unwrap_or_default();
     Ok(Some(ItemDetail {
         id: item.id,
         title: item.primary_title,
@@ -72,11 +87,16 @@ pub async fn item_detail(
         credits: credits
             .into_iter()
             .map(|c| CreditView {
+                person_id: c.person_id as i32,
                 name: c.name,
                 role: c.role,
                 character: c.character,
             })
             .collect(),
+        rating: facts.rating.map(|r| r as f64 / 10.0),
+        votes: facts.votes.map(|v| v.min(i64::from(i32::MAX)) as i32),
+        genres: facts.genres,
+        countries: facts.countries,
     }))
 }
 

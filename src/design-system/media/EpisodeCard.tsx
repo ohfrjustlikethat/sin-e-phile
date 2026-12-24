@@ -41,6 +41,7 @@ export function EpisodeCard({ ep, onOpen }: { ep: Episode; onOpen?: (id: string)
         {ep.still && (
           <span
             aria-hidden
+            // design-lint: gradient a legibility scrim over artwork, which §9.0 allows (not decoration)
             className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-void/70 to-transparent"
           />
         )}

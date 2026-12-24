@@ -1,3 +1,5 @@
+import { HomeArrangementSettings } from "@/features/home/RailArrange";
+import { useFirstRunAgain } from "@/features/onboarding/again";
 import { useState } from "react";
 import { ProfileAvatar } from "@/features/profiles/ProfileAvatar";
 import { ChoosePicture } from "@/features/profiles/ChoosePicture";
@@ -49,6 +51,24 @@ export function ProfilesSection() {
           </div>
         ))}
       {active && <OwnPin profile={active} />}
+      {active && (
+        <div className="mt-8">
+          <h3 className="mb-2 text-[13px] text-ink">{active.name}'s Home</h3>
+          <HomeArrangementSettings name={active.name} />
+        </div>
+      )}
+      {!locked && (
+        <div className="mt-8">
+          <h3 className="mb-1 text-[13px] text-ink">The first run</h3>
+          <p className="mb-3 max-w-[60ch] text-[13px] leading-relaxed text-ink-muted">
+            The setup from the first launch again: name and picture, taste, folders, add-ons, subtitles, posters and
+            downloads. What it changes is saved step by step, and it can be left at any step.
+          </p>
+          <Button variant="secondary" onClick={() => useFirstRunAgain.getState().set(true)}>
+            Run the first run again
+          </Button>
+        </div>
+      )}
       {active && (
         <div className="mt-8">
           <h3 className="mb-2 text-[13px] text-ink">Import {active.name}'s history</h3>

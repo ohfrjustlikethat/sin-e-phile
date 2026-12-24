@@ -49,6 +49,7 @@ export function HeroBanner({ film, actions }: { film: HeroFilm; actions?: ReactN
           className="absolute inset-0"
           style={{
             background:
+              // design-lint: gradient a legibility scrim over artwork, which §9.0 allows (not decoration)
               "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.18) 58%, transparent 100%)",
           }}
         />

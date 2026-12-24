@@ -5,7 +5,7 @@ import { DetailScreen } from "@/features/detail/DetailScreen";
 import { useDropToPlay } from "@/features/player/useDropToPlay";
 import { sendPlayerIntent } from "@/features/player/intentBus";
 import { adjustValue, moveFocus, startGamepad } from "@/lib/gamepad";
-import { Placeholder } from "@/app/Placeholder";
+import { LiveScreen } from "@/features/live/LiveScreen";
 import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
 import { PadPicker, closePadPicker, openPadPicker } from "@/app/PadPicker";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
@@ -18,7 +18,14 @@ import { ToastStack } from "@/design-system";
 import { useToasts } from "@/lib/toast";
 import { ProfilePicker } from "@/features/profiles/ProfilePicker";
 import { Onboarding } from "@/features/onboarding/Onboarding";
+import { useFirstRunAgain } from "@/features/onboarding/again";
 import { GettingReady, useCatalogueBuild } from "@/features/onboarding/CatalogueBuild";
+import { PersonScreen } from "@/features/detail/PersonScreen";
+import { AmbientScreen } from "./AmbientScreen";
+import { ResumeOffer } from "./ResumeOffer";
+import { recordPlaying, startSession, watchForClose } from "@/lib/continuity";
+import { toast } from "@/lib/toast";
+import { RailGrid } from "@/features/home/RailGrid";
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { WatchlistScreen } from "@/features/watchlist/WatchlistScreen";
 import { LibraryShelf } from "@/features/library/LibraryShelf";
@@ -40,6 +47,17 @@ import { surpriseMe } from "@/features/home/surprise";
 /** Full screen for the whole app window (ADR-0042: View, or picking the pad up), from any window state. */
 async function fullscreen(on?: boolean) {
   await setWindowFullscreen(on);
+}
+
+/**
+ * A jump by letter or by page for the long grid that has focus (Appendix F, I45): sent to it as a `pad-jump` event, and
+ * true if there was one. Outside a grid the pad's bumpers and triggers keep their meaning (tabs, Surprise me).
+ */
+function jumpInGrid(by: "letter" | "page", next: boolean): boolean {
+  const grid = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-pad-grid]");
+  if (!grid) return false;
+  grid.dispatchEvent(new CustomEvent("pad-jump", { detail: { by, next } }));
+  return true;
 }
 
 /** The focused tile, if focus is on one (ADR-0042's tilt and press apply to tiles only). */
@@ -71,12 +89,15 @@ export function App() {
   const tasteOpen = useUi((s) => s.tasteOpen);
   const downloadsOpen = useUi((s) => s.downloadsOpen);
   const rateOpen = useUi((s) => s.rateOpen);
+  const railOpen = useUi((s) => s.railOpen !== null);
   const pickerOpen = useUi((s) => s.pickerOpen);
   const setPickerOpen = useUi((s) => s.setPickerOpen);
   const { profiles, loading: profilesLoading } = useProfiles();
   useProfileSync();
   // First run (Phase 14): the wizard, once. `null` until asked.
   const [onboarding, setOnboarding] = useState<boolean | null>(null);
+  // Appendix F, I56: opened again from Settings.
+  const again = useFirstRunAgain();
   // A fresh install's catalogue (Phase 16): Home, Films, TV and search wait until it is built.
   const build = useCatalogueBuild();
   useEffect(() => {
@@ -96,6 +117,23 @@ export function App() {
   const pageName = usePageName();
   const mini = useUi((s) => s.mini);
   const detail = useUi((s) => s.detail);
+  // Seamless resume (ADR-0044, E12): what the last run left, read once; a crash said once; the film playing kept as it
+  // changes; a clean close recorded, so the next launch knows it was not a crash.
+  const [resumed] = useState(startSession);
+  useEffect(() => {
+    if (resumed.crashed) toast("sin-e-phile closed unexpectedly last time. You're back where you were.", "neutral");
+    const off = useUi.subscribe((s, was) => {
+      if (s.playing === was.playing) return;
+      // A file dropped on the window has no catalogue id: nothing to offer back.
+      const id = s.playing?.mediaItemId ?? null;
+      recordPlaying(s.playing && id !== null ? { mediaItemId: id, title: s.playing.title } : null);
+    });
+    const unwatch = watchForClose();
+    return () => {
+      off();
+      unwatch();
+    };
+  }, [resumed]);
   useDropToPlay();
   const [palette, setPalette] = useState(false);
   // Search keeps its own trail and words while away (Phase 16); see `Tab` in src/lib/store.ts.
@@ -137,6 +175,11 @@ export function App() {
       startGamepad({
         player: sendPlayerIntent,
         nav: (action) => {
+          // The ambient screen: any press brings the page back and goes no further (ADR-0043).
+          if (useUi.getState().ambient) {
+            useUi.getState().setAmbient(false);
+            return;
+          }
           switch (action.kind) {
             case "move": {
               // Left and Right set a focused slider rather than leave it (Phase 16).
@@ -164,6 +207,8 @@ export function App() {
               );
               break;
             case "tab": {
+              // Inside a long grid the bumpers jump a letter, not a tab (Appendix F, I45).
+              if (jumpInGrid("letter", action.next)) break;
               const ui = useUi.getState();
               const i = DESTINATIONS.indexOf(ui.destination);
               const next =
@@ -181,7 +226,12 @@ export function App() {
               useUi.getState().setSettingsOpen(true);
               break;
             case "surprise":
+              // Inside a long grid RT is the next page, as LT is the one before (I45).
+              if (jumpInGrid("page", true)) break;
               void surpriseMe();
+              break;
+            case "page":
+              jumpInGrid("page", action.next);
               break;
             case "options":
               // What the keyboard's context-menu key does, sent to whatever has focus: a
@@ -309,6 +359,10 @@ export function App() {
           <div id="panel-slot" className="pointer-events-none absolute inset-x-0 top-14 bottom-0 z-40" />
           <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
             <BackBar />
+            <ResumeOffer film={resumed.film} />
+            <AmbientScreen />
+            {/* A page change fades the new page in over 180 ms (Phase 19); switching Settings' sections is not one. */}
+            <div key={pageKey.startsWith("settings|") ? "settings" : pageKey} className="page-in">
             {rateOpen ? (
               <RateScreen />
             ) : settingsOpen && reviewOpen ? (
@@ -319,8 +373,12 @@ export function App() {
               <SettingsScreen />
             ) : downloadsOpen ? (
               <DownloadsScreen />
+            ) : detail !== null && detail < 0 ? (
+              <PersonScreen />
             ) : detail !== null ? (
               <DetailScreen />
+            ) : railOpen ? (
+              <RailGrid />
             ) : !build.ready && (searching || ["home", "films", "tv"].includes(destination)) ? (
               <GettingReady build={build} />
             ) : searching ? (
@@ -332,8 +390,9 @@ export function App() {
             ) : destination === "films" || destination === "tv" ? (
               <LibraryShelf shows={destination === "tv"} />
             ) : (
-              <Placeholder destination={destination} />
+              <LiveScreen />
             )}
+            </div>
           </main>
           <CommandPalette
             commands={commands}
@@ -348,6 +407,7 @@ export function App() {
       <DownloadNotices />
       <Toaster />
       {onboarding && !full && <Onboarding onDone={() => setOnboarding(false)} />}
+      {again.open && !onboarding && !full && <Onboarding onDone={() => again.set(false)} onLeave={() => again.set(false)} />}
       {pickerOpen && !onboarding && !full && (
         <ProfilePicker back={pickerAtLaunch ? null : pageName} onDone={() => setPickerOpen(false)} />
       )}

@@ -10,9 +10,10 @@ const DETAIL = {
   id: 7, title: "Sunrise", year: 1927, kind: "film", runtime_minutes: 94,
   synopsis: "A married farmer falls under the spell of a woman from the city.",
   credits: [
-    { name: "F. W. Murnau", role: "director", character: null },
-    { name: "George O'Brien", role: "actor", character: "The Man" },
+    { person_id: 1, name: "F. W. Murnau", role: "director", character: null },
+    { person_id: 2, name: "George O'Brien", role: "actor", character: "The Man" },
   ],
+  rating: 8.1, votes: 60_000, genres: ["Drama", "Romance"], countries: ["United States"],
 };
 
 const NO_OFFERS = { languages: [], original_language: null, qualities: [], unmet: null, why: "", candidates: [] };
@@ -54,6 +55,11 @@ let resolvePlan: (v: unknown) => void = () => {};
 let saved = false;
 const commands = {
   itemDetail: vi.fn(() => ok(DETAIL)),
+  moreLikeThis: vi.fn((_id: number) => ok([] as unknown[])),
+  // Appendix F, I80: none without a TMDB key.
+  castPhotos: vi.fn((_id: number) => ok([] as { name: string; url: string }[])),
+  // Appendix F, I15: none unless a test gives some.
+  titleExtras: vi.fn((_id: number) => ok([] as { label: string; path: string }[])),
   // No poster source unless a test chooses one (ADR-0048).
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
   poster: vi.fn((_id: number) => ok<string | null>(null)),
@@ -126,6 +132,39 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     }
   });
 
+  it("with a TMDB key, the leading players' photos stand beside their names; without one, none (I80)", async () => {
+    const { container, unmount } = renderIt();
+    const cast = await screen.findByRole("region", { name: "Cast" });
+    await waitFor(() => expect(commands.castPhotos).toHaveBeenCalledWith(7));
+    expect(cast.querySelector("[data-cast-photo]")).toBeNull();
+    unmount();
+    commands.castPhotos.mockImplementation(() => ok([{ name: "George O'Brien", url: "data:image/webp;base64,UklGRg==" }]));
+    renderIt();
+    const again = await screen.findByRole("region", { name: "Cast" });
+    await waitFor(() => expect(again.querySelector("[data-cast-photo]")?.getAttribute("src")).toMatch(/^data:image/));
+    expect(again.querySelector("[data-cast-photo]")?.closest("li")).toHaveTextContent("George O'Brien");
+    commands.castPhotos.mockImplementation(() => ok([]));
+    void container;
+  });
+
+  it("offers the extras found beside the film, and plays one as it is (I15)", async () => {
+    commands.titleExtras.mockImplementation(() =>
+      ok([{ label: "Making of Sunrise", path: "D:/Films/Sunrise/Extras/Making.of_Sunrise.mkv" }]),
+    );
+    useUi.setState({ playing: null });
+    renderIt();
+    const extras = await screen.findByRole("region", { name: "Extras" });
+    fireEvent.click(within(extras).getByRole("button", { name: "Making of Sunrise" }));
+    expect(useUi.getState().playing).toEqual({
+      target: "D:/Films/Sunrise/Extras/Making.of_Sunrise.mkv",
+      title: "Sunrise: Making of Sunrise",
+      mediaItemId: null,
+      start: null,
+    });
+    commands.titleExtras.mockImplementation(() => ok([]));
+    useUi.setState({ playing: null });
+  });
+
   it("without a poster source, the lettered card stands on the right and nothing is fetched", async () => {
     const { container } = renderIt();
     await screen.findByRole("heading", { level: 1, name: "Sunrise" });
@@ -157,6 +196,27 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     await waitFor(() =>
       expect(useUi.getState().playing).toEqual({ target: "https://films.example/s.mp4", title: "Sunrise", mediaItemId: 7, start: 1200 }),
     );
+  });
+
+  it("plays by itself when opened from Home's Play, once there is something to play (19.3)", async () => {
+    useUi.setState({ detail: 7, playing: null, playOnOpen: 7 });
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    expect(useUi.getState().playing).toBeNull();
+    resolvePlan({ status: "ok", data: { title: "Sunrise", open: "https://films.example/s.mp4", start: 1200, from: "Internet Archive", offered: 3, ...NO_OFFERS } });
+    await waitFor(() =>
+      expect(useUi.getState().playing).toEqual({ target: "https://films.example/s.mp4", title: "Sunrise", mediaItemId: 7, start: 1200 }),
+    );
+    expect(useUi.getState().playOnOpen).toBeNull();
+  });
+
+  it("plays nothing by itself when opened any other way", async () => {
+    useUi.setState({ detail: 7, playing: null, playOnOpen: null });
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    resolvePlan({ status: "ok", data: { title: "Sunrise", open: "https://films.example/s.mp4", start: 1200, from: "Internet Archive", offered: 3, ...NO_OFFERS } });
+    await screen.findByRole("button", { name: "Resume from 20:00" });
+    expect(useUi.getState().playing).toBeNull();
   });
 
   it("offers to start over beside Resume, and only when there is a place to resume from", async () => {
@@ -493,5 +553,20 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
         window.removeEventListener("keydown", onKey);
       }
     });
+  });
+
+  it("a name opens that person's page, and the facts column is never half empty (19.5, I46, I73)", async () => {
+    useUi.setState({ detail: 7, trails: { ...useUi.getState().trails, home: [7] }, tab: "home" });
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    const facts = document.querySelector("[data-title-facts]")!;
+    expect(facts.textContent).toContain("8.1 · 60,000 votes");
+    expect(facts.textContent).toContain("Drama, Romance");
+    expect(facts.textContent).toContain("United States");
+    fireEvent.click(screen.getByRole("button", { name: "George O'Brien" }));
+    expect(useUi.getState().detail).toBe(-2);
+    expect(useUi.getState().personNames[2]).toBe("George O'Brien");
+    expect(useUi.getState().back()).toBe(true);
+    expect(useUi.getState().detail).toBe(7);
   });
 });

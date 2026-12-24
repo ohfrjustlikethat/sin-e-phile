@@ -114,7 +114,7 @@ export function PauseOverlay({
       {details && (
         <aside
           aria-label={details.show ? "About this show" : "About this film"}
-          className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(440px,38%)] flex-col overflow-y-auto rounded-md bg-surface px-7 py-6"
+          className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(440px,38%)] flex-col overflow-y-auto rounded-sm bg-surface px-7 py-6"
         >
           {person ? (
             <section aria-label={`${person.name}'s films`}>
@@ -175,7 +175,7 @@ export function PauseOverlay({
                     <p key={r.source} className="text-[13px] text-ink-muted">
                       <span className="text-ink-faint">{r.source}</span>{" "}
                       <span className="tabular-nums text-ink">{(r.score ?? 0).toFixed(1)}</span>
-                      {r.votes ? <span className="text-ink-faint"> · {r.votes.toLocaleString("en")} votes</span> : null}
+                      {r.votes ? <span className="text-ink-faint"> · {r.votes.toLocaleString()} votes</span> : null}
                     </p>
                   ))}
                 </section>

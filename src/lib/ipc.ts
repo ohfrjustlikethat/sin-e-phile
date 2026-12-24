@@ -14,6 +14,36 @@ export const commands = {
 	 *  moment, not an apology").
 	 */
 	getHardwareProfile: () => __TAURI_INVOKE<HardwareProfile>("get_hardware_profile"),
+	/**  One page of the Films (or TV Shows) index. */
+	browse: (ask: BrowseAsk) => typedError<{
+	cards: HomeCard[],
+	total: number,
+	/**  From 0. */
+	page: number,
+	pages: number,
+	/**  The letters some title found begins with. */
+	letters: string[],
+	/**  After a jump to a letter, where on the page its first title is. */
+	focus: number | null,
+} | null, string>(__TAURI_INVOKE("browse", { ask })),
+	/**  What the filter column offers for films (or TV shows), with counts; `None` while the index is being built. */
+	browseFacets: (shows: boolean) => typedError<{
+	genres: Facet[],
+	decades: Facet[],
+	countries: Facet[],
+	movements: Facet[],
+} | null, string>(__TAURI_INVOKE("browse_facets", { shows })),
+	/**  Directors and creators whose name begins with `prefix`, those with the most titles first. */
+	browseMakers: (prefix: string) => typedError<string[], string>(__TAURI_INVOKE("browse_makers", { prefix })),
+	/**  A person's films and shows (Appendix F, I46), with what this profile has seen of them. */
+	personWorks: (personId: number) => typedError<PersonWorksView, string>(__TAURI_INVOKE("person_works", { personId })),
+	/**
+	 *  More like this for a title's page: the meaning index's nearest to its own document, as cards. Empty without the
+	 *  meaning index (the page shows nothing rather than a weaker guess).
+	 */
+	moreLikeThis: (id: number) => typedError<HomeCard[], string>(__TAURI_INVOKE("more_like_this", { id })),
+	/**  The files on this PC matched to a title (or its episodes): what "Fix the match" on its page fixes (Appendix F, I23). */
+	titleFiles: (id: number) => typedError<TitleFile[], string>(__TAURI_INVOKE("title_files", { id })),
 	/**  Open one of `sign_up_page`'s pages in the default browser. */
 	openSignUp: (which: string) => typedError<null, string>(__TAURI_INVOKE("open_sign_up", { which })),
 	/**
@@ -94,12 +124,33 @@ export const commands = {
 	 */
 	addonInstall: (pasted: string) => typedError<string, string>(__TAURI_INVOKE("addon_install", { pasted })),
 	addonRemove: (id: string) => typedError<null, string>(__TAURI_INVOKE("addon_remove", { id })),
+	addonConfigure: (id: string) => typedError<null, string>(__TAURI_INVOKE("addon_configure", { id })),
 	/**
 	 *  Open an installed add-on's own settings page in the browser (Settings → Add-ons, Phase 16).
 	 *  By id, never by address: the app opens only the page of an add-on the person installed,
 	 *  as its manifest names it.
+	 *  An add-on's logo for its card, as a `data:` URL (Appendix F, I81): fetched like a poster and kept, and only once
+	 *  the profile has chosen artwork; `None` then, or without a logo, and the card's monogram stands in.
 	 */
-	addonConfigure: (id: string) => typedError<null, string>(__TAURI_INVOKE("addon_configure", { id })),
+	addonLogo: (id: string) => typedError<string | null, string>(__TAURI_INVOKE("addon_logo", { id })),
+	/**
+	 *  `section`: "subtitles" (languages and look; the OpenSubtitles key stays), "network" (limits and the adapter;
+	 *  the streamed-films cache size stays, it is set under Downloads) or "downloads" (how many at once, the space).
+	 */
+	resetSettings: (section: string) => typedError<null, string>(__TAURI_INVOKE("reset_settings", { section })),
+	systemTools: () => typedError<SystemTools, string>(__TAURI_INVOKE("system_tools")),
+	/**
+	 *  The cast's photos for a title, with the profile's own TMDB key only (Appendix F, I80; ADR-0013): TMDB's credits
+	 *  for the title matched to the catalogue's cast by name, each kept by the poster cache. Without a key, none.
+	 */
+	castPhotos: (id: number) => typedError<CastPhoto[], string>(__TAURI_INVOKE("cast_photos", { id })),
+	/**  A title's extras found beside it in the library: featurettes, interviews, deleted scenes (I15). */
+	titleExtras: (id: number) => typedError<ExtraView[], string>(__TAURI_INVOKE("title_extras", { id })),
+	/**
+	 *  Show a title's file on this PC in Explorer (Appendix F, I22: a tile's menu). By the title's id, so only the
+	 *  library's own files are shown.
+	 */
+	titleShow: (id: number) => typedError<null, string>(__TAURI_INVOKE("title_show", { id })),
 	/**  Open a catalogue from an address the user supplied. No default exists. */
 	catalogueOpen: (url: string) => typedError<CatalogueView, string>(__TAURI_INVOKE("catalogue_open", { url })),
 	linksList: () => typedError<LinkInfo[], string>(__TAURI_INVOKE("links_list")),
@@ -198,6 +249,12 @@ export const commands = {
 	runtime_minutes: number | null,
 	synopsis: string | null,
 	credits: CreditView[],
+	/**  IMDb's rating out of ten, and its votes: the facts column (Phase 19, I73). */
+	rating: number | null,
+	votes: number | null,
+	genres: string[],
+	/**  As Wikidata names them; empty until asked (ADR-0055). */
+	countries: string[],
 } | null, string>(__TAURI_INVOKE("item_detail", { id })),
 	preparePlay: (id: number, language: string | null, quality: string | null, preferred: string | null) => typedError<PlayPlanView, string>(__TAURI_INVOKE("prepare_play", { id, language, quality, preferred })),
 	/**
@@ -232,6 +289,12 @@ export const commands = {
 	 *  remove it).
 	 */
 	inContinueWatching: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("in_continue_watching", { id })),
+	streamCache: () => typedError<StreamCacheView, string>(__TAURI_INVOKE("stream_cache")),
+	/**
+	 *  Change the cap: kept with the other torrent settings, applied at once, and the cache
+	 *  brought within it (never the stream playing).
+	 */
+	setStreamCache: (gib: number) => typedError<null, string>(__TAURI_INVOKE("set_stream_cache", { gib })),
 	subtitleSettings: () => typedError<SubtitleSettingsView, string>(__TAURI_INVOKE("subtitle_settings")),
 	setSubtitleSettings: (settings: SubtitleSettings) => typedError<null, string>(__TAURI_INVOKE("set_subtitle_settings", { settings })),
 	setOpensubtitlesKey: (key: string) => typedError<null, string>(__TAURI_INVOKE("set_opensubtitles_key", { key })),
@@ -408,6 +471,15 @@ export const commands = {
 	 *  discovery engine learns and chooses in (Phase 18).
 	 */
 	home: (hour: number | null) => typedError<RailView[], string>(__TAURI_INVOKE("home", { hour })),
+	/**  How this profile arranged Home (I44). */
+	homeArrangement: () => typedError<HomeArrangement, string>(__TAURI_INVOKE("home_arrangement")),
+	/**
+	 *  The films the built-in source serves whole (Appendix F, I41): the tiles' "Free to stream" mark (I43) and search's
+	 *  Playable now chip.
+	 */
+	playableIds: () => typedError<number[], string>(__TAURI_INVOKE("playable_ids")),
+	/**  Keep this profile's arrangement of Home (I44). */
+	setHomeArrangement: (arrangement: HomeArrangement) => typedError<null, string>(__TAURI_INVOKE("set_home_arrangement", { arrangement })),
 	/**  The watchlist page (Appendix F, I39): what this profile saved, newest first. */
 	watchlist: () => typedError<HomeCard[], string>(__TAURI_INVOKE("watchlist")),
 	/**
@@ -576,6 +648,46 @@ export type Backfilled = {
 	found_by: string,
 };
 
+/**  What the page asks the index. */
+export type BrowseAsk = {
+	shows: boolean,
+	genre: string | null,
+	/**  A decade by its first year: 1990 for the 1990s. */
+	decade: number | null,
+	country: string | null,
+	movement: string | null,
+	/**  A director's or creator's name, as the catalogue spells it. */
+	maker: string | null,
+	/**  Only what is on this PC. */
+	on_this_pc: boolean,
+	sort: BrowseSort,
+	/**  "A" to "Z" or "#": in A-to-Z order, the page where it starts. */
+	letter: string | null,
+	page: number,
+};
+
+export type BrowseFacets = {
+	genres: Facet[],
+	decades: Facet[],
+	countries: Facet[],
+	movements: Facet[],
+};
+
+export type BrowsePageView = {
+	cards: HomeCard[],
+	total: number,
+	/**  From 0. */
+	page: number,
+	pages: number,
+	/**  The letters some title found begins with. */
+	letters: string[],
+	/**  After a jump to a letter, where on the page its first title is. */
+	focus: number | null,
+};
+
+/**  How the index is ordered. */
+export type BrowseSort = "most_seen" | "highest_rated" | "newest" | "title";
+
 /**  One candidate as the expert panel shows it (SPEC.md Phase 9 E5). */
 export type CandidateView = {
 	title: string,
@@ -639,6 +751,15 @@ export type Capability =
 /**  Full motion design: hover previews, background blur, parallax. */
 "full_motion";
 
+/**  What kind of title a card is, for its tone and its mark (Appendix F, I76). */
+export type CardKind = "film" | "series" | "anime";
+
+/**  One cast member's photo, as a `data:` URL, by the name the title page shows (Appendix F, I80). */
+export type CastPhoto = {
+	name: string,
+	url: string,
+};
+
 export type CatalogueItem = {
 	name: string,
 	description: string,
@@ -676,6 +797,8 @@ export type ChapterView = {
 };
 
 export type CreditView = {
+	/**  For a link to their page (Phase 19, I46). */
+	person_id: number,
 	name: string,
 	role: string,
 	character: string | null,
@@ -745,6 +868,18 @@ export type EpisodeView = {
 	on_this_pc: boolean,
 };
 
+/**  One of a title's extras, as its page offers it (Appendix F, I15). */
+export type ExtraView = {
+	label: string,
+	/**  The file, as the player opens it. */
+	path: string,
+};
+
+export type Facet = {
+	name: string,
+	count: number,
+};
+
 /**
  *  What detection actually found. Shown verbatim in Settings (§8: "in plain
  *  language. This is a nice UI moment, not an apology").
@@ -767,6 +902,18 @@ export type HardwareProfile = {
 	overridden: boolean,
 };
 
+/**  A rail the profile hid from Home, by its key and the name it had (Appendix F, I44). */
+export type HiddenRailView = {
+	key: string,
+	title: string,
+};
+
+/**  How this profile arranged Home: rails hidden, and rails pinned to the top in order (I44). */
+export type HomeArrangement = {
+	hidden: HiddenRailView[],
+	pinned: string[],
+};
+
 export type HomeCard = {
 	id: number,
 	title: string,
@@ -779,6 +926,7 @@ export type HomeCard = {
 	progress: number | null,
 	/**  A show, rated season by season (ADR-0056); anything else is rated as a whole. */
 	is_show: boolean,
+	kind: CardKind,
 };
 
 export type ImportView = {
@@ -802,6 +950,12 @@ export type ItemDetail = {
 	runtime_minutes: number | null,
 	synopsis: string | null,
 	credits: CreditView[],
+	/**  IMDb's rating out of ten, and its votes: the facts column (Phase 19, I73). */
+	rating: number | null,
+	votes: number | null,
+	genres: string[],
+	/**  As Wikidata names them; empty until asked (ADR-0055). */
+	countries: string[],
 };
 
 export type LibraryFolderView = {
@@ -865,6 +1019,19 @@ export type PersonView = {
 	name: string,
 	/**  For the cast: who they play. For the crew: what they did. */
 	part: string | null,
+};
+
+/**  One of a person's films or shows, and their part in it. */
+export type PersonWork = {
+	card: HomeCard,
+	/**  "directed" (or created), "written", "starring". */
+	part: string,
+};
+
+export type PersonWorksView = {
+	works: PersonWork[],
+	/**  Which of them this profile has seen: finished, or rated. */
+	seen: number[],
 };
 
 /**  A picture being chosen: its preview, its size, and the square chosen automatically. */
@@ -1040,6 +1207,11 @@ export type SearchResponse = {
 	 *  "found nothing", and the two must never render the same.
 	 */
 	ready: boolean,
+	/**
+	 *  The person the query named, by their credited name, when it named one (ADR-0057):
+	 *  their work is first, each card saying "With …" or "Directed by …".
+	 */
+	person: string | null,
 };
 
 /**  One rated season. */
@@ -1176,6 +1348,13 @@ export type StoredView = {
 	watched: boolean,
 };
 
+/**  The stream cache (ADR-0057): the most streamed films keep on disk, and what they hold. */
+export type StreamCacheView = {
+	gib: number,
+	/**  What streams hold now; `None` while the torrent engine has not started. */
+	used_bytes: number | null,
+};
+
 export type SubtitleOfferView = {
 	file_id: string,
 	language: string,
@@ -1218,6 +1397,16 @@ export type SurpriseView = {
 	note: string | null,
 	/**  In the library: it plays at once. */
 	on_this_pc: boolean,
+};
+
+/**  What System status checks beyond the other commands (Appendix F, I54). */
+export type SystemTools = {
+	/**  FFprobe's version; `None` when it is not on the PATH. */
+	ffprobe: string | null,
+	/**  libmpv is where the player looks for it. */
+	libmpv: boolean,
+	/**  Free space on the drive the data is on, in bytes. */
+	free_bytes: number | null,
 };
 
 export type TasteInputView = {
@@ -1265,6 +1454,13 @@ export type Tier =
 "standard" | 
 /**  >= 16 GB RAM, discrete GPU or strong iGPU, >= 6 cores. */
 "capable";
+
+/**  One file on this PC that is taken to be a title. */
+export type TitleFile = {
+	file_id: number,
+	/**  The file's own name, without its folders. */
+	name: string,
+};
 
 export type TitleView = {
 	id: number,
@@ -1368,7 +1564,13 @@ export type Why =
 /**  Both halves found it — the strongest signal the engine has. */
 "both" | 
 /**  Retrieved because it satisfies a filter the query asked for. */
-"filter";
+"filter" | 
+/**  The query named a person, who acts in it (ADR-0057). */
+"starring" | 
+/**  The query named a person, who directed or created it. */
+"directed" | 
+/**  The query named a person, who wrote it. */
+"written";
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

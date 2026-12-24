@@ -39,6 +39,12 @@ fn ipc_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
             commands::system::get_hardware_profile,
+            commands::browse::browse,
+            commands::browse::browse_facets,
+            commands::browse::browse_makers,
+            commands::title::person_works,
+            commands::title::more_like_this,
+            commands::title::title_files,
             commands::system::open_sign_up,
             commands::system::set_tier_override,
             commands::system::has_capability,
@@ -56,6 +62,12 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::sources::addon_install,
             commands::sources::addon_remove,
             commands::sources::addon_configure,
+            commands::sources::addon_logo,
+            commands::reset::reset_settings,
+            commands::system::system_tools,
+            commands::title::cast_photos,
+            commands::title::title_extras,
+            commands::title::title_show,
             commands::sources::catalogue_open,
             commands::sources::links_list,
             commands::sources::links_import,
@@ -93,6 +105,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::ratings::skip_rating,
             commands::ratings::remove_from_continue,
             commands::ratings::in_continue_watching,
+            commands::torrent::stream_cache,
+            commands::torrent::set_stream_cache,
             commands::subtitles::subtitle_settings,
             commands::subtitles::set_subtitle_settings,
             commands::subtitles::set_opensubtitles_key,
@@ -160,6 +174,9 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::taste::taste_profile,
             commands::taste::correct_taste,
             commands::home::home,
+            commands::home::home_arrangement,
+            commands::home::playable_ids,
+            commands::home::set_home_arrangement,
             commands::home::watchlist,
             commands::home::library_titles,
             commands::home::catalogue_rails,
@@ -216,6 +233,12 @@ pub fn run() {
             concat!(env!("CARGO_MANIFEST_DIR"), "/../src/lib/ipc.ts"),
         )
         .expect("failed to export TypeScript bindings");
+    // Bindings only, and no window: regenerating `ipc.ts` need not open the app on the
+    // desktop or touch any data (`SINEPHILE_BINDINGS_ONLY=1 target/debug/sin-e-phile.exe`).
+    #[cfg(debug_assertions)]
+    if std::env::var_os("SINEPHILE_BINDINGS_ONLY").is_some() {
+        return;
+    }
 
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
@@ -228,6 +251,7 @@ pub fn run() {
             tauri::async_runtime::spawn(commands::library::library_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::downloads::downloads_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::home::warm_models(app.handle().clone()));
+            tauri::async_runtime::spawn(commands::browse::warm(app.handle().clone()));
 
             // THE DATABASE OPENS OFF THE STARTUP PATH, and the catalogue refreshes
             // itself behind it (D37, ADR-0030). Both on a background task, because

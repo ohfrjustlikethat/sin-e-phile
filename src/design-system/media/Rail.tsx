@@ -48,6 +48,10 @@ interface Props<T> {
   /** Items rendered beyond each edge, to cover fast scrolling. */
   overscan?: number;
   onSeeAll?: () => void;
+  /** More in the header, after See all: Home's Arrange (Appendix F, I44). */
+  actions?: ReactNode;
+  /** Its place on the page (ADR-0058): "01", set in the index column beside the rail's name. */
+  number?: number;
 }
 
 export function Rail<T>({
@@ -60,6 +64,8 @@ export function Rail<T>({
   leadWidth,
   overscan = 3,
   onSeeAll,
+  actions,
+  number,
 }: Props<T>) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -181,7 +187,13 @@ export function Rail<T>({
           a 96px | 1fr grid, and the hairline running down it is the spine of the
           whole design. Breaking it on one screen breaks the vertical rule. */}
       <div className="grid" style={{ gridTemplateColumns: "var(--index-col) 1fr" }}>
-        <div className="border-r border-line-subtle" />
+        <div className="border-r border-line-subtle pt-8 pr-4 text-right">
+          {number !== undefined && (
+            <span data-rail-number className="font-mono text-[12px] text-oxblood-text">
+              {String(number).padStart(2, "0")}
+            </span>
+          )}
+        </div>
         {/* min-w-0 is load-bearing. A grid item defaults to `min-width: auto`,
             which refuses to shrink below its content — so the 97,060px-wide
             virtualisation track pushed this `1fr` column to 97,060px, the page
@@ -203,6 +215,7 @@ export function Rail<T>({
                   See all
                 </button>
               )}
+              {actions}
             </div>
             {/* One line under the title (Appendix F, I72): at the far right it wrapped onto
                 two lines and read as a second heading. */}

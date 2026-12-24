@@ -75,6 +75,23 @@ fn is_imdb_id(id: &str) -> bool {
 /// TMDB's image server, at a width that suits a 176–236 px card at 125% (Phase 16).
 pub const POSTER_BASE: &str = "https://image.tmdb.org/t/p/w342";
 
+/// A cast member's photo beside their name on a title's page (Appendix F, I80).
+pub const PROFILE_BASE: &str = "https://image.tmdb.org/t/p/w185";
+
+/// One cast member as TMDB's credits list them.
+#[derive(Debug, Deserialize)]
+struct Cast {
+    name: String,
+    #[serde(default)]
+    profile_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Credits {
+    #[serde(default)]
+    cast: Vec<Cast>,
+}
+
 /// A still across the top of a title's page (round 9, ADR-0052): wide enough for the page at 150%.
 pub const BACKDROP_BASE: &str = "https://image.tmdb.org/t/p/w1280";
 
@@ -219,6 +236,30 @@ impl Tmdb {
             }))
     }
 
+    /// The cast's photos for a title, by its IMDb id (Appendix F, I80, the profile's own key): each name TMDB lists
+    /// with a photo, and the photo's address on TMDB's image server, in billing order. Only an IMDb id goes in;
+    /// only plain image paths come out.
+    pub async fn cast_photos(&self, imdb_id: &str) -> Result<Vec<(String, String)>, TmdbError> {
+        let Some((what, id)) = self.find(imdb_id).await? else {
+            return Ok(Vec::new());
+        };
+        let kind = match what {
+            Now::Films => "movie",
+            Now::Series => "tv",
+        };
+        let body = self.get(&format!("/{kind}/{id}/credits")).await?;
+        let c: Credits = serde_json::from_str(&body)
+            .map_err(|e| TmdbError::Unavailable(format!("credits: {e}")))?;
+        Ok(c.cast
+            .into_iter()
+            .filter_map(|m| {
+                let p = m.profile_path?;
+                (p.starts_with('/') && !p.contains(".."))
+                    .then(|| (m.name, format!("{PROFILE_BASE}{p}")))
+            })
+            .collect())
+    }
+
     /// What TMDB recommends beside a title (ADR-0054 step 3, the profile's own key): its
     /// first page, best first, as TMDB ids of the same kind.
     pub async fn recommendations(&self, what: Now, tmdb_id: i64) -> Result<Vec<i64>, TmdbError> {
@@ -324,6 +365,42 @@ mod tests {
             None,
             "not an IMDb id"
         );
+    }
+
+    #[tokio::test]
+    async fn a_titles_cast_photos_come_from_its_credits_by_name() {
+        // Appendix F, I80: found by IMDb id, then the film's credits; no photo, no entry; an odd path, none.
+        let fake = Arc::new(FakeTransport::new());
+        fake.push(Response::new(
+            200,
+            r#"{"cast":[{"name":"Janet Gaynor","profile_path":"/jg.jpg"},{"name":"George O'Brien","profile_path":null},
+               {"name":"Margaret Livingston","profile_path":"/../x.jpg"},{"name":"Bodil Rosing","profile_path":"/br.jpg"}]}"#,
+        ));
+        fake.push(Response::new(
+            200,
+            r#"{"movie_results":[{"id":631}],"tv_results":[]}"#,
+        ));
+        let photos = client(&fake).cast_photos("tt0018455").await.unwrap();
+        assert_eq!(
+            photos,
+            vec![
+                ("Janet Gaynor".to_string(), format!("{PROFILE_BASE}/jg.jpg")),
+                ("Bodil Rosing".to_string(), format!("{PROFILE_BASE}/br.jpg")),
+            ]
+        );
+        let asked: Vec<String> = fake
+            .requests
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|r| r.url.clone())
+            .collect();
+        assert!(asked[1].contains("/movie/631/credits"), "{asked:?}");
+        assert!(client(&fake)
+            .cast_photos("not an id")
+            .await
+            .unwrap()
+            .is_empty());
     }
 
     #[tokio::test]

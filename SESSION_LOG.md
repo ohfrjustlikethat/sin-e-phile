@@ -2781,3 +2781,121 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   a timing.
 - **Next time**: time every user-facing action against a budget when it is built; walk the acceptance test through the
   release build before asking the author to; look at the real window before tuning a metric on it.
+
+## 2026-11-21 (evening) — Before Phase 19: disk use and person search (ADR-0057)
+
+- **The author**: the app took "a disgusting amount of space"; and "i searched zendaya and it did not display a single
+  movie of hers". Measured first, asked four questions (all answers in ADR-0057, SPEC A47, memory).
+- **Found**: the installed app's `data/torrents` held 524 GB of streams (43 torrents; one episode streamed fetched the
+  whole pack, and nothing removed a stream); the repo's `target/` 295 GB (dependency debug info in 129 test binaries,
+  and incremental caches); 40 GB of scratch copies in Temp.
+- **Done**: the streams deleted and removed from the torrent session (else librqbit fetches them again at the next
+  start); `cargo clean` (325 GiB), stale build folders, old model files, scratch copies; the newer dev database (with
+  regions) kept as the project's. C: went from about 157 GB free to 1,028 GB. The author's Downloads untouched.
+- **Built**: streaming narrows a torrent to the watched file; a stream cache of 20 GB (a setting on the Downloads page),
+  least recently watched out first, never the stream opened last; Cargo profiles that keep `target/` small and a doctor
+  warning past 60 GB; person search (zendaya, timothee chalamet without the accent, christopher nolan), after exact
+  titles, p95 20.8 ms (the first version cost 21 ms a query and was cut down).
+- **Seen to fail first**: the doctor at 295 GB; the stream fetching the sample too (14.7 MB for a 12.6 MB film); person
+  matching without the fold.
+- **Open**: one front-end test failed once while the Rust suite was running in parallel and passed nine runs since; not
+  identified. Recorded, watched in CI.
+- **Mistakes caught**: an unmeasured "free before" figure (corrected to what was measured); wrong file:line references
+  in the learning note (corrected); a fake 40-hex id in a test (the guard refused it).
+- **Decisions**: the stream opened last counts as playing (there is no stop signal); orphans deleted only at start; the
+  person lookup only for queries of four words or fewer, from 50 titles. **Spec amendments**: A47 (4.10.0).
+
+
+## 2026-11-22 — Session end: state saved for a cold "continue"
+
+- **Reported** to the author: the disk figures (524 GB of streams, `target/` 295 to 18 GB, C: about 157 to 1,028 GB
+  free), the 20 GB stream cache and where to change it, streaming only the watched file, person search, and the
+  installer to reinstall (`target/release/bundle/nsis/sin-e-phile_0.1.0_x64-setup.exe`, 2026-11-21 22:41).
+- **No code since b3b3cc1**; the full pre-push list run again before this commit.
+- **Open**: the one unidentified front-end test that failed once under load (watched in CI); the author's reinstall
+  and whatever it shows.
+- **Next session**: read `PROJECT_STATE.json` and `docs/phases/phase-19-browsing-surfaces.md`; fix anything the author
+  reports from the installer; then 19.1 (negation-aware search by meaning), as `next_action` says.
+- **Decisions**: none new. **Spec amendments**: none since A47 (4.10.0).
+
+## 2026-12-24 — Cold resume (32 days): the audit, 19.1, and a regression found
+
+- **Cold resume** (§10.11; last session 2026-11-22): statecheck and doctor clean (WebView2 155 to 159; gitleaks now
+  present); the last five log entries and ADR-0057 read; the repository agreed with the state file (dd08ef8, clean,
+  in step with origin). Rust 967 passed; front end 298 passed (975 and 298 at the end). Every harness against its record (docs/eval-results.md,
+  "Cold resume, 2026-12-24"): all as recorded except taste (40.62% against 40.71%: the development catalogue was
+  replaced in 19.0) and **profile switching, regressed** (below).
+- **Drift and security**: `cargo update --dry-run` would move 300 crates (tauri 2.11 to 2.13, ort rc.13 to rc.15); not
+  taken (rule 15). But `cargo audit` (installed for this) found **29 advisories** and `npm audit` **18** (2 critical):
+  patched to 3 and 0 in 326540b, every fix the first patched release inside its major, zip 8 to 9 with two small code
+  changes; output identical. Left, and why, in D92. CI runs neither audit though R8 says it does (D93).
+- **19.1, negation**: seven negated tuning queries and the rule committed before any run (c22b701); the split and a
+  push built (`query::negation`, `search_engine::ranked`, `eval search --tune-negation`). On the tuning set the split
+  helped (negated 0.0975 to 0.1279) and the push measured nothing; variant B (keyword half on the whole text), its
+  rule committed first (b5e6240), tied; so the split ships at weight 0 (87f2100). Judged once: **E3 0.3276,
+  unchanged**; the grief query still 0 (Antichrist gone, Harold and Maude and A Matter of Life and Death in; 1984 and
+  Cries & Whispers stay). Fourth distinct approach to E3: stopped by §10.9, B19 costs the options, one asked of the
+  author with a default.
+- **B20, found by the cold resume**: `eval switch` (Phase 14 E5, under 100 ms) at 389 / 995 ms p95 against 32.3 / 37.3
+  ms recorded in Phase 16. Phase 18's regression check never ran it. Timed in place: discover::gather re-read the
+  acclaimed list (209 ms) and a pool's facts (174 ms) on every Home, and axes made three queries a title. Both fixed
+  (d5fff9b; output identical by `eval recommend --whole --limit 500`): quiet, 320 to 50 ms with no history, 881 to 333 ms with 650 films. The rest is Home's design;
+  B20 stays open, blocks Phase 19's merge, and goes with 19.3.
+- **Mistakes caught**: Python rewrites turned two CRLF files LF (amended before push); a timing probe shadowed inside a
+  block measured the wrong span (seen from a 0.2 ms query timed at 585 ms, and corrected); a first search timing taken
+  during a compile (72.3 ms) re-run quiet (21 ms) before it was believed.
+- **Not done**: the 19.1 screenshots: tools/shots/capture.ps1 types with SendKeys, which the desktop rule forbids (D94).
+- **Decisions** (mine): the security patches within majors and zip 9; sqlx 0.9 to Phase 22; the 19.1 rules, variant B,
+  and shipping the split at weight 0; stopping E3 by §10.9 and proposing (a) Wikidata subjects for Phase 22; the facts
+  cache's hour and 40,000-title bound; B20's remainder to 19.3. **Spec amendments**: none (spec 4.10.0).
+- **Lesson**: a regression table is only as good as its rows: `eval switch` measured an exit criterion and was left out
+  of two phases' checks, so Home grew tenfold unseen. Every harness that judges a met criterion goes in the table.
+
+## 2026-12-24 (later) — Phase 19: B19 decided, 19.2 to 19.4 built; stopped at the usage limit
+
+- **The author**: "your call" on B19 (the default: Wikidata subjects in Phase 22, then E3 recorded as not met); chose
+  mockup **B · Index** and **I76 tinted cards**, declined I77 and I78 (ADR-0058).
+- **19.2** mockups (fbb1773). **B20 closed** (effc9e6): a kept Home at a switch, `eval switch` 0.8 / 1.2 ms p95.
+  **19.3** (408c1c5): feature band following focus, numbered rails, tones by kind; `tools/uiaudit/home.mjs` E1 571 ms and
+  E9 249 / 233 ms at 4x throttle (seen to fail first). **19.4** (58cf1cc, fa263a4, 1e25582): the in-memory browse index
+  (`eval browse`: 2.05 ms at most, against 3.7 s in SQL), the index page, See all, LB/RB and LT/RT jumps, search chips and
+  examples. E1, E2, E3, E9 met.
+- **Not pushed**: everything after 0180988 is committed locally only. The full pre-push list was not run on it.
+- **Next**: run the pre-push list, push; then 19.5 as `next_action` says (pause_details in src-tauri/src/commands/overlay.rs
+  already gathers cast and crew with person ids and More like this; CreditView lacks person_id).
+- **Decisions**: the browse floor (100 votes), Highest rated at 5,000 votes, the index in memory, letter jumps in A to Z,
+  hover previews to be weighed for a carry at 19.5. **Spec amendments**: none (ADR-0058 settles Appendix F's taste calls).
+
+## 2026-12-25 — Phase 19: 19.5 to 19.9 built, signed off and closed
+
+- **Built** (each with a test seen to fail first): **19.5** a person's page, the facts column, More like this (8c1d11b);
+  hover previews carried to Phase 22 (D96). **19.6** relaunch where you were and say a crash (972c467, E12), the ambient
+  screen, a poster growing into its page and the player shrinking into its tile (ec95e49, E11 headless). **19.7** the
+  design lint in CI (32e2fb0, E10), Live's designed page, the masthead's Tab order and fit, the pad walk of every
+  browsing surface (E4 to E8). **19.8** Appendix F's 27 items for the phase (I14, I15, I22, I24, I25, I41, I43, I44,
+  I54 to I57, I74, I75, I80, I81, I86 and the taste calls; Done column in 8809a7d). **19.9** the screenshot review set
+  taken headless (tools/shots, 2147744), which found search's 'Uncatalogued' (721eb68); notes, HOW_IT_WORKS, manual batch.
+- **The author**: "E13 signed off, screenshots look good; continue to Phase 20". E13 met in their words; Phase 14 E4 (the
+  no-key state good-looking) discharged by the same sign-off, since the set's no-artwork half is that state.
+- **Carried at the close**: Phase 19 E11 (the leave in the real window) and Phase 7 E7 (the VPN dropped mid-download) to
+  Phase 20's author batch, both needing the author's hands; Phase 14 E6 to Phase 20 (the set showed only the first run's
+  first step; tools/shots now takes all seven, asked of the author); Phase 5 E3 and E4 to Phase 22 (B19's option (a), as
+  the author decided); Phase 17 E5 to Phase 22 (Tier 0 hardware).
+- **The understanding gate** (end of Phase 19): five questions asked (learning note, section 4); no answers yet, asked
+  again with Phase 20's report. Development continues (ADR-0016 A3).
+- **Found at the close**: taking every first-run step for the shots showed three steps opening part-way down, their
+  heading out of view (the wizard kept the last step's scroll); fixed in b376590, the pad flow checking every step.
+- **Regression check**: every harness against the cold resume's run (docs/eval-results.md): no regression; search p95
+  22.1 ms on a quiet machine; advise 9/10 on its known borderline case.
+- **Decisions**: the carries above, and Phase 20's subtasks (state). **Spec amendments**: none (Appendix F's Done column only).
+
+### Phase 19 retrospective
+
+- **What worked**: audits built into the built app before the work they measure (E1, E9, I74 layout shift, the pad
+  walk), so each fix arrived with a number; the screenshot set taken headless replaced a script that typed into the real
+  window, and reviewing it before asking caught a ruled-out label.
+- **What did not**: two slips reached commits and were caught only by the full pre-push run (a test's type error, since
+  vitest does not type-check; a stored path without its portability reason); the review set covered the first run's
+  first step only, so a carried criterion it was meant to settle stayed open.
+- **Next time**: `npx tsc --noEmit` before each front-end commit; when a criterion is carried to a sign-off, check the
+  sign-off's material covers every screen the criterion names before asking.

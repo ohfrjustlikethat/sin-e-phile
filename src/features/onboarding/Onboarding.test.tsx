@@ -27,6 +27,8 @@ const commands = {
     }),
   ),
   downloadOptionalAssets: vi.fn(() => ok(null)),
+  artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
+  setShowPosters: vi.fn(() => ok(null)),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => undefined)) }));
@@ -84,7 +86,13 @@ describe("First run (Phase 14)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Subtitles here")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // I86: one Artwork choice, set in type until chosen; the TMDB choice brings its key field.
+    const artwork = await screen.findByRole("radiogroup", { name: "Artwork" });
+    await waitFor(() => expect(within(artwork).getByRole("radio", { name: /^Set in type/ })).toHaveAttribute("aria-checked", "true"));
+    expect(screen.queryByText("TMDB here")).toBeNull();
+    fireEvent.click(within(artwork).getByRole("radio", { name: /^Posters, cast photos/ }));
     expect(await screen.findByText("TMDB here")).toBeInTheDocument();
+    await waitFor(() => expect(commands.setShowPosters).toHaveBeenCalledWith(true));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Downloads")).toBeInTheDocument();
     expect(screen.getByText("Download settings here")).toBeInTheDocument();
@@ -107,6 +115,27 @@ describe("First run (Phase 14)", () => {
     expect(await screen.findByText("Downloads")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Skip, and start" }));
     await waitFor(() => expect(done).toHaveBeenCalled());
+  });
+
+  it("each step opens at its top, focusing its first control without a jump", async () => {
+    // jsdom has no layout: what is checked is that the wizard asks to be at its top on each step,
+    // and focuses without the browser's own scroll (the pad flow measures the result for real).
+    const scrollTo = vi.fn();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", { value: scrollTo, configurable: true });
+    try {
+      renderIt();
+      const dialog = screen.getByRole("dialog", { name: "Setting up sin·e·phile" });
+      scrollTo.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+      expect(await screen.findByText("What do you like?")).toBeInTheDocument();
+      await waitFor(() => expect(scrollTo.mock.contexts).toContain(dialog));
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    } finally {
+      focus.mockRestore();
+      delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
+    }
   });
 
   it("the three ways to tell it what you like are one press apart", async () => {
