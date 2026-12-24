@@ -56,9 +56,9 @@
       },
       {
         "id": "19.7",
-        "text": "The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholder screen anywhere, Live's empty state designed (E7); keyboard and pad across every surface, the masthead's tab order, the masthead at 1024x640, Search from everywhere (E4, E5, E6, E8); 180 ms page changes and a moving tab underline.",
-        "status": "not_started",
-        "commit": null
+        "text": "The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholder screen anywhere, Live's empty state designed (E7); keyboard and pad across every surface, the masthead's tab order, the masthead at 1024x640, Search from everywhere (E4, E5, E6, E8); 180 ms page changes and a moving tab underline. DONE 2026-12-24 (32e2fb0, 19890af, dacca9a): tools/design-lint with its selftest, in CI and the pre-push list, src brought to it (E10 awaits CI); Live's designed page (E7); the window's buttons out of the Tab order, and home.mjs measuring E4, E5, E6; the browsing surfaces by pad in controller.mjs (E8); one tab underline that slides (src/app/Masthead.tsx) and a 180 ms page fade (.page-in, src/app/App.tsx).",
+        "status": "complete",
+        "commit": "dacca9a"
       },
       {
         "id": "19.8",
@@ -95,32 +95,32 @@
       {
         "id": "E4",
         "text": "Full keyboard navigation across all browsing surfaces, including the masthead's tab order: wordmark, destinations, Search, Downloads, Settings, then content.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs` (built app): Tab from the top walks the wordmark, Home, Films, TV Shows, Watchlist, Live, Surprise me, Search, Downloads, the profile and Settings in that order, then the page; seen to fail with the window's own buttons in the Tab order (Minimise, Maximise, Close came before the page), which src/app/Masthead.tsx now leaves to the mouse. Keyboard reach on every browsing surface: `npm run audit:ui` (rails, focus rings, keyboard reach) and the letter keys in the index (src/features/library/BrowseIndex.tsx)."
       },
       {
         "id": "E5",
         "text": "The masthead fits at the 1024×640 minimum window with every destination, Search, Downloads and Settings visible, measured by `tools/uiaudit`.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs` at a 1024x640 viewport: every destination, Search, Downloads and Settings on screen, none clipped, the masthead not overflowing ('E5 at 1024x640: every destination, Search, Downloads, Settings on screen')."
       },
       {
         "id": "E6",
         "text": "Search is reachable from every surface by the visible Search button and by `/`.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs`: '/' opens search (focus in 'Search the catalogue') from 6 of 6 surfaces (Home, Films, TV Shows, Watchlist, Live, a title page) and the Search button is in the masthead on each; the pad's Y opens it too (`node tools/uiaudit/controller.mjs`, 'Y opens search')."
       },
       {
         "id": "E7",
         "text": "No destination or state shows a placeholder screen.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-24 (19890af): src/app/Placeholder.tsx is deleted and nothing imports a placeholder; Live Channels is a designed page that says it is not built and that no playlist ships (src/features/live/LiveScreen.tsx, test LiveScreen.test.tsx 'is a designed page, honest that it is not built'); every other destination is a built page (`node tools/uiaudit/controller.mjs`: 'Live is a designed page ... not a placeholder', 'RB reaches the Watchlist tab, and it is a page, not a placeholder')."
       },
       {
         "id": "E8",
         "text": "Every screen is usable with an Xbox controller alone, search included through an on-screen keyboard built for the D-pad (ADR-0041), in TV mode with the focus language of ADR-0042.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-24 (dacca9a): `node tools/uiaudit/controller.mjs`, 'the whole flow works with only a pad' (the built app driven through the Gamepad API alone, in TV mode at 125% with ADR-0042's ring): first run, Who's watching? and a PIN, Home's rails and the rating menu, search typed on the D-pad keyboard, a title page and its streams, the player and its panels, Downloads, Watchlist, Settings, the review queue, the taste profile, and now the Films index to a title, its director's page and back, TV Shows and Live; the new checks were seen to fail (the person's works cut; the bumpers held by the grid before Up)."
       },
       {
         "id": "E9",
@@ -132,7 +132,7 @@
         "id": "E10",
         "text": "The design lint passes in CI, and each of its rules has been seen to fail.",
         "met": false,
-        "evidence": null
+        "evidence": "BUILT 2026-12-24 (32e2fb0): `python tools/design-lint/lint.py` clean over 131 files; `--selftest` shows each of the seven rules (gradient, shadow, 3d, palette, radius, purple, emoji) firing on its bad example and quiet on its good one, the focus directory exempt and an unexplained marker allowing nothing; first scan found 40 real findings, fixed. Wired into .github/workflows/ci.yml ('Design lint (9.0)'). NOT MET until it passes in CI on the next push."
       },
       {
         "id": "E11",
@@ -2227,32 +2227,32 @@
         {
           "id": "E4",
           "text": "Full keyboard navigation across all browsing surfaces, including the masthead's tab order: wordmark, destinations, Search, Downloads, Settings, then content.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs` (built app): Tab from the top walks the wordmark, Home, Films, TV Shows, Watchlist, Live, Surprise me, Search, Downloads, the profile and Settings in that order, then the page; seen to fail with the window's own buttons in the Tab order (Minimise, Maximise, Close came before the page), which src/app/Masthead.tsx now leaves to the mouse. Keyboard reach on every browsing surface: `npm run audit:ui` (rails, focus rings, keyboard reach) and the letter keys in the index (src/features/library/BrowseIndex.tsx)."
         },
         {
           "id": "E5",
           "text": "The masthead fits at the 1024×640 minimum window with every destination, Search, Downloads and Settings visible, measured by `tools/uiaudit`.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs` at a 1024x640 viewport: every destination, Search, Downloads and Settings on screen, none clipped, the masthead not overflowing ('E5 at 1024x640: every destination, Search, Downloads, Settings on screen')."
         },
         {
           "id": "E6",
           "text": "Search is reachable from every surface by the visible Search button and by `/`.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs`: '/' opens search (focus in 'Search the catalogue') from 6 of 6 surfaces (Home, Films, TV Shows, Watchlist, Live, a title page) and the Search button is in the masthead on each; the pad's Y opens it too (`node tools/uiaudit/controller.mjs`, 'Y opens search')."
         },
         {
           "id": "E7",
           "text": "No destination or state shows a placeholder screen.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-24 (19890af): src/app/Placeholder.tsx is deleted and nothing imports a placeholder; Live Channels is a designed page that says it is not built and that no playlist ships (src/features/live/LiveScreen.tsx, test LiveScreen.test.tsx 'is a designed page, honest that it is not built'); every other destination is a built page (`node tools/uiaudit/controller.mjs`: 'Live is a designed page ... not a placeholder', 'RB reaches the Watchlist tab, and it is a page, not a placeholder')."
         },
         {
           "id": "E8",
           "text": "Every screen is usable with an Xbox controller alone, search included through an on-screen keyboard built for the D-pad (ADR-0041), in TV mode with the focus language of ADR-0042.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-24 (dacca9a): `node tools/uiaudit/controller.mjs`, 'the whole flow works with only a pad' (the built app driven through the Gamepad API alone, in TV mode at 125% with ADR-0042's ring): first run, Who's watching? and a PIN, Home's rails and the rating menu, search typed on the D-pad keyboard, a title page and its streams, the player and its panels, Downloads, Watchlist, Settings, the review queue, the taste profile, and now the Films index to a title, its director's page and back, TV Shows and Live; the new checks were seen to fail (the person's works cut; the bumpers held by the grid before Up)."
         },
         {
           "id": "E9",
@@ -2264,7 +2264,7 @@
           "id": "E10",
           "text": "The design lint passes in CI, and each of its rules has been seen to fail.",
           "met": false,
-          "evidence": null
+          "evidence": "BUILT 2026-12-24 (32e2fb0): `python tools/design-lint/lint.py` clean over 131 files; `--selftest` shows each of the seven rules (gradient, shadow, 3d, palette, radius, purple, emoji) firing on its bad example and quiet on its good one, the focus directory exempt and an unexplained marker allowing nothing; first scan found 40 real findings, fixed. Wired into .github/workflows/ci.yml ('Design lint (9.0)'). NOT MET until it passes in CI on the next push."
         },
         {
           "id": "E11",
@@ -2330,9 +2330,9 @@
         },
         {
           "id": "19.7",
-          "text": "The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholder screen anywhere, Live's empty state designed (E7); keyboard and pad across every surface, the masthead's tab order, the masthead at 1024x640, Search from everywhere (E4, E5, E6, E8); 180 ms page changes and a moving tab underline.",
-          "status": "not_started",
-          "commit": null
+          "text": "The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholder screen anywhere, Live's empty state designed (E7); keyboard and pad across every surface, the masthead's tab order, the masthead at 1024x640, Search from everywhere (E4, E5, E6, E8); 180 ms page changes and a moving tab underline. DONE 2026-12-24 (32e2fb0, 19890af, dacca9a): tools/design-lint with its selftest, in CI and the pre-push list, src brought to it (E10 awaits CI); Live's designed page (E7); the window's buttons out of the Tab order, and home.mjs measuring E4, E5, E6; the browsing surfaces by pad in controller.mjs (E8); one tab underline that slides (src/app/Masthead.tsx) and a 180 ms page fade (.page-in, src/app/App.tsx).",
+          "status": "complete",
+          "commit": "dacca9a"
         },
         {
           "id": "19.8",
@@ -2736,7 +2736,7 @@
       ]
     }
   ],
-  "next_action": "Phase 19, 19.7: the design overhaul. Write tools/design-lint (Python, stdlib, ADR-0012): rules for §9.0's banned list (gradients, shadows and 3D transforms outside src/design-system/focus/, Tailwind's default palette, purple, emoji, radii other than 0 and 2px), each rule seen to fail, run in .github/workflows/ci.yml and the pre-push list (E10); Live's designed empty page in place of src/app/Placeholder.tsx (E7); the masthead at 1024x640 and its tab order measured in tools/uiaudit (E4, E5); Search by its button and `/` from every surface (E6); 180 ms page changes and a moving tab underline.",
+  "next_action": "Phase 19, 19.8: Appendix F's backlog for this phase, smallest first, each with a test: I74 skeletons and I75 locale dates and tabular figures (src/design-system/), I57 hints fade (src/design-system/focus/FocusLayer.tsx), I56 rerun the first run and I54 System status and I55 Settings search (src/features/settings/SettingsScreen.tsx), I25 scan progress (src/features/settings/LibrarySection.tsx), I44 rails hide/pin/reorder (src/features/home/), I41 Playable now with its search chip and the 'can stream' mark, I24 pictures without a key, I81 add-on logos, I86 Artwork choice, I14 mouse in the player (src/features/player/PlayerScreen.tsx), I15 extras (crates/library/src/scan.rs:148) and I80 cast photos. First confirm E10 from the CI run of the push after 19.7.",
   "blockers": [
     {
       "id": "B19",

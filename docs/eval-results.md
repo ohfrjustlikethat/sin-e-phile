@@ -3969,3 +3969,20 @@ after a catalogue refresh. Every question, best of five:
 | TV shows A to Z / kids | 0.80 / 0.67 | 44,175 / 13,151 |
 
 Slowest 2.05 ms, against 3.7 s; counts exact. Facets: 28 genres, 16 decades, 178 countries, 22 movements.
+
+### Phase 19, 19.7: the masthead and the design lint (2026-12-24, 19890af and dacca9a)
+
+`node tools/uiaudit/home.mjs` (built app, fake backend, headless Chrome, 4x CPU throttle for E1 and E9):
+
+| Metric | Value |
+|---|---|
+| E1 Home, 20 rails painted (three loads) | 492 / 215 / 191 ms (budget 800) |
+| E9 band cross-fade, plate / artwork | 249 / 234 ms, worst frame 17 ms (budgets 300, 25) |
+| E4 Tab order | wordmark, five destinations, Surprise me, Search, Downloads, profile, Settings, then the page |
+| E5 masthead at 1024x640 | every destination, Search, Downloads and Settings on screen, no overflow |
+| E6 `/` opens search | 6 of 6 surfaces; the button on 6 |
+
+`python tools/design-lint/lint.py`: 40 findings on its first scan (5 unmarked gradients, 3 inset shadows, 32 stray radii),
+0 after; 131 files. `--selftest`: 7 of 7 rules fire on their bad example and stay quiet on their good one.
+`node tools/uiaudit/controller.mjs`: the whole flow by pad, now including the Films index, a person's page, TV Shows
+and Live.
