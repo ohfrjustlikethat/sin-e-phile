@@ -124,12 +124,15 @@ export const commands = {
 	 */
 	addonInstall: (pasted: string) => typedError<string, string>(__TAURI_INVOKE("addon_install", { pasted })),
 	addonRemove: (id: string) => typedError<null, string>(__TAURI_INVOKE("addon_remove", { id })),
+	addonConfigure: (id: string) => typedError<null, string>(__TAURI_INVOKE("addon_configure", { id })),
 	/**
 	 *  Open an installed add-on's own settings page in the browser (Settings → Add-ons, Phase 16).
 	 *  By id, never by address: the app opens only the page of an add-on the person installed,
 	 *  as its manifest names it.
+	 *  An add-on's logo for its card, as a `data:` URL (Appendix F, I81): fetched like a poster and kept, and only once
+	 *  the profile has chosen artwork; `None` then, or without a logo, and the card's monogram stands in.
 	 */
-	addonConfigure: (id: string) => typedError<null, string>(__TAURI_INVOKE("addon_configure", { id })),
+	addonLogo: (id: string) => typedError<string | null, string>(__TAURI_INVOKE("addon_logo", { id })),
 	/**  Open a catalogue from an address the user supplied. No default exists. */
 	catalogueOpen: (url: string) => typedError<CatalogueView, string>(__TAURI_INVOKE("catalogue_open", { url })),
 	linksList: () => typedError<LinkInfo[], string>(__TAURI_INVOKE("links_list")),

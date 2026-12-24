@@ -44,6 +44,9 @@ pub struct Manifest {
     pub endpoints: Endpoints,
     #[serde(default)]
     pub homepage: Option<String>,
+    /// A square logo for its card in Settings (Appendix F, I81); same address rules as `homepage`.
+    #[serde(default)]
+    pub logo: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,6 +127,9 @@ impl Manifest {
         }
         if let Some(home) = &self.homepage {
             check_url(home)?;
+        }
+        if let Some(logo) = &self.logo {
+            check_url(logo)?;
         }
         Ok(())
     }

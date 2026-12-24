@@ -52,6 +52,9 @@ pub struct StremioManifest {
     /// It has its own settings page (`behaviorHints.configurable`), at `<base>/configure`:
     /// Settings → Add-ons offers to open it (Phase 16).
     pub configurable: bool,
+    /// Its logo (`logo`), when it is an address the app would fetch (Appendix F, I81). A bad one is left out, not a
+    /// reason to refuse the add-on.
+    pub logo: Option<Url>,
 }
 
 fn field(name: &'static str, problem: impl Into<String>) -> ManifestError {
@@ -184,6 +187,10 @@ impl StremioManifest {
         base.set_query(None);
         base.set_fragment(None);
         base.set_path(dir);
+        let logo = obj
+            .get("logo")
+            .and_then(Value::as_str)
+            .and_then(|s| crate::manifest::check_url(s).ok());
 
         Ok(Self {
             id,
@@ -194,6 +201,7 @@ impl StremioManifest {
             id_prefixes,
             base,
             configurable,
+            logo,
         })
     }
 
@@ -206,7 +214,7 @@ impl StremioManifest {
         if let Some(p) = &self.id_prefixes {
             stream.insert("idPrefixes".into(), p.clone().into());
         }
-        serde_json::json!({
+        let mut stored = serde_json::json!({
             "id": self.id,
             "name": self.name,
             "version": self.version,
@@ -214,8 +222,11 @@ impl StremioManifest {
             "types": self.stream_types,
             "resources": [Value::Object(stream)],
             "behaviorHints": { "configurable": self.configurable },
-        })
-        .to_string()
+        });
+        if let Some(logo) = &self.logo {
+            stored["logo"] = logo.as_str().into();
+        }
+        stored.to_string()
     }
 
     /// Its own settings page, when it has one.
@@ -582,6 +593,32 @@ mod tests {
         let plain =
             manifest(&BASIC.replace(r#""configurable":true"#, r#""configurable":false"#)).unwrap();
         assert_eq!(plain.configure_url(), None);
+    }
+
+    #[test]
+    fn its_logo_is_kept_when_the_app_would_fetch_it_and_left_out_when_not() {
+        // Appendix F, I81.
+        let with = BASIC.replace(
+            r#""name":"Example","#,
+            r#""name":"Example","logo":"https://addon.example/logo.png","#,
+        );
+        let m = manifest(&with).unwrap();
+        assert_eq!(
+            m.logo.as_ref().map(Url::as_str),
+            Some("https://addon.example/logo.png")
+        );
+        let again = StremioManifest::parse(m.to_json().as_bytes(), &origin()).unwrap();
+        assert_eq!(again.logo, m.logo, "stored and read back");
+        let insecure = BASIC.replace(
+            r#""name":"Example","#,
+            r#""name":"Example","logo":"http://addon.example/logo.png","#,
+        );
+        assert_eq!(
+            manifest(&insecure).unwrap().logo,
+            None,
+            "an insecure logo is left out, the add-on kept"
+        );
+        assert_eq!(manifest(BASIC).unwrap().logo, None);
     }
 
     #[test]

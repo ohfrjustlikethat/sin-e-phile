@@ -31,6 +31,28 @@ pub struct ArtworkView {
     pub tmdb: bool,
 }
 
+/// Whether this profile chose artwork at all (posters without a key, or its own TMDB key): until it does, the app
+/// fetches no remote image, an add-on's logo included (Appendix F, I81).
+pub(crate) async fn artwork_chosen(db: &sinephile_persistence::Db, me: i64) -> bool {
+    keyless_on(db, me).await
+        || matches!(
+            CredentialRepository::new(db).tmdb_access(me).await,
+            Ok(TmdbAccess::Configured(_))
+        )
+}
+
+/// The first of `urls` that gives an image, as a `data:` URL, through the poster cache.
+pub(crate) async fn cached_image(state: &State<'_, AppState>, urls: &[String]) -> Option<String> {
+    let dir = state.data_dir()?;
+    let posters = POSTERS.get_or_init(|| {
+        Posters::new(ArtworkCache::new(
+            dir.join("cache").join("posters"),
+            ArtworkCache::DEFAULT_BUDGET,
+        ))
+    });
+    posters.first(urls).await.map(|webp| data_url(&webp))
+}
+
 async fn keyless_on(db: &sinephile_persistence::Db, me: i64) -> bool {
     CredentialRepository::new(db)
         .get(me, SHOW_POSTERS)
@@ -115,16 +137,7 @@ async fn image(state: &State<'_, AppState>, id: i32, art: Art) -> Result<Option<
         None => None,
     };
     let urls = sources(art, tmdb, keyless, &imdb);
-    let Some(dir) = state.data_dir() else {
-        return Ok(None);
-    };
-    let posters = POSTERS.get_or_init(|| {
-        Posters::new(ArtworkCache::new(
-            dir.join("cache").join("posters"),
-            ArtworkCache::DEFAULT_BUDGET,
-        ))
-    });
-    Ok(posters.first(&urls).await.map(|webp| data_url(&webp)))
+    Ok(cached_image(state, &urls).await)
 }
 
 // ── Profile pictures (Phase 16, brief item 11) ─────────────────────────────────────────

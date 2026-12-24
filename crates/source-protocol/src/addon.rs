@@ -72,6 +72,14 @@ impl AddonManifest {
         }
     }
 
+    /// Its logo's address, when its manifest gives one the app would fetch (Appendix F, I81).
+    pub fn logo(&self) -> Option<Url> {
+        match self {
+            Self::Native(m) => m.logo.as_deref().and_then(|l| Url::parse(l).ok()),
+            Self::Stremio(m) => m.logo.clone(),
+        }
+    }
+
     pub fn homepage(&self) -> Option<&str> {
         match self {
             Self::Native(m) => m.homepage.as_deref(),

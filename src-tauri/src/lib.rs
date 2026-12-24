@@ -62,6 +62,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::sources::addon_install,
             commands::sources::addon_remove,
             commands::sources::addon_configure,
+            commands::sources::addon_logo,
             commands::sources::catalogue_open,
             commands::sources::links_list,
             commands::sources::links_import,
