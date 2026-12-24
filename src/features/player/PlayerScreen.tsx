@@ -634,7 +634,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     // The mini player (ADR-0043): the video in a corner, a slim bar under it.
     return (
       <div
-        className="flex h-full w-full flex-col overflow-hidden rounded-md bg-black text-ink"
+        className="flex h-full w-full flex-col overflow-hidden rounded-sm bg-black text-ink"
         aria-label={`Playing ${playing.title}`}
       >
         <div ref={stage} className="relative min-h-0 flex-1" />
@@ -806,7 +806,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
             ref={top}
             data-cutout
             data-tauri-drag-region
-            className="absolute inset-x-3 top-3 flex h-12 items-center gap-4 rounded-md bg-surface px-3"
+            className="absolute inset-x-3 top-3 flex h-12 items-center gap-4 rounded-sm bg-surface px-3"
           >
             <button type="button" onClick={leave} aria-label="Back" className="grid h-8 w-8 place-items-center text-ink-muted hover:text-ink">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
@@ -819,7 +819,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           </div>
           )}
 
-          <div ref={bottom} data-cutout className="absolute inset-x-3 bottom-3 rounded-md bg-surface px-4 pt-3 pb-2.5">
+          <div ref={bottom} data-cutout className="absolute inset-x-3 bottom-3 rounded-sm bg-surface px-4 pt-3 pb-2.5">
             <Scrub
               position={position}
               duration={duration}
@@ -953,7 +953,7 @@ function TrackMenu({
           role="menu"
           data-cutout
           aria-label={label}
-          className="absolute right-0 bottom-9 max-h-[60vh] min-w-44 overflow-y-auto overscroll-contain rounded-md border border-line bg-raised py-1"
+          className="absolute right-0 bottom-9 max-h-[60vh] min-w-44 overflow-y-auto overscroll-contain rounded-sm border border-line bg-raised py-1"
         >
           {kind === "sub" && (
             <li>

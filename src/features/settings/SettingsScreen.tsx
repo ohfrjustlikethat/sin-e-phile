@@ -279,7 +279,7 @@ function HardwareSection({
   return (
     <>
       <Section title="Your machine">
-        <div className="mb-5 rounded-xl border border-line bg-surface p-5">
+        <div className="mb-5 rounded-sm border border-line bg-surface p-5">
           <div className="flex items-baseline gap-2.5">
             <span className="text-lg font-semibold text-ink">{effective.name}</span>
             {profile.overridden && (
@@ -353,7 +353,7 @@ function OverrideButton({
       disabled={disabled}
       aria-pressed={active}
       className={[
-        "rounded-lg border px-4 py-2 text-sm transition-colors disabled:opacity-50",
+        "rounded-sm border px-4 py-2 text-sm transition-colors disabled:opacity-50",
         active
           ? "border-oxblood-bright bg-[var(--oxblood-wash)] text-ink"
           : "border-line text-ink-muted hover:bg-raised hover:text-ink",
@@ -388,7 +388,7 @@ function Skeleton() {
   return (
     <div className="space-y-3" aria-busy>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="h-11 animate-pulse rounded-lg bg-surface" />
+        <div key={i} className="h-11 animate-pulse rounded-sm bg-surface" />
       ))}
     </div>
   );

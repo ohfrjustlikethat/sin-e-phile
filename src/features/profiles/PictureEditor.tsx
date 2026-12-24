@@ -93,6 +93,7 @@ export function PictureEditor({
         tabIndex={0}
         role="img"
         aria-label="The picture, as it will show. Arrow keys move it."
+        // design-lint: radius the author's rounded-square profile picture (brief, round 5), previewed as it will show
         className="relative mx-auto cursor-grab touch-none overflow-hidden rounded-[22%] border border-line-strong bg-void"
         style={{ width: FRAME, height: FRAME }}
         onPointerDown={(e) => {

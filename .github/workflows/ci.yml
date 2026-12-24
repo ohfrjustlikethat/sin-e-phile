@@ -197,6 +197,15 @@ jobs:
         if: steps.detect.outputs.present == 'true'
         run: python tools/contrast/audit.py
 
+      # Phase 19, E10. SPEC.md 9.0's banned list (gradients, shadows and 3D outside the focus
+      # language, Tailwind's default palette, radii beyond the design's two, purple, emoji).
+      # The selftest first: every rule must fire on its bad example, or the lint proves nothing.
+      - name: Design lint (9.0)
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          python tools/design-lint/lint.py --selftest
+          python tools/design-lint/lint.py
+
       # Phase 2. Drives the real design gallery in headless Chrome and asserts the
       # things a screenshot cannot: that the virtualised rail holds 60fps with 500
       # cards, that every focus stop has a visible ring, that the rail is reachable

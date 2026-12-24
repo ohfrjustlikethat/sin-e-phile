@@ -310,7 +310,7 @@ function Filters({
                 onClick={() => set({ [key]: on ? null : f.name } as Partial<BrowseFilter>)}
                 className={[
                   "flex w-full items-baseline justify-between gap-2 py-[5px] text-left text-[13px]",
-                  on ? "text-ink shadow-[inset_3px_0_0_var(--oxblood-bright)] pl-2.5" : "text-ink-muted hover:text-ink",
+                  on ? "text-ink border-l-[3px] border-oxblood-bright pl-2.5" : "text-ink-muted hover:text-ink",
                 ].join(" ")}
               >
                 <span className="truncate">{f.name}</span>
@@ -341,7 +341,7 @@ function Filters({
               onClick={() => set({ sort: s })}
               className={[
                 "py-[5px] text-left",
-                filter.sort === s ? "text-ink shadow-[inset_3px_0_0_var(--oxblood-bright)] pl-2.5" : "text-ink-muted hover:text-ink",
+                filter.sort === s ? "text-ink border-l-[3px] border-oxblood-bright pl-2.5" : "text-ink-muted hover:text-ink",
               ].join(" ")}
             >
               {label}
@@ -354,7 +354,7 @@ function Filters({
           type="button"
           aria-pressed={filter.on_this_pc}
           onClick={() => set({ on_this_pc: !filter.on_this_pc })}
-          className={filter.on_this_pc ? "text-ink shadow-[inset_3px_0_0_var(--oxblood-bright)] pl-2.5" : "text-ink-muted hover:text-ink"}
+          className={filter.on_this_pc ? "text-ink border-l-[3px] border-oxblood-bright pl-2.5" : "text-ink-muted hover:text-ink"}
         >
           Only what is on this PC
         </button>

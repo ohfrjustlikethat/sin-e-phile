@@ -122,7 +122,7 @@ export function MeaningDownload({ onDone, setup = false }: { onDone?: () => void
   }
 
   return (
-    <section aria-label="Search by meaning" className="rounded border border-line-subtle bg-surface p-5">
+    <section aria-label="Search by meaning" className="rounded-sm border border-line-subtle bg-surface p-5">
       {/* Not `text-base`: in this theme that is the page's background colour, and the heading was invisible. */}
       <h2 className="text-[16px] font-medium text-ink">Search by meaning</h2>
       <p className="mt-1 max-w-prose text-[13.5px] leading-relaxed text-ink-muted">

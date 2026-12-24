@@ -114,7 +114,7 @@ export function PauseOverlay({
       {details && (
         <aside
           aria-label={details.show ? "About this show" : "About this film"}
-          className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(440px,38%)] flex-col overflow-y-auto rounded-md bg-surface px-7 py-6"
+          className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(440px,38%)] flex-col overflow-y-auto rounded-sm bg-surface px-7 py-6"
         >
           {person ? (
             <section aria-label={`${person.name}'s films`}>

@@ -366,7 +366,7 @@ function Confirm({
 }) {
   return (
     <div role="region" aria-label={`About ${preview.name}`}
-      className="mt-4 rounded-md border border-line bg-surface p-5">
+      className="mt-4 rounded-sm border border-line bg-surface p-5">
       <p className="text-[17px] text-ink">
         {preview.name} <span className="text-[13px] text-ink-faint">version {preview.version}</span>
       </p>

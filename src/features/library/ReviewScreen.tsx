@@ -220,7 +220,7 @@ export function ReviewScreen() {
                         type="button"
                         disabled={busy}
                         onClick={() => void choose(o.media_item_id)}
-                        className="flex w-full items-baseline gap-4 rounded-md border border-line px-5 py-4 text-left hover:bg-raised"
+                        className="flex w-full items-baseline gap-4 rounded-sm border border-line px-5 py-4 text-left hover:bg-raised"
                       >
                         <span className="w-4 shrink-0 tabular-nums text-ink-faint">{i + 1}</span>
                         <span className="min-w-0">

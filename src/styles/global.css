@@ -262,6 +262,7 @@ textarea,
  */
 .sinephile-range::-webkit-slider-runnable-track {
   height: 3px;
+  /* design-lint: gradient the slider's fill boundary, two flat colours meeting, not decoration */
   background: linear-gradient(
     to right,
     var(--oxblood-bright) 0,

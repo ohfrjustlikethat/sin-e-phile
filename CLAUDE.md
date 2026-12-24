@@ -46,6 +46,7 @@ could hurt the whole app.* So:
   `node tools/uiaudit/controller.mjs` (the pad flow against the built `dist/`; it runs
   locally, and a changed IPC shape breaks its fake backend before it breaks CI) ·
   `node tools/uiaudit/home.mjs` (Home's E1 and E9 budgets at 4x CPU throttle, same fakes) ·
+  `python tools/design-lint/lint.py` (§9.0's banned list; `--selftest` proves each rule fires) ·
   `npm run audit:ui` (CI runs it in a plain browser in dev mode, where anything that calls the
   Tauri API without `src/lib/events.ts`'s guard throws) ·
   `python tools/state/build_state.py --check` (CI runs it; the state's criteria must match §15) ·

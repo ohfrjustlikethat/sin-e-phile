@@ -43,13 +43,13 @@ export class ErrorBoundary extends React.Component<
           to <code className="text-ink">data/logs/</code> next to the executable — nothing
           was sent anywhere.
         </p>
-        <pre className="max-w-2xl overflow-auto rounded-lg border border-line bg-surface p-4 text-left text-xs text-ink-muted">
+        <pre className="max-w-2xl overflow-auto rounded-sm border border-line bg-surface p-4 text-left text-xs text-ink-muted">
           {error.message}
         </pre>
         <button
           type="button"
           onClick={() => this.setState({ error: null })}
-          className="rounded-md bg-oxblood px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-oxblood-hover"
+          className="rounded-sm bg-oxblood px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-oxblood-hover"
         >
           Try again
         </button>
