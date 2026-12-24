@@ -1,8 +1,9 @@
 # Case study — search
 
 **Phase 5.** Screenshots are of the release build on the real 2,702,737-title catalogue,
-captured by `tools/shots/capture.ps1`, which launches the binary and types into it. They
-are re-takeable: `powershell -ExecutionPolicy Bypass -File tools/shots/capture.ps1`.
+captured by `tools/shots/capture.ps1`, which launched the binary and typed into it. That script was retired in
+Phase 19 (D94: typing into the real window is never done on the author's desktop); screenshots are now taken headless
+by `tools/shots/shots.mjs`.
 
 ---
 

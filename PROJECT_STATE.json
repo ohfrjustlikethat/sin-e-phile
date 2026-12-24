@@ -68,8 +68,8 @@
       },
       {
         "id": "19.9",
-        "text": "The screenshot review set (tools/shots: every surface at 1024x640 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close.",
-        "status": "not_started",
+        "text": "The screenshot review set (tools/shots: every surface at 1024x640 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. IN PROGRESS 2026-12-25: the screenshot set (tools/shots/shots.mjs, 2147744), the learning note, HOW_IT_WORKS and README (34e37b9, 2147744), the manual batch in docs/MANUAL_TESTS.md; waiting for the author: E13's sign-off, E11 in the real window, and the understanding gate's answers.",
+        "status": "in_progress",
         "commit": null
       }
     ],
@@ -150,7 +150,7 @@
         "id": "E13",
         "text": "The author signs off the screenshot review set (every surface, both sizes, with and without artwork) against §9.0's test: `manual: <what they reviewed and said>`. This set supplies the README's screenshots.",
         "met": false,
-        "evidence": null
+        "evidence": "BUILT 2026-12-25 (2147744): `node tools/shots/shots.mjs`: 46 screenshots, every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, in docs/design/review/phase-19/ (index.html). Reviewing it found and fixed search's 'Uncatalogued' (721eb68). NOT MET until the author signs it off against §9.0's test (docs/MANUAL_TESTS.md, Browsing surfaces)."
       }
     ]
   },
@@ -2282,7 +2282,7 @@
           "id": "E13",
           "text": "The author signs off the screenshot review set (every surface, both sizes, with and without artwork) against §9.0's test: `manual: <what they reviewed and said>`. This set supplies the README's screenshots.",
           "met": false,
-          "evidence": null
+          "evidence": "BUILT 2026-12-25 (2147744): `node tools/shots/shots.mjs`: 46 screenshots, every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, in docs/design/review/phase-19/ (index.html). Reviewing it found and fixed search's 'Uncatalogued' (721eb68). NOT MET until the author signs it off against §9.0's test (docs/MANUAL_TESTS.md, Browsing surfaces)."
         }
       ],
       "subtasks": [
@@ -2342,8 +2342,8 @@
         },
         {
           "id": "19.9",
-          "text": "The screenshot review set (tools/shots: every surface at 1024x640 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close.",
-          "status": "not_started",
+          "text": "The screenshot review set (tools/shots: every surface at 1024x640 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. IN PROGRESS 2026-12-25: the screenshot set (tools/shots/shots.mjs, 2147744), the learning note, HOW_IT_WORKS and README (34e37b9, 2147744), the manual batch in docs/MANUAL_TESTS.md; waiting for the author: E13's sign-off, E11 in the real window, and the understanding gate's answers.",
+          "status": "in_progress",
           "commit": null
         }
       ]
@@ -2736,7 +2736,7 @@
       ]
     }
   ],
-  "next_action": "Phase 19, 19.9: write tools/shots (the screenshot review set: every surface, 1280x800 and 1920x1080, with and without artwork, captured headless from the built app with tools/uiaudit/fake.mjs, never by clicks on the desktop; D94 retires tools/shots/capture.ps1), then ask the author for E13's sign-off and the understanding gate's five questions (docs/learning/phase-19-notes.md), batch the manual checks in docs/MANUAL_TESTS.md (E11 real window), write README screenshots and docs/HOW_IT_WORKS.md, run the regression check against docs/eval-results.md, close the phase.",
+  "next_action": "Phase 19, 19.9: the author's answers are what remain. When they come: record E13 (`manual: <what they reviewed and said>` against docs/design/review/phase-19/index.html) and E11 (the leave in the real window, docs/MANUAL_TESTS.md, Browsing surfaces) in PROJECT_STATE.json, fix what they name, write their gate answers into docs/learning/phase-19-notes.md, then run the regression check against docs/eval-results.md and /closephase 19 (merge phase/19-browsing-surfaces, tag phase-19). Meanwhile Phase 20's doc (docs/phases/) can be read.",
   "blockers": [
     {
       "id": "B19",
@@ -3558,7 +3558,7 @@
     {
       "id": "D94",
       "phase_raised": 19,
-      "text": "tools/shots/capture.ps1 types each query with SendKeys after a single foreground check, which the desktop rule (memory: no synthetic input to the author's desktop) forbids: focus can move between the check and the keys. Do not run it. Before 19.9's screenshot set: a launch argument (`--search <query>`, read by the front end at start) so a shot needs only a launch and a capture, and capture.ps1 rewritten to use it."
+      "text": "RESOLVED 2026-12-25 (2147744): tools/shots/capture.ps1 is deleted; the screenshot set is captured headless by tools/shots/shots.mjs from the built app with the audits' fake backend, touching no window. tools/shots/capture.ps1 types each query with SendKeys after a single foreground check, which the desktop rule (memory: no synthetic input to the author's desktop) forbids: focus can move between the check and the keys. Do not run it. Before 19.9's screenshot set: a launch argument (`--search <query>`, read by the front end at start) so a shot needs only a launch and a capture, and capture.ps1 rewritten to use it."
     },
     {
       "id": "D95",
