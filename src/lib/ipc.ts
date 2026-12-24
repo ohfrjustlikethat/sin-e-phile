@@ -133,6 +133,11 @@ export const commands = {
 	 *  the profile has chosen artwork; `None` then, or without a logo, and the card's monogram stands in.
 	 */
 	addonLogo: (id: string) => typedError<string | null, string>(__TAURI_INVOKE("addon_logo", { id })),
+	/**
+	 *  `section`: "subtitles" (languages and look; the OpenSubtitles key stays), "network" (limits and the adapter;
+	 *  the streamed-films cache size stays, it is set under Downloads) or "downloads" (how many at once, the space).
+	 */
+	resetSettings: (section: string) => typedError<null, string>(__TAURI_INVOKE("reset_settings", { section })),
 	/**  Open a catalogue from an address the user supplied. No default exists. */
 	catalogueOpen: (url: string) => typedError<CatalogueView, string>(__TAURI_INVOKE("catalogue_open", { url })),
 	linksList: () => typedError<LinkInfo[], string>(__TAURI_INVOKE("links_list")),

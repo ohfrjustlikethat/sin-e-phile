@@ -33,6 +33,13 @@ body {
   font-variant-numeric: normal;
 }
 
+/* Appendix F, I55: a setting found by Settings' search is marked a moment where it is. */
+[data-found] {
+  color: var(--ink);
+  text-decoration: underline 2px var(--oxblood-bright);
+  text-underline-offset: 4px;
+}
+
 /* A page change (Phase 19): the new page fades in over 180 ms, opacity only. */
 .page-in {
   animation: feature-in var(--dur-standard) var(--ease-standard) both;

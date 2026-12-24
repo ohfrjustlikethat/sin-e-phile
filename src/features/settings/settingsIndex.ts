@@ -1,0 +1,78 @@
+import type { SettingsSection } from "@/lib/store";
+
+/**
+ * Every setting, with the section it is in and one line on what it does (Appendix F, I55): what Settings' search
+ * finds. `label` is the setting's own words on screen, so a found setting is found again on its page.
+ */
+export interface IndexedSetting {
+  section: SettingsSection;
+  label: string;
+  says: string;
+}
+
+export const SETTINGS_INDEX: IndexedSetting[] = [
+  { section: "profile", label: "Profiles", says: "Who watches here: names, colours, a picture, a kids profile, a PIN." },
+  { section: "profile", label: "Kids profile", says: "Only titles suitable for children, and no way into Settings." },
+  { section: "profile", label: "PIN (optional, four digits)", says: "A PIN to open this profile." },
+  { section: "profile", label: "Import", says: "Bring ratings and history in from Letterboxd, Trakt or IMDb." },
+  { section: "profile", label: "Home", says: "Rails hidden from Home, shown again; Home's own order back." },
+  { section: "profile", label: "Run the first run again", says: "The setup from the first launch, step by step." },
+  { section: "library", label: "Library", says: "The folders of films and shows on this PC, scanned and kept current." },
+  { section: "library", label: "Or type its path", says: "Add a library folder by typing where it is." },
+  { section: "library", label: "Catalogue", says: "The films and shows the app knows, and when each source last updated." },
+  { section: "library", label: "Search by meaning", says: "Describe a film in your own words and find it." },
+  { section: "library", label: "Show posters", says: "Posters without a key; the poster service sees only which titles." },
+  { section: "library", label: "TMDB API key", says: "Your own key: posters, cast photos, and what is on this week." },
+  { section: "addons", label: "Add a source", says: "Paste an add-on's address; the app suggests none." },
+  { section: "addons", label: "Sources, in the order they are asked", says: "Each source on or off, and its order." },
+  { section: "addons", label: "Your links", says: "Your own addresses for films, with a title and year." },
+  { section: "playback", label: "Preferred quality", says: "The quality chosen first when a film has several." },
+  { section: "playback", label: "Show source details on film pages", says: "The technical facts of each source." },
+  { section: "playback", label: "Play the next episode automatically", says: "A series goes on after the credits." },
+  { section: "subtitles", label: "Languages you read, in order", says: "The subtitles looked for, first to last." },
+  {
+    section: "subtitles",
+    label: "Show subtitles even when the film is in one of these",
+    says: "Subtitles on even for a language you read.",
+  },
+  { section: "subtitles", label: "Font", says: "The typeface subtitles are set in." },
+  { section: "subtitles", label: "Size", says: "How large subtitles are." },
+  { section: "subtitles", label: "Height", says: "How high on the picture subtitles sit." },
+  { section: "subtitles", label: "Dark box behind the text", says: "A box behind subtitles, for bright pictures." },
+  { section: "subtitles", label: "API key", says: "Your OpenSubtitles key, to find subtitles for any film." },
+  { section: "downloads", label: "Downloading at once", says: "How many downloads run together." },
+  { section: "downloads", label: "Space to set aside, GB", says: "How much of the disk downloads may use." },
+  { section: "downloads", label: "Streamed films kept, at most", says: "The cache of streamed films, oldest out first." },
+  { section: "downloads", label: "Web UI address", says: "Your own qBittorrent, to download with instead." },
+  { section: "network", label: "Use only this network adapter", says: "Downloads stop if your VPN's adapter drops." },
+  { section: "network", label: "Stop sharing when a download finishes", says: "Seeding ends when a download does." },
+  { section: "network", label: "Download limit, KB/s", says: "The most downloads may take of your connection." },
+  { section: "network", label: "Upload limit, KB/s", says: "The most sharing may send." },
+  { section: "network", label: "Peers per torrent", says: "How many others one download talks to." },
+  { section: "controller", label: "Navigation sounds", says: "A quiet tick as focus moves with the controller." },
+  { section: "controller", label: "Sound volume", says: "How loud the navigation sounds are." },
+  { section: "controller", label: "Rumble", says: "A light rumble when you select something." },
+  { section: "controller", label: "Full screen when the controller is picked up", says: "TV mode fills the screen." },
+  { section: "controller", label: "Always show button hints", says: "The hints stay instead of fading once learnt." },
+  { section: "about", label: "Processor", says: "This PC, and what its tier enables." },
+  { section: "about", label: "Location", says: "Where the app keeps its data." },
+];
+
+/** The settings whose label or line has every word typed, in the index's order. */
+export function findSettings(query: string): IndexedSetting[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return SETTINGS_INDEX.filter((s) => {
+    const text = `${s.label} ${s.says}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
+/** The sections a reset returns to how they started (I55); what is not a preference is never reset. */
+export const RESETTABLE: Partial<Record<SettingsSection, string>> = {
+  playback: "Quality, source details and the next episode go back to how they started.",
+  subtitles: "Languages and the look of subtitles go back to how they started. Your OpenSubtitles key stays.",
+  downloads: "Downloads at once and the space set aside go back to how they started. qBittorrent stays connected.",
+  network: "Limits and the network adapter go back to how they started.",
+  controller: "Sounds, rumble, full screen and hints go back to how they started.",
+};

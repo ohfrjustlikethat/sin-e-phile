@@ -15,6 +15,7 @@ import { TmdbSection } from "./TmdbSection";
 import { ArtworkSection } from "./ArtworkSection";
 import { ProfilesSection } from "./ProfilesSection";
 import { SETTINGS_HEADING } from "./heading";
+import { ResetSection, reveal, SettingsSearch } from "./SettingsSearch";
 
 /**
  * Settings — SPEC.md Phase 1, subtask 1.9.
@@ -60,6 +61,13 @@ export function SettingsScreen() {
     <div className="flex gap-12 px-16 pt-6 pb-24">
       <nav ref={nav} aria-label="Settings sections" className="sticky top-6 w-48 shrink-0 self-start">
         <h1 className="mb-6 font-serif text-[40px] leading-none tracking-[-0.015em] text-ink">Settings</h1>
+        <SettingsSearch
+          names={NAMES}
+          onChoose={(s) => {
+            setSection(s.section);
+            reveal(s.label);
+          }}
+        />
         <ul className="flex flex-col">
           {SETTINGS_SECTIONS.map((s) => (
             <li key={s}>
@@ -81,7 +89,7 @@ export function SettingsScreen() {
         </ul>
         <p className="mt-8 text-[12px] leading-relaxed text-ink-faint">Everything here stays on this machine.</p>
       </nav>
-      <div className="min-w-0 max-w-3xl flex-1 pt-2" aria-label={NAMES[section]}>
+      <div data-settings-content className="min-w-0 max-w-3xl flex-1 pt-2" aria-label={NAMES[section]}>
         {section === "profile" && <ProfilesSection />}
         {section === "library" && (
           <>
@@ -99,6 +107,7 @@ export function SettingsScreen() {
         {section === "network" && <NetworkSection />}
         {section === "controller" && <ControllerSection />}
         {section === "about" && <AboutSection />}
+        <ResetSection key={section} section={section} name={NAMES[section]} />
       </div>
     </div>
   );
