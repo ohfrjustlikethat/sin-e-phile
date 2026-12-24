@@ -12,17 +12,17 @@
 
 **Phase 19 — Browsing Surfaces** (`in_progress`, branch `phase/19-browsing-surfaces`)
 
-2 of 13 exit criteria met with evidence.
+4 of 13 exit criteria met with evidence.
 
 > Builds on Phase 18's discovery engine and ratings (ADR-0056). Receives Phase 5 E3 and E4 (search by meaning, carried a third time at Phase 18's close; 19.1). Ends a tier: the understanding gate fires at its close, and the author signs off the screenshot set; the author checks batched for this sign-off since Phase 17 (Phase 7 E7, Phase 14 E4 and E6) are asked with it.
 
-### Subtasks — 4/10 complete
+### Subtasks — 5/10 complete
 
 - [x] **19.0** The author's request before the phase (ADR-0057, spec 4.10.0): 524 GB of streams deleted and the session cleared of them; streaming fetches only the watched file; a 20 GB stream cache, least recently watched out first (Downloads page setting); target/ cleaned (325 GiB) and kept small by Cargo profiles with a doctor warning; scratch copies deleted (C: 1,028 GB free); a search that is a person's name shows their films (zendaya, timothee chalamet, christopher nolan). · `c82b81b`
 - [x] **19.1** Phase 5 E3 and E4, carried a third time: search by meaning that understands what a query is NOT ('films about grief that aren't depressing'). Split a negated clause ('that aren't', 'but not', 'without', 'not too'), embed it apart, and push down results close to it, chosen on fixtures/search/meaning-tuning.tsv first and judged once on the eight (crates/search-engine/src/lib.rs); the grief and Wong Kar-wai screenshots for docs/case-study/search.md. DONE 2026-12-24: the split ships at weight 0 (the push measured nothing on the tuning set, rule in docs/eval-results.md 19.1); judged once, E3 0.3276 unchanged, the grief query still 0 (Antichrist gone; 1984 and Cries & Whispers stay). Screenshots not retaken: tools/shots/capture.ps1 types with SendKeys, which the desktop rule forbids (D94); the case study's text records the new list. · `87f2100`
 - [x] **19.2** Mockups before code (ADR-0023): static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, each with no artwork first and with artwork second; the author chooses, and the taste calls (I76 tinted cards, I77 true black, I78 hidden tabs) are settled there. DONE 2026-12-24: docs/design/mockups/phase-19 (A Marquee, B Index; real catalogue data; artwork-free first). The author chose B Index and I76 tinted cards; I77 true black and I78 hide Live declined (ADR-0058). · `fbb1773`
 - [x] **19.3** Home: Continue watching first (its removal built in Phase 18), then the discovery engine's rails ordered by predicted engagement, an optional hero, and the TV billboard (the focused film's backdrop with a TMDB key, the designed tint without, cross-fading under 300 ms at 60 fps); Home in under 800 ms on Tier 0 with 20 rails (E1, E9). DONE 2026-12-24 (408c1c5): the feature band follows focus (backdrop with artwork, the designed plate without; Play plays once the page can), rails numbered in the index column, cards toned by kind (I76), a rail mounts its cards near the screen; the discovery rails already come in the bandit's order (bandit.rs:434). B20 closed (effc9e6). · `408c1c5`
-- [ ] **19.4** Films and TV Shows: browsable by genre, decade, country, language, director, movement, collection, awards and curated lists, with real filtering and sorting (I79); every rail's 'see all' a proper grid (E3); anything within three interactions of Home (E2); jump by letter and page in long grids (I45); search's filter chips and example searches (I34, I35).
+- [x] **19.4** Films and TV Shows: browsable by genre, decade, country, language, director, movement, collection, awards and curated lists, with real filtering and sorting (I79); every rail's 'see all' a proper grid (E3); anything within three interactions of Home (E2); jump by letter and page in long grids (I45); search's filter chips and example searches (I34, I35). DONE 2026-12-24 (58cf1cc, fa263a4, and the search chips): the index held in memory (`eval browse`: any question 2.05 ms at most, against 3.7 s in SQL; I79), the index page with filters, four sorts, a letter strip and pages, LB/RB a letter and LT/RT a page (I45), See all opening the index with its filter or the rail whole as a grid (E3), search's chips and examples (I34, I35). Not built, said on the page: language, collections, awards, curated lists (no data in the catalogue); the Playable now chip waits for I41 (19.8). · `fa263a4`
 - [ ] **19.5** Title pages and tiles: hero artwork and backdrops (I80), cast and crew with links and a person's page (I46), availability badges with quality and language, more like this, a second column of facts without artwork (I73), extras (I15), fixing a match from the page (I23); a menu on every tile (I22, beyond Phase 18's), marks for on this PC and can stream (I43), hover previews.
 - [ ] **19.6** Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle minutes in TV mode; leaving the player shrinks the picture into its tile at 60 fps (dissolve under reduced motion); shared-element motion; seamless resume and crash restore (E11, E12).
 - [ ] **19.7** The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholder screen anywhere, Live's empty state designed (E7); keyboard and pad across every surface, the masthead's tab order, the masthead at 1024x640, Search from everywhere (E4, E5, E6, E8); 180 ms page changes and a moving tab underline.
@@ -33,8 +33,10 @@
 
 - [x] **E1** Home renders in < 800 ms on Tier 0 with 20 rails.
       - *Evidence:* MEASURED 2026-12-24 (408c1c5): `node tools/uiaudit/home.mjs` (built app, fake backend, 20 rails of 20, Chrome's CPU throttled 4x as the stand-in for Tier 0): every rail laid out and every rail on screen painted 571 / 217 / 223 ms after navigation, slowest 571 < 800 (874 ms before rails mounted near the screen: seen to fail). The backend's Home: kept 0.2 ms (`eval surprise`), a profile switch 1.2 ms p95 (`eval switch`), the first build 593 ms for 650 films on Tier 2, built ahead at launch. Real Tier 0 hardware re-measures it in Phase 22.
-- [ ] **E2** Anything in the catalogue is reachable in ≤ 3 interactions from Home.
-- [ ] **E3** Every rail's "see all" goes somewhere genuinely useful.
+- [x] **E2** Anything in the catalogue is reachable in ≤ 3 interactions from Home.
+      - *Evidence:* MET 2026-12-24 (fa263a4): by browsing, Films or TV Shows (1), a letter or a filter (2), the title (3), over the ~240,000 titles with 100+ votes (`eval browse`: 238,421 held; a letter's page found in 2.05 ms); by search, from any screen, Search or `/` or Y (1), the words (2), the title (3), over all 2.7 million. Tests: src/features/library/LibraryShelf.test.tsx ('pages by the pager... a letter jumps'), src/features/search/SearchScreen.test.tsx.
+- [x] **E3** Every rail's "see all" goes somewhere genuinely useful.
+      - *Evidence:* MET 2026-12-24 (fa263a4): a rail with a filter opens the index with it set (widely loved: most seen; new releases: newest; your library: on this PC); the watchlist opens its page; every other rail (Continue watching, taste, discovery, moods) opens whole as a grid with each card's reason and menu (src/features/home/RailGrid.tsx). Test: LibraryShelf.test.tsx 'See all (E3) opens the index with the rail's filter, or the rail whole as a grid'.
 - [ ] **E4** Full keyboard navigation across all browsing surfaces, including the masthead's tab order: wordmark, destinations, Search, Downloads, Settings, then content.
 - [ ] **E5** The masthead fits at the 1024×640 minimum window with every destination, Search, Downloads and Settings visible, measured by `tools/uiaudit`.
 - [ ] **E6** Search is reachable from every surface by the visible Search button and by `/`.
@@ -51,7 +53,7 @@
 
 ## What's next
 
-Phase 19, 19.4: Films and TV Shows as ADR-0058's index. Backend first, in crates/persistence (a `browse` repository method with its line in tests/repository_surface.rs): kind, genre, decade, country and movement (title_regions), director (credits), sort (most seen, highest rated, newest, A-Z), a letter, pages of 48; a genre-and-votes index for the slow genres (I79, measure before and after). Then src/features/library: the index page (filters left, sort, letter strip, pages, LB/RB a letter and LT/RT a page, I45), every rail's 'See all' opening it with its filter set (E3), search's filter chips and example searches (I34, I35). Language, awards and lists have no data in the catalogue: say so on the page, record what would feed them.
+Phase 19, 19.5: title pages and tiles. A person's page (I46: the filmography in order, 'seen 4 of 23', from credits; cast and crew on the title page linking to it), availability badges with quality and language (from the play plan), more like this (the meaning index's nearest), the facts column without artwork (I73), extras (I15), fixing a match from the page (I23), a menu on every tile (I22) and marks for on this PC and can stream (I43), hover previews (muted, 400 ms dwell, disableable). Then 19.6 (motion and continuity), 19.7 (design lint, keyboard and pad audit, masthead at 1024x640), 19.8, 19.9.
 
 ---
 
@@ -86,7 +88,7 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 16 | Ready to Watch | B | 15 | 3–4 | 9/9 |
 | [x] | 17 | Recommendation Engine | B | 15, 16 | 2–3 | 6/7 |
 | [x] | 18 | Discovery Engine 🏁 | B | 17 | 2 | 6/6 |
-| [~] | 19 | Browsing Surfaces | B | 18 | 4–5 | 2/13 |
+| [~] | 19 | Browsing Surfaces | B | 18 | 4–5 | 4/13 |
 | [ ] | 20 | Watchlist and External Sync | C | 19 | 1–2 | 0/5 |
 | [ ] | 21 | Windows Platform Integration | C | 12, 19 | 2–3 | 0/5 |
 | [ ] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 0/5 |

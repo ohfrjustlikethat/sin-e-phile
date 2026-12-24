@@ -38,9 +38,9 @@
       },
       {
         "id": "19.4",
-        "text": "Films and TV Shows: browsable by genre, decade, country, language, director, movement, collection, awards and curated lists, with real filtering and sorting (I79); every rail's 'see all' a proper grid (E3); anything within three interactions of Home (E2); jump by letter and page in long grids (I45); search's filter chips and example searches (I34, I35).",
-        "status": "not_started",
-        "commit": null
+        "text": "Films and TV Shows: browsable by genre, decade, country, language, director, movement, collection, awards and curated lists, with real filtering and sorting (I79); every rail's 'see all' a proper grid (E3); anything within three interactions of Home (E2); jump by letter and page in long grids (I45); search's filter chips and example searches (I34, I35). DONE 2026-12-24 (58cf1cc, fa263a4, and the search chips): the index held in memory (`eval browse`: any question 2.05 ms at most, against 3.7 s in SQL; I79), the index page with filters, four sorts, a letter strip and pages, LB/RB a letter and LT/RT a page (I45), See all opening the index with its filter or the rail whole as a grid (E3), search's chips and examples (I34, I35). Not built, said on the page: language, collections, awards, curated lists (no data in the catalogue); the Playable now chip waits for I41 (19.8).",
+        "status": "complete",
+        "commit": "fa263a4"
       },
       {
         "id": "19.5",
@@ -83,14 +83,14 @@
       {
         "id": "E2",
         "text": "Anything in the catalogue is reachable in ≤ 3 interactions from Home.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-24 (fa263a4): by browsing, Films or TV Shows (1), a letter or a filter (2), the title (3), over the ~240,000 titles with 100+ votes (`eval browse`: 238,421 held; a letter's page found in 2.05 ms); by search, from any screen, Search or `/` or Y (1), the words (2), the title (3), over all 2.7 million. Tests: src/features/library/LibraryShelf.test.tsx ('pages by the pager... a letter jumps'), src/features/search/SearchScreen.test.tsx."
       },
       {
         "id": "E3",
         "text": "Every rail's \"see all\" goes somewhere genuinely useful.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-24 (fa263a4): a rail with a filter opens the index with it set (widely loved: most seen; new releases: newest; your library: on this PC); the watchlist opens its page; every other rail (Continue watching, taste, discovery, moods) opens whole as a grid with each card's reason and menu (src/features/home/RailGrid.tsx). Test: LibraryShelf.test.tsx 'See all (E3) opens the index with the rail's filter, or the rail whole as a grid'."
       },
       {
         "id": "E4",
@@ -2215,14 +2215,14 @@
         {
           "id": "E2",
           "text": "Anything in the catalogue is reachable in ≤ 3 interactions from Home.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-24 (fa263a4): by browsing, Films or TV Shows (1), a letter or a filter (2), the title (3), over the ~240,000 titles with 100+ votes (`eval browse`: 238,421 held; a letter's page found in 2.05 ms); by search, from any screen, Search or `/` or Y (1), the words (2), the title (3), over all 2.7 million. Tests: src/features/library/LibraryShelf.test.tsx ('pages by the pager... a letter jumps'), src/features/search/SearchScreen.test.tsx."
         },
         {
           "id": "E3",
           "text": "Every rail's \"see all\" goes somewhere genuinely useful.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-24 (fa263a4): a rail with a filter opens the index with it set (widely loved: most seen; new releases: newest; your library: on this PC); the watchlist opens its page; every other rail (Continue watching, taste, discovery, moods) opens whole as a grid with each card's reason and menu (src/features/home/RailGrid.tsx). Test: LibraryShelf.test.tsx 'See all (E3) opens the index with the rail's filter, or the rail whole as a grid'."
         },
         {
           "id": "E4",
@@ -2312,9 +2312,9 @@
         },
         {
           "id": "19.4",
-          "text": "Films and TV Shows: browsable by genre, decade, country, language, director, movement, collection, awards and curated lists, with real filtering and sorting (I79); every rail's 'see all' a proper grid (E3); anything within three interactions of Home (E2); jump by letter and page in long grids (I45); search's filter chips and example searches (I34, I35).",
-          "status": "not_started",
-          "commit": null
+          "text": "Films and TV Shows: browsable by genre, decade, country, language, director, movement, collection, awards and curated lists, with real filtering and sorting (I79); every rail's 'see all' a proper grid (E3); anything within three interactions of Home (E2); jump by letter and page in long grids (I45); search's filter chips and example searches (I34, I35). DONE 2026-12-24 (58cf1cc, fa263a4, and the search chips): the index held in memory (`eval browse`: any question 2.05 ms at most, against 3.7 s in SQL; I79), the index page with filters, four sorts, a letter strip and pages, LB/RB a letter and LT/RT a page (I45), See all opening the index with its filter or the rail whole as a grid (E3), search's chips and examples (I34, I35). Not built, said on the page: language, collections, awards, curated lists (no data in the catalogue); the Playable now chip waits for I41 (19.8).",
+          "status": "complete",
+          "commit": "fa263a4"
         },
         {
           "id": "19.5",
@@ -2736,7 +2736,7 @@
       ]
     }
   ],
-  "next_action": "Phase 19, 19.4: Films and TV Shows as ADR-0058's index. Backend first, in crates/persistence (a `browse` repository method with its line in tests/repository_surface.rs): kind, genre, decade, country and movement (title_regions), director (credits), sort (most seen, highest rated, newest, A-Z), a letter, pages of 48; a genre-and-votes index for the slow genres (I79, measure before and after). Then src/features/library: the index page (filters left, sort, letter strip, pages, LB/RB a letter and LT/RT a page, I45), every rail's 'See all' opening it with its filter set (E3), search's filter chips and example searches (I34, I35). Language, awards and lists have no data in the catalogue: say so on the page, record what would feed them.",
+  "next_action": "Phase 19, 19.5: title pages and tiles. A person's page (I46: the filmography in order, 'seen 4 of 23', from credits; cast and crew on the title page linking to it), availability badges with quality and language (from the play plan), more like this (the meaning index's nearest), the facts column without artwork (I73), extras (I15), fixing a match from the page (I23), a menu on every tile (I22) and marks for on this PC and can stream (I43), hover previews (muted, 400 ms dwell, disableable). Then 19.6 (motion and continuity), 19.7 (design lint, keyboard and pad audit, masthead at 1024x640), 19.8, 19.9.",
   "blockers": [
     {
       "id": "B19",
