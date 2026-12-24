@@ -2850,3 +2850,18 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   cache's hour and 40,000-title bound; B20's remainder to 19.3. **Spec amendments**: none (spec 4.10.0).
 - **Lesson**: a regression table is only as good as its rows: `eval switch` measured an exit criterion and was left out
   of two phases' checks, so Home grew tenfold unseen. Every harness that judges a met criterion goes in the table.
+
+## 2026-12-24 (later) — Phase 19: B19 decided, 19.2 to 19.4 built; stopped at the usage limit
+
+- **The author**: "your call" on B19 (the default: Wikidata subjects in Phase 22, then E3 recorded as not met); chose
+  mockup **B · Index** and **I76 tinted cards**, declined I77 and I78 (ADR-0058).
+- **19.2** mockups (fbb1773). **B20 closed** (effc9e6): a kept Home at a switch, `eval switch` 0.8 / 1.2 ms p95.
+  **19.3** (408c1c5): feature band following focus, numbered rails, tones by kind; `tools/uiaudit/home.mjs` E1 571 ms and
+  E9 249 / 233 ms at 4x throttle (seen to fail first). **19.4** (58cf1cc, fa263a4, 1e25582): the in-memory browse index
+  (`eval browse`: 2.05 ms at most, against 3.7 s in SQL), the index page, See all, LB/RB and LT/RT jumps, search chips and
+  examples. E1, E2, E3, E9 met.
+- **Not pushed**: everything after 0180988 is committed locally only. The full pre-push list was not run on it.
+- **Next**: run the pre-push list, push; then 19.5 as `next_action` says (pause_details in src-tauri/src/commands/overlay.rs
+  already gathers cast and crew with person ids and More like this; CreditView lacks person_id).
+- **Decisions**: the browse floor (100 votes), Highest rated at 5,000 votes, the index in memory, letter jumps in A to Z,
+  hover previews to be weighed for a carry at 19.5. **Spec amendments**: none (ADR-0058 settles Appendix F's taste calls).

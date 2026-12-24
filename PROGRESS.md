@@ -53,7 +53,7 @@
 
 ## What's next
 
-Phase 19, 19.5: title pages and tiles. A person's page (I46: the filmography in order, 'seen 4 of 23', from credits; cast and crew on the title page linking to it), availability badges with quality and language (from the play plan), more like this (the meaning index's nearest), the facts column without artwork (I73), extras (I15), fixing a match from the page (I23), a menu on every tile (I22) and marks for on this PC and can stream (I43), hover previews (muted, 400 ms dwell, disableable). Then 19.6 (motion and continuity), 19.7 (design lint, keyboard and pad audit, masthead at 1024x640), 19.8, 19.9.
+FIRST: commits after 0180988 are local only. Run the full pre-push list from CLAUDE.md, then push phase/19-browsing-surfaces. THEN Phase 19, 19.5: title pages and tiles. A person's page (I46: the filmography in order, 'seen 4 of 23', from credits; cast and crew on the title page linking to it), availability badges with quality and language (from the play plan), more like this (the meaning index's nearest), the facts column without artwork (I73), extras (I15), fixing a match from the page (I23), a menu on every tile (I22) and marks for on this PC and can stream (I43), hover previews (muted, 400 ms dwell, disableable). Then 19.6 (motion and continuity), 19.7 (design lint, keyboard and pad audit, masthead at 1024x640), 19.8, 19.9.
 
 ---
 
