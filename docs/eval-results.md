@@ -3993,3 +3993,29 @@ and Live.
 before a378aa8 Home **0.0548** (the setup card arriving after the rails and pushing them down), after **0.0004**;
 Films 0, a title page 0.0018, Settings 0 (budget 0.05 each). E1 in the same run: 582–636 ms cold first load, 168–256 warm
 (budget 800; 492 before 19.8: Home now also waits for the setup card's facts, and each rail has its Arrange).
+
+### Regression check before merging Phase 19 (rule 13), 2026-12-25
+
+Every harness, release build of 8b9a59e's tree (nothing measured changed after it: b376590 and 9ffc981 touch the first
+run's scrolling and the shots tool), the development data's copy, `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe <harness>`,
+against the cold resume's run at the start of the phase:
+
+| Harness | Recorded (cold resume, 2026-12-24) | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 21.4 ms, 0.3276 | 43/43, **22.1 and 20.0 ms** quiet (50.5 ms in the first run, straight after the compile, as the cold resume's 72.3), 0.3276 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | 80/80, 0/10 |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` (19.4) read / slowest question | 5.1 s / 2.05 ms | 5.1 s quiet (10.0 s under load) / 2.02 ms |
+| `switch` p95, empty / 650 films (B20) | 0.8 / 1.2 ms | 1.3 / 1.4 ms |
+| `surprise` slowest press | 1.5 to 1.8 ms | 2.4 ms |
+| `taste` as shipped / popularity | 40.62% / 34.73% | 40.62% / 34.73% |
+| `update` slowest | 92.3 to 100.8 ms | 93.2 to 100.5 ms |
+| `import` 600 films | 598 right, 0 wrong, 2 asked | the same |
+| `tvlayouts` | 71/71; extras kept out | 71/71; 106/106 extras kept out (I15's walk changed nothing here) |
+| `advise` | 10/10 | **9/10** (target 8): the 4 x 0.22 swarm for a 0.8 MB/s film, one pause on loopback; the same case missed in its first record (2026-11-07), no torrent code changed in Phase 19 |
+| `modes` purity | 96.6% | 96.6% (E1 met) |
+| `recommend` Recall@20 | +74.1% over popularity | +74.1% |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line; 1,808 s |
+
+No regression. E3 stays at 0.3276, carried to Phase 22 (B19).

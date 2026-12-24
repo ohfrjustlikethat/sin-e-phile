@@ -2865,3 +2865,37 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   already gathers cast and crew with person ids and More like this; CreditView lacks person_id).
 - **Decisions**: the browse floor (100 votes), Highest rated at 5,000 votes, the index in memory, letter jumps in A to Z,
   hover previews to be weighed for a carry at 19.5. **Spec amendments**: none (ADR-0058 settles Appendix F's taste calls).
+
+## 2026-12-25 — Phase 19: 19.5 to 19.9 built, signed off and closed
+
+- **Built** (each with a test seen to fail first): **19.5** a person's page, the facts column, More like this (8c1d11b);
+  hover previews carried to Phase 22 (D96). **19.6** relaunch where you were and say a crash (972c467, E12), the ambient
+  screen, a poster growing into its page and the player shrinking into its tile (ec95e49, E11 headless). **19.7** the
+  design lint in CI (32e2fb0, E10), Live's designed page, the masthead's Tab order and fit, the pad walk of every
+  browsing surface (E4 to E8). **19.8** Appendix F's 27 items for the phase (I14, I15, I22, I24, I25, I41, I43, I44,
+  I54 to I57, I74, I75, I80, I81, I86 and the taste calls; Done column in 8809a7d). **19.9** the screenshot review set
+  taken headless (tools/shots, 2147744), which found search's 'Uncatalogued' (721eb68); notes, HOW_IT_WORKS, manual batch.
+- **The author**: "E13 signed off, screenshots look good; continue to Phase 20". E13 met in their words; Phase 14 E4 (the
+  no-key state good-looking) discharged by the same sign-off, since the set's no-artwork half is that state.
+- **Carried at the close**: Phase 19 E11 (the leave in the real window) and Phase 7 E7 (the VPN dropped mid-download) to
+  Phase 20's author batch, both needing the author's hands; Phase 14 E6 to Phase 20 (the set showed only the first run's
+  first step; tools/shots now takes all seven, asked of the author); Phase 5 E3 and E4 to Phase 22 (B19's option (a), as
+  the author decided); Phase 17 E5 to Phase 22 (Tier 0 hardware).
+- **The understanding gate** (end of Phase 19): five questions asked (learning note, section 4); no answers yet, asked
+  again with Phase 20's report. Development continues (ADR-0016 A3).
+- **Found at the close**: taking every first-run step for the shots showed three steps opening part-way down, their
+  heading out of view (the wizard kept the last step's scroll); fixed in b376590, the pad flow checking every step.
+- **Regression check**: every harness against the cold resume's run (docs/eval-results.md): no regression; search p95
+  22.1 ms on a quiet machine; advise 9/10 on its known borderline case.
+- **Decisions**: the carries above, and Phase 20's subtasks (state). **Spec amendments**: none (Appendix F's Done column only).
+
+### Phase 19 retrospective
+
+- **What worked**: audits built into the built app before the work they measure (E1, E9, I74 layout shift, the pad
+  walk), so each fix arrived with a number; the screenshot set taken headless replaced a script that typed into the real
+  window, and reviewing it before asking caught a ruled-out label.
+- **What did not**: two slips reached commits and were caught only by the full pre-push run (a test's type error, since
+  vitest does not type-check; a stored path without its portability reason); the review set covered the first run's
+  first step only, so a carried criterion it was meant to settle stayed open.
+- **Next time**: `npx tsc --noEmit` before each front-end commit; when a criterion is carried to a sign-off, check the
+  sign-off's material covers every screen the criterion names before asking.
