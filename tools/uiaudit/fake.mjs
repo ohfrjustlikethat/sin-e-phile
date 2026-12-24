@@ -1,7 +1,8 @@
 /**
  * tools/uiaudit/fake.mjs — the fake backend and the fake pad, shared by the audits that run the BUILT app
  * (controller.mjs, home.mjs). Inlined as the page's first script, so it exists before any module runs.
- * `window.__fakeOverrides`, set by an earlier script, replaces any of its answers.
+ * `window.__fakeOverrides`, set by an earlier script, replaces any of its answers; `window.__fakeDelayMs` makes every
+ * answer that late (I74: the skeletons are seen).
  */
 export const FAKE = `(() => {
   const SUNRISE = { id: 7, title: "Sunrise", year: 1927, kind: "film", why: "exact_title",
@@ -198,6 +199,7 @@ export const FAKE = `(() => {
       // An event's handler is kept, so the flow can send what the backend would (__emit).
       if (cmd === "plugin:event|listen") { (window.__on[args.event] ??= []).push(args.handler); return nextId++; }
       const f = answers[cmd];
+      if (window.__fakeDelayMs) await new Promise((r) => setTimeout(r, window.__fakeDelayMs));
       return f ? f(args ?? {}) : null;
     },
     transformCallback: (fn) => { const id = nextId++; window.__cbs[id] = fn; return id; },

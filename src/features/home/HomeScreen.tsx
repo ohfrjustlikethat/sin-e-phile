@@ -4,7 +4,7 @@ import { Skeleton } from "@/design-system";
 import { useScreenHints, type Hint } from "@/design-system/focus/FocusLayer";
 import { commands } from "@/lib/ipc";
 import { onEvent } from "@/lib/events";
-import { SetupCard } from "./SetupCard";
+import { SetupCard, setupKnown, useSetupFacts } from "./SetupCard";
 import { RateCard } from "@/features/ratings/RateCard";
 import { TitleRail } from "./TitleRail";
 import { FeatureBand, type Featured } from "./FeatureBand";
@@ -129,7 +129,9 @@ export function HomeScreen() {
     return () => offs.forEach((off) => off());
   }, [client]);
   const page = useRef<HTMLDivElement>(null);
-  if (home.isPending) {
+  // The setup card's facts too: it sits above the rails, and arriving late it pushed them down (I74).
+  const setup = useSetupFacts();
+  if (home.isPending || !setupKnown(setup)) {
     return (
       <div className="flex flex-col gap-10 px-16 pt-12">
         <Skeleton className="h-6 w-56" />
@@ -143,7 +145,7 @@ export function HomeScreen() {
   return (
     <div ref={page} className="flex flex-col gap-12 pt-2 pb-24">
       <FollowingBand rails={home.data} page={page} />
-      <SetupCard />
+      <SetupCard facts={setup} />
       <RateCard />
       {home.data.map((r, i) => (
         <TitleRail
@@ -152,6 +154,7 @@ export function HomeScreen() {
           lead={i === 0}
           number={i + 1}
           why={WHY[r.key] ?? (r.key.startsWith("mood_") ? MOOD : "")}
+          arrangeable
         />
       ))}
     </div>

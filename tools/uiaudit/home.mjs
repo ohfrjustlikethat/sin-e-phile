@@ -8,6 +8,9 @@
  *     then the page.
  * E5  The masthead fits at 1024x640: every destination, Search, Downloads and Settings on screen, nothing cut.
  * E6  Search opens from every surface by `/`, and its button is on every surface.
+ * I74 Nothing jumps when content arrives (Appendix F): with every backend answer 700 ms late, so each page's skeleton
+ *     shows first, the layout shift (the browser's own measure, CLS) as Home, Films, a title page and Settings
+ *     arrive stays under 0.05 on each (0.1 is the web's "good").
  * E12 A relaunch, and a crash, return to the same page, scroll and focus; a crash is said, the film offered.
  * E9  The feature band cross-fades as focus moves, in under 300 ms, at 60 fps: the new card fully shown, and no frame
  *     longer than 25 ms meanwhile (a 60 fps frame is 16.7 ms; 25 allows the browser's own jitter, not a dropped one),
@@ -63,6 +66,19 @@ if (!existsSync(resolve(DIST, "index.html"))) {
 // asks (?art=1: a new document, where a #hash would not reload the page). The time every rail is painted is written into the page by the page itself (`__painted`).
 const OVERRIDES = `
   window.__art = new URLSearchParams(location.search).has("art");
+  // I74: every answer late, so the skeletons show; the layout shift summed from the first paint.
+  window.__fakeDelayMs = new URLSearchParams(location.search).has("slow") ? 700 : 0;
+  window.__shift = 0;
+  window.__shifts = [];
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) {
+      if (e.hadRecentInput) continue;
+      window.__shift += e.value;
+      window.__shifts.push({ t: Math.round(e.startTime), main: [...(document.querySelector("main")?.querySelectorAll("section[aria-label], [data-feature-band], h1") ?? [])].slice(0, 4).map((x) => x.getAttribute("aria-label") || x.tagName + ":" + x.textContent.slice(0, 30)), value: +e.value.toFixed(4), from: (e.sources ?? []).map((s) => (s.node?.nodeName ?? "?") + "." +
+        (s.node?.getAttribute?.("aria-label") ?? (s.node?.className?.baseVal ?? s.node?.className ?? "").toString().slice(0, 40)) +
+        " " + Math.round(s.previousRect.y) + "->" + Math.round(s.currentRect.y) + " h" + Math.round(s.previousRect.height) + "->" + Math.round(s.currentRect.height)) });
+    }
+  }).observe({ type: "layout-shift", buffered: true });
   const kinds = ["film", "series", "anime"];
   const rail = (r) => ({ key: r === 0 ? "taste" : "rail_" + r, title: r === 0 ? "Where your taste points" : "Rail " + (r + 1),
     items: Array.from({ length: ${CARDS} }, (_, i) => ({ id: 1000 + r * 100 + i, title: "Film " + (r + 1) + "." + (i + 1),
@@ -348,6 +364,29 @@ await visit("a title page", async () => {
 });
 results.e6 = surfaces;
 
+// ── I74: nothing jumps when content arrives ──
+// Clicks here are the page's own (`.click()`), not input, so the browser counts every shift they cause.
+await evalJs("localStorage.clear()");
+await send("Page.navigate", { url: `http://127.0.0.1:${PORT}/?slow=1` });
+await waitFor(() => evalJs("window.__painted ?? null"), "Home with late answers", 20_000);
+await sleep(800);
+const shifts = [];
+const measure = async (name) => {
+  shifts.push({ name, cls: +(await evalJs("window.__shift")).toFixed(4), from: await evalJs("window.__shifts") });
+  await evalJs("window.__shift = 0; window.__shifts = []");
+};
+await measure("Home");
+await evalJs(`[...document.querySelectorAll("header nav button")].find((b) => b.textContent.trim() === "Films").click()`);
+await sleep(2200);
+await measure("Films");
+await evalJs(`document.querySelector("[data-pad-grid] button")?.click()`);
+await sleep(2200);
+await measure("a title page");
+await evalJs(`document.querySelector('header button[aria-label="Settings"]').click()`);
+await sleep(2200);
+await measure("Settings");
+results.i74 = shifts;
+
 mkdirSync(OUT, { recursive: true });
 writeFileSync(resolve(OUT, "results.json"), JSON.stringify(results, null, 2));
 const shot = await send("Page.captureScreenshot", { format: "png" });
@@ -361,6 +400,7 @@ if (results.e5.missing.length || results.e5.overflow) {
   fail.push(`E5: at 1024x640 not fully on screen: ${results.e5.missing.join(", ") || "none"}; overflow ${results.e5.overflow}`);
 }
 for (const s of results.e6) if (!s.button || !s.opened) fail.push(`E6: ${s.name}: button ${s.button}, "/" opened search ${s.opened}`);
+for (const s of results.i74) if (s.cls >= 0.05) fail.push(`I74: ${s.name} shifted ${s.cls} as it arrived: ${JSON.stringify(s.from)}`);
 const e12 = results.e12;
 if (e12.scroll < 800 || !e12.focusBack) {
   fail.push(`E12: after a relaunch Home's scroll was ${e12.scroll} (900 left) and focus ${e12.focusBack ? "back" : "lost"}`);
@@ -379,6 +419,7 @@ for (const [kind, r] of Object.entries(results.e9)) {
 console.log(`  E4  Tab: ${results.e4.inOrder ? "the masthead in order" : "OUT OF ORDER"}, then ${results.e4.thenPage ? "the page" : "NOT the page"}`);
 console.log(`  E5  at 1024x640: ${results.e5.missing.length ? "missing " + results.e5.missing.join(", ") : "every destination, Search, Downloads, Settings on screen"}${results.e5.overflow ? ", overflowing" : ""}`);
 console.log(`  E6  "/" opens search from ${results.e6.filter((s) => s.opened).length} of ${results.e6.length} surfaces; the button on ${results.e6.filter((s) => s.button).length}`);
+console.log(`  I74 layout shift as each page arrives, answers 700 ms late: ${results.i74.map((s) => s.name + " " + s.cls).join(", ")} (under 0.05)`);
 console.log(
   `  E12 relaunch: scroll ${e12.scroll} (900 left), focus ${e12.focusBack ? "back" : "lost"}, title page ${e12.page ? "back" : "lost"}; ` +
     `after a crash: said ${e12.crashSaid}, film offered ${e12.filmOffered}`,
