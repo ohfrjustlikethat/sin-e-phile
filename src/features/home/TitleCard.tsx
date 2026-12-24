@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PosterCard, type PosterFilm, type PosterSize } from "@/design-system";
 import { commands } from "@/lib/ipc";
+import { grow } from "@/design-system/focus/transition";
 
 /**
  * A title's card with its poster, when the person chose a source for posters (ADR-0048): their TMDB key, or the
@@ -110,7 +111,8 @@ export function TitleCard({
           ...(on && poster.data ? { artwork: poster.data } : {}),
           ...(local && !film.availability ? { availability: "local" as const } : {}),
         }}
-        onOpen={onOpen}
+        // A poster grows into its title's page (ADR-0044).
+        onOpen={() => grow(box.current?.querySelector<HTMLElement>("[data-poster-card] button") ?? null, onOpen)}
         buttonId={buttonId}
       />
     </div>

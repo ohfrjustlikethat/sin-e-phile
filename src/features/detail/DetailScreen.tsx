@@ -16,6 +16,7 @@ import { DOWNLOADS, useDownloads } from "@/features/downloads/useDownloads";
 import { WATCHLIST } from "@/features/watchlist/WatchlistScreen";
 import { HOME } from "@/features/home/HomeScreen";
 import { useArtworkOn, useTitleImage } from "@/features/home/TitleCard";
+import { POSTER } from "@/design-system/focus/transition";
 import { FixMatch } from "./FixMatch";
 import { TitleRail } from "@/features/home/TitleRail";
 import { ContinueRemoval, RateRow, ShowAverage } from "@/features/ratings/TitleRating";
@@ -175,8 +176,12 @@ export function DetailScreen() {
   if (id === null) return null;
   if (item.isPending) {
     return (
-      <div className="px-16 pt-14">
-        <Skeleton className="h-14 w-2/3" />
+      <div className="flex items-start gap-14 px-16 pt-14">
+        <Skeleton className="h-14 flex-1" />
+        {/* The poster's place, named so a card growing into the page lands here before the page has loaded. */}
+        <div className="hidden w-[300px] shrink-0 lg:block" style={{ viewTransitionName: POSTER }}>
+          <div className="aspect-[2/3] rounded-sm border border-line-subtle bg-surface" />
+        </div>
       </div>
     );
   }
@@ -423,7 +428,7 @@ function TitlePoster({ id, film }: { id: number; film: Omit<PosterFilm, "artwork
   const poster = useTitleImage("poster", id, on);
   return (
     // Decorative: the heading names the title, and a focus stop that does nothing would be in the D-pad's way.
-    <div aria-hidden data-title-poster className="pt-2">
+    <div aria-hidden data-title-poster className="pt-2" style={{ viewTransitionName: POSTER }}>
       <div className="aspect-[2/3] overflow-hidden rounded-sm border border-line-subtle bg-surface">
         {on && poster.data ? (
           <img src={poster.data} alt="" className="h-full w-full object-cover" />

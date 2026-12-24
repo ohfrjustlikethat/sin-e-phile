@@ -135,3 +135,14 @@ html[data-playing] .hints-bar {
     display: none;
   }
 }
+
+/* Shared-element motion (ADR-0044): a poster growing into its page moves on the focus curve; the rest of the page
+ * cross-fades at the standard page change. Reduced motion has no transition at all (transition.ts never starts one). */
+::view-transition-group(title-poster) {
+  animation-duration: 350ms;
+  animation-timing-function: var(--ease-focus);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-standard);
+}
