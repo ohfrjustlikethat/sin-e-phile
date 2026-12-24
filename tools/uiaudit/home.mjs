@@ -4,6 +4,7 @@
  * E1  Home with 20 rails of 20 cards renders in under 800 ms on Tier 0. Measured here: from navigation to every
  *     rail painted, with DevTools' CPU throttling at 4x (the nearest a headless browser comes to a Tier 0 machine;
  *     the backend's own time is `eval switch` / `eval surprise`, which is measured where the catalogue is).
+ * E12 A relaunch, and a crash, return to the same page, scroll and focus; a crash is said, the film offered.
  * E9  The feature band cross-fades as focus moves, in under 300 ms, at 60 fps: the new card fully shown, and no frame
  *     longer than 25 ms meanwhile (a 60 fps frame is 16.7 ms; 25 allows the browser's own jitter, not a dropped one),
  *     with the designed plate and again with artwork. Under the same 4x throttle.
@@ -242,6 +243,48 @@ await loadHome(true);
 await waitFor(() => evalJs("!!document.querySelector('[data-feature-plate] img')"), "the backdrop");
 results.e9.artwork = await crossFade();
 
+// E12: a relaunch returns to the same page, scroll and focus; after a crash too, which is said, with the film offered.
+const relaunch = async () => {
+  await send("Page.reload");
+  await sleep(300);
+  await waitFor(() => evalJs("document.readyState === 'complete' && !!document.querySelector('main')"), "the app again");
+};
+await loadHome(false);
+const wantedKey = await evalJs(`(() => {
+  const main = document.querySelector("main");
+  main.scrollTop = 900;
+  main.dispatchEvent(new Event("scroll"));
+  const card = [...document.querySelectorAll("[data-rail-key] [data-focus-key] button")][30];
+  card.focus();
+  return card.closest("[data-focus-key]").dataset.focusKey;
+})()`);
+await sleep(700); // scroll memory writes a moment after the last change
+await relaunch();
+const back = await waitFor(
+  () =>
+    evalJs(`(() => { const m = document.querySelector("main");
+      return m && m.scrollTop > 800 ? { top: m.scrollTop, focus: document.activeElement?.closest("[data-focus-key]")?.dataset.focusKey ?? null } : null; })()`),
+  "Home's scroll back",
+  15_000,
+);
+results.e12 = { scroll: Math.round(back.top), focusBack: back.focus === wantedKey };
+await evalJs(`document.querySelector("[data-rail-key] [data-focus-key] button").click()`);
+await waitFor(() => evalJs("!!document.querySelector('main h1')"), "a title page");
+const titled = await evalJs("document.querySelector('main h1').textContent");
+await relaunch();
+results.e12.page =
+  (await waitFor(() => evalJs("document.querySelector('main h1')?.textContent ?? null"), "the title page again", 15_000)) === titled;
+// A crash: the running mark stays, as when the process is killed and no clean close is written.
+// `pagehide`, after the app's own clean-close listener (Chrome no longer fires `unload` reliably).
+await evalJs(`window.addEventListener("pagehide", () => localStorage.setItem("sin-e-phile.session",
+  JSON.stringify({ running: true, playing: { mediaItemId: 7, title: "Sunrise" } })))`);
+await relaunch();
+results.e12.crashSaid =
+  (await waitFor(() => evalJs("document.body.innerText.includes('closed unexpectedly') || null"), "the crash said", 10_000).catch(
+    () => false,
+  )) === true;
+results.e12.filmOffered = await evalJs(`!!document.querySelector('[aria-label="Pick up where you left off"]')`);
+
 mkdirSync(OUT, { recursive: true });
 writeFileSync(resolve(OUT, "results.json"), JSON.stringify(results, null, 2));
 const shot = await send("Page.captureScreenshot", { format: "png" });
@@ -250,6 +293,12 @@ writeFileSync(resolve(OUT, "home-artwork.png"), Buffer.from(shot.data, "base64")
 const fail = [];
 const e1 = Math.max(...results.e1);
 if (e1 >= 800) fail.push(`E1: Home with ${RAILS} rails painted in ${e1} ms at ${THROTTLE}x CPU throttle (target under 800)`);
+const e12 = results.e12;
+if (e12.scroll < 800 || !e12.focusBack) {
+  fail.push(`E12: after a relaunch Home's scroll was ${e12.scroll} (900 left) and focus ${e12.focusBack ? "back" : "lost"}`);
+}
+if (!e12.page) fail.push("E12: a relaunch did not return to the title page it left");
+if (!e12.crashSaid || !e12.filmOffered) fail.push(`E12: after a crash, said ${e12.crashSaid}, film offered ${e12.filmOffered}`);
 for (const [kind, r] of Object.entries(results.e9)) {
   if (r.took >= 300) fail.push(`E9 (${kind}): the band took ${r.took} ms to cross-fade (target under 300)`);
   if (r.worstFrame > 25) fail.push(`E9 (${kind}): a ${r.worstFrame} ms frame during the cross-fade (60 fps allows 25)`);
@@ -259,6 +308,10 @@ console.log(`  E1  ${RAILS} rails of ${CARDS} painted after ${results.e1.join(" 
 for (const [kind, r] of Object.entries(results.e9)) {
   console.log(`  E9  band cross-fade, ${kind.padEnd(8)} ${r.took} ms, worst frame ${r.worstFrame} ms over ${r.frames} frames (targets 300 and 25)`);
 }
+console.log(
+  `  E12 relaunch: scroll ${e12.scroll} (900 left), focus ${e12.focusBack ? "back" : "lost"}, title page ${e12.page ? "back" : "lost"}; ` +
+    `after a crash: said ${e12.crashSaid}, film offered ${e12.filmOffered}`,
+);
 if (fail.length) {
   console.error("\nhome: FAILED\n  " + fail.join("\n  "));
   process.exit(1);

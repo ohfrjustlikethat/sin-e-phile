@@ -308,13 +308,32 @@ export const useUi = create<UiState>()(
     }),
     {
       name: "sin-e-phile.ui",
-      // Only persist what should survive a restart. `settingsOpen` deliberately
-      // does not: reopening the app into a settings modal would be surprising.
-      partialize: (s) => ({ destination: s.destination }),
-      // The app opens on the destination it was left on, never on search or a title page.
+      // What survives a restart (ADR-0044, E12: the same page): the tab, every tab's trail (a title's or a person's
+      // page comes back), the indexes' filters, people's names and search's words. Settings and other overlays do not:
+      // reopening into a modal would be surprising.
+      partialize: (s) => ({
+        destination: s.destination,
+        tab: s.tab,
+        trails: s.trails,
+        browse: s.browse,
+        personNames: s.personNames,
+        searchQuery: s.searchQuery,
+      }),
       merge: (saved, current) => {
-        const destination = (saved as { destination?: Destination } | undefined)?.destination ?? current.destination;
-        return { ...current, destination, tab: destination };
+        const s = (saved ?? {}) as Partial<UiState>;
+        const destination = s.destination ?? current.destination;
+        const tab = s.tab ?? destination;
+        const trails = { ...current.trails, ...(s.trails ?? {}) };
+        return {
+          ...current,
+          destination,
+          tab,
+          trails,
+          detail: last(trails[tab] ?? []),
+          browse: { ...current.browse, ...(s.browse ?? {}) },
+          personNames: { ...current.personNames, ...(s.personNames ?? {}) },
+          searchQuery: s.searchQuery ?? current.searchQuery,
+        };
       },
     },
   ),

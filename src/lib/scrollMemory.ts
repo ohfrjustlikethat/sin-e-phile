@@ -15,10 +15,38 @@ const positions = new Map<string, number>();
  */
 const focused = new Map<string, string>();
 
+/**
+ * Kept across a restart too (ADR-0044, E12): written a moment after the last change, read once when the app starts.
+ * Storage can be missing; then positions last only as long as the run.
+ */
+const STORED = "sin-e-phile.scroll";
+/** The most pages kept: the newest, so the store cannot grow without end. */
+const KEPT = 200;
+try {
+  const saved = JSON.parse(localStorage.getItem(STORED) ?? "null") as { p?: [string, number][]; f?: [string, string][] } | null;
+  for (const [k, v] of saved?.p ?? []) if (typeof v === "number") positions.set(k, v);
+  for (const [k, v] of saved?.f ?? []) if (typeof v === "string") focused.set(k, v);
+} catch {
+  /* nothing kept */
+}
+let writing: ReturnType<typeof setTimeout> | null = null;
+function keep(): void {
+  if (writing !== null) return;
+  writing = setTimeout(() => {
+    writing = null;
+    try {
+      localStorage.setItem(STORED, JSON.stringify({ p: [...positions].slice(-KEPT), f: [...focused].slice(-KEPT) }));
+    } catch {
+      /* storage unavailable */
+    }
+  }, 300);
+}
+
 /** Forget every page whose key starts with `prefix`: a tab pressed again goes back to its start. */
 export function forgetScroll(prefix: string): void {
   for (const key of [...positions.keys()]) if (key.startsWith(prefix)) positions.delete(key);
   for (const key of [...focused.keys()]) if (key.startsWith(prefix)) focused.delete(key);
+  keep();
 }
 
 /** Focus the element marked `focusKey` inside `root` (its own focusable, or the first one in it). */
@@ -57,10 +85,16 @@ export function useScrollMemory(key: string, seq: number): (el: HTMLElement | nu
   // position with it.
   useEffect(() => {
     if (!el) return;
-    const onScroll = () => positions.set(current.current, el.scrollTop);
+    const onScroll = () => {
+      positions.set(current.current, el.scrollTop);
+      keep();
+    };
     const onFocus = (e: FocusEvent) => {
       const marked = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-focus-key]");
-      if (marked?.dataset["focusKey"]) focused.set(current.current, marked.dataset["focusKey"]);
+      if (marked?.dataset["focusKey"]) {
+        focused.set(current.current, marked.dataset["focusKey"]);
+        keep();
+      }
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     el.addEventListener("focusin", onFocus);

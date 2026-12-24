@@ -20,6 +20,9 @@ import { ProfilePicker } from "@/features/profiles/ProfilePicker";
 import { Onboarding } from "@/features/onboarding/Onboarding";
 import { GettingReady, useCatalogueBuild } from "@/features/onboarding/CatalogueBuild";
 import { PersonScreen } from "@/features/detail/PersonScreen";
+import { ResumeOffer } from "./ResumeOffer";
+import { recordPlaying, startSession, watchForClose } from "@/lib/continuity";
+import { toast } from "@/lib/toast";
 import { RailGrid } from "@/features/home/RailGrid";
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { WatchlistScreen } from "@/features/watchlist/WatchlistScreen";
@@ -110,6 +113,23 @@ export function App() {
   const pageName = usePageName();
   const mini = useUi((s) => s.mini);
   const detail = useUi((s) => s.detail);
+  // Seamless resume (ADR-0044, E12): what the last run left, read once; a crash said once; the film playing kept as it
+  // changes; a clean close recorded, so the next launch knows it was not a crash.
+  const [resumed] = useState(startSession);
+  useEffect(() => {
+    if (resumed.crashed) toast("sin-e-phile closed unexpectedly last time. You're back where you were.", "neutral");
+    const off = useUi.subscribe((s, was) => {
+      if (s.playing === was.playing) return;
+      // A file dropped on the window has no catalogue id: nothing to offer back.
+      const id = s.playing?.mediaItemId ?? null;
+      recordPlaying(s.playing && id !== null ? { mediaItemId: id, title: s.playing.title } : null);
+    });
+    const unwatch = watchForClose();
+    return () => {
+      off();
+      unwatch();
+    };
+  }, [resumed]);
   useDropToPlay();
   const [palette, setPalette] = useState(false);
   // Search keeps its own trail and words while away (Phase 16); see `Tab` in src/lib/store.ts.
@@ -330,6 +350,7 @@ export function App() {
           <div id="panel-slot" className="pointer-events-none absolute inset-x-0 top-14 bottom-0 z-40" />
           <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
             <BackBar />
+            <ResumeOffer film={resumed.film} />
             {rateOpen ? (
               <RateScreen />
             ) : settingsOpen && reviewOpen ? (
