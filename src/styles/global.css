@@ -23,6 +23,10 @@
 .feature-fade {
   animation: feature-in 200ms var(--ease-standard) both;
 }
+/* A page change (Phase 19): the new page fades in over 180 ms, opacity only. */
+.page-in {
+  animation: feature-in var(--dur-standard) var(--ease-standard) both;
+}
 /* The ambient screen's titles fade in slowly (ADR-0043): a room's light, not a page change. */
 .ambient-fade {
   animation: feature-in 1200ms var(--ease-standard) both;

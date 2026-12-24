@@ -5,7 +5,7 @@ import { DetailScreen } from "@/features/detail/DetailScreen";
 import { useDropToPlay } from "@/features/player/useDropToPlay";
 import { sendPlayerIntent } from "@/features/player/intentBus";
 import { adjustValue, moveFocus, startGamepad } from "@/lib/gamepad";
-import { Placeholder } from "@/app/Placeholder";
+import { LiveScreen } from "@/features/live/LiveScreen";
 import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
 import { PadPicker, closePadPicker, openPadPicker } from "@/app/PadPicker";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
@@ -358,6 +358,8 @@ export function App() {
             <BackBar />
             <ResumeOffer film={resumed.film} />
             <AmbientScreen />
+            {/* A page change fades the new page in over 180 ms (Phase 19); switching Settings' sections is not one. */}
+            <div key={pageKey.startsWith("settings|") ? "settings" : pageKey} className="page-in">
             {rateOpen ? (
               <RateScreen />
             ) : settingsOpen && reviewOpen ? (
@@ -385,8 +387,9 @@ export function App() {
             ) : destination === "films" || destination === "tv" ? (
               <LibraryShelf shows={destination === "tv"} />
             ) : (
-              <Placeholder destination={destination} />
+              <LiveScreen />
             )}
+            </div>
           </main>
           <CommandPalette
             commands={commands}

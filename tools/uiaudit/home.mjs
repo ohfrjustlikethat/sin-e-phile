@@ -4,6 +4,10 @@
  * E1  Home with 20 rails of 20 cards renders in under 800 ms on Tier 0. Measured here: from navigation to every
  *     rail painted, with DevTools' CPU throttling at 4x (the nearest a headless browser comes to a Tier 0 machine;
  *     the backend's own time is `eval switch` / `eval surprise`, which is measured where the catalogue is).
+ * E4  Tab walks the masthead in order (wordmark, destinations, Surprise me, Search, Downloads, profile, Settings),
+ *     then the page.
+ * E5  The masthead fits at 1024x640: every destination, Search, Downloads and Settings on screen, nothing cut.
+ * E6  Search opens from every surface by `/`, and its button is on every surface.
  * E12 A relaunch, and a crash, return to the same page, scroll and focus; a crash is said, the film offered.
  * E9  The feature band cross-fades as focus moves, in under 300 ms, at 60 fps: the new card fully shown, and no frame
  *     longer than 25 ms meanwhile (a 60 fps frame is 16.7 ms; 25 allows the browser's own jitter, not a dropped one),
@@ -269,11 +273,13 @@ const back = await waitFor(
 );
 results.e12 = { scroll: Math.round(back.top), focusBack: back.focus === wantedKey };
 await evalJs(`document.querySelector("[data-rail-key] [data-focus-key] button").click()`);
-await waitFor(() => evalJs("!!document.querySelector('main h1')"), "a title page");
-const titled = await evalJs("document.querySelector('main h1').textContent");
+// The title page's own heading: Home's feature band has an h1 too.
+await waitFor(() => evalJs("!!document.querySelector('main article h1')"), "a title page");
+const titled = await evalJs("document.querySelector('main article h1').textContent");
 await relaunch();
 results.e12.page =
-  (await waitFor(() => evalJs("document.querySelector('main h1')?.textContent ?? null"), "the title page again", 15_000)) === titled;
+  (await waitFor(() => evalJs("document.querySelector('main article h1')?.textContent ?? null"), "the title page again", 15_000)) ===
+  titled;
 // A crash: the running mark stays, as when the process is killed and no clean close is written.
 // `pagehide`, after the app's own clean-close listener (Chrome no longer fires `unload` reliably).
 await evalJs(`window.addEventListener("pagehide", () => localStorage.setItem("sin-e-phile.session",
@@ -285,6 +291,63 @@ results.e12.crashSaid =
   )) === true;
 results.e12.filmOffered = await evalJs(`!!document.querySelector('[aria-label="Pick up where you left off"]')`);
 
+// ── E4, E5, E6: the masthead ──
+// A fresh start: E12 left the app on a title page with a film to offer, which a relaunch keeps.
+await evalJs("localStorage.clear()");
+const key = async (key, code, vk) => {
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: vk, text: key.length === 1 ? key : undefined });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk });
+  await sleep(60);
+};
+await loadHome(false);
+await evalJs(`document.activeElement?.blur(); window.scrollTo(0, 0); document.querySelector("main").scrollTop = 0`);
+const order = [];
+for (let i = 0; i < 14; i++) {
+  await key("Tab", "Tab", 9);
+  order.push(await evalJs(`(() => { const a = document.activeElement;
+    return { name: a?.getAttribute("aria-label") || a?.textContent?.trim() || "", inMain: !!a?.closest("main"), inHeader: !!a?.closest("header") }; })()`));
+}
+const WANT = [/Home$/, /^Home$/, /^Films$/, /^TV Shows$/, /^Watchlist$/, /^Live$/, /^Surprise me$/, /^Search/, /^Downloads/, /switch profile$/, /^Settings$/];
+const walked = order.slice(0, WANT.length);
+const inOrder = walked.every((o, i) => o.inHeader && WANT[i].test(o.name));
+const thenPage = order[WANT.length]?.inMain === true;
+results.e4 = { inOrder, thenPage, order: order.map((o) => o.name) };
+
+await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 640, deviceScaleFactor: 1, mobile: false });
+await sleep(400);
+results.e5 = await evalJs(`(() => {
+  const header = document.querySelector("header");
+  const named = (n) => [...header.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") || b.textContent.trim()).startsWith(n));
+  const wanted = ["Home", "Films", "TV Shows", "Watchlist", "Live", "Search", "Downloads", "Settings"];
+  const missing = wanted.filter((n) => { const b = named(n); if (!b) return true; const r = b.getBoundingClientRect();
+    return r.width === 0 || r.right > innerWidth + 0.5 || r.left < 0 || b.scrollWidth > b.clientWidth + 1; });
+  return { missing, overflow: header.scrollWidth > header.clientWidth + 1, width: innerWidth };
+})()`);
+await send("Emulation.clearDeviceMetricsOverride");
+await sleep(300);
+
+// E6: "/" from every surface opens search; the Search button is there on each.
+const surfaces = [];
+const visit = async (name, go) => {
+  await go();
+  await sleep(500);
+  const button = await evalJs(`!![...document.querySelectorAll("header button")].find((b) => (b.getAttribute("aria-label") || b.textContent).trim().startsWith("Search"))`);
+  await evalJs(`document.activeElement?.blur()`);
+  await key("/", "Slash", 191);
+  const opened = await waitFor(() => evalJs(`document.activeElement?.getAttribute("aria-label") === "Search the catalogue" || null`), `search from ${name}`, 4000).catch(() => false);
+  surfaces.push({ name, button, opened: opened === true });
+  await key("Escape", "Escape", 27);
+  await sleep(300);
+};
+const tab = (label) => async () => evalJs(`[...document.querySelectorAll("header nav button")].find((b) => b.textContent.trim() === "${label}")?.click()`);
+for (const t of ["Home", "Films", "TV Shows", "Watchlist", "Live"]) await visit(t, tab(t));
+await visit("a title page", async () => {
+  await tab("Home")();
+  await sleep(400);
+  await evalJs(`document.querySelector("[data-rail-key] [data-focus-key] button")?.click()`);
+});
+results.e6 = surfaces;
+
 mkdirSync(OUT, { recursive: true });
 writeFileSync(resolve(OUT, "results.json"), JSON.stringify(results, null, 2));
 const shot = await send("Page.captureScreenshot", { format: "png" });
@@ -293,6 +356,11 @@ writeFileSync(resolve(OUT, "home-artwork.png"), Buffer.from(shot.data, "base64")
 const fail = [];
 const e1 = Math.max(...results.e1);
 if (e1 >= 800) fail.push(`E1: Home with ${RAILS} rails painted in ${e1} ms at ${THROTTLE}x CPU throttle (target under 800)`);
+if (!results.e4.inOrder || !results.e4.thenPage) fail.push(`E4: Tab walked ${results.e4.order.join(" > ")}`);
+if (results.e5.missing.length || results.e5.overflow) {
+  fail.push(`E5: at 1024x640 not fully on screen: ${results.e5.missing.join(", ") || "none"}; overflow ${results.e5.overflow}`);
+}
+for (const s of results.e6) if (!s.button || !s.opened) fail.push(`E6: ${s.name}: button ${s.button}, "/" opened search ${s.opened}`);
 const e12 = results.e12;
 if (e12.scroll < 800 || !e12.focusBack) {
   fail.push(`E12: after a relaunch Home's scroll was ${e12.scroll} (900 left) and focus ${e12.focusBack ? "back" : "lost"}`);
@@ -308,6 +376,9 @@ console.log(`  E1  ${RAILS} rails of ${CARDS} painted after ${results.e1.join(" 
 for (const [kind, r] of Object.entries(results.e9)) {
   console.log(`  E9  band cross-fade, ${kind.padEnd(8)} ${r.took} ms, worst frame ${r.worstFrame} ms over ${r.frames} frames (targets 300 and 25)`);
 }
+console.log(`  E4  Tab: ${results.e4.inOrder ? "the masthead in order" : "OUT OF ORDER"}, then ${results.e4.thenPage ? "the page" : "NOT the page"}`);
+console.log(`  E5  at 1024x640: ${results.e5.missing.length ? "missing " + results.e5.missing.join(", ") : "every destination, Search, Downloads, Settings on screen"}${results.e5.overflow ? ", overflowing" : ""}`);
+console.log(`  E6  "/" opens search from ${results.e6.filter((s) => s.opened).length} of ${results.e6.length} surfaces; the button on ${results.e6.filter((s) => s.button).length}`);
 console.log(
   `  E12 relaunch: scroll ${e12.scroll} (900 left), focus ${e12.focusBack ? "back" : "lost"}, title page ${e12.page ? "back" : "lost"}; ` +
     `after a crash: said ${e12.crashSaid}, film offered ${e12.filmOffered}`,
