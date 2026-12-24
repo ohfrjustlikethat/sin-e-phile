@@ -22,7 +22,10 @@ pub async fn run(data_dir: &Path) -> Result<bool, EvalError> {
     let db = Db::open_in(data_dir).await?;
     let me = ProfileRepository::new(&db).ensure_default().await?;
     let cache = ModelCache::default();
-    let ask = Ask { hour: Some(20) };
+    let ask = Ask {
+        hour: Some(20),
+        ..Ask::default()
+    };
     println!("surprise — Surprise me, from the press to the film (target under {BUDGET_MS} ms)\n");
 
     // Pressed before Home was ever built (the app opened on another page): Home is built.

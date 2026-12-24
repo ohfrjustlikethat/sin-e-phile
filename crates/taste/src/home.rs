@@ -122,6 +122,13 @@ pub(crate) struct Built {
     context: Context,
     kids: bool,
     love: Option<String>,
+    /// Whether the meaning index was there: a Home built without taste rails is not kept
+    /// once they can be built.
+    with_taste: bool,
+    /// What it shows from each discovery arm, and whether that has been recorded as shown:
+    /// a Home built ahead (at launch) is recorded when it is first looked at, not before.
+    shown: Vec<(i64, &'static str)>,
+    recorded: bool,
     at: std::time::Instant,
     rails: Vec<Rail>,
 }
@@ -130,10 +137,11 @@ pub(crate) struct Built {
 pub const RECENT: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 /// The rails Home last built for this profile, if they are still what it would build now:
-/// nothing the taste model reads has changed (the signal fingerprint), the same part of the
-/// day, the same "what you love", and built within [`RECENT`]. Surprise me picks from these
+/// nothing Home is built from has changed (`home_fingerprint`), the same part of the day,
+/// the same "what you love", and built within [`RECENT`]. Surprise me picks from these
 /// rather than building Home again (the author, 2026-11-21: "very slow"; 377 ms a press warm,
-/// 3.7 s cold, waiting on the search engine besides).
+/// 3.7 s cold, waiting on the search engine besides), and Home itself shows them again
+/// (B20: a profile switch rebuilt every rail, 881 ms for a long history).
 pub async fn recent(
     db: &Db,
     profile: i64,
@@ -143,23 +151,66 @@ pub async fn recent(
     ask: Ask,
 ) -> Result<Option<Vec<Rail>>, DbError> {
     let context = ask.hour.map_or(Context::Evening, Context::of_hour);
-    let fingerprint = ProfileRepository::new(db)
-        .signal_fingerprint(profile)
-        .await?;
-    let homes = cache
-        .homes
-        .lock()
-        .map_err(|_| DbError::Invalid("poisoned".into()))?;
-    Ok(homes
+    let fingerprint = ProfileRepository::new(db).home_fingerprint(profile).await?;
+    Ok(kept(
+        cache,
+        profile,
+        &fingerprint,
+        context,
+        kids,
+        love,
+        None,
+    ))
+}
+
+/// Record a kept Home's discovery picks as shown, the first time it is really looked at.
+async fn record_once(
+    db: &Db,
+    cache: &crate::model::ModelCache,
+    profile: i64,
+    context: Context,
+) -> Result<(), DbError> {
+    let shown = match cache.homes.lock() {
+        Ok(mut homes) => match homes.get_mut(&profile) {
+            Some(b) if !b.recorded => {
+                b.recorded = true;
+                Some(b.shown.clone())
+            }
+            _ => None,
+        },
+        Err(_) => None,
+    };
+    if let Some(shown) = shown {
+        DiscoveryRepository::new(db)
+            .record_shown(profile, &shown, context.key())
+            .await?;
+    }
+    Ok(())
+}
+
+/// The kept Home, if it was built from `fingerprint` in this part of the day, for these
+/// `kids` and `love`, within [`RECENT`], and (when `with_taste` says) with or without taste.
+fn kept(
+    cache: &crate::model::ModelCache,
+    profile: i64,
+    fingerprint: &str,
+    context: Context,
+    kids: bool,
+    love: Option<&str>,
+    with_taste: Option<bool>,
+) -> Option<Vec<Rail>> {
+    let homes = cache.homes.lock().ok()?;
+    homes
         .get(&profile)
         .filter(|b| {
             b.fingerprint == fingerprint
                 && b.context == context
                 && b.kids == kids
                 && b.love.as_deref() == love
+                && with_taste.is_none_or(|t| t == b.with_taste)
                 && b.at.elapsed() < RECENT
         })
-        .map(|b| b.rails.clone()))
+        .map(|b| b.rails.clone())
 }
 
 /// What a Home is asked for beyond the profile (Phase 18).
@@ -168,6 +219,9 @@ pub struct Ask {
     /// The viewer's local hour, 0 to 23: the part of the day the discovery engine's bandit
     /// learns and chooses in. `None` is taken as the evening.
     pub hour: Option<u32>,
+    /// Built ahead of anyone looking (the launch's warm-up, B20): nothing is recorded as shown
+    /// until a Home is really asked for.
+    pub ahead: bool,
 }
 
 /// Home's rails at an unknown hour: [`rails_at`] with nothing asked.
@@ -196,8 +250,26 @@ pub async fn rails_at(
     // A kids profile leaves out much of what is chosen, so more is chosen.
     let more = if kids { 6 } else { 1 };
     let profiles = ProfileRepository::new(db);
-    // What these rails are built from, for `recent`.
-    let fingerprint = profiles.signal_fingerprint(profile).await?;
+    // What these rails are built from: the same, in the same part of the day, and the Home
+    // built from it is shown again (B20). Nothing is recorded as shown twice for it either:
+    // it is the same Home, seen again.
+    let fingerprint = profiles.home_fingerprint(profile).await?;
+    let context = hour.map_or(Context::Evening, Context::of_hour);
+    let with_taste = semantic.is_some();
+    if let Some(rails) = kept(
+        cache,
+        profile,
+        &fingerprint,
+        context,
+        kids,
+        love,
+        Some(with_taste),
+    ) {
+        if !ask.ahead {
+            record_once(db, cache, profile, context).await?;
+        }
+        return Ok(rails);
+    }
     let media = MediaRepository::new(db);
     let suits = |ids: Vec<i64>| async move {
         if !kids {
@@ -230,7 +302,6 @@ pub async fn rails_at(
         .chain(continuing.iter().flat_map(|c| [c.card, c.plays]))
         .chain(hidden.iter().copied())
         .collect();
-    let context = hour.map_or(Context::Evening, Context::of_hour);
 
     // The taste model (Phase 15), with the profile's corrections: built once, for the new
     // releases and the taste rail.
@@ -622,10 +693,13 @@ pub async fn rails_at(
             });
         }
     }
-    // Which arm showed what, and when: what the bandit learns from (Phase 18).
-    DiscoveryRepository::new(db)
-        .record_shown(profile, &recorded, context.key())
-        .await?;
+    // Which arm showed what, and when: what the bandit learns from (Phase 18). Not for a Home
+    // built ahead: that is recorded when it is first looked at (`record_once`).
+    if !ask.ahead {
+        DiscoveryRepository::new(db)
+            .record_shown(profile, &recorded, context.key())
+            .await?;
+    }
     if let Ok(mut homes) = cache.homes.lock() {
         homes.insert(
             profile,
@@ -634,10 +708,63 @@ pub async fn rails_at(
                 context,
                 kids,
                 love: love.map(str::to_string),
+                with_taste,
+                shown: recorded,
+                recorded: !ask.ahead,
                 at: std::time::Instant::now(),
                 rails: out.clone(),
             },
         );
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sinephile_persistence::model::NewMediaItem;
+
+    #[tokio::test]
+    async fn a_home_built_ahead_is_recorded_as_shown_once_when_first_looked_at() {
+        // B20: the launch builds each profile's Home ahead; the bandit must learn only from
+        // what was looked at, once.
+        let db = Db::in_memory().await.unwrap();
+        let film = MediaRepository::new(&db)
+            .insert(&NewMediaItem::film("Stalker", 1979))
+            .await
+            .unwrap();
+        let me = ProfileRepository::new(&db).ensure_default().await.unwrap();
+        let cache = crate::model::ModelCache::default();
+        cache.homes.lock().unwrap().insert(
+            me,
+            Built {
+                fingerprint: String::new(),
+                context: Context::Evening,
+                kids: false,
+                love: None,
+                with_taste: true,
+                shown: vec![(film, "deep_cut")],
+                recorded: false,
+                at: std::time::Instant::now(),
+                rails: Vec::new(),
+            },
+        );
+        let count = || async {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM discovery_shown")
+                .fetch_one(db.pool())
+                .await
+                .unwrap()
+        };
+        assert_eq!(count().await, 0, "built ahead: nothing recorded");
+        record_once(&db, &cache, me, Context::Evening).await.unwrap();
+        assert_eq!(count().await, 1, "the first look records it");
+        // The table itself folds a repeat within the moment, so clear it: a second look must
+        // record nothing because the Home knows it was recorded, not because of the table.
+        sqlx::query("DELETE FROM discovery_shown")
+            .execute(db.pool())
+            .await
+            .unwrap();
+        record_once(&db, &cache, me, Context::Evening).await.unwrap();
+        assert_eq!(count().await, 0, "a second look does not");
+    }
 }

@@ -676,6 +676,69 @@ async fn profile_repository_surface() {
     discovery.undismiss(first, film).await.unwrap();
     assert_eq!(repo.signal_fingerprint(first).await.unwrap(), f0);
 
+    // home_fingerprint (B20) — moves with what Home shows beyond the taste signals: how far
+    // into a title, Continue watching's removals, the profile's settings; and with a rating
+    let h0 = repo
+        .home_fingerprint(first)
+        .await
+        .expect("home_fingerprint");
+    assert_eq!(repo.home_fingerprint(first).await.unwrap(), h0, "stable");
+    let mut part = PlaybackPosition {
+        media_item_id: film,
+        position_seconds: 30,
+        duration_seconds: Some(600),
+        audio_language: None,
+        subtitle_language: None,
+    };
+    repo.save_position(first, &part).await.unwrap();
+    let h1 = repo.home_fingerprint(first).await.unwrap();
+    assert_ne!(h1, h0, "a position moves it");
+    part.position_seconds = 31;
+    repo.save_position(first, &part).await.unwrap();
+    assert_ne!(
+        repo.home_fingerprint(first).await.unwrap(),
+        h1,
+        "a second position in the same second moves it too"
+    );
+    let h2 = repo.home_fingerprint(first).await.unwrap();
+    repo.hide_from_continue(first, film).await.unwrap();
+    assert_ne!(
+        repo.home_fingerprint(first).await.unwrap(),
+        h2,
+        "a removal from Continue watching moves it"
+    );
+    let h3 = repo.home_fingerprint(first).await.unwrap();
+    CredentialRepository::new(&db)
+        .set(first, "discovery.budget", "0.8")
+        .await
+        .unwrap();
+    assert_ne!(
+        repo.home_fingerprint(first).await.unwrap(),
+        h3,
+        "a setting moves it"
+    );
+    let h4 = repo.home_fingerprint(first).await.unwrap();
+    repo.rate(first, film, Some(4)).await.unwrap();
+    assert_ne!(
+        repo.home_fingerprint(first).await.unwrap(),
+        h4,
+        "so does a rating"
+    );
+    repo.rate(first, film, None).await.unwrap();
+    assert_eq!(repo.home_fingerprint(first).await.unwrap(), h4);
+    // Leave the profile as it was for what follows.
+    for sql in [
+        "DELETE FROM continue_hidden WHERE profile_id = ?",
+        "DELETE FROM playback_positions WHERE profile_id = ?",
+        "DELETE FROM profile_settings WHERE profile_id = ?",
+    ] {
+        sqlx::query(sql)
+            .bind(first)
+            .execute(db.pool())
+            .await
+            .unwrap();
+    }
+
     // ratings — every rating with its date, in stars
     repo.rate(first, film, Some(3)).await.unwrap();
     let rated = repo.ratings(first).await.expect("ratings");

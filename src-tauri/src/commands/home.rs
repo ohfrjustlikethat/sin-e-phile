@@ -44,7 +44,7 @@ pub struct RailView {
 #[tauri::command]
 #[specta::specta]
 pub async fn home(state: State<'_, AppState>, hour: Option<u32>) -> Result<Vec<RailView>, String> {
-    let ask = sinephile_taste::home::Ask { hour };
+    let ask = sinephile_taste::home::Ask { hour, ahead: false };
     let db = state.db().ok_or("the library is still opening")?;
     let me = state.profile().await?;
     let kids = crate::commands::profiles::kids(&state).await;
@@ -114,7 +114,7 @@ pub async fn surprise_me(
         .get(me, "taste.love")
         .await
         .map_err(|e| e.to_string())?;
-    let ask = sinephile_taste::home::Ask { hour };
+    let ask = sinephile_taste::home::Ask { hour, ahead: false };
     // A new draw at each press.
     let seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -419,12 +419,40 @@ pub async fn warm_models(app: tauri::AppHandle) {
         return;
     };
     let today = sinephile_taste::model::day_of(&sinephile_downloads::now_iso()).unwrap_or(0.0);
+    // Each profile's Home too, for this part of the day, so even the first switch to a
+    // profile shows its Home at once (B20): a Home is kept while nothing it is built from moves.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let offset = sinephile_downloads::measure::utc_offset_seconds();
+    let ask = sinephile_taste::home::Ask {
+        hour: Some(sinephile_downloads::measure::local_hour(now, offset) as u32),
+        ahead: true,
+    };
     for p in profiles {
         let mut engine = engine.lock().await;
         if let Some(s) = engine.semantic_mut() {
             if let Err(error) = MODELS.get(&db, s, p.id, today).await {
                 tracing::warn!(%error, profile = p.id, "taste model not built");
             }
+        }
+        let love = CredentialRepository::new(&db)
+            .get(p.id, "taste.love")
+            .await
+            .ok()
+            .flatten();
+        let built = sinephile_taste::home::rails_at(
+            &db,
+            engine.semantic_mut(),
+            p.id,
+            p.is_kids,
+            love.as_deref(),
+            &MODELS,
+            ask,
+        )
+        .await;
+        if let Err(error) = built {
+            tracing::warn!(%error, profile = p.id, "home not built ahead");
         }
     }
 }

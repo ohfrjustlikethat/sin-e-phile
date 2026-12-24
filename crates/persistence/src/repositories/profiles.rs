@@ -544,6 +544,46 @@ impl<'a> ProfileRepository<'a> {
         .await?)
     }
 
+    /// A cheap fingerprint of everything a profile's Home is built from (B20, Phase 19): its
+    /// [`Self::signal_fingerprint`], and what moves Home's rails without moving its taste:
+    /// how far into anything it is, what it took off Continue watching, its settings (what it
+    /// loves, its statements, Comfort to Adventure), the library's files and matches, the
+    /// catalogue's last refresh, the regions asked, and the airing schedule. A Home built while
+    /// this was the same can be shown again instead of built again.
+    pub async fn home_fingerprint(&self, profile_id: i64) -> Result<String, DbError> {
+        let signals = self.signal_fingerprint(profile_id).await?;
+        let rest: String = sqlx::query_scalar(
+            "SELECT
+                 (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') || '/'
+                         || COALESCE(SUM(position_seconds), 0)
+                    FROM playback_positions WHERE profile_id = ?1)
+                 || ':' ||
+                 (SELECT COUNT(*) || '/' || COALESCE(MAX(hidden_at), '') || '/'
+                         || COALESCE(SUM(media_item_id), 0)
+                    FROM continue_hidden WHERE profile_id = ?1)
+                 || ':' ||
+                 (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '')
+                    FROM profile_settings WHERE profile_id = ?1)
+                 || ':' ||
+                 (SELECT COUNT(*) || '/' || COALESCE(MAX(id), 0) || '/' || COUNT(missing_since)
+                         || '/' || COUNT(ignored_at)
+                    FROM local_files)
+                 || ':' ||
+                 (SELECT COUNT(*) || '/' || COALESCE(MAX(matched_at), '') || '/'
+                         || COALESCE(SUM(media_item_id), 0)
+                    FROM local_file_matches)
+                 || ':' ||
+                 (SELECT COALESCE(group_concat(key || '=' || value, ';'), '') FROM settings
+                   WHERE key IN ('catalogue.last_refresh', 'regions.last'))
+                 || ':' ||
+                 (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') FROM airing_schedule)",
+        )
+        .bind(profile_id)
+        .fetch_one(self.db.pool())
+        .await?;
+        Ok(format!("{signals}|{rest}"))
+    }
+
     /// Every rating with when it was given: (title, stars 0.5 to 5, rated_at), oldest first.
     /// A show with rated seasons is one rating, their average, dated by the latest.
     pub async fn ratings(&self, profile_id: i64) -> Result<Vec<(i64, f64, String)>, DbError> {
