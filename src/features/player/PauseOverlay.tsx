@@ -175,7 +175,7 @@ export function PauseOverlay({
                     <p key={r.source} className="text-[13px] text-ink-muted">
                       <span className="text-ink-faint">{r.source}</span>{" "}
                       <span className="tabular-nums text-ink">{(r.score ?? 0).toFixed(1)}</span>
-                      {r.votes ? <span className="text-ink-faint"> · {r.votes.toLocaleString("en")} votes</span> : null}
+                      {r.votes ? <span className="text-ink-faint"> · {r.votes.toLocaleString()} votes</span> : null}
                     </p>
                   ))}
                 </section>

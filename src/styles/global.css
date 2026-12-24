@@ -23,6 +23,16 @@
 .feature-fade {
   animation: feature-in 200ms var(--ease-standard) both;
 }
+/* Appendix F, I75: tabular figures for every time, duration and count, so a clock or a progress figure never
+ * shifts as its digits change. The serif and display faces keep their own figures in titles and prose. */
+body {
+  font-variant-numeric: tabular-nums;
+}
+.font-serif,
+.font-display {
+  font-variant-numeric: normal;
+}
+
 /* A page change (Phase 19): the new page fades in over 180 ms, opacity only. */
 .page-in {
   animation: feature-in var(--dur-standard) var(--ease-standard) both;
