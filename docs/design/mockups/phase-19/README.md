@@ -19,4 +19,4 @@ labelled Search button and Surprise me beside it, Downloads and Settings visible
 
 ## Status
 
-Awaiting the author's choice. Recorded in `PROJECT_STATE.json` (19.2) when made.
+**Chosen 2026-12-24: B · Index, with I76 tinted cards** (I77 and I78 declined). ADR-0058.

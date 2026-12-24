@@ -26,9 +26,9 @@
       },
       {
         "id": "19.2",
-        "text": "Mockups before code (ADR-0023): static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, each with no artwork first and with artwork second; the author chooses, and the taste calls (I76 tinted cards, I77 true black, I78 hidden tabs) are settled there.",
-        "status": "not_started",
-        "commit": null
+        "text": "Mockups before code (ADR-0023): static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, each with no artwork first and with artwork second; the author chooses, and the taste calls (I76 tinted cards, I77 true black, I78 hidden tabs) are settled there. DONE 2026-12-24: docs/design/mockups/phase-19 (A Marquee, B Index; real catalogue data; artwork-free first). The author chose B Index and I76 tinted cards; I77 true black and I78 hide Live declined (ADR-0058).",
+        "status": "complete",
+        "commit": "fbb1773"
       },
       {
         "id": "19.3",
@@ -2300,9 +2300,9 @@
         },
         {
           "id": "19.2",
-          "text": "Mockups before code (ADR-0023): static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, each with no artwork first and with artwork second; the author chooses, and the taste calls (I76 tinted cards, I77 true black, I78 hidden tabs) are settled there.",
-          "status": "not_started",
-          "commit": null
+          "text": "Mockups before code (ADR-0023): static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, each with no artwork first and with artwork second; the author chooses, and the taste calls (I76 tinted cards, I77 true black, I78 hidden tabs) are settled there. DONE 2026-12-24: docs/design/mockups/phase-19 (A Marquee, B Index; real catalogue data; artwork-free first). The author chose B Index and I76 tinted cards; I77 true black and I78 hide Live declined (ADR-0058).",
+          "status": "complete",
+          "commit": "fbb1773"
         },
         {
           "id": "19.3",
@@ -3074,6 +3074,11 @@
       "id": "0057",
       "title": "Disk use, the stream cache, and searching a person",
       "date": "2026-11-21"
+    },
+    {
+      "id": "0058",
+      "title": "The browsing surfaces follow the Index interpretation",
+      "date": "2026-12-24"
     }
   ],
   "environment": {
