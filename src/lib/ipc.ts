@@ -144,6 +144,8 @@ export const commands = {
 	 *  for the title matched to the catalogue's cast by name, each kept by the poster cache. Without a key, none.
 	 */
 	castPhotos: (id: number) => typedError<CastPhoto[], string>(__TAURI_INVOKE("cast_photos", { id })),
+	/**  A title's extras found beside it in the library: featurettes, interviews, deleted scenes (I15). */
+	titleExtras: (id: number) => typedError<ExtraView[], string>(__TAURI_INVOKE("title_extras", { id })),
 	/**  Open a catalogue from an address the user supplied. No default exists. */
 	catalogueOpen: (url: string) => typedError<CatalogueView, string>(__TAURI_INVOKE("catalogue_open", { url })),
 	linksList: () => typedError<LinkInfo[], string>(__TAURI_INVOKE("links_list")),
@@ -859,6 +861,13 @@ export type EpisodeView = {
 	watched: boolean,
 	/**  A file of this episode is on this PC (Phase 16). */
 	on_this_pc: boolean,
+};
+
+/**  One of a title's extras, as its page offers it (Appendix F, I15). */
+export type ExtraView = {
+	label: string,
+	/**  The file, as the player opens it. */
+	path: string,
 };
 
 export type Facet = {

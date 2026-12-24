@@ -8,6 +8,7 @@
 //! - [`review`]: the files it was not sure about, and the user's answers, remembered.
 //! - [`probe`]: FFprobe, for the files a name alone could not settle.
 
+pub mod extras;
 pub mod folders;
 pub mod identify;
 pub mod probe;

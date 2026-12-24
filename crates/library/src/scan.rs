@@ -64,6 +64,8 @@ pub struct ScanReport {
     /// Identified, but below the threshold: in the review queue.
     pub asked: usize,
     pub probed: usize,
+    /// A release's extras given to their title (Appendix F, I15).
+    pub extras: usize,
     pub elapsed_ms: u128,
 }
 
@@ -137,7 +139,17 @@ fn skipped(entry: &walkdir::DirEntry) -> bool {
 /// followed (a loop would never end). A release's extras (featurettes, interviews, menus)
 /// are not the library's: left out, so none is ever searched for as a film (Phase 16).
 pub fn walk(root: &Path, progress: &(dyn Fn(Progress) + Sync)) -> Vec<OnDisk> {
+    walk_all(root, progress).0
+}
+
+/// The videos under `root`, and apart from them the extras' paths (Appendix F, I15), which
+/// `crate::extras` gives to their titles.
+pub fn walk_all(
+    root: &Path,
+    progress: &(dyn Fn(Progress) + Sync),
+) -> (Vec<OnDisk>, Vec<std::path::PathBuf>) {
     let mut out = Vec::new();
+    let mut extras = Vec::new();
     let entries = walkdir::WalkDir::new(root)
         .follow_links(false)
         .into_iter()
@@ -146,6 +158,9 @@ pub fn walk(root: &Path, progress: &(dyn Fn(Progress) + Sync)) -> Vec<OnDisk> {
         if entry.file_type().is_file() {
             let name = entry.file_name().to_string_lossy();
             if crate::folders::is_extra(&folders_between(root, entry.path()), &name) {
+                if is_video(entry.path()) {
+                    extras.push(entry.path().to_path_buf());
+                }
                 continue;
             }
             if let Some(f) = on_disk(entry.path()) {
@@ -157,7 +172,7 @@ pub fn walk(root: &Path, progress: &(dyn Fn(Progress) + Sync)) -> Vec<OnDisk> {
         }
     }
     progress(Progress::Walking { found: out.len() });
-    out
+    (out, extras)
 }
 
 /// The folders between `root` and the file, outermost first: what identification reads.
@@ -306,7 +321,7 @@ pub async fn scan(
 ) -> Result<ScanReport, DbError> {
     let started = Instant::now();
     let repo = LibraryRepository::new(db);
-    let found = walk(root, progress);
+    let (found, extras) = walk_all(root, progress);
     let mut report = ScanReport {
         files: found.len(),
         ..Default::default()
@@ -381,7 +396,51 @@ pub async fn scan(
         report.probed += usize::from(probed);
     }
 
+    report.extras = keep_extras(db, folder_id, root, &extras).await?;
     repo.mark_folder_scanned(folder_id).await?;
     report.elapsed_ms = started.elapsed().as_millis();
     Ok(report)
+}
+
+/// Give each extra to its title (Appendix F, I15) and keep them, replacing this folder's: the titles are the folder's
+/// identified files (accepted or confirmed), an episode counting as its series. Returns how many were given.
+async fn keep_extras(
+    db: &Db,
+    folder_id: i64,
+    root: &Path,
+    extras: &[std::path::PathBuf],
+) -> Result<usize, DbError> {
+    let repo = LibraryRepository::new(db);
+    let mut files: Vec<(std::path::PathBuf, i64)> = Vec::new();
+    if !extras.is_empty() {
+        for f in repo.files_in_folder(folder_id).await? {
+            if let Some(m) = repo.match_of(f.id).await? {
+                if m.confirmed || m.confidence >= ACCEPT_AT {
+                    files.push((std::path::PathBuf::from(&f.path), m.media_item_id));
+                }
+            }
+        }
+        let ids: Vec<i64> = files.iter().map(|(_, id)| *id).collect();
+        let series: std::collections::HashMap<i64, i64> =
+            sinephile_persistence::repositories::EpisodeRepository::new(db)
+                .series_of_many(&ids)
+                .await?
+                .into_iter()
+                .collect();
+        for (_, id) in &mut files {
+            if let Some(s) = series.get(id) {
+                *id = *s;
+            }
+        }
+    }
+    let map = crate::extras::owners(root, &files);
+    let kept: Vec<(String, i64, String)> = extras
+        .iter()
+        .filter_map(|e| {
+            crate::extras::owner_of(root, e, &map)
+                .map(|title| (path_text(e), title, crate::extras::label_of(e)))
+        })
+        .collect();
+    repo.replace_extras(folder_id, &kept).await?;
+    Ok(kept.len())
 }

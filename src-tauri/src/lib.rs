@@ -66,6 +66,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::reset::reset_settings,
             commands::system::system_tools,
             commands::title::cast_photos,
+            commands::title::title_extras,
             commands::sources::catalogue_open,
             commands::sources::links_list,
             commands::sources::links_import,

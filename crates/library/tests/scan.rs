@@ -388,3 +388,43 @@ fn titles_that_look_like_system_names_are_still_found() {
         "the recycle bin is not a library"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_films_extras_are_kept_with_it_and_never_searched_for() {
+    // Appendix F, I15: the featurette is not a film (Phase 16), and now it is the film's.
+    let db = Db::in_memory().await.unwrap();
+    let heat = item(&db, MediaKind::Film, "Heat", 1995, 170, 700_000).await;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    file(
+        root,
+        "Heat (1995)/Heat.1995.1080p.BluRay.x264-GROUP.mkv",
+        4000,
+    );
+    file(root, "Heat (1995)/Extras/Making.of_Heat.mkv", 900);
+    file(root, "Heat (1995)/Featurettes/Deleted Scenes.mp4", 900);
+    file(root, "Loose featurette.mkv", 900); // beside the root: no one's
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder(&root.to_string_lossy()).await.unwrap();
+
+    let r = scan(&db, folder, root, uncounted_probe, &quiet)
+        .await
+        .unwrap();
+    assert_eq!((r.files, r.accepted, r.extras), (1, 1, 2), "{r:?}");
+    let labels: Vec<String> = repo
+        .extras_of(heat)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(_, l)| l)
+        .collect();
+    assert_eq!(labels, ["Deleted Scenes", "Making of Heat"]);
+
+    // Gone from the disk: gone at the next scan.
+    std::fs::remove_dir_all(root.join("Heat (1995)/Extras")).unwrap();
+    let r = scan(&db, folder, root, uncounted_probe, &quiet)
+        .await
+        .unwrap();
+    assert_eq!(r.extras, 1);
+    assert_eq!(repo.extras_of(heat).await.unwrap().len(), 1);
+}

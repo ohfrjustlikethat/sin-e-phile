@@ -185,3 +185,27 @@ pub async fn cast_photos(state: State<'_, AppState>, id: i32) -> Result<Vec<Cast
     }
     Ok(out)
 }
+
+/// One of a title's extras, as its page offers it (Appendix F, I15).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct ExtraView {
+    pub label: String,
+    /// The file, as the player opens it.
+    pub path: String,
+}
+
+/// A title's extras found beside it in the library: featurettes, interviews, deleted scenes (I15).
+#[tauri::command]
+#[specta::specta]
+pub async fn title_extras(state: State<'_, AppState>, id: i32) -> Result<Vec<ExtraView>, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    Ok(
+        sinephile_persistence::repositories::LibraryRepository::new(&db)
+            .extras_of(i64::from(id))
+            .await
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|(path, label)| ExtraView { label, path })
+            .collect(),
+    )
+}

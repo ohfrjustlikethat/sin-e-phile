@@ -374,6 +374,7 @@ export function DetailScreen() {
           <CastList id={d.id} cast={cast} />
         </section>
       )}
+      <Extras id={d.id} title={d.title} />
       <FixMatch id={d.id} title={d.title} />
       </div>
       <aside className="hidden w-[300px] shrink-0 lg:block">
@@ -616,5 +617,38 @@ function CastList({ id, cast }: { id: number; cast: { person_id: number; name: s
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * A title's extras from the library (Appendix F, I15): featurettes, interviews and deleted scenes found beside it,
+ * each played as it is. Nothing shows when there are none.
+ */
+function Extras({ id, title }: { id: number; title: string }) {
+  const extras = useQuery({
+    queryKey: ["title-extras", id],
+    queryFn: async () => {
+      const r = await commands.titleExtras(id);
+      return r.status === "ok" ? (r.data ?? []) : [];
+    },
+  });
+  if (!extras.data?.length) return null;
+  return (
+    <section className="mt-14" aria-label="Extras">
+      <h2 className="label mb-4 border-t border-line-strong pt-3">Extras</h2>
+      <ul className="grid grid-cols-2 gap-x-10 gap-y-2.5 text-[15px] md:grid-cols-3">
+        {extras.data.map((x) => (
+          <li key={x.path}>
+            <button
+              type="button"
+              className="text-left text-ink hover:underline"
+              onClick={() => useUi.getState().play({ target: x.path, title: `${title}: ${x.label}`, mediaItemId: null, start: null })}
+            >
+              {x.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -3629,3 +3629,51 @@ async fn playable_repository_surface() {
         Some("2027-01-01T00:00:00Z")
     );
 }
+
+#[tokio::test]
+async fn library_extras_surface() {
+    // Appendix F, I15 (migration 0037): a release's extras, kept with their title.
+    use sinephile_persistence::repositories::LibraryRepository;
+    let db = Db::in_memory().await.expect("open");
+    let film = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder("D:/Films").await.unwrap();
+    assert!(repo.extras_of(film).await.unwrap().is_empty());
+    repo.replace_extras(
+        folder,
+        &[
+            (
+                "D:/Films/Sunrise/Extras/b.mkv".into(),
+                film,
+                "Making of".into(),
+            ),
+            (
+                "D:/Films/Sunrise/Extras/a.mkv".into(),
+                film,
+                "an interview".into(),
+            ),
+        ],
+    )
+    .await
+    .unwrap();
+    // By label, whatever its case.
+    assert_eq!(
+        repo.extras_of(film).await.unwrap(),
+        vec![
+            (
+                "D:/Films/Sunrise/Extras/a.mkv".to_string(),
+                "an interview".to_string()
+            ),
+            (
+                "D:/Films/Sunrise/Extras/b.mkv".to_string(),
+                "Making of".to_string()
+            ),
+        ]
+    );
+    // A rescan replaces the folder's extras.
+    repo.replace_extras(folder, &[]).await.unwrap();
+    assert!(repo.extras_of(film).await.unwrap().is_empty());
+}

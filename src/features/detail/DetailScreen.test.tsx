@@ -58,6 +58,8 @@ const commands = {
   moreLikeThis: vi.fn((_id: number) => ok([] as unknown[])),
   // Appendix F, I80: none without a TMDB key.
   castPhotos: vi.fn((_id: number) => ok([] as { name: string; url: string }[])),
+  // Appendix F, I15: none unless a test gives some.
+  titleExtras: vi.fn((_id: number) => ok([] as { label: string; path: string }[])),
   // No poster source unless a test chooses one (ADR-0048).
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
   poster: vi.fn((_id: number) => ok<string | null>(null)),
@@ -143,6 +145,24 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     expect(again.querySelector("[data-cast-photo]")?.closest("li")).toHaveTextContent("George O'Brien");
     commands.castPhotos.mockImplementation(() => ok([]));
     void container;
+  });
+
+  it("offers the extras found beside the film, and plays one as it is (I15)", async () => {
+    commands.titleExtras.mockImplementation(() =>
+      ok([{ label: "Making of Sunrise", path: "D:/Films/Sunrise/Extras/Making.of_Sunrise.mkv" }]),
+    );
+    useUi.setState({ playing: null });
+    renderIt();
+    const extras = await screen.findByRole("region", { name: "Extras" });
+    fireEvent.click(within(extras).getByRole("button", { name: "Making of Sunrise" }));
+    expect(useUi.getState().playing).toEqual({
+      target: "D:/Films/Sunrise/Extras/Making.of_Sunrise.mkv",
+      title: "Sunrise: Making of Sunrise",
+      mediaItemId: null,
+      start: null,
+    });
+    commands.titleExtras.mockImplementation(() => ok([]));
+    useUi.setState({ playing: null });
   });
 
   it("without a poster source, the lettered card stands on the right and nothing is fetched", async () => {
