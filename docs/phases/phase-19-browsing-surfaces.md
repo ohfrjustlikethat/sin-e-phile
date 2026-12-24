@@ -1,6 +1,6 @@
 # Phase 19 — Browsing Surfaces
 
-**Status:** in_progress · **Depends on:** 18 · **Sessions:** 4–5
+**Status:** complete · **Depends on:** 18 · **Sessions:** 4–5
 
 > The single file a session reads to know what it is doing. Generated from
 > `SPEC.md` §15 by `tools/phasedoc/generate.py`. Working file, not a document.
@@ -40,7 +40,7 @@ Home, Films, and TV Shows become the beautiful, navigable front of the whole sys
 - [x] **19.6** Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle minutes in TV mode; leaving the player shrinks the picture into its tile at 60 fps (dissolve under reduced motion); shared-element motion; seamless resume and crash restore (E11, E12). DONE 2026-12-24 (f4ac860, 26d3413, e9b1a34, ec95e49): seamless resume and crash restore (E12); the ambient screen after five idle minutes in TV mode (src/app/AmbientScreen.tsx); a poster grows into its page (View Transitions, src/design-system/focus/transition.ts); leaving the player shrinks the frame into its tile (src/design-system/focus/leave.ts, E11 measured headless; the real window waits for the author's batch). No launch intro: nothing paints before Home or the first run (no intro component exists). The page's artwork growing into the player is not built: the player is a native window that the webview cannot animate into.
 - [x] **19.7** The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholder screen anywhere, Live's empty state designed (E7); keyboard and pad across every surface, the masthead's tab order, the masthead at 1024x640, Search from everywhere (E4, E5, E6, E8); 180 ms page changes and a moving tab underline. DONE 2026-12-24 (32e2fb0, 19890af, dacca9a): tools/design-lint with its selftest, in CI and the pre-push list, src brought to it (E10 awaits CI); Live's designed page (E7); the window's buttons out of the Tab order, and home.mjs measuring E4, E5, E6; the browsing surfaces by pad in controller.mjs (E8); one tab underline that slides (src/app/Masthead.tsx) and a 180 ms page fade (.page-in, src/app/App.tsx).
 - [x] **19.8** Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). DONE 2026-12-25 (464af27 .. 856a79e): all 27 of Phase 19's Appendix F items done, each with a test seen to fail, their commits in SPEC.md Appendix F's Done column; I77 and I78 declined by the author (ADR-0058). Since the half-way note: I14 the wheel is volume (3dfc91e), I86 one Artwork choice (dcf775f), I81 add-on logos (87d2faf), I55 Settings search and section reset (338f1b7), I54 System status (6366893), I80 cast photos (75055c6), I15 extras (80922aa), I24 pictures without a key (5960619), I22's menu completed (856a79e).
-- [ ] **19.9** The screenshot review set (tools/shots: every surface at 1280x800 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. DONE 2026-12-25: the set (2147744), signed off by the author ('E13 signed off, screenshots look good'); every first-run step added (9ffc981), which found steps opening part-way down (fixed, b376590); the gate's five questions asked, answers pending; E11 and Phase 7 E7 and Phase 14 E6 carried to Phase 20's author batch, Phase 5 E3/E4 and Phase 17 E5 to Phase 22; the regression check in docs/eval-results.md.
+- [x] **19.9** The screenshot review set (tools/shots: every surface at 1280x800 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. DONE 2026-12-25: the set (2147744), signed off by the author ('E13 signed off, screenshots look good'); every first-run step added (9ffc981), which found steps opening part-way down (fixed, b376590); the gate's five questions asked, answers pending; E11 and Phase 7 E7 and Phase 14 E6 carried to Phase 20's author batch, Phase 5 E3/E4 and Phase 17 E5 to Phase 22; the regression check in docs/eval-results.md.
 
 ## Improvements assigned (SPEC.md Appendix F)
 
@@ -96,3 +96,80 @@ Virtualised rendering; how rail ordering is itself a ranking problem; why hover 
 - **19.6** Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle  · `ec95e49`
 - **19.7** The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholde · `dacca9a`
 - **19.8** Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside S · `856a79e`
+- **19.9** The screenshot review set (tools/shots: every surface at 1280x800 and 1920x1080, with and withou · `26578c5`
+
+<!-- closed: written at phase end -->
+
+---
+
+## Outcome
+
+**Complete.** Merged as `26578c5`.
+
+### Evidence per criterion
+
+**E1** — Home renders in < 800 ms on Tier 0 with 20 rails.
+
+> MEASURED 2026-12-24 (408c1c5): `node tools/uiaudit/home.mjs` (built app, fake backend, 20 rails of 20, Chrome's CPU throttled 4x as the stand-in for Tier 0): every rail laid out and every rail on screen painted 571 / 217 / 223 ms after navigation, slowest 571 < 800 (874 ms before rails mounted near the screen: seen to fail). The backend's Home: kept 0.2 ms (`eval surprise`), a profile switch 1.2 ms p95 (`eval switch`), the first build 593 ms for 650 films on Tier 2, built ahead at launch. Real Tier 0 hardware re-measures it in Phase 22.
+
+**E2** — Anything in the catalogue is reachable in ≤ 3 interactions from Home.
+
+> MET 2026-12-24 (fa263a4): by browsing, Films or TV Shows (1), a letter or a filter (2), the title (3), over the ~240,000 titles with 100+ votes (`eval browse`: 238,421 held; a letter's page found in 2.05 ms); by search, from any screen, Search or `/` or Y (1), the words (2), the title (3), over all 2.7 million. Tests: src/features/library/LibraryShelf.test.tsx ('pages by the pager... a letter jumps'), src/features/search/SearchScreen.test.tsx.
+
+**E3** — Every rail's "see all" goes somewhere genuinely useful.
+
+> MET 2026-12-24 (fa263a4): a rail with a filter opens the index with it set (widely loved: most seen; new releases: newest; your library: on this PC); the watchlist opens its page; every other rail (Continue watching, taste, discovery, moods) opens whole as a grid with each card's reason and menu (src/features/home/RailGrid.tsx). Test: LibraryShelf.test.tsx 'See all (E3) opens the index with the rail's filter, or the rail whole as a grid'.
+
+**E4** — Full keyboard navigation across all browsing surfaces, including the masthead's tab order: wordmark, destinations, Search, Downloads, Settings, then content.
+
+> MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs` (built app): Tab from the top walks the wordmark, Home, Films, TV Shows, Watchlist, Live, Surprise me, Search, Downloads, the profile and Settings in that order, then the page; seen to fail with the window's own buttons in the Tab order (Minimise, Maximise, Close came before the page), which src/app/Masthead.tsx now leaves to the mouse. Keyboard reach on every browsing surface: `npm run audit:ui` (rails, focus rings, keyboard reach) and the letter keys in the index (src/features/library/BrowseIndex.tsx).
+
+**E5** — The masthead fits at the 1024×640 minimum window with every destination, Search, Downloads and Settings visible, measured by `tools/uiaudit`.
+
+> MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs` at a 1024x640 viewport: every destination, Search, Downloads and Settings on screen, none clipped, the masthead not overflowing ('E5 at 1024x640: every destination, Search, Downloads, Settings on screen').
+
+**E6** — Search is reachable from every surface by the visible Search button and by `/`.
+
+> MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs`: '/' opens search (focus in 'Search the catalogue') from 6 of 6 surfaces (Home, Films, TV Shows, Watchlist, Live, a title page) and the Search button is in the masthead on each; the pad's Y opens it too (`node tools/uiaudit/controller.mjs`, 'Y opens search').
+
+**E7** — No destination or state shows a placeholder screen.
+
+> MET 2026-12-24 (19890af): src/app/Placeholder.tsx is deleted and nothing imports a placeholder; Live Channels is a designed page that says it is not built and that no playlist ships (src/features/live/LiveScreen.tsx, test LiveScreen.test.tsx 'is a designed page, honest that it is not built'); every other destination is a built page (`node tools/uiaudit/controller.mjs`: 'Live is a designed page ... not a placeholder', 'RB reaches the Watchlist tab, and it is a page, not a placeholder').
+
+**E8** — Every screen is usable with an Xbox controller alone, search included through an on-screen keyboard built for the D-pad (ADR-0041), in TV mode with the focus language of ADR-0042.
+
+> MET 2026-12-24 (dacca9a): `node tools/uiaudit/controller.mjs`, 'the whole flow works with only a pad' (the built app driven through the Gamepad API alone, in TV mode at 125% with ADR-0042's ring): first run, Who's watching? and a PIN, Home's rails and the rating menu, search typed on the D-pad keyboard, a title page and its streams, the player and its panels, Downloads, Watchlist, Settings, the review queue, the taste profile, and now the Films index to a title, its director's page and back, TV Shows and Live; the new checks were seen to fail (the person's works cut; the bumpers held by the grid before Up).
+
+**E9** — Home's billboard shows the focused film's artwork backdrop with a TMDB key and the designed tint without one, cross-fading in under 300 ms as focus moves, at 60 fps.
+
+> MEASURED 2026-12-24 (408c1c5): `node tools/uiaudit/home.mjs`, 4x CPU throttle: focus moving along a rail cross-fades the band in 249 ms with the designed plate and 233 ms with the backdrop (a key's artwork, faked), worst frame 17 ms in both (targets 300 ms, 25 ms). Before the band held its own state: 333/351 ms with 67/50 ms frames (seen to fail). The tint is the default (src/features/home/FeatureBand.tsx Plate).
+
+**E10** — The design lint passes in CI, and each of its rules has been seen to fail.
+
+> MET 2026-12-24 (32e2fb0, CI run 51619610509): `python tools/design-lint/lint.py` passes in CI, step 'Design lint (9.0)' success on the push of 3c4238a, and in the pre-push list; `--selftest` shows each of the seven rules (gradient, shadow, 3d, palette, radius, purple, emoji) firing on its bad example and quiet on its good one, the focus directory exempt and an unexplained marker allowing nothing; its first scan found 40 real findings, fixed.
+
+**E11** — Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).
+
+**Not met; carried to Phase 20.** Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it joins Phase 20's author batch (Trakt's sign-in is the author's too).
+
+> BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md).
+
+**E12** — Relaunching, including after a forced crash, returns to the same page, scroll, focus and film position (ADR-0044).
+
+> MET 2026-12-24 (f4ac860): `node tools/uiaudit/home.mjs` (built app): after a relaunch Home's scroll and focus come back (1227 px, the focused card) and a title page returns; after a crash (the running mark left, as a killed process leaves it) 'closed unexpectedly' is said once and the film playing is offered at its place. Seen to fail without the store keeping the trail (title page lost) and before the close watch (crash not said). Tests: src/lib/continuity.test.ts, src/lib/store.test.ts 'the page survives a restart'.
+
+**E13** — The author signs off the screenshot review set (every surface, both sizes, with and without artwork) against §9.0's test: `manual: <what they reviewed and said>`. This set supplies the README's screenshots.
+
+> MET 2026-12-25 (2147744): manual: the author reviewed the screenshot review set, docs/design/review/phase-19/index.html (46 shots from `node tools/shots/shots.mjs`: every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, and the first run's first step), against section 9.0's MUBI/Criterion test, and signed it off: 'E13 signed off, screenshots look good; continue to Phase 20' (2026-12-25). They named nothing to change. Reviewing the set before asking found and fixed search's 'Uncatalogued' (721eb68).
+
+### Debt incurred
+
+- **D92** cargo audit (2026-12-24): libsqlite3-sys 0.30 carries SQLite CVE-2026-119375 (RUSTSEC-2026-0459, local, needs user interaction); the fix is libsqlite3-sys 0.39, which needs sqlx 0.9, a major upgrade under every repository method (the repository surface test is what makes it safe). Planned for Phase 22, whose benchmarks measure persistence anyway. ringbuf 0.4 (RUSTSEC-2026-0293) comes with librqbit-utp 0.7.0, the latest; uTP is off (ListenerMode::TcpOnly, librqbit's default, which engine.rs keeps) and the flagged calls only move bytes, which have no Drop. rsa (RUSTSEC-2023-0071) is in Cargo.lock from sqlx's MySQL driver and never compiled.
+- **D93** SPEC.md's risk register (R8) says `cargo audit`/`npm audit` run in CI; .github/workflows/ci.yml runs neither, which is how 29 Rust and 18 npm advisories built up unseen until the cold resume of 2026-12-24 (cleared to 3 and 0 in 326540b). Add both to CI, with an audit.toml naming the three accepted advisories and why, in Phase 28 (hardening), or sooner if another one lands.
+- **D94** RESOLVED 2026-12-25 (2147744): tools/shots/capture.ps1 is deleted; the screenshot set is captured headless by tools/shots/shots.mjs from the built app with the audits' fake backend, touching no window. tools/shots/capture.ps1 types each query with SendKeys after a single foreground check, which the desktop rule (memory: no synthetic input to the author's desktop) forbids: focus can move between the check and the keys. Do not run it. Before 19.9's screenshot set: a launch argument (`--search <query>`, read by the front end at start) so a shot needs only a launch and a capture, and capture.ps1 rewritten to use it.
+- **D95** Search's keyword half matches a short query as title text: 'horror films' brings 'Understanding Horror Films' and '4 Films of Horror' into the fused page, beside the meaning half's films. A long sentence rarely matches (FTS5 wants every word), so it shows most after 19.1's split, but anyone typing two generic words sees it today. A candidate fix: weigh a keyword match by the title's votes, or let a title match only when it covers most of the title. Measure on the tuning set first; Phase 19 (19.4 search chips) or 22.
+- **D96** Hover previews (Phase 19's goal: muted, 400 ms dwell, still frame then motion, disableable) are carried to Phase 22: a stream has nothing to show without fetching video on hover, and a file on this PC needs frames cut and cached (FFmpeg) and a muted clip played in the webview; both are the performance trap Phase 19's learning note names, to be built where Tier 0's budgets are measured. Phase 22 builds them for files on this PC first, measured, or records why not.
+
+### Next phase starts by
+
+Phase 20, 20.0: write docs/adr/0059-trakt-through-each-persons-own-app.md (each person's own Trakt Development app, device flow, client id only; Trakt's 2026 guides re-verified into docs/SETUP.md's Trakt section) and docs/specs/sync.md (the nine conflict rules, each with its test name), commit both before any sync code; then choose the lists model (the unused collections/collection_items tables in crates/persistence/migrations/0004_user_and_config.up.sql, or new tables) and start 20.1 in crates/persistence/src/repositories/ and src/features/watchlist/.

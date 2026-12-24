@@ -4,155 +4,93 @@
   "last_updated": "2026-12-25",
   "sessions_completed": 23,
   "current_phase": {
-    "number": 19,
-    "slug": "browsing-surfaces",
-    "title": "Browsing Surfaces",
+    "number": 20,
+    "slug": "watchlist",
+    "title": "Watchlist and External Sync",
     "status": "in_progress",
-    "branch": "phase/19-browsing-surfaces",
-    "started_at": "2026-11-21T09:50:07Z",
-    "note": "Builds on Phase 18's discovery engine and ratings (ADR-0056). Receives Phase 5 E3 and E4 (search by meaning, carried a third time at Phase 18's close; 19.1). Ends a tier: the understanding gate fires at its close, and the author signs off the screenshot set; the author checks batched for this sign-off since Phase 17 (Phase 7 E7, Phase 14 E4 and E6) are asked with it.",
+    "branch": "phase/20-watchlist",
+    "started_at": "2026-12-25",
+    "note": "Receives Phase 19 E11 (the leave in the real window), Phase 7 E7 (the VPN dropped mid-download) and Phase 14 E6 (every onboarding screen, the seven shots in docs/design/review/phase-19/) for its author batch, with Trakt on the author's own account. Phase 14 built the file imports (crates/imports: Letterboxd, IMDb, Trakt JSON, MAL XML); this phase adds exports, the live Trakt sync and the watchlist's tools.",
     "subtasks": [
       {
-        "id": "19.0",
-        "text": "The author's request before the phase (ADR-0057, spec 4.10.0): 524 GB of streams deleted and the session cleared of them; streaming fetches only the watched file; a 20 GB stream cache, least recently watched out first (Downloads page setting); target/ cleaned (325 GiB) and kept small by Cargo profiles with a doctor warning; scratch copies deleted (C: 1,028 GB free); a search that is a person's name shows their films (zendaya, timothee chalamet, christopher nolan).",
-        "status": "complete",
-        "commit": "c82b81b"
+        "id": "20.0",
+        "text": "Plan and decisions: ADR-0059 (Trakt through each person's own Development app, device flow, client id only, no key ships; Trakt's 2026 guides re-verified into docs/SETUP.md); docs/specs/sync.md, the conflict rules with a named test per rule, committed before any sync code (E3); the lists data model chosen (the unused collections tables or new ones).",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "19.1",
-        "text": "Phase 5 E3 and E4, carried a third time: search by meaning that understands what a query is NOT ('films about grief that aren't depressing'). Split a negated clause ('that aren't', 'but not', 'without', 'not too'), embed it apart, and push down results close to it, chosen on fixtures/search/meaning-tuning.tsv first and judged once on the eight (crates/search-engine/src/lib.rs); the grief and Wong Kar-wai screenshots for docs/case-study/search.md. DONE 2026-12-24: the split ships at weight 0 (the push measured nothing on the tuning set, rule in docs/eval-results.md 19.1); judged once, E3 0.3276 unchanged, the grief query still 0 (Antichrist gone; 1984 and Cries & Whispers stay). Screenshots not retaken: tools/shots/capture.ps1 types with SendKeys, which the desktop rule forbids (D94); the case study's text records the new list.",
-        "status": "complete",
-        "commit": "87f2100"
+        "id": "20.1",
+        "text": "The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad (LB/RB move), priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/).",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "19.2",
-        "text": "Mockups before code (ADR-0023): static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, each with no artwork first and with artwork second; the author chooses, and the taste calls (I76 tinted cards, I77 true black, I78 hidden tabs) are settled there. DONE 2026-12-24: docs/design/mockups/phase-19 (A Marquee, B Index; real catalogue data; artwork-free first). The author chose B Index and I76 tinted cards; I77 true black and I78 hide Live declined (ADR-0058).",
-        "status": "complete",
-        "commit": "fbb1773"
+        "id": "20.2",
+        "text": "Smart views and availability (E4): available now (a local file, Playable now, an add-on's answer), hard to find, short enough for tonight (runtime against the hour), leaving soon only where a source says so, matches your mood (Phase 18's mood shelves); newly available tracked and surfaced on Home and the list. Judged on a real watchlist (the 50 of `eval import`'s Letterboxd export, and the author's) by rules written before the run.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "19.3",
-        "text": "Home: Continue watching first (its removal built in Phase 18), then the discovery engine's rails ordered by predicted engagement, an optional hero, and the TV billboard (the focused film's backdrop with a TMDB key, the designed tint without, cross-fading under 300 ms at 60 fps); Home in under 800 ms on Tier 0 with 20 rails (E1, E9). DONE 2026-12-24 (408c1c5): the feature band follows focus (backdrop with artwork, the designed plate without; Play plays once the page can), rails numbered in the index column, cards toned by kind (I76), a rail mounts its cards near the screen; the discovery rails already come in the bandit's order (bandit.rs:434). B20 closed (effc9e6).",
-        "status": "complete",
-        "commit": "408c1c5"
+        "id": "20.3",
+        "text": "Files out and round trips (E2): Letterboxd CSV export (watched, ratings, diary, watchlist) whose export -> import -> export is byte-identical in its data; MAL XML export with anime list status mapping (AniList imports it too); IMDb ratings import kept; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "19.4",
-        "text": "Films and TV Shows: browsable by genre, decade, country, language, director, movement, collection, awards and curated lists, with real filtering and sorting (I79); every rail's 'see all' a proper grid (E3); anything within three interactions of Home (E2); jump by letter and page in long grids (I45); search's filter chips and example searches (I34, I35). DONE 2026-12-24 (58cf1cc, fa263a4, and the search chips): the index held in memory (`eval browse`: any question 2.05 ms at most, against 3.7 s in SQL; I79), the index page with filters, four sorts, a letter strip and pages, LB/RB a letter and LT/RT a page (I45), See all opening the index with its filter or the rail whole as a grid (E3), search's chips and examples (I34, I35). Not built, said on the page: language, collections, awards, curated lists (no data in the catalogue); the Playable now chip waits for I41 (19.8).",
-        "status": "complete",
-        "commit": "fa263a4"
+        "id": "20.4",
+        "text": "Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player (start, pause, stop with progress); tested against a fake Trakt on 127.0.0.1, every sync.md rule its test; Settings, Sync: status, conflicts, not matched, queue, last error.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "19.5",
-        "text": "Title pages and tiles: hero artwork and backdrops (I80), cast and crew with links and a person's page (I46), availability badges with quality and language, more like this, a second column of facts without artwork (I73), extras (I15), fixing a match from the page (I23); a menu on every tile (I22, beyond Phase 18's), marks for on this PC and can stream (I43), hover previews. DONE 2026-12-24 (8c1d11b): a person's page from the title page's names (I46, 'seen N of M'), the facts column with or without artwork (I73), More like this from the meaning index, the on-this-PC mark on every tile (I43; 'can stream' waits for I41's list in 19.8), Watchlist and Mark watched in every tile's menu (I22), Fix the match from the page (I23). Availability: the page's source line, its language and quality choices (Phase 9) and the on-this-PC mark. Moved to 19.8: extras (I15: the scan drops extras by design, crates/library/src/scan.rs:148, so they need storing first) and cast photos (I80). Hover previews carried to Phase 22 (D96).",
-        "status": "complete",
-        "commit": "8c1d11b"
+        "id": "20.5",
+        "text": "Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics (hours, size by resolution and codec); I61 a share card saved as an image.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "19.6",
-        "text": "Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle minutes in TV mode; leaving the player shrinks the picture into its tile at 60 fps (dissolve under reduced motion); shared-element motion; seamless resume and crash restore (E11, E12). DONE 2026-12-24 (f4ac860, 26d3413, e9b1a34, ec95e49): seamless resume and crash restore (E12); the ambient screen after five idle minutes in TV mode (src/app/AmbientScreen.tsx); a poster grows into its page (View Transitions, src/design-system/focus/transition.ts); leaving the player shrinks the frame into its tile (src/design-system/focus/leave.ts, E11 measured headless; the real window waits for the author's batch). No launch intro: nothing paints before Home or the first run (no intro component exists). The page's artwork growing into the player is not built: the player is a native window that the webview cannot animate into.",
-        "status": "complete",
-        "commit": "ec95e49"
+        "id": "20.6",
+        "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "19.7",
-        "text": "The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholder screen anywhere, Live's empty state designed (E7); keyboard and pad across every surface, the masthead's tab order, the masthead at 1024x640, Search from everywhere (E4, E5, E6, E8); 180 ms page changes and a moving tab underline. DONE 2026-12-24 (32e2fb0, 19890af, dacca9a): tools/design-lint with its selftest, in CI and the pre-push list, src brought to it (E10 awaits CI); Live's designed page (E7); the window's buttons out of the Tab order, and home.mjs measuring E4, E5, E6; the browsing surfaces by pad in controller.mjs (E8); one tab underline that slides (src/app/Masthead.tsx) and a 180 ms page fade (.page-in, src/app/App.tsx).",
-        "status": "complete",
-        "commit": "dacca9a"
-      },
-      {
-        "id": "19.8",
-        "text": "Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). DONE 2026-12-25 (464af27 .. 856a79e): all 27 of Phase 19's Appendix F items done, each with a test seen to fail, their commits in SPEC.md Appendix F's Done column; I77 and I78 declined by the author (ADR-0058). Since the half-way note: I14 the wheel is volume (3dfc91e), I86 one Artwork choice (dcf775f), I81 add-on logos (87d2faf), I55 Settings search and section reset (338f1b7), I54 System status (6366893), I80 cast photos (75055c6), I15 extras (80922aa), I24 pictures without a key (5960619), I22's menu completed (856a79e).",
-        "status": "complete",
-        "commit": "856a79e"
-      },
-      {
-        "id": "19.9",
-        "text": "The screenshot review set (tools/shots: every surface at 1280x800 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. DONE 2026-12-25: the set (2147744), signed off by the author ('E13 signed off, screenshots look good'); every first-run step added (9ffc981), which found steps opening part-way down (fixed, b376590); the gate's five questions asked, answers pending; E11 and Phase 7 E7 and Phase 14 E6 carried to Phase 20's author batch, Phase 5 E3/E4 and Phase 17 E5 to Phase 22; the regression check in docs/eval-results.md.",
-        "status": "in_progress",
+        "id": "20.7",
+        "text": "Close: learning note (OAuth device flow, two-way sync and conflicts, idempotency), HOW_IT_WORKS, README, the author batch (Trakt on their own account, Phase 19 E11, Phase 7 E7, Phase 14 E6), regression check, merge and tag phase-20.",
+        "status": "not_started",
         "commit": null
       }
     ],
     "exit_criteria": [
       {
         "id": "E1",
-        "text": "Home renders in < 800 ms on Tier 0 with 20 rails.",
-        "met": true,
-        "evidence": "MEASURED 2026-12-24 (408c1c5): `node tools/uiaudit/home.mjs` (built app, fake backend, 20 rails of 20, Chrome's CPU throttled 4x as the stand-in for Tier 0): every rail laid out and every rail on screen painted 571 / 217 / 223 ms after navigation, slowest 571 < 800 (874 ms before rails mounted near the screen: seen to fail). The backend's Home: kept 0.2 ms (`eval surprise`), a profile switch 1.2 ms p95 (`eval switch`), the first build 593 ms for 650 films on Tier 2, built ahead at launch. Real Tier 0 hardware re-measures it in Phase 22."
+        "text": "Trakt scrobbling correctly marks items watched at the right threshold.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E2",
-        "text": "Anything in the catalogue is reachable in ≤ 3 interactions from Home.",
-        "met": true,
-        "evidence": "MET 2026-12-24 (fa263a4): by browsing, Films or TV Shows (1), a letter or a filter (2), the title (3), over the ~240,000 titles with 100+ votes (`eval browse`: 238,421 held; a letter's page found in 2.05 ms); by search, from any screen, Search or `/` or Y (1), the words (2), the title (3), over all 2.7 million. Tests: src/features/library/LibraryShelf.test.tsx ('pages by the pager... a letter jumps'), src/features/search/SearchScreen.test.tsx."
+        "text": "A round-trip Letterboxd export → import → export preserves all data.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E3",
-        "text": "Every rail's \"see all\" goes somewhere genuinely useful.",
-        "met": true,
-        "evidence": "MET 2026-12-24 (fa263a4): a rail with a filter opens the index with it set (widely loved: most seen; new releases: newest; your library: on this PC); the watchlist opens its page; every other rail (Continue watching, taste, discovery, moods) opens whole as a grid with each card's reason and menu (src/features/home/RailGrid.tsx). Test: LibraryShelf.test.tsx 'See all (E3) opens the index with the rail's filter, or the rail whole as a grid'."
+        "text": "Sync conflicts are detected and resolved per the documented rules, never silently losing data.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E4",
-        "text": "Full keyboard navigation across all browsing surfaces, including the masthead's tab order: wordmark, destinations, Search, Downloads, Settings, then content.",
-        "met": true,
-        "evidence": "MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs` (built app): Tab from the top walks the wordmark, Home, Films, TV Shows, Watchlist, Live, Surprise me, Search, Downloads, the profile and Settings in that order, then the page; seen to fail with the window's own buttons in the Tab order (Minimise, Maximise, Close came before the page), which src/app/Masthead.tsx now leaves to the mouse. Keyboard reach on every browsing surface: `npm run audit:ui` (rails, focus rings, keyboard reach) and the letter keys in the index (src/features/library/BrowseIndex.tsx)."
+        "text": "Smart views return sensible results on a real watchlist.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E5",
-        "text": "The masthead fits at the 1024×640 minimum window with every destination, Search, Downloads and Settings visible, measured by `tools/uiaudit`.",
-        "met": true,
-        "evidence": "MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs` at a 1024x640 viewport: every destination, Search, Downloads and Settings on screen, none clipped, the masthead not overflowing ('E5 at 1024x640: every destination, Search, Downloads, Settings on screen')."
-      },
-      {
-        "id": "E6",
-        "text": "Search is reachable from every surface by the visible Search button and by `/`.",
-        "met": true,
-        "evidence": "MET 2026-12-24 (19890af): `node tools/uiaudit/home.mjs`: '/' opens search (focus in 'Search the catalogue') from 6 of 6 surfaces (Home, Films, TV Shows, Watchlist, Live, a title page) and the Search button is in the masthead on each; the pad's Y opens it too (`node tools/uiaudit/controller.mjs`, 'Y opens search')."
-      },
-      {
-        "id": "E7",
-        "text": "No destination or state shows a placeholder screen.",
-        "met": true,
-        "evidence": "MET 2026-12-24 (19890af): src/app/Placeholder.tsx is deleted and nothing imports a placeholder; Live Channels is a designed page that says it is not built and that no playlist ships (src/features/live/LiveScreen.tsx, test LiveScreen.test.tsx 'is a designed page, honest that it is not built'); every other destination is a built page (`node tools/uiaudit/controller.mjs`: 'Live is a designed page ... not a placeholder', 'RB reaches the Watchlist tab, and it is a page, not a placeholder')."
-      },
-      {
-        "id": "E8",
-        "text": "Every screen is usable with an Xbox controller alone, search included through an on-screen keyboard built for the D-pad (ADR-0041), in TV mode with the focus language of ADR-0042.",
-        "met": true,
-        "evidence": "MET 2026-12-24 (dacca9a): `node tools/uiaudit/controller.mjs`, 'the whole flow works with only a pad' (the built app driven through the Gamepad API alone, in TV mode at 125% with ADR-0042's ring): first run, Who's watching? and a PIN, Home's rails and the rating menu, search typed on the D-pad keyboard, a title page and its streams, the player and its panels, Downloads, Watchlist, Settings, the review queue, the taste profile, and now the Films index to a title, its director's page and back, TV Shows and Live; the new checks were seen to fail (the person's works cut; the bumpers held by the grid before Up)."
-      },
-      {
-        "id": "E9",
-        "text": "Home's billboard shows the focused film's artwork backdrop with a TMDB key and the designed tint without one, cross-fading in under 300 ms as focus moves, at 60 fps.",
-        "met": true,
-        "evidence": "MEASURED 2026-12-24 (408c1c5): `node tools/uiaudit/home.mjs`, 4x CPU throttle: focus moving along a rail cross-fades the band in 249 ms with the designed plate and 233 ms with the backdrop (a key's artwork, faked), worst frame 17 ms in both (targets 300 ms, 25 ms). Before the band held its own state: 333/351 ms with 67/50 ms frames (seen to fail). The tint is the default (src/features/home/FeatureBand.tsx Plate)."
-      },
-      {
-        "id": "E10",
-        "text": "The design lint passes in CI, and each of its rules has been seen to fail.",
-        "met": true,
-        "evidence": "MET 2026-12-24 (32e2fb0, CI run 51619610509): `python tools/design-lint/lint.py` passes in CI, step 'Design lint (9.0)' success on the push of 3c4238a, and in the pre-push list; `--selftest` shows each of the seven rules (gradient, shadow, 3d, palette, radius, purple, emoji) firing on its bad example and quiet on its good one, the focus directory exempt and an unexplained marker allowing nothing; its first scan found 40 real findings, fixed."
-      },
-      {
-        "id": "E11",
-        "text": "Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).",
+        "text": "Sync failures degrade gracefully and never block the app.",
         "met": false,
-        "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md).",
-        "carried_to_phase": 20,
-        "carried_reason": "Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it joins Phase 20's author batch (Trakt's sign-in is the author's too)."
-      },
-      {
-        "id": "E12",
-        "text": "Relaunching, including after a forced crash, returns to the same page, scroll, focus and film position (ADR-0044).",
-        "met": true,
-        "evidence": "MET 2026-12-24 (f4ac860): `node tools/uiaudit/home.mjs` (built app): after a relaunch Home's scroll and focus come back (1227 px, the focused card) and a title page returns; after a crash (the running mark left, as a killed process leaves it) 'closed unexpectedly' is said once and the film playing is offered at its place. Seen to fail without the store keeping the trail (title page lost) and before the close watch (crash not said). Tests: src/lib/continuity.test.ts, src/lib/store.test.ts 'the page survives a restart'."
-      },
-      {
-        "id": "E13",
-        "text": "The author signs off the screenshot review set (every surface, both sizes, with and without artwork) against §9.0's test: `manual: <what they reviewed and said>`. This set supplies the README's screenshots.",
-        "met": true,
-        "evidence": "MET 2026-12-25 (2147744): manual: the author reviewed the screenshot review set, docs/design/review/phase-19/index.html (46 shots from `node tools/shots/shots.mjs`: every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, and the first run's first step), against section 9.0's MUBI/Criterion test, and signed it off: 'E13 signed off, screenshots look good; continue to Phase 20' (2026-12-25). They named nothing to change. Reviewing the set before asking found and fixed search's 'Uncatalogued' (721eb68)."
+        "evidence": null
       }
     ]
   },
@@ -2207,8 +2145,8 @@
       "title": "Browsing Surfaces",
       "depends_on": "18",
       "sessions": "4–5",
-      "status": "in_progress",
-      "completion_commit": null,
+      "status": "complete",
+      "completion_commit": "26578c5",
       "exit_criteria": [
         {
           "id": "E1",
@@ -2349,8 +2287,8 @@
         {
           "id": "19.9",
           "text": "The screenshot review set (tools/shots: every surface at 1280x800 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. DONE 2026-12-25: the set (2147744), signed off by the author ('E13 signed off, screenshots look good'); every first-run step added (9ffc981), which found steps opening part-way down (fixed, b376590); the gate's five questions asked, answers pending; E11 and Phase 7 E7 and Phase 14 E6 carried to Phase 20's author batch, Phase 5 E3/E4 and Phase 17 E5 to Phase 22; the regression check in docs/eval-results.md.",
-          "status": "in_progress",
-          "commit": null
+          "status": "complete",
+          "commit": "26578c5"
         }
       ]
     },
@@ -2360,7 +2298,7 @@
       "title": "Watchlist and External Sync",
       "depends_on": "19",
       "sessions": "1–2",
-      "status": "not_started",
+      "status": "in_progress",
       "completion_commit": null,
       "exit_criteria": [
         {
@@ -2393,7 +2331,58 @@
           "met": false,
           "evidence": null
         }
-      ]
+      ],
+      "subtasks": [
+        {
+          "id": "20.0",
+          "text": "Plan and decisions: ADR-0059 (Trakt through each person's own Development app, device flow, client id only, no key ships; Trakt's 2026 guides re-verified into docs/SETUP.md); docs/specs/sync.md, the conflict rules with a named test per rule, committed before any sync code (E3); the lists data model chosen (the unused collections tables or new ones).",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "20.1",
+          "text": "The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad (LB/RB move), priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/).",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "20.2",
+          "text": "Smart views and availability (E4): available now (a local file, Playable now, an add-on's answer), hard to find, short enough for tonight (runtime against the hour), leaving soon only where a source says so, matches your mood (Phase 18's mood shelves); newly available tracked and surfaced on Home and the list. Judged on a real watchlist (the 50 of `eval import`'s Letterboxd export, and the author's) by rules written before the run.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "20.3",
+          "text": "Files out and round trips (E2): Letterboxd CSV export (watched, ratings, diary, watchlist) whose export -> import -> export is byte-identical in its data; MAL XML export with anime list status mapping (AniList imports it too); IMDb ratings import kept; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "20.4",
+          "text": "Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player (start, pause, stop with progress); tested against a fake Trakt on 127.0.0.1, every sync.md rule its test; Settings, Sync: status, conflicts, not matched, queue, last error.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "20.5",
+          "text": "Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics (hours, size by resolution and codec); I61 a share card saved as an image.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "20.6",
+          "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "20.7",
+          "text": "Close: learning note (OAuth device flow, two-way sync and conflicts, idempotency), HOW_IT_WORKS, README, the author batch (Trakt on their own account, Phase 19 E11, Phase 7 E7, Phase 14 E6), regression check, merge and tag phase-20.",
+          "status": "not_started",
+          "commit": null
+        }
+      ],
+      "note": "Receives Phase 19 E11 (the leave in the real window), Phase 7 E7 (the VPN dropped mid-download) and Phase 14 E6 (every onboarding screen, the seven shots in docs/design/review/phase-19/) for its author batch, with Trakt on the author's own account. Phase 14 built the file imports (crates/imports: Letterboxd, IMDb, Trakt JSON, MAL XML); this phase adds exports, the live Trakt sync and the watchlist's tools."
     },
     {
       "number": 21,
@@ -2742,7 +2731,7 @@
       ]
     }
   ],
-  "next_action": "Phase 19, 19.9: the author's answers are what remain. When they come: record E13 (`manual: <what they reviewed and said>` against docs/design/review/phase-19/index.html) and E11 (the leave in the real window, docs/MANUAL_TESTS.md, Browsing surfaces) in PROJECT_STATE.json, fix what they name, write their gate answers into docs/learning/phase-19-notes.md, then run the regression check against docs/eval-results.md and /closephase 19 (merge phase/19-browsing-surfaces, tag phase-19). Meanwhile Phase 20's doc (docs/phases/) can be read.",
+  "next_action": "Phase 20, 20.0: write docs/adr/0059-trakt-through-each-persons-own-app.md (each person's own Trakt Development app, device flow, client id only; Trakt's 2026 guides re-verified into docs/SETUP.md's Trakt section) and docs/specs/sync.md (the nine conflict rules, each with its test name), commit both before any sync code; then choose the lists model (the unused collections/collection_items tables in crates/persistence/migrations/0004_user_and_config.up.sql, or new tables) and start 20.1 in crates/persistence/src/repositories/ and src/features/watchlist/.",
   "blockers": [
     {
       "id": "B19",

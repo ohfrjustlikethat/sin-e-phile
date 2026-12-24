@@ -1,0 +1,59 @@
+# Phase 20 — Watchlist and External Sync
+
+**Status:** in_progress · **Depends on:** 19 · **Sessions:** 1–2
+
+> The single file a session reads to know what it is doing. Generated from
+> `SPEC.md` §15 by `tools/phasedoc/generate.py`. Working file, not a document.
+
+## Goal
+
+The watchlist becomes a tool a cinephile actually uses, connected to the services they already use.
+
+## Deliverables
+
+**Watch stats** (ADR-0043): a private page of hours watched, the directors and decades the viewer returns to, and their year in film; nothing leaves the PC. Watchlist with multiple named lists, drag-and-drop ordering, priority, notes, and tags. Smart views: "available now", "hard to find", "short enough for tonight", "leaving soon" where determinable, "matches your current mood". Availability tracking — the watchlist knows what has become newly available and surfaces it. **Two-way sync**: Trakt (watch history, ratings, collection, and live scrobbling during playback), Letterboxd (CSV import and export — no public write API), IMDb ratings export import, MAL/AniList (import and export, with anime list status mapping). Conflict resolution rules for two-way sync, documented and tested. Sync status UI showing what synced, when, and any conflicts.
+
+## Exit criteria
+
+- [ ] **E1** Trakt scrobbling correctly marks items watched at the right threshold.
+- [ ] **E2** A round-trip Letterboxd export → import → export preserves all data.
+- [ ] **E3** Sync conflicts are detected and resolved per the documented rules, never silently losing data.
+- [ ] **E4** Smart views return sensible results on a real watchlist.
+- [ ] **E5** Sync failures degrade gracefully and never block the app.
+
+## Subtasks
+
+- [ ] **20.0** Plan and decisions: ADR-0059 (Trakt through each person's own Development app, device flow, client id only, no key ships; Trakt's 2026 guides re-verified into docs/SETUP.md); docs/specs/sync.md, the conflict rules with a named test per rule, committed before any sync code (E3); the lists data model chosen (the unused collections tables or new ones).
+- [ ] **20.1** The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad (LB/RB move), priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/).
+- [ ] **20.2** Smart views and availability (E4): available now (a local file, Playable now, an add-on's answer), hard to find, short enough for tonight (runtime against the hour), leaving soon only where a source says so, matches your mood (Phase 18's mood shelves); newly available tracked and surfaced on Home and the list. Judged on a real watchlist (the 50 of `eval import`'s Letterboxd export, and the author's) by rules written before the run.
+- [ ] **20.3** Files out and round trips (E2): Letterboxd CSV export (watched, ratings, diary, watchlist) whose export -> import -> export is byte-identical in its data; MAL XML export with anime list status mapping (AniList imports it too); IMDb ratings import kept; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state.
+- [ ] **20.4** Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player (start, pause, stop with progress); tested against a fake Trakt on 127.0.0.1, every sync.md rule its test; Settings, Sync: status, conflicts, not matched, queue, last error.
+- [ ] **20.5** Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics (hours, size by resolution and codec); I61 a share card saved as an image.
+- [ ] **20.6** Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history.
+- [ ] **20.7** Close: learning note (OAuth device flow, two-way sync and conflicts, idempotency), HOW_IT_WORKS, README, the author batch (Trakt on their own account, Phase 19 E11, Phase 7 E7, Phase 14 E6), regression check, merge and tag phase-20.
+
+## Improvements assigned (SPEC.md Appendix F)
+
+Deliverables, not exit criteria: each is done or carried by name at close (ADR-0046).
+
+- [ ] **I32** (S) Library statistics: hours, size by resolution and codec
+- [ ] **I47** (M) Follow a show, and an Upcoming page: new episodes of followed shows by date
+- [ ] **I58** (M) Back up and restore: one file of profiles, history, ratings, watchlist and settings (never the catalogue); a daily backup kept seven days; an integrity check at launch
+- [ ] **I59** (S) Private session: watch without recording history or changing taste; hide a title from history
+- [ ] **I60** (M) Import a Netflix viewing-activity CSV, and watched state from Kodi and Jellyfin
+- [ ] **I61** (S) A share card: a film with your rating, or your year in film, saved as an image
+
+## Risks named by this phase
+
+- **R11** — Third-party API terms change under the project *(new, Phase 0)*
+
+## Learning note
+
+OAuth device flow; two-way sync and conflict resolution; why sync is harder than it looks; idempotency.
+
+---
+
+<!-- subtask log: appended during the phase -->
+
+## Work log
+

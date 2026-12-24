@@ -320,7 +320,7 @@ source layer, not by the local index.
 |---|---|
 | **Likelihood** | **High** |
 | **Impact** | Low — these are enhancements |
-| **Owner** | Phase 20 |
+| **Owner** | Phase 21 (numbered 20 before ADR-0045 renumbered from 16 on) |
 | **Status** | `open` |
 
 Windows 11 context-menu entries require a packaged (sparse MSIX) app. Icon overlay
@@ -476,7 +476,7 @@ which removes the Phase 12 collision before it can happen.
 |---|---|
 | **Likelihood** | Medium–High |
 | **Impact** | Low–Moderate |
-| **Owner** | Phase 4, Phase 19 |
+| **Owner** | Phase 4, Phase 20 (numbered 19 before ADR-0045 renumbered from 16 on) |
 | **Status** | `open` |
 
 Added during the Phase 0 live verification of `SPEC.md` §14, which turned up three
