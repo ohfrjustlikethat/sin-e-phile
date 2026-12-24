@@ -53,7 +53,7 @@
 
 ## What's next
 
-FIRST: commits after 0180988 are local only. Run the full pre-push list from CLAUDE.md, then push phase/19-browsing-surfaces. THEN Phase 19, 19.5: title pages and tiles. A person's page (I46: the filmography in order, 'seen 4 of 23', from credits; cast and crew on the title page linking to it), availability badges with quality and language (from the play plan), more like this (the meaning index's nearest), the facts column without artwork (I73), extras (I15), fixing a match from the page (I23), a menu on every tile (I22) and marks for on this PC and can stream (I43), hover previews (muted, 400 ms dwell, disableable). Then 19.6 (motion and continuity), 19.7 (design lint, keyboard and pad audit, masthead at 1024x640), 19.8, 19.9.
+Phase 19, 19.5: add src-tauri/src/commands/title.rs (person_works from SearchRepository::works_of with the profile's seen titles; more_like_this from Engine::similar, as src-tauri/src/commands/overlay.rs does), give CreditView a person_id and ItemDetail its rating, votes, genres and countries (src-tauri/src/commands/playback.rs, from MediaRepository::facts); then src/features/detail: names link to a person's page (I46; a person rides the tab's trail as a negative id in src/lib/store.ts), the facts column under the poster (I73), a More like this rail; tiles get the on-this-PC mark (I43) and Watchlist and Mark watched in their menu (I22, src/features/home/MenuCard.tsx). Hover previews: weigh a carry to Phase 22.
 
 ---
 
