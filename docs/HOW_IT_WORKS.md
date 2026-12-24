@@ -146,6 +146,11 @@ guaranteeing an exact title match always comes first. Both run locally. The whol
 path, embedding included, must finish in under 80 ms at the 95th percentile — on a
 weak machine.
 
+A query that says what it is **not** — *"films about grief that aren't depressing"* —
+is split at the negation (Phase 19): both searches look for *"films about grief"*, and
+*"depressing"* is kept out, since one embedding cannot hold "not" and the word would
+otherwise pull results toward itself.
+
 **The analogy:** one librarian who remembers exact titles, and one who understands
 what you are in the mood for. You ask both, then combine their answers.
 
