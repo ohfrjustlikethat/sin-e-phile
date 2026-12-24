@@ -567,6 +567,9 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   }, [run]);
   useTauriEvent<string>("player-pointer", (what) => {
     if (what === "click") clickPicture();
+    // Appendix F, I14: the wheel over the picture is volume, a notch five points, as the D-pad's Up and Down.
+    else if (what === "wheel-up") run({ kind: "volume", delta: 5 });
+    else if (what === "wheel-down") run({ kind: "volume", delta: -5 });
     else wake();
   });
   // Over the page's own parts (the bars, the panels), a movement is one only if the pointer is somewhere new: the
@@ -662,6 +665,11 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     <div
       ref={stage}
       onMouseMove={pointerMove}
+      // Over the page's own parts too (I14); a panel or menu that scrolls keeps its wheel.
+      onWheel={(e) => {
+        if ((e.target as HTMLElement).closest('[role="menu"], [role="dialog"], [aria-label="Player menu"]')) return;
+        if (e.deltaY !== 0) run({ kind: "volume", delta: e.deltaY < 0 ? 5 : -5 });
+      }}
       className="relative h-full w-full overflow-hidden bg-black text-ink"
       style={{ cursor: showChrome ? "default" : "none" }}
       aria-label={`Playing ${playing.title}`}

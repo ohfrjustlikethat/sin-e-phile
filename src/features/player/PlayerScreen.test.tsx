@@ -254,6 +254,25 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
     }
   });
 
+  it("the wheel is volume, over the picture and over the page (I14)", async () => {
+    const playing = {
+      position: 60, duration: 5700, paused: false, buffered_until: null, volume: 100,
+      muted: false, speed: 1, hwdec: null, ended: false, started: true, tracks: [],
+    };
+    render(<PlayerScreen />);
+    await waitFor(() => expect(events.on["player-pointer"]).toBeDefined());
+    act(() => events.on["player-state"]?.({ payload: playing }));
+    const volumes = () =>
+      commands.playerAction.mock.calls.map((c) => c[0]).filter((a: { kind: string }) => a.kind === "volume");
+    act(() => events.on["player-pointer"]?.({ payload: "wheel-up" }));
+    await waitFor(() => expect(volumes().at(-1)).toEqual({ kind: "volume", percent: 105 }));
+    act(() => events.on["player-pointer"]?.({ payload: "wheel-down" }));
+    await waitFor(() => expect(volumes().at(-1)).toEqual({ kind: "volume", percent: 95 }));
+    fireEvent.wheel(screen.getByLabelText(/^Playing /), { deltaY: -100 });
+    await waitFor(() => expect(volumes()).toHaveLength(3));
+    expect(volumes().at(-1)).toEqual({ kind: "volume", percent: 105 });
+  });
+
   it("leaves on Escape and closes the player", async () => {
     const { unmount } = render(<PlayerScreen />);
     fireEvent.keyDown(window, { key: "Escape" });
