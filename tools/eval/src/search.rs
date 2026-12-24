@@ -233,8 +233,8 @@ pub async fn tune_negation(data_dir: &Path, weights: &[f64]) -> Result<bool, Eva
     let Some((weight, chosen)) = best else {
         return Ok(false);
     };
-    let before = mean(&baseline, |q| negated(q));
-    let after = mean(&chosen, |q| negated(q));
+    let before = mean(&baseline, negated);
+    let after = mean(&chosen, negated);
     println!();
     println!(
         "  chosen by the rule: weight {weight:.2}, meaning nDCG@10 {:.4} over every query ({:.4} with no split)",
