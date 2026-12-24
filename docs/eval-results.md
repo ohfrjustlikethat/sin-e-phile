@@ -3820,3 +3820,24 @@ Before: "zendaya" returned none of her films (titles and episodes *named* Zenday
 1.0000, meaning queries unchanged; **E1 p95 20.8 ms** (17.2 ms without the person lookup; the first version read 400
 titles' credits per query and took p95 to 38.8 ms, so it now reads 50 and only for queries of four words or fewer).
 
+## Phase 19 — Browsing Surfaces
+
+### 19.1: queries that say what they are NOT, the rule fixed before any run (2026-12-24)
+
+Phase 5's E3 (meaning nDCG@10 0.3276 against 0.75) and E4 (the grief query, 0.0000) are carried to 19.1. "Films about
+grief that aren't depressing" is embedded as one meaning, so "depressing" pulls results toward itself (Hereafter,
+Antichrist, Cries & Whispers). The tuning set gains seven queries of the same shape, graded before any run
+(`fixtures/search/meaning-tuning.tsv`, 25 answers, every id checked against the catalogue's title): 17 meaning queries.
+
+- **The change tried**: `query::negation` splits the text left after the filters at the first of "that aren't", "that
+  are not", "which aren't", "that isn't", "that is not", "but not", "not too" or "without", when both sides keep words.
+  The part before goes to BM25 and the embedder as the query; the part after is embedded alone. Over the meaning
+  half's 200 nearest, each title scores `cosine(query, title) + 0.4 * popularity - w * cosine(negated, title)`; the best
+  50 go to the fusion as now. The popularity prior stays at 0.4 (one thing changed at a time).
+- **Chosen** on the tuning set: `w` from {0, 0.1, 0.2, 0.3, 0.5} (0 is the split with no push), against today's search
+  (no split) as the baseline. The best mean meaning nDCG@10 over all 17 wins, a tie to the smaller; if the best is 0.5,
+  0.8 is tried once and the grid stops there. The ten queries without a negation must score the same at every `w`.
+  If no `w` beats the baseline on the seven negated queries' mean, the split does not ship and is recorded as tried.
+- **Judged** once on `semantic-queries.tsv` (`eval search --report`): E3's bar is 0.75; E4's grief query by its list.
+  E2 (43/43 exact titles) must hold, and E1's p95 stay inside 80 ms with the second embedding counted.
+
