@@ -33,7 +33,10 @@ fn io(path: &Path) -> impl Fn(std::io::Error) -> EvalError + '_ {
 
 fn entry_text(zip: &mut zip::ZipArchive<std::fs::File>, suffix: &str) -> Result<String, EvalError> {
     let i = (0..zip.len())
-        .find(|i| zip.name_for_index(*i).is_some_and(|n| n.ends_with(suffix)))
+        .find(|i| {
+            zip.name_for_index(*i)
+                .is_some_and(|n| n.is_ok_and(|n| n.ends_with(suffix)))
+        })
         .ok_or_else(|| EvalError::Missing(format!("no {suffix} in ml-25m.zip")))?;
     let mut text = String::new();
     zip.by_index(i)
@@ -104,7 +107,7 @@ pub async fn run(data_dir: &Path, from: usize) -> Result<bool, EvalError> {
         let i = (0..zip.len())
             .find(|i| {
                 zip.name_for_index(*i)
-                    .is_some_and(|n| n.ends_with("ratings.csv"))
+                    .is_some_and(|n| n.is_ok_and(|n| n.ends_with("ratings.csv")))
             })
             .ok_or_else(|| EvalError::Missing("no ratings.csv".into()))?;
         let reader = BufReader::with_capacity(

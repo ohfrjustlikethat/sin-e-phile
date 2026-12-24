@@ -207,7 +207,7 @@ fn open_entry<'a>(
         .find(|i| {
             archive
                 .name_for_index(*i)
-                .is_some_and(|name| name.ends_with(suffix))
+                .is_some_and(|name| name.is_ok_and(|name| name.ends_with(suffix)))
         })
         .ok_or_else(|| JobError::step("movielens", format!("no {suffix} in the archive")))?;
     archive
