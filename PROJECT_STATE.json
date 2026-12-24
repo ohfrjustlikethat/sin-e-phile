@@ -62,8 +62,8 @@
       },
       {
         "id": "19.8",
-        "text": "Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14).",
-        "status": "not_started",
+        "text": "Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). IN PROGRESS 2026-12-25: done so far, each with a test seen to fail: I57 hints fade (464af27), I75 locale and tabular figures (89e3d29), I25 scan progress in the masthead (5cf73f7), I74 layout shift audited, Home's late setup card fixed (a378aa8), I44 rails pinned/moved/hidden and I56 the first run again (d4d47f7), I41 Playable now with I43's Free to stream mark and search's chip (8e869a0). Left: I14, I15, I24, I54, I55, I80, I81, I86.",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -131,8 +131,8 @@
       {
         "id": "E10",
         "text": "The design lint passes in CI, and each of its rules has been seen to fail.",
-        "met": false,
-        "evidence": "BUILT 2026-12-24 (32e2fb0): `python tools/design-lint/lint.py` clean over 131 files; `--selftest` shows each of the seven rules (gradient, shadow, 3d, palette, radius, purple, emoji) firing on its bad example and quiet on its good one, the focus directory exempt and an unexplained marker allowing nothing; first scan found 40 real findings, fixed. Wired into .github/workflows/ci.yml ('Design lint (9.0)'). NOT MET until it passes in CI on the next push."
+        "met": true,
+        "evidence": "MET 2026-12-24 (32e2fb0, CI run 51619610509): `python tools/design-lint/lint.py` passes in CI, step 'Design lint (9.0)' success on the push of 3c4238a, and in the pre-push list; `--selftest` shows each of the seven rules (gradient, shadow, 3d, palette, radius, purple, emoji) firing on its bad example and quiet on its good one, the focus directory exempt and an unexplained marker allowing nothing; its first scan found 40 real findings, fixed."
       },
       {
         "id": "E11",
@@ -2263,8 +2263,8 @@
         {
           "id": "E10",
           "text": "The design lint passes in CI, and each of its rules has been seen to fail.",
-          "met": false,
-          "evidence": "BUILT 2026-12-24 (32e2fb0): `python tools/design-lint/lint.py` clean over 131 files; `--selftest` shows each of the seven rules (gradient, shadow, 3d, palette, radius, purple, emoji) firing on its bad example and quiet on its good one, the focus directory exempt and an unexplained marker allowing nothing; first scan found 40 real findings, fixed. Wired into .github/workflows/ci.yml ('Design lint (9.0)'). NOT MET until it passes in CI on the next push."
+          "met": true,
+          "evidence": "MET 2026-12-24 (32e2fb0, CI run 51619610509): `python tools/design-lint/lint.py` passes in CI, step 'Design lint (9.0)' success on the push of 3c4238a, and in the pre-push list; `--selftest` shows each of the seven rules (gradient, shadow, 3d, palette, radius, purple, emoji) firing on its bad example and quiet on its good one, the focus directory exempt and an unexplained marker allowing nothing; its first scan found 40 real findings, fixed."
         },
         {
           "id": "E11",
@@ -2336,8 +2336,8 @@
         },
         {
           "id": "19.8",
-          "text": "Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14).",
-          "status": "not_started",
+          "text": "Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). IN PROGRESS 2026-12-25: done so far, each with a test seen to fail: I57 hints fade (464af27), I75 locale and tabular figures (89e3d29), I25 scan progress in the masthead (5cf73f7), I74 layout shift audited, Home's late setup card fixed (a378aa8), I44 rails pinned/moved/hidden and I56 the first run again (d4d47f7), I41 Playable now with I43's Free to stream mark and search's chip (8e869a0). Left: I14, I15, I24, I54, I55, I80, I81, I86.",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2736,7 +2736,7 @@
       ]
     }
   ],
-  "next_action": "Phase 19, 19.8: Appendix F's backlog for this phase, smallest first, each with a test: I74 skeletons and I75 locale dates and tabular figures (src/design-system/), I57 hints fade (src/design-system/focus/FocusLayer.tsx), I56 rerun the first run and I54 System status and I55 Settings search (src/features/settings/SettingsScreen.tsx), I25 scan progress (src/features/settings/LibrarySection.tsx), I44 rails hide/pin/reorder (src/features/home/), I41 Playable now with its search chip and the 'can stream' mark, I24 pictures without a key, I81 add-on logos, I86 Artwork choice, I14 mouse in the player (src/features/player/PlayerScreen.tsx), I15 extras (crates/library/src/scan.rs:148) and I80 cast photos. First confirm E10 from the CI run of the push after 19.7.",
+  "next_action": "Phase 19, 19.8, the rest of Appendix F's backlog, each with a test: I14 the mouse in the player (src/features/player/PlayerScreen.tsx), I86 one Artwork choice in the first run (src/features/onboarding/Onboarding.tsx), I81 add-on logos fetched like posters (crates/sources/src/addons.rs, src/features/settings/SourcesSection.tsx), I54 a System status page and I55 Settings search with one-line explanations and a section reset (src/features/settings/SettingsScreen.tsx), I24 pictures without a key (crates/artwork/), I15 extras (crates/library/src/scan.rs:148), I80 cast photos with the profile's TMDB key (src-tauri/src/commands/title.rs).",
   "blockers": [
     {
       "id": "B19",

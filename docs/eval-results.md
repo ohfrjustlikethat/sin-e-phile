@@ -3986,3 +3986,10 @@ Slowest 2.05 ms, against 3.7 s; counts exact. Facets: 28 genres, 16 decades, 178
 0 after; 131 files. `--selftest`: 7 of 7 rules fire on their bad example and stay quiet on their good one.
 `node tools/uiaudit/controller.mjs`: the whole flow by pad, now including the Films index, a person's page, TV Shows
 and Live.
+
+### Phase 19, 19.8 so far (2026-12-25)
+
+`node tools/uiaudit/home.mjs`, I74 (every backend answer 700 ms late; the browser's layout shift as each page arrives):
+before a378aa8 Home **0.0548** (the setup card arriving after the rails and pushing them down), after **0.0004**;
+Films 0, a title page 0.0018, Settings 0 (budget 0.05 each). E1 in the same run: 582–636 ms cold first load, 168–256 warm
+(budget 800; 492 before 19.8: Home now also waits for the setup card's facts, and each rail has its Arrange).
