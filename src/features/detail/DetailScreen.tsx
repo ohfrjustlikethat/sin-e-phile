@@ -371,20 +371,7 @@ export function DetailScreen() {
       {cast.length > 0 && (
         <section className="mt-14" aria-label="Cast">
           <h2 className="label mb-4 border-t border-line-strong pt-3">Cast</h2>
-          <ul className="grid grid-cols-2 gap-x-10 gap-y-2.5 text-[15px] md:grid-cols-3">
-            {cast.map((c) => (
-              <li key={`${c.name}-${c.character ?? ""}`}>
-                <button
-                  type="button"
-                  className="text-left text-ink hover:underline"
-                  onClick={() => useUi.getState().openPerson(c.person_id, c.name)}
-                >
-                  {c.name}
-                </button>
-                {c.character && <span className="block text-[13px] text-ink-faint">{c.character}</span>}
-              </li>
-            ))}
-          </ul>
+          <CastList id={d.id} cast={cast} />
         </section>
       )}
       <FixMatch id={d.id} title={d.title} />
@@ -592,5 +579,42 @@ function WatchlistAction({ id }: { id: number }) {
       disabled={saved.data === undefined || set.isPending}
       onClick={() => set.mutate(!on)}
     />
+  );
+}
+
+/**
+ * The cast, each a link to their page; with the profile's TMDB key the leading players' photos beside their names
+ * (Appendix F, I80). Without one the list is set in type, as designed.
+ */
+function CastList({ id, cast }: { id: number; cast: { person_id: number; name: string; character: string | null }[] }) {
+  const photos = useQuery({
+    queryKey: ["cast-photos", id],
+    queryFn: async () => {
+      const r = await commands.castPhotos(id);
+      return new Map(r.status === "ok" ? (r.data ?? []).map((p) => [p.name, p.url] as const) : []);
+    },
+    staleTime: Infinity,
+  });
+  return (
+    <ul className="grid grid-cols-2 gap-x-10 gap-y-2.5 text-[15px] md:grid-cols-3">
+      {cast.map((c) => {
+        const photo = photos.data?.get(c.name);
+        return (
+          <li key={`${c.name}-${c.character ?? ""}`} className="flex items-center gap-3">
+            {photo && <img src={photo} alt="" data-cast-photo className="h-10 w-10 shrink-0 rounded-full object-cover" />}
+            <span className="min-w-0">
+              <button
+                type="button"
+                className="text-left text-ink hover:underline"
+                onClick={() => useUi.getState().openPerson(c.person_id, c.name)}
+              >
+                {c.name}
+              </button>
+              {c.character && <span className="block text-[13px] text-ink-faint">{c.character}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

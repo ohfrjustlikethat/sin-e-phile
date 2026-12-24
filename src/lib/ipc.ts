@@ -139,6 +139,11 @@ export const commands = {
 	 */
 	resetSettings: (section: string) => typedError<null, string>(__TAURI_INVOKE("reset_settings", { section })),
 	systemTools: () => typedError<SystemTools, string>(__TAURI_INVOKE("system_tools")),
+	/**
+	 *  The cast's photos for a title, with the profile's own TMDB key only (Appendix F, I80; ADR-0013): TMDB's credits
+	 *  for the title matched to the catalogue's cast by name, each kept by the poster cache. Without a key, none.
+	 */
+	castPhotos: (id: number) => typedError<CastPhoto[], string>(__TAURI_INVOKE("cast_photos", { id })),
 	/**  Open a catalogue from an address the user supplied. No default exists. */
 	catalogueOpen: (url: string) => typedError<CatalogueView, string>(__TAURI_INVOKE("catalogue_open", { url })),
 	linksList: () => typedError<LinkInfo[], string>(__TAURI_INVOKE("links_list")),
@@ -741,6 +746,12 @@ export type Capability =
 
 /**  What kind of title a card is, for its tone and its mark (Appendix F, I76). */
 export type CardKind = "film" | "series" | "anime";
+
+/**  One cast member's photo, as a `data:` URL, by the name the title page shows (Appendix F, I80). */
+export type CastPhoto = {
+	name: string,
+	url: string,
+};
 
 export type CatalogueItem = {
 	name: string,

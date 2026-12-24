@@ -56,6 +56,8 @@ let saved = false;
 const commands = {
   itemDetail: vi.fn(() => ok(DETAIL)),
   moreLikeThis: vi.fn((_id: number) => ok([] as unknown[])),
+  // Appendix F, I80: none without a TMDB key.
+  castPhotos: vi.fn((_id: number) => ok([] as { name: string; url: string }[])),
   // No poster source unless a test chooses one (ADR-0048).
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
   poster: vi.fn((_id: number) => ok<string | null>(null)),
@@ -126,6 +128,21 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
       commands.poster.mockImplementation(() => ok(null));
       commands.backdrop.mockImplementation(() => ok(null));
     }
+  });
+
+  it("with a TMDB key, the leading players' photos stand beside their names; without one, none (I80)", async () => {
+    const { container, unmount } = renderIt();
+    const cast = await screen.findByRole("region", { name: "Cast" });
+    await waitFor(() => expect(commands.castPhotos).toHaveBeenCalledWith(7));
+    expect(cast.querySelector("[data-cast-photo]")).toBeNull();
+    unmount();
+    commands.castPhotos.mockImplementation(() => ok([{ name: "George O'Brien", url: "data:image/webp;base64,UklGRg==" }]));
+    renderIt();
+    const again = await screen.findByRole("region", { name: "Cast" });
+    await waitFor(() => expect(again.querySelector("[data-cast-photo]")?.getAttribute("src")).toMatch(/^data:image/));
+    expect(again.querySelector("[data-cast-photo]")?.closest("li")).toHaveTextContent("George O'Brien");
+    commands.castPhotos.mockImplementation(() => ok([]));
+    void container;
   });
 
   it("without a poster source, the lettered card stands on the right and nothing is fetched", async () => {

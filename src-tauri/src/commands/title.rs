@@ -131,3 +131,57 @@ pub async fn title_files(state: State<'_, AppState>, id: i32) -> Result<Vec<Titl
         })
         .collect())
 }
+
+/// One cast member's photo, as a `data:` URL, by the name the title page shows (Appendix F, I80).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct CastPhoto {
+    pub name: String,
+    pub url: String,
+}
+
+/// How many of a title's cast are given photos: the leading players the page shows first.
+const CAST_PHOTOS: usize = 12;
+
+/// The cast's photos for a title, with the profile's own TMDB key only (Appendix F, I80; ADR-0013): TMDB's credits
+/// for the title matched to the catalogue's cast by name, each kept by the poster cache. Without a key, none.
+#[tauri::command]
+#[specta::specta]
+pub async fn cast_photos(state: State<'_, AppState>, id: i32) -> Result<Vec<CastPhoto>, String> {
+    use sinephile_persistence::repositories::{CredentialRepository, MediaRepository, TmdbAccess};
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    let Ok(TmdbAccess::Configured(key)) = CredentialRepository::new(&db).tmdb_access(me).await
+    else {
+        return Ok(Vec::new());
+    };
+    let media = MediaRepository::new(&db);
+    let Some(imdb) = media
+        .external_id(i64::from(id), "imdb")
+        .await
+        .map_err(|e| e.to_string())?
+    else {
+        return Ok(Vec::new());
+    };
+    let cast: HashSet<String> = media
+        .credits(i64::from(id), 40)
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    let listed = sinephile_metadata_api::tmdb::Tmdb::new(state.http.clone(), key)
+        .cast_photos(&imdb)
+        .await
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for (name, url) in listed
+        .into_iter()
+        .filter(|(n, _)| cast.contains(n))
+        .take(CAST_PHOTOS)
+    {
+        if let Some(data) = crate::commands::artwork::cached_image(&state, &[url]).await {
+            out.push(CastPhoto { name, url: data });
+        }
+    }
+    Ok(out)
+}
