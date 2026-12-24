@@ -23,7 +23,7 @@ The watchlist becomes a tool a cinephile actually uses, connected to the service
 
 ## Subtasks
 
-- [ ] **20.0** Plan and decisions: ADR-0059 (Trakt through each person's own Development app, device flow, client id only, no key ships; Trakt's 2026 guides re-verified into docs/SETUP.md); docs/specs/sync.md, the conflict rules with a named test per rule, committed before any sync code (E3); the lists data model chosen (the unused collections tables or new ones).
+- [x] **20.0** Plan and decisions: ADR-0059 (Trakt through each person's own Development app, device flow, client id only, no key ships; Trakt's 2026 guides re-verified into docs/SETUP.md); docs/specs/sync.md, the conflict rules with a named test per rule, committed before any sync code (E3); the lists data model chosen. DONE 2026-12-25 (2788525): the ADR, the nine rules, SETUP.md re-verified, the ADR index brought up to 0059. Lists: the Watchlist stays watchlist_items (every reader keeps working) and gains position, priority and note; named lists use the collections and collection_items tables 0004 made for user lists and nothing has used yet (position and note already there; priority and added_at added); tags belong to a title for a profile, in one table, so a tag means the same on every list.
 - [ ] **20.1** The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad (LB/RB move), priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/).
 - [ ] **20.2** Smart views and availability (E4): available now (a local file, Playable now, an add-on's answer), hard to find, short enough for tonight (runtime against the hour), leaving soon only where a source says so, matches your mood (Phase 18's mood shelves); newly available tracked and surfaced on Home and the list. Judged on a real watchlist (the 50 of `eval import`'s Letterboxd export, and the author's) by rules written before the run.
 - [ ] **20.3** Files out and round trips (E2): Letterboxd CSV export (watched, ratings, diary, watchlist) whose export -> import -> export is byte-identical in its data; MAL XML export with anime list status mapping (AniList imports it too); IMDb ratings import kept; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state.
@@ -56,4 +56,4 @@ OAuth device flow; two-way sync and conflict resolution; why sync is harder than
 <!-- subtask log: appended during the phase -->
 
 ## Work log
-
+- **20.0** Plan and decisions: ADR-0059 (Trakt through each person's own Development app, device flow, clie · `2788525`

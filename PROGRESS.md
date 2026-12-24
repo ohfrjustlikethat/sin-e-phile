@@ -16,10 +16,10 @@
 
 > Receives Phase 19 E11 (the leave in the real window), Phase 7 E7 (the VPN dropped mid-download) and Phase 14 E6 (every onboarding screen, the seven shots in docs/design/review/phase-19/) for its author batch, with Trakt on the author's own account. Phase 14 built the file imports (crates/imports: Letterboxd, IMDb, Trakt JSON, MAL XML); this phase adds exports, the live Trakt sync and the watchlist's tools.
 
-### Subtasks — 0/8 complete
+### Subtasks — 1/8 complete
 
-- [ ] **20.0** Plan and decisions: ADR-0059 (Trakt through each person's own Development app, device flow, client id only, no key ships; Trakt's 2026 guides re-verified into docs/SETUP.md); docs/specs/sync.md, the conflict rules with a named test per rule, committed before any sync code (E3); the lists data model chosen (the unused collections tables or new ones).
-- [ ] **20.1** The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad (LB/RB move), priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/).
+- [x] **20.0** Plan and decisions: ADR-0059 (Trakt through each person's own Development app, device flow, client id only, no key ships; Trakt's 2026 guides re-verified into docs/SETUP.md); docs/specs/sync.md, the conflict rules with a named test per rule, committed before any sync code (E3); the lists data model chosen. DONE 2026-12-25 (2788525): the ADR, the nine rules, SETUP.md re-verified, the ADR index brought up to 0059. Lists: the Watchlist stays watchlist_items (every reader keeps working) and gains position, priority and note; named lists use the collections and collection_items tables 0004 made for user lists and nothing has used yet (position and note already there; priority and added_at added); tags belong to a title for a profile, in one table, so a tag means the same on every list. · `2788525`
+- [~] **20.1** The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad (LB/RB move), priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/).
 - [ ] **20.2** Smart views and availability (E4): available now (a local file, Playable now, an add-on's answer), hard to find, short enough for tonight (runtime against the hour), leaving soon only where a source says so, matches your mood (Phase 18's mood shelves); newly available tracked and surfaced on Home and the list. Judged on a real watchlist (the 50 of `eval import`'s Letterboxd export, and the author's) by rules written before the run.
 - [ ] **20.3** Files out and round trips (E2): Letterboxd CSV export (watched, ratings, diary, watchlist) whose export -> import -> export is byte-identical in its data; MAL XML export with anime list status mapping (AniList imports it too); IMDb ratings import kept; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state.
 - [ ] **20.4** Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player (start, pause, stop with progress); tested against a fake Trakt on 127.0.0.1, every sync.md rule its test; Settings, Sync: status, conflicts, not matched, queue, last error.
@@ -39,7 +39,7 @@
 
 ## What's next
 
-Phase 20, 20.0: write docs/adr/0059-trakt-through-each-persons-own-app.md (each person's own Trakt Development app, device flow, client id only; Trakt's 2026 guides re-verified into docs/SETUP.md's Trakt section) and docs/specs/sync.md (the nine conflict rules, each with its test name), commit both before any sync code; then choose the lists model (the unused collections/collection_items tables in crates/persistence/migrations/0004_user_and_config.up.sql, or new tables) and start 20.1 in crates/persistence/src/repositories/ and src/features/watchlist/.
+Phase 20, 20.1: migration 0038 (watchlist_items gains position, priority, note; collection_items gains priority, added_at; a title_tags table), a ListRepository in crates/persistence/src/repositories/lists.rs with every method in crates/persistence/tests/repository_surface.rs, IPC in src-tauri/src/commands/, and src/features/watchlist/ grown into lists with ordering by drag and by pad.
 
 ---
 
