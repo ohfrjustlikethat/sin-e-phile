@@ -465,12 +465,17 @@ try {
       await waitFor(() => evalJs(`document.body.textContent.includes("Your key is saved.")`), "the OpenSubtitles key saved", 25);
       check((await calls("set_opensubtitles_key"))[0]?.key === "k3y", "first run, by pad: an OpenSubtitles key typed, checked and saved");
     },
-    "Posters and what's on": async () => {
-      // ADR-0048: posters are off until chosen; the switch is reached and turned on by pad.
-      await steerToEl(`(() => document.querySelector('section[aria-label="Posters"] [role="switch"]'))`, "the posters switch");
+    Artwork: async () => {
+      // ADR-0048, I86: one Artwork choice; set in type until chosen. Posters are chosen by pad, then a TMDB key.
+      const choice = (title) =>
+        `(() => [...document.querySelectorAll('[role="radiogroup"][aria-label="Artwork"] [role="radio"]')].find((r) => r.textContent.startsWith(${JSON.stringify(title)})))`;
+      await steerToEl(choice("Posters"), "the Posters choice");
       await press(B.A);
       await waitFor(async () => (await calls("set_show_posters")).length === 1, "posters switched on", 25);
-      check((await calls("set_show_posters"))[0].on === true, "first run, by pad: posters switched on, and the switch says what it sends");
+      check((await calls("set_show_posters"))[0].on === true, "first run, by pad: Posters chosen, and it says what it sends");
+      await steerToEl(choice("Posters, cast photos"), "the TMDB choice");
+      await press(B.A);
+      await waitFor(() => evalJs(`!!document.querySelector('section[aria-label="TMDB"]')`), "the TMDB key field", 25);
       await fillByPad("TMDB API key", "t9");
       await steerToButton("Save key");
       await press(B.A);
@@ -502,7 +507,7 @@ try {
     ["Your films on this PC", "Add a folder"],
     ["Where films come from", "comes with no sources of its own"],
     ["Subtitles", "Get a free key"],
-    ["Posters and what's on", "sees which titles you look at"],
+    ["Artwork", "sees which titles you look at"],
     ["Downloads", "choose its network adapter"],
   ]) {
     await waitFor(() => evalJs(`[...document.querySelectorAll("h1")].some((h) => h.textContent === ${JSON.stringify(title)})`), title, 25);

@@ -10,8 +10,7 @@ import { LibrarySection } from "@/features/settings/LibrarySection";
 import { SourcesSection } from "@/features/settings/SourcesSection";
 import { SubtitlesSection } from "@/features/settings/SubtitlesSection";
 import { NetworkSection } from "@/features/settings/NetworkSection";
-import { TmdbSection } from "@/features/settings/TmdbSection";
-import { ArtworkSection } from "@/features/settings/ArtworkSection";
+import { ArtworkChoice } from "./ArtworkChoice";
 import { Settings as DownloadsSettings } from "@/features/downloads/DownloadsScreen";
 import { TitleCards } from "./TitleCards";
 import { PickStrip } from "./PickStrip";
@@ -46,7 +45,7 @@ const STEPS = [
   "Your films on this PC",
   "Where films come from",
   "Subtitles",
-  "Posters and what's on",
+  "Artwork",
   "Downloads",
 ] as const;
 type Way = "cards" | "words" | "import";
@@ -263,13 +262,10 @@ export function Onboarding({ onDone, onLeave }: { onDone: () => void; onLeave?: 
           {step === 5 && (
             <div className="flex flex-col gap-2">
               <p className="mb-6 max-w-[62ch] text-[15px] leading-relaxed text-ink-muted">
-                Optional. Without either, every title is set in type, as designed. Posters with no key come from
-                Stremio&apos;s poster images, if you switch them on. A TMDB key is free and takes about a minute: it
-                adds posters, cast photos and what is in cinemas and on the air this week, so New releases is
-                really new.
+                How titles look. Set in type is the design itself, not a fallback; either can be changed later in
+                Settings, Library.
               </p>
-              <ArtworkSection />
-              <TmdbSection />
+              <ArtworkChoice />
             </div>
           )}
           {step === 6 && (

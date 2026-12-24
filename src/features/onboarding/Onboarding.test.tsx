@@ -27,6 +27,8 @@ const commands = {
     }),
   ),
   downloadOptionalAssets: vi.fn(() => ok(null)),
+  artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
+  setShowPosters: vi.fn(() => ok(null)),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => undefined)) }));
@@ -84,7 +86,13 @@ describe("First run (Phase 14)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Subtitles here")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // I86: one Artwork choice, set in type until chosen; the TMDB choice brings its key field.
+    const artwork = await screen.findByRole("radiogroup", { name: "Artwork" });
+    await waitFor(() => expect(within(artwork).getByRole("radio", { name: /^Set in type/ })).toHaveAttribute("aria-checked", "true"));
+    expect(screen.queryByText("TMDB here")).toBeNull();
+    fireEvent.click(within(artwork).getByRole("radio", { name: /^Posters, cast photos/ }));
     expect(await screen.findByText("TMDB here")).toBeInTheDocument();
+    await waitFor(() => expect(commands.setShowPosters).toHaveBeenCalledWith(true));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Downloads")).toBeInTheDocument();
     expect(screen.getByText("Download settings here")).toBeInTheDocument();
