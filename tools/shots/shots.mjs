@@ -72,6 +72,9 @@ const OVERRIDES = `
   const progress = [0.62, 0.18, 0.4];
   window.__fakeOverrides = {
     onboarding_done: () => !window.__first,
+    // The first run's "What do you like?": a round of real films, never the audits' "Film 1".
+    taste_round: (a) => Array.from({ length: 12 }, (_, i) => films[(i * 7 + (a?.shown?.length ?? 0)) % films.length])
+      .map((c) => ({ id: c.id, title: c.title, year: c.year, made_by: c.made_by })),
     profiles: () => [{ id: 1, name: "Ada", is_default: true, avatar_colour: "slate", is_kids: false, has_pin: false, active: true }],
     home: () => [
       { key: "continue", title: "Continue watching", items: pick(films, 3, 7).map((c, i) => ({ ...c, progress: progress[i] })) },
@@ -220,21 +223,36 @@ for (const art of [false, true]) {
     }
   }
 }
-// The first run, once per size, without artwork: its Artwork step is the one that asks.
+// The first run, every step, once per size, without artwork (Phase 14 E6: every onboarding screen).
+// Each step is left by Skip, so nothing has to be filled in to reach the next.
+const stepOf = () => evalJs("((document.querySelector('[aria-label^=\"Step \"]')?.getAttribute('aria-label') ?? '').match(/(\\d+) of (\\d+)/) || []).slice(1).join('/')");
+let steps = 0;
 for (const [w, h] of SIZES) {
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   await home("?first=1");
   await waitFor(() => evalJs("!!document.querySelector('[aria-label=\"Setting up sin·e·phile\"]')"), "the first run");
-  const file = `12-first-run-${w}.jpg`;
-  writeFileSync(resolve(OUT, file), Buffer.from((await send("Page.captureScreenshot", { format: "jpeg", quality: 82 })).data, "base64"));
-  taken.push({ file, name: "12-first-run", size: `${w}x${h}`, art: false });
+  for (let step = 1; ; step++) {
+    await waitFor(async () => (await stepOf()).startsWith(`${step}/`), `first-run step ${step}`);
+    await sleep(700);
+    const file = `12-first-run-${step}-${w}.jpg`;
+    writeFileSync(resolve(OUT, file), Buffer.from((await send("Page.captureScreenshot", { format: "jpeg", quality: 82 })).data, "base64"));
+    taken.push({ file, name: `12-first-run-${step}`, size: `${w}x${h}`, art: false });
+    const total = Number((await stepOf()).split("/")[1]);
+    steps = Math.max(steps, step);
+    if (step >= total) break;
+    if (!(await clickText('[aria-label="Setting up sin·e·phile"] button', "Skip"))) throw new Error(`shots: no Skip on first-run step ${step}`);
+  }
 }
+if (steps < 7) throw new Error(`shots: the first run showed ${steps} steps, 7 expected`);
 writeFileSync(resolve(OUT, "shots.json"), JSON.stringify(taken, null, 2));
 // A page to review them on: each surface, both sizes, without artwork and with the stand-ins.
 const NAMES = { "01-home": "Home", "02-films": "Films", "03-tv": "TV Shows", "04-title": "A title's page",
   "05-person": "A person's page", "06-search": "Search", "07-watchlist": "Watchlist", "08-live": "Live",
   "09-downloads": "Downloads", "10-settings": "Settings", "11-system-status": "Settings, About: System status",
-  "12-first-run": "The first run: Artwork" };
+  "12-first-run-1": "The first run, 1 of 7: Who's this for?", "12-first-run-2": "The first run, 2 of 7: What do you like?",
+  "12-first-run-3": "The first run, 3 of 7: Your films on this PC", "12-first-run-4": "The first run, 4 of 7: Where films come from",
+  "12-first-run-5": "The first run, 5 of 7: Subtitles", "12-first-run-6": "The first run, 6 of 7: Artwork",
+  "12-first-run-7": "The first run, 7 of 7: Downloads" };
 const groups = [...new Set(taken.map((t) => t.name))].map((name) => {
   const figs = taken.filter((t) => t.name === name).map((t) =>
     `<figure><a href="${t.file}"><img src="${t.file}" alt="${NAMES[name]}, ${t.size}${t.art ? ", with stand-in pictures" : ""}" loading="lazy"></a>` +
