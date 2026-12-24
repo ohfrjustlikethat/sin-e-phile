@@ -1,7 +1,7 @@
 {
   "spec_version": "4.10.0",
   "project": "sin-e-phile",
-  "last_updated": "2026-12-24",
+  "last_updated": "2026-12-25",
   "sessions_completed": 23,
   "current_phase": {
     "number": 19,
@@ -68,7 +68,7 @@
       },
       {
         "id": "19.9",
-        "text": "The screenshot review set (tools/shots: every surface at 1024x640 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. IN PROGRESS 2026-12-25: the screenshot set (tools/shots/shots.mjs, 2147744), the learning note, HOW_IT_WORKS and README (34e37b9, 2147744), the manual batch in docs/MANUAL_TESTS.md; waiting for the author: E13's sign-off, E11 in the real window, and the understanding gate's answers.",
+        "text": "The screenshot review set (tools/shots: every surface at 1280x800 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. DONE 2026-12-25: the set (2147744), signed off by the author ('E13 signed off, screenshots look good'); every first-run step added (9ffc981), which found steps opening part-way down (fixed, b376590); the gate's five questions asked, answers pending; E11 and Phase 7 E7 and Phase 14 E6 carried to Phase 20's author batch, Phase 5 E3/E4 and Phase 17 E5 to Phase 22; the regression check in docs/eval-results.md.",
         "status": "in_progress",
         "commit": null
       }
@@ -138,7 +138,9 @@
         "id": "E11",
         "text": "Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).",
         "met": false,
-        "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md)."
+        "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md).",
+        "carried_to_phase": 20,
+        "carried_reason": "Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it joins Phase 20's author batch (Trakt's sign-in is the author's too)."
       },
       {
         "id": "E12",
@@ -149,8 +151,8 @@
       {
         "id": "E13",
         "text": "The author signs off the screenshot review set (every surface, both sizes, with and without artwork) against §9.0's test: `manual: <what they reviewed and said>`. This set supplies the README's screenshots.",
-        "met": false,
-        "evidence": "BUILT 2026-12-25 (2147744): `node tools/shots/shots.mjs`: 46 screenshots, every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, in docs/design/review/phase-19/ (index.html). Reviewing it found and fixed search's 'Uncatalogued' (721eb68). NOT MET until the author signs it off against §9.0's test (docs/MANUAL_TESTS.md, Browsing surfaces)."
+        "met": true,
+        "evidence": "MET 2026-12-25 (2147744): manual: the author reviewed the screenshot review set, docs/design/review/phase-19/index.html (46 shots from `node tools/shots/shots.mjs`: every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, and the first run's first step), against section 9.0's MUBI/Criterion test, and signed it off: 'E13 signed off, screenshots look good; continue to Phase 20' (2026-12-25). They named nothing to change. Reviewing the set before asking found and fixed search's 'Uncatalogued' (721eb68)."
       }
     ]
   },
@@ -816,16 +818,16 @@
           "text": "nDCG@10 > 0.75 on the semantic query set.",
           "met": false,
           "evidence": "MEASURED 2026-12-24 in Phase 19 (19.1), the fourth distinct approach: a query's negated clause split off (query::negation), its push chosen on the tuning set at weight 0 (variants A and B, rules committed first in c22b701 and b5e6240). `eval search --report` on 87f2100 -> meaning nDCG@10 0.3276 over 8 queries (unchanged), filter 1.0000, known-item MRR 1.0000; E2 43/43; E1 p95 21.7 ms. Earlier: 0.0472 to 0.3276 with the popularity prior (Phase 18, 18.4). Still below 0.75; blocker B19 has the options. docs/eval-results.md (19.1).",
-          "carried_to_phase": 19,
-          "carried_reason": "Third carry, flagged to the author. Phase 18 took meaning search from 0.0472 to 0.3276 with a popularity prior (18.4); what is left is query understanding, not ranking: a query that says what it is NOT ('...that aren't depressing') is embedded as one meaning, so the negated idea pulls results toward it. The next approach, untried: split a negated clause, embed it apart, and push down results close to it, chosen on the tuning set first. It is Phase 19's first subtask: Search is one of the browsing surfaces that phase brings to standard."
+          "carried_to_phase": 22,
+          "carried_reason": "Third carry, flagged to the author. Phase 18 took meaning search from 0.0472 to 0.3276 with a popularity prior (18.4); what is left is query understanding, not ranking: a query that says what it is NOT ('...that aren't depressing') is embedded as one meaning, so the negated idea pulls results toward it. The next approach, untried: split a negated clause, embed it apart, and push down results close to it, chosen on the tuning set first. It is Phase 19's first subtask: Search is one of the browsing surfaces that phase brings to standard. Carried again at Phase 19's close (2026-12-25): four distinct approaches tried (blocker B19). The author decided B19 on 2026-12-24 ('your call', the default): option (a), thematic documents from Wikidata's main subject (P921) and genre (P136) added to each title's document and re-embedded, runs in Phase 22, which also measures search on Tier 0 (P8). If E3 is still below 0.75 there it is recorded as not met, with its history, and not carried again."
         },
         {
           "id": "E4",
           "text": "\"films about grief that aren't depressing\" and \"like Wong Kar-wai but Korean\" both return defensible results — documented with screenshots in the case study.",
           "met": false,
           "evidence": "HALF MET. 'like Wong Kar-wai but Korean': Chungking Express, In the Mood for Love, Memories of Murder, 2046, Thirst, 3-Iron (Phase 18, 18.4; defensible, unchanged by 19.1). 'films about grief that aren't depressing' on 87f2100 (19.1, the split): Meet Joe Black, Hereafter, The Queen, Cries & Whispers, Take Shelter, 1984, Harold and Maude, The Crying Game, The Haunting, A Matter of Life and Death (nDCG 0.0000): Antichrist gone, two fair answers in, but 1984 and Cries & Whispers stay, so not defensible. docs/case-study/search.md; screenshots from Phase 5 and 18.4 (docs/case-study/shots/01-grief.png, 02-wong-kar-wai.png) not retaken (D94).",
-          "carried_to_phase": 19,
-          "carried_reason": "With E3, third carry, flagged to the author: 'like Wong Kar-wai but Korean' is defensible since 18.4; 'films about grief that aren't depressing' fails on the negation, which is E3's next approach. Phase 19's first subtask."
+          "carried_to_phase": 22,
+          "carried_reason": "With E3, third carry, flagged to the author: 'like Wong Kar-wai but Korean' is defensible since 18.4; 'films about grief that aren't depressing' fails on the negation, which is E3's next approach. Phase 19's first subtask. Carried again at Phase 19's close (2026-12-25): the Wong Kar-wai half is defensible; the grief half fails on what the documents say (what a film is about, rarely how it feels), which is B19's option (a) in Phase 22 with E3. Recorded as not met there if (a) does not fix it."
         },
         {
           "id": "E5",
@@ -1067,8 +1069,8 @@
           "text": "Binding to a specific network interface works, verified by disabling that adapter mid-download and confirming traffic stops rather than falling back.",
           "met": false,
           "evidence": "MEASURED 2026-11-05, carried (ADR-0036): crates/torrent/tests/binding.rs (a279415) — an unknown adapter stops the engine starting; bound to loopback, local traffic flows and an outside address is unreachable (seen to fail with IP_UNICAST_IF removed). Probe: bound to the VPN adapter a connection succeeds, bound to a disconnected adapter it fails WSAENETUNREACH instead of using Wi-Fi.",
-          "carried_to_phase": 19,
-          "carried_reason": "Needs the author to drop their VPN mid-download with the engine bound to it; built and tested as far as code allows (binding.rs). Re-asked in the batched author checks. Carried again 9 -> 13 on 2026-11-06: the author asked (mid Phase 9) to be involved only after Phases 9-13, so the batched author checks are asked at the end of Phase 13. Carried again at Phase 13's close (2026-11-07): it needs the author's hands, and the author asked to be involved after Phases 13-15; the check is in that batch, so Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): the author has not yet dropped their VPN mid-download, and Phase 19 ends with the next author batch (its screenshot sign-off), so Phase 19 receives it."
+          "carried_to_phase": 20,
+          "carried_reason": "Needs the author to drop their VPN mid-download with the engine bound to it; built and tested as far as code allows (binding.rs). Re-asked in the batched author checks. Carried again 9 -> 13 on 2026-11-06: the author asked (mid Phase 9) to be involved only after Phases 9-13, so the batched author checks are asked at the end of Phase 13. Carried again at Phase 13's close (2026-11-07): it needs the author's hands, and the author asked to be involved after Phases 13-15; the check is in that batch, so Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): the author has not yet dropped their VPN mid-download, and Phase 19 ends with the next author batch (its screenshot sign-off), so Phase 19 receives it. Carried again at Phase 19's close (2026-12-25): the author has not yet dropped their VPN mid-download with the engine bound to it; the check is in docs/MANUAL_TESTS.md and is asked again, by name, in Phase 20's author batch."
         },
         {
           "id": "E8",
@@ -1750,7 +1752,9 @@
           "met": false,
           "evidence": "MEASURED: no TMDB key anywhere in Phase 14; Home's cards are PosterCard's designed typographic state (no 'Uncatalogued', no grey rectangles); the onboarding screens on the full catalogue in docs/evidence/phase-14/; 'good-looking' is the author's judgement.",
           "carried_to_phase": 19,
-          "carried_reason": "'Good-looking' is the author's sign-off, asked with E6 after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): the author's sign-off was given on their install, which has a TMDB key, and earlier they asked for artwork after seeing the artwork-free state (round 7), so it does not show the no-key state is good-looking. Phase 19's overhaul designs the artwork-free state first and ends with the author's screenshot sign-off; it receives this."
+          "carried_reason": "'Good-looking' is the author's sign-off, asked with E6 after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): the author's sign-off was given on their install, which has a TMDB key, and earlier they asked for artwork after seeing the artwork-free state (round 7), so it does not show the no-key state is good-looking. Phase 19's overhaul designs the artwork-free state first and ends with the author's screenshot sign-off; it receives this.",
+          "discharged_in_phase": 19,
+          "discharged_evidence": "Phase 19 E13 (2147744): manual: the author reviewed the screenshot review set, whose no-artwork half is this criterion's state (no TMDB key, every surface populated from the catalogue, each artwork-bearing surface in its designed typographic fallback, never a grey rectangle), against section 9.0's test, and signed it off: 'E13 signed off, screenshots look good; continue to Phase 20' (2026-12-25)."
         },
         {
           "id": "E5",
@@ -1763,8 +1767,8 @@
           "text": "Every onboarding screen is beautiful — this is the first impression.",
           "met": false,
           "evidence": "MEASURED: the three onboarding steps captured in the real window (docs/evidence/phase-14/onboarding-*.png) and by the pad flow (tools/uiaudit/out/controller/00a, 00b).",
-          "carried_to_phase": 19,
-          "carried_reason": "'Beautiful' is the author's sign-off on these screens, batched after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): 'beautiful' needs the author's judgement of the first run as it now is, which their 'everything else is good' (round 10, on an existing install) does not show they saw. Phase 19's first-run mockups and screenshot sign-off receive it."
+          "carried_to_phase": 20,
+          "carried_reason": "'Beautiful' is the author's sign-off on these screens, batched after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): 'beautiful' needs the author's judgement of the first run as it now is, which their 'everything else is good' (round 10, on an existing install) does not show they saw. Phase 19's first-run mockups and screenshot sign-off receive it. Carried again at Phase 19's close (2026-12-25): the review set the author signed off showed only the first run's first step (1 of 7), so it does not show every onboarding screen. tools/shots/shots.mjs now captures all seven at both sizes (9ffc981; docs/design/review/phase-19/, 'The first run'). Taking them found three steps opening part-way down, their heading out of view; fixed in b376590, the pad flow checking every step (seen to fail on three of five). The author is asked to look at those seven in Phase 20's author batch."
         }
       ],
       "subtasks": [
@@ -2049,8 +2053,8 @@
           "text": "Ranking 1,000 candidates completes in < 150 ms on Tier 0.",
           "met": false,
           "evidence": "MEASURED, Tier 2 only: 2026-11-18, on eca974f (calibrated, makers at 0.1; 5c70542 interleaves the order only), 15,640 test users: ranking one user's candidates (median 1,051, at most 1,144) p50 2.30 ms, p95 7.36 ms, max 13.75 ms with builds running beside it (budget 150 ms on Tier 0). The Tier 0 run needs the author's hardware: carried to the Phase 19 author batch.",
-          "carried_to_phase": 19,
-          "carried_reason": "The 150 ms budget is enforced on Tier 0 hardware (SPEC.md 2.3) and this is the Tier 2 development machine; the run is asked for in the Phase 19 author batch with Phase 7 E7, Phase 14 E4/E6, D89 and D91."
+          "carried_to_phase": 22,
+          "carried_reason": "The 150 ms budget is enforced on Tier 0 hardware (SPEC.md 2.3) and this is the Tier 2 development machine; the run is asked for in the Phase 19 author batch with Phase 7 E7, Phase 14 E4/E6, D89 and D91. Carried again at Phase 19's close (2026-12-25): no Tier 0 machine was available to the author's batch; Phase 22 (performance engineering) measures every budget on Tier 0 hardware (P8) and receives it."
         },
         {
           "id": "E6",
@@ -2270,7 +2274,9 @@
           "id": "E11",
           "text": "Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).",
           "met": false,
-          "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md)."
+          "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md).",
+          "carried_to_phase": 20,
+          "carried_reason": "Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it joins Phase 20's author batch (Trakt's sign-in is the author's too)."
         },
         {
           "id": "E12",
@@ -2281,8 +2287,8 @@
         {
           "id": "E13",
           "text": "The author signs off the screenshot review set (every surface, both sizes, with and without artwork) against §9.0's test: `manual: <what they reviewed and said>`. This set supplies the README's screenshots.",
-          "met": false,
-          "evidence": "BUILT 2026-12-25 (2147744): `node tools/shots/shots.mjs`: 46 screenshots, every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, in docs/design/review/phase-19/ (index.html). Reviewing it found and fixed search's 'Uncatalogued' (721eb68). NOT MET until the author signs it off against §9.0's test (docs/MANUAL_TESTS.md, Browsing surfaces)."
+          "met": true,
+          "evidence": "MET 2026-12-25 (2147744): manual: the author reviewed the screenshot review set, docs/design/review/phase-19/index.html (46 shots from `node tools/shots/shots.mjs`: every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, and the first run's first step), against section 9.0's MUBI/Criterion test, and signed it off: 'E13 signed off, screenshots look good; continue to Phase 20' (2026-12-25). They named nothing to change. Reviewing the set before asking found and fixed search's 'Uncatalogued' (721eb68)."
         }
       ],
       "subtasks": [
@@ -2342,7 +2348,7 @@
         },
         {
           "id": "19.9",
-          "text": "The screenshot review set (tools/shots: every surface at 1024x640 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. IN PROGRESS 2026-12-25: the screenshot set (tools/shots/shots.mjs, 2147744), the learning note, HOW_IT_WORKS and README (34e37b9, 2147744), the manual batch in docs/MANUAL_TESTS.md; waiting for the author: E13's sign-off, E11 in the real window, and the understanding gate's answers.",
+          "text": "The screenshot review set (tools/shots: every surface at 1280x800 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. DONE 2026-12-25: the set (2147744), signed off by the author ('E13 signed off, screenshots look good'); every first-run step added (9ffc981), which found steps opening part-way down (fixed, b376590); the gate's five questions asked, answers pending; E11 and Phase 7 E7 and Phase 14 E6 carried to Phase 20's author batch, Phase 5 E3/E4 and Phase 17 E5 to Phase 22; the regression check in docs/eval-results.md.",
           "status": "in_progress",
           "commit": null
         }

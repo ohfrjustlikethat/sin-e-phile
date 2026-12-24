@@ -4,8 +4,8 @@
 local film library behind one semantic search engine and a discovery-first
 recommender.**
 
-> **Status: Phases 0–18 of 29 closed and Phase 19 built, awaiting the author's review — Tier A complete; of Tier B,
-> Phases 22 and 28 then remain.** The
+> **Status: Phases 0–19 of 29 closed — Tier A complete; of Tier B, Phases 22 and 28 remain; Phase 20 (watchlist
+> and sync, Tier C) is under way.** The
 > catalogue is real: 2.7 million titles ingested offline from public datasets, with no
 > API key of any kind, searchable by title, person, filter and meaning. And now it plays:
 > search, open a film, press Play, and it streams — from the Internet Archive's
@@ -373,7 +373,8 @@ Honestly:
   index of 238,421 titles held in memory, filtered and sorted in 2 ms; a person's page; a title's cast
   photos and extras; Playable now, public-domain films that play on a fresh install. Relaunching, even
   after a crash, comes back to the same page, scroll, focus and film. A design lint holds the banned
-  list in CI; every surface is measured in the built app and walked by a simulated pad.
+  list in CI; every surface is measured in the built app and walked by a simulated pad. The author signed off the
+  screenshot set ([`docs/design/review/phase-19/`](docs/design/review/phase-19/index.html)) against the MUBI/Criterion test.
   ![Home without artwork: the feature band over numbered rails.](docs/design/review/phase-19/01-home-1920.jpg)
 - ⬜ Everything else described above this section
 

@@ -141,3 +141,7 @@ Candidates so far, one list for the whole phase; the five asked at the gate are 
 15. (19.8) Home's setup card pushed the rails down 0.05 of the screen. Why did reading its facts in Home, once, fix it,
    when the card itself already waited for its facts?
 16. (19.8) Playable now is asked weekly. What would have happened with a date-only timestamp, and how was it caught?
+
+**The understanding gate (end of Phase 19, a tier boundary), asked 2026-12-25**: 8, 11, 12, 14 and 6, in that order.
+The author signed off E13 and asked to continue to Phase 20; the answers have not come yet, so they are asked again
+with Phase 20's report and written here when they come. Development goes on meanwhile (ADR-0016 A3).

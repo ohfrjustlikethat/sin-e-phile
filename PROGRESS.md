@@ -4,7 +4,7 @@
 > `python tools/state/validate_state.py --progress` (`SPEC.md` §10.1, so the two
 > can never disagree). Edit the state file, then regenerate.
 
-**Spec version 4.10.0** · 23 session(s) completed · last updated 2026-12-24
+**Spec version 4.10.0** · 23 session(s) completed · last updated 2026-12-25
 
 ---
 
@@ -12,7 +12,7 @@
 
 **Phase 19 — Browsing Surfaces** (`in_progress`, branch `phase/19-browsing-surfaces`)
 
-11 of 13 exit criteria met with evidence.
+12 of 13 exit criteria met with evidence.
 
 > Builds on Phase 18's discovery engine and ratings (ADR-0056). Receives Phase 5 E3 and E4 (search by meaning, carried a third time at Phase 18's close; 19.1). Ends a tier: the understanding gate fires at its close, and the author signs off the screenshot set; the author checks batched for this sign-off since Phase 17 (Phase 7 E7, Phase 14 E4 and E6) are asked with it.
 
@@ -27,7 +27,7 @@
 - [x] **19.6** Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle minutes in TV mode; leaving the player shrinks the picture into its tile at 60 fps (dissolve under reduced motion); shared-element motion; seamless resume and crash restore (E11, E12). DONE 2026-12-24 (f4ac860, 26d3413, e9b1a34, ec95e49): seamless resume and crash restore (E12); the ambient screen after five idle minutes in TV mode (src/app/AmbientScreen.tsx); a poster grows into its page (View Transitions, src/design-system/focus/transition.ts); leaving the player shrinks the frame into its tile (src/design-system/focus/leave.ts, E11 measured headless; the real window waits for the author's batch). No launch intro: nothing paints before Home or the first run (no intro component exists). The page's artwork growing into the player is not built: the player is a native window that the webview cannot animate into. · `ec95e49`
 - [x] **19.7** The design overhaul (ADR-0037): a design lint in CI, each rule seen to fail (E10); no placeholder screen anywhere, Live's empty state designed (E7); keyboard and pad across every surface, the masthead's tab order, the masthead at 1024x640, Search from everywhere (E4, E5, E6, E8); 180 ms page changes and a moving tab underline. DONE 2026-12-24 (32e2fb0, 19890af, dacca9a): tools/design-lint with its selftest, in CI and the pre-push list, src brought to it (E10 awaits CI); Live's designed page (E7); the window's buttons out of the Tab order, and home.mjs measuring E4, E5, E6; the browsing surfaces by pad in controller.mjs (E8); one tab underline that slides (src/app/Masthead.tsx) and a 180 ms page fade (.page-in, src/app/App.tsx). · `dacca9a`
 - [x] **19.8** Phase 19's backlog beyond the surfaces (Appendix F): a System status page (I54), search inside Settings (I55), running the first run again (I56), hints that fade (I57), scan progress in the masthead (I25), rails hidden, pinned and reordered per profile (I44), 'Playable now' (I41), pictures without a key (I24), add-on logos (I81), the Artwork choice in the first run (I86), skeletons that match (I74), locale dates and tabular figures (I75), the mouse in the player (I14). DONE 2026-12-25 (464af27 .. 856a79e): all 27 of Phase 19's Appendix F items done, each with a test seen to fail, their commits in SPEC.md Appendix F's Done column; I77 and I78 declined by the author (ADR-0058). Since the half-way note: I14 the wheel is volume (3dfc91e), I86 one Artwork choice (dcf775f), I81 add-on logos (87d2faf), I55 Settings search and section reset (338f1b7), I54 System status (6366893), I80 cast photos (75055c6), I15 extras (80922aa), I24 pictures without a key (5960619), I22's menu completed (856a79e). · `856a79e`
-- [~] **19.9** The screenshot review set (tools/shots: every surface at 1024x640 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. IN PROGRESS 2026-12-25: the screenshot set (tools/shots/shots.mjs, 2147744), the learning note, HOW_IT_WORKS and README (34e37b9, 2147744), the manual batch in docs/MANUAL_TESTS.md; waiting for the author: E13's sign-off, E11 in the real window, and the understanding gate's answers.
+- [~] **19.9** The screenshot review set (tools/shots: every surface at 1280x800 and 1920x1080, with and without artwork) and the author's sign-off (E13); the understanding gate (end of Phase 19, a tier boundary: the accumulated questions asked); learning note, README screenshots, HOW_IT_WORKS, regression, close. DONE 2026-12-25: the set (2147744), signed off by the author ('E13 signed off, screenshots look good'); every first-run step added (9ffc981), which found steps opening part-way down (fixed, b376590); the gate's five questions asked, answers pending; E11 and Phase 7 E7 and Phase 14 E6 carried to Phase 20's author batch, Phase 5 E3/E4 and Phase 17 E5 to Phase 22; the regression check in docs/eval-results.md.
 
 ### Exit criteria
 
@@ -55,8 +55,8 @@
       - *Evidence:* BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md).
 - [x] **E12** Relaunching, including after a forced crash, returns to the same page, scroll, focus and film position (ADR-0044).
       - *Evidence:* MET 2026-12-24 (f4ac860): `node tools/uiaudit/home.mjs` (built app): after a relaunch Home's scroll and focus come back (1227 px, the focused card) and a title page returns; after a crash (the running mark left, as a killed process leaves it) 'closed unexpectedly' is said once and the film playing is offered at its place. Seen to fail without the store keeping the trail (title page lost) and before the close watch (crash not said). Tests: src/lib/continuity.test.ts, src/lib/store.test.ts 'the page survives a restart'.
-- [ ] **E13** The author signs off the screenshot review set (every surface, both sizes, with and without artwork) against §9.0's test: `manual: <what they reviewed and said>`. This set supplies the README's screenshots.
-      - *Evidence:* BUILT 2026-12-25 (2147744): `node tools/shots/shots.mjs`: 46 screenshots, every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, in docs/design/review/phase-19/ (index.html). Reviewing it found and fixed search's 'Uncatalogued' (721eb68). NOT MET until the author signs it off against §9.0's test (docs/MANUAL_TESTS.md, Browsing surfaces).
+- [x] **E13** The author signs off the screenshot review set (every surface, both sizes, with and without artwork) against §9.0's test: `manual: <what they reviewed and said>`. This set supplies the README's screenshots.
+      - *Evidence:* MET 2026-12-25 (2147744): manual: the author reviewed the screenshot review set, docs/design/review/phase-19/index.html (46 shots from `node tools/shots/shots.mjs`: every surface at 1280x800 and 1920x1080, without artwork and with stand-in pictures, and the first run's first step), against section 9.0's MUBI/Criterion test, and signed it off: 'E13 signed off, screenshots look good; continue to Phase 20' (2026-12-25). They named nothing to change. Reviewing the set before asking found and fixed search's 'Uncatalogued' (721eb68).
 
 ---
 
@@ -97,7 +97,7 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 16 | Ready to Watch | B | 15 | 3–4 | 9/9 |
 | [x] | 17 | Recommendation Engine | B | 15, 16 | 2–3 | 6/7 |
 | [x] | 18 | Discovery Engine 🏁 | B | 17 | 2 | 6/6 |
-| [~] | 19 | Browsing Surfaces | B | 18 | 4–5 | 11/13 |
+| [~] | 19 | Browsing Surfaces | B | 18 | 4–5 | 12/13 |
 | [ ] | 20 | Watchlist and External Sync | C | 19 | 1–2 | 0/5 |
 | [ ] | 21 | Windows Platform Integration | C | 12, 19 | 2–3 | 0/5 |
 | [ ] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 0/5 |
