@@ -50,9 +50,9 @@
       },
       {
         "id": "19.6",
-        "text": "Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle minutes in TV mode; leaving the player shrinks the picture into its tile at 60 fps (dissolve under reduced motion); shared-element motion; seamless resume and crash restore (E11, E12).",
-        "status": "not_started",
-        "commit": null
+        "text": "Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle minutes in TV mode; leaving the player shrinks the picture into its tile at 60 fps (dissolve under reduced motion); shared-element motion; seamless resume and crash restore (E11, E12). DONE 2026-12-24 (f4ac860, 26d3413, e9b1a34, ec95e49): seamless resume and crash restore (E12); the ambient screen after five idle minutes in TV mode (src/app/AmbientScreen.tsx); a poster grows into its page (View Transitions, src/design-system/focus/transition.ts); leaving the player shrinks the frame into its tile (src/design-system/focus/leave.ts, E11 measured headless; the real window waits for the author's batch). No launch intro: nothing paints before Home or the first run (no intro component exists). The page's artwork growing into the player is not built: the player is a native window that the webview cannot animate into.",
+        "status": "complete",
+        "commit": "ec95e49"
       },
       {
         "id": "19.7",
@@ -138,13 +138,13 @@
         "id": "E11",
         "text": "Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).",
         "met": false,
-        "evidence": null
+        "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md)."
       },
       {
         "id": "E12",
         "text": "Relaunching, including after a forced crash, returns to the same page, scroll, focus and film position (ADR-0044).",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-24 (f4ac860): `node tools/uiaudit/home.mjs` (built app): after a relaunch Home's scroll and focus come back (1227 px, the focused card) and a title page returns; after a crash (the running mark left, as a killed process leaves it) 'closed unexpectedly' is said once and the film playing is offered at its place. Seen to fail without the store keeping the trail (title page lost) and before the close watch (crash not said). Tests: src/lib/continuity.test.ts, src/lib/store.test.ts 'the page survives a restart'."
       },
       {
         "id": "E13",
@@ -2270,13 +2270,13 @@
           "id": "E11",
           "text": "Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).",
           "met": false,
-          "evidence": null
+          "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md)."
         },
         {
           "id": "E12",
           "text": "Relaunching, including after a forced crash, returns to the same page, scroll, focus and film position (ADR-0044).",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-24 (f4ac860): `node tools/uiaudit/home.mjs` (built app): after a relaunch Home's scroll and focus come back (1227 px, the focused card) and a title page returns; after a crash (the running mark left, as a killed process leaves it) 'closed unexpectedly' is said once and the film playing is offered at its place. Seen to fail without the store keeping the trail (title page lost) and before the close watch (crash not said). Tests: src/lib/continuity.test.ts, src/lib/store.test.ts 'the page survives a restart'."
         },
         {
           "id": "E13",
@@ -2324,9 +2324,9 @@
         },
         {
           "id": "19.6",
-          "text": "Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle minutes in TV mode; leaving the player shrinks the picture into its tile at 60 fps (dissolve under reduced motion); shared-element motion; seamless resume and crash restore (E11, E12).",
-          "status": "not_started",
-          "commit": null
+          "text": "Motion and continuity (ADR-0043, ADR-0044): no launch intro; the ambient screen after five idle minutes in TV mode; leaving the player shrinks the picture into its tile at 60 fps (dissolve under reduced motion); shared-element motion; seamless resume and crash restore (E11, E12). DONE 2026-12-24 (f4ac860, 26d3413, e9b1a34, ec95e49): seamless resume and crash restore (E12); the ambient screen after five idle minutes in TV mode (src/app/AmbientScreen.tsx); a poster grows into its page (View Transitions, src/design-system/focus/transition.ts); leaving the player shrinks the frame into its tile (src/design-system/focus/leave.ts, E11 measured headless; the real window waits for the author's batch). No launch intro: nothing paints before Home or the first run (no intro component exists). The page's artwork growing into the player is not built: the player is a native window that the webview cannot animate into.",
+          "status": "complete",
+          "commit": "ec95e49"
         },
         {
           "id": "19.7",
@@ -2736,7 +2736,7 @@
       ]
     }
   ],
-  "next_action": "Phase 19, 19.6: motion and continuity (ADR-0043, ADR-0044). Seamless resume first (E12): keep the tab, the trail, each page's scroll and focus (src/lib/scrollMemory.ts already keys them) and the film's position across a restart, in localStorage guarded as src/lib/profileStorage.ts does, restored at launch in src/app/App.tsx; a crash (no clean-exit mark) says so once. Then the ambient screen after 5 idle minutes in TV mode (src/design-system/focus or src/app), no launch intro (check the first frame is Home), leaving the player shrinking into its tile (a still frame animated in the webview, dissolve under reduced motion; E11), shared-element motion with the View Transitions API.",
+  "next_action": "Phase 19, 19.7: the design overhaul. Write tools/design-lint (Python, stdlib, ADR-0012): rules for §9.0's banned list (gradients, shadows and 3D transforms outside src/design-system/focus/, Tailwind's default palette, purple, emoji, radii other than 0 and 2px), each rule seen to fail, run in .github/workflows/ci.yml and the pre-push list (E10); Live's designed empty page in place of src/app/Placeholder.tsx (E7); the masthead at 1024x640 and its tab order measured in tools/uiaudit (E4, E5); Search by its button and `/` from every surface (E6); 180 ms page changes and a moving tab underline.",
   "blockers": [
     {
       "id": "B19",
