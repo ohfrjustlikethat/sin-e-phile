@@ -39,6 +39,13 @@ export function useTitleImage(kind: "poster" | "backdrop", id: number, on: boole
   });
 }
 
+/** Whether a title's pictures are asked for: artwork chosen, or the title is on this PC (I24: its own pictures). */
+export function useImagesOn(id: number): boolean {
+  const on = useArtworkOn();
+  const local = useLibraryIds().has(id);
+  return on || local;
+}
+
 /** What is on this PC, films and shows: one query for every card's mark (Appendix F, I43), as search's chip reads. */
 export function useLibraryIds(): Set<number> {
   const q = useQuery({
@@ -101,8 +108,9 @@ export function TitleCard({
   onOpen: () => void;
   buttonId?: string | undefined;
 }) {
-  const on = useArtworkOn();
   const local = useLibraryIds().has(id);
+  // Appendix F, I24: a library title's own pictures show whatever artwork was chosen; they ask no one anything.
+  const on = useArtworkOn() || local;
   const free = usePlayableIds().has(id);
   const box = useRef<HTMLDivElement>(null);
   const near = useNear(box);

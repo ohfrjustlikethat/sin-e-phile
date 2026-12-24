@@ -13,6 +13,7 @@ pub mod avatar;
 pub mod blurhash;
 pub mod cache;
 pub mod encode;
+pub mod local;
 pub mod posters;
 
 pub use blurhash::{encode as blurhash_encode, BlurhashError};

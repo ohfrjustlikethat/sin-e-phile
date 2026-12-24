@@ -15,7 +15,7 @@ import { StreamsPanel } from "./StreamsPanel";
 import { DOWNLOADS, useDownloads } from "@/features/downloads/useDownloads";
 import { WATCHLIST } from "@/features/watchlist/WatchlistScreen";
 import { HOME } from "@/features/home/HomeScreen";
-import { useArtworkOn, useTitleImage } from "@/features/home/TitleCard";
+import { useImagesOn, useTitleImage } from "@/features/home/TitleCard";
 import { POSTER } from "@/design-system/focus/transition";
 import { FixMatch } from "./FixMatch";
 import { TitleRail } from "@/features/home/TitleRail";
@@ -392,7 +392,7 @@ export function DetailScreen() {
  * legible, as on a card's artwork: §9.0 bans shadow for depth, not a scrim for legibility. Nothing without one.
  */
 function Backdrop({ id }: { id: number }) {
-  const on = useArtworkOn();
+  const on = useImagesOn(id);
   const still = useTitleImage("backdrop", id, on);
   if (!on || !still.data) return null;
   return (
@@ -414,7 +414,7 @@ function Backdrop({ id }: { id: number }) {
 
 /** The poster on the right of the page (round 9); the lettered card when there is none. Hidden on narrow windows. */
 function TitlePoster({ id, film }: { id: number; film: Omit<PosterFilm, "artwork"> }) {
-  const on = useArtworkOn();
+  const on = useImagesOn(id);
   const poster = useTitleImage("poster", id, on);
   return (
     // Decorative: the heading names the title, and a focus stop that does nothing would be in the D-pad's way.

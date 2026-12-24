@@ -12,6 +12,7 @@ const commands = {
   }),
   poster: vi.fn((_id: number) => ok<string | null>("data:image/webp;base64,UklGRg==")),
   playableIds: vi.fn(() => ok([] as number[])),
+  libraryTitles: vi.fn((_shows: boolean) => ok([] as { id: number }[])),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 const { TitleCard } = await import("./TitleCard");
@@ -36,6 +37,14 @@ describe("Posters, only when chosen (ADR-0048)", () => {
     expect(commands.poster).not.toHaveBeenCalled();
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByText("Nosferatu")).toBeInTheDocument();
+  });
+
+  it("a title on this PC shows its own picture with no poster source chosen (I24)", async () => {
+    commands.libraryTitles.mockImplementation((shows: boolean) => ok(shows ? [] : [{ id: 7 }]));
+    const { container } = show(<TitleCard id={7} film={film} onOpen={() => {}} />);
+    await waitFor(() => expect(commands.poster).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(container.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/webp/));
+    commands.libraryTitles.mockImplementation(() => ok([]));
   });
 
   it("shows the poster once posters are on", async () => {
