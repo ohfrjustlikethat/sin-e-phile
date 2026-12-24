@@ -10,9 +10,10 @@ const DETAIL = {
   id: 7, title: "Sunrise", year: 1927, kind: "film", runtime_minutes: 94,
   synopsis: "A married farmer falls under the spell of a woman from the city.",
   credits: [
-    { name: "F. W. Murnau", role: "director", character: null },
-    { name: "George O'Brien", role: "actor", character: "The Man" },
+    { person_id: 1, name: "F. W. Murnau", role: "director", character: null },
+    { person_id: 2, name: "George O'Brien", role: "actor", character: "The Man" },
   ],
+  rating: 8.1, votes: 60_000, genres: ["Drama", "Romance"], countries: ["United States"],
 };
 
 const NO_OFFERS = { languages: [], original_language: null, qualities: [], unmet: null, why: "", candidates: [] };
@@ -54,6 +55,7 @@ let resolvePlan: (v: unknown) => void = () => {};
 let saved = false;
 const commands = {
   itemDetail: vi.fn(() => ok(DETAIL)),
+  moreLikeThis: vi.fn((_id: number) => ok([] as unknown[])),
   // No poster source unless a test chooses one (ADR-0048).
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
   poster: vi.fn((_id: number) => ok<string | null>(null)),
@@ -514,5 +516,20 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
         window.removeEventListener("keydown", onKey);
       }
     });
+  });
+
+  it("a name opens that person's page, and the facts column is never half empty (19.5, I46, I73)", async () => {
+    useUi.setState({ detail: 7, trails: { ...useUi.getState().trails, home: [7] }, tab: "home" });
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    const facts = document.querySelector("[data-title-facts]")!;
+    expect(facts.textContent).toContain("8.1 · 60,000 votes");
+    expect(facts.textContent).toContain("Drama, Romance");
+    expect(facts.textContent).toContain("United States");
+    fireEvent.click(screen.getByRole("button", { name: "George O'Brien" }));
+    expect(useUi.getState().detail).toBe(-2);
+    expect(useUi.getState().personNames[2]).toBe("George O'Brien");
+    expect(useUi.getState().back()).toBe(true);
+    expect(useUi.getState().detail).toBe(7);
   });
 });

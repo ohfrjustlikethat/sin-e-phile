@@ -69,7 +69,8 @@ export function hereLabel(s: Where, titleOf: TitleOf): string {
 const cachedTitle =
   (client: QueryClient): TitleOf =>
   (id) =>
-    client.getQueryData<{ title: string }>(["item", id])?.title;
+    // A person rides the trail as -id (Phase 19, I46).
+    id < 0 ? useUi.getState().personNames[-id] : client.getQueryData<{ title: string }>(["item", id])?.title;
 
 function useWhere(): Where {
   // Shallow: a new object every render would re-render for ever (zustand 5).

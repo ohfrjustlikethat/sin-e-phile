@@ -150,6 +150,10 @@ interface UiState {
   play: (p: Playing) => void;
   /** Open a title's page on top of the current tab's trail. */
   openDetail: (id: number) => void;
+  /** People's names by id, for their pages and the Back bar (Phase 19, I46). */
+  personNames: Record<number, string>;
+  /** Open a person's page on the current tab's trail, as `-id`: Back walks film, person, film as it walks films. */
+  openPerson: (id: number, name: string) => void;
   /** A title whose page should start playing once it can (Home's feature band, 19.3). */
   playOnOpen: number | null;
   /** Open a title's page and play it as soon as there is something to play. */
@@ -269,6 +273,11 @@ export const useUi = create<UiState>()(
         ),
       play: (playing) => set({ playing }),
       playOnOpen: null,
+      personNames: {},
+      openPerson: (id, name) => {
+        set((s) => ({ personNames: { ...s.personNames, [id]: name } }));
+        get().openDetail(-id);
+      },
       openAndPlay: (id) => {
         set({ playOnOpen: id });
         get().openDetail(id);

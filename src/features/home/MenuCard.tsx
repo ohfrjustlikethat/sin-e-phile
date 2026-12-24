@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { StarRating } from "@/design-system";
 import { commands, type Dismissal } from "@/lib/ipc";
 import { toast } from "@/lib/toast";
 import { useUi } from "@/lib/store";
 import { useTitleRating } from "@/features/ratings/useRating";
 import { TitleCard } from "./TitleCard";
+import { useSetWatched } from "@/features/detail/Watched";
 
 /**
  * A title's card with its menu: X on a pad, the context-menu key or Shift+F10 on a keyboard, a right click with a
@@ -199,9 +200,50 @@ export function MenuCard({ isShow, dismissible = false, continuing = false, ...p
                 {SAID[kind].label}
               </button>
             ))}
+          {/* After the answers a recommendation's menu has always had, so their places do not move (I22). */}
+          <MenuWatchlist id={id} done={() => setMenu(false)} className={item} />
+          {!isShow && <MenuWatched id={id} done={() => setMenu(false)} className={item} />}
         </div>
       )}
     </div>
+  );
+}
+
+/** Save to the watchlist, or take it off (I22). */
+function MenuWatchlist({ id, done, className }: { id: number; done: () => void; className: string }) {
+  const client = useQueryClient();
+  const saved = useQuery({
+    queryKey: ["watchlisted", id],
+    queryFn: async () => {
+      const r = await commands.titleWatchlisted(id);
+      return r.status === "ok" ? r.data : false;
+    },
+  });
+  if (saved.data === undefined) return null;
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() =>
+        void commands.setWatchlisted(id, !saved.data).then(() => {
+          for (const key of [["watchlisted", id], ["watchlist"], ["home"]]) void client.invalidateQueries({ queryKey: key });
+          toast(saved.data ? "Taken off your watchlist" : "On your watchlist", "neutral");
+          done();
+        })
+      }
+    >
+      {saved.data ? "Take off the watchlist" : "Add to the watchlist"}
+    </button>
+  );
+}
+
+/** Mark a film watched from its card (I22). */
+function MenuWatched({ id, done, className }: { id: number; done: () => void; className: string }) {
+  const set = useSetWatched(done);
+  return (
+    <button type="button" className={className} onClick={() => set.mutate({ scope: { kind: "title", id }, watched: true })}>
+      Mark watched
+    </button>
   );
 }
 

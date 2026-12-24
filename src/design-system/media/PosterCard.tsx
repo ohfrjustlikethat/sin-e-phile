@@ -52,7 +52,7 @@ const AVAILABILITY: Record<
   NonNullable<PosterFilm["availability"]>,
   { label: string; tone: "success" | "info" | "neutral" }
 > = {
-  local: { label: "On disk", tone: "success" },
+  local: { label: "On this PC", tone: "success" },
   stream: { label: "Stream", tone: "info" },
   download: { label: "Download", tone: "neutral" },
 };

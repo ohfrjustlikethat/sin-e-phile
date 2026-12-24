@@ -35,6 +35,15 @@ export const commands = {
 } | null, string>(__TAURI_INVOKE("browse_facets", { shows })),
 	/**  Directors and creators whose name begins with `prefix`, those with the most titles first. */
 	browseMakers: (prefix: string) => typedError<string[], string>(__TAURI_INVOKE("browse_makers", { prefix })),
+	/**  A person's films and shows (Appendix F, I46), with what this profile has seen of them. */
+	personWorks: (personId: number) => typedError<PersonWorksView, string>(__TAURI_INVOKE("person_works", { personId })),
+	/**
+	 *  More like this for a title's page: the meaning index's nearest to its own document, as cards. Empty without the
+	 *  meaning index (the page shows nothing rather than a weaker guess).
+	 */
+	moreLikeThis: (id: number) => typedError<HomeCard[], string>(__TAURI_INVOKE("more_like_this", { id })),
+	/**  The files on this PC matched to a title (or its episodes): what "Fix the match" on its page fixes (Appendix F, I23). */
+	titleFiles: (id: number) => typedError<TitleFile[], string>(__TAURI_INVOKE("title_files", { id })),
 	/**  Open one of `sign_up_page`'s pages in the default browser. */
 	openSignUp: (which: string) => typedError<null, string>(__TAURI_INVOKE("open_sign_up", { which })),
 	/**
@@ -219,6 +228,12 @@ export const commands = {
 	runtime_minutes: number | null,
 	synopsis: string | null,
 	credits: CreditView[],
+	/**  IMDb's rating out of ten, and its votes: the facts column (Phase 19, I73). */
+	rating: number | null,
+	votes: number | null,
+	genres: string[],
+	/**  As Wikidata names them; empty until asked (ADR-0055). */
+	countries: string[],
 } | null, string>(__TAURI_INVOKE("item_detail", { id })),
 	preparePlay: (id: number, language: string | null, quality: string | null, preferred: string | null) => typedError<PlayPlanView, string>(__TAURI_INVOKE("prepare_play", { id, language, quality, preferred })),
 	/**
@@ -746,6 +761,8 @@ export type ChapterView = {
 };
 
 export type CreditView = {
+	/**  For a link to their page (Phase 19, I46). */
+	person_id: number,
 	name: string,
 	role: string,
 	character: string | null,
@@ -878,6 +895,12 @@ export type ItemDetail = {
 	runtime_minutes: number | null,
 	synopsis: string | null,
 	credits: CreditView[],
+	/**  IMDb's rating out of ten, and its votes: the facts column (Phase 19, I73). */
+	rating: number | null,
+	votes: number | null,
+	genres: string[],
+	/**  As Wikidata names them; empty until asked (ADR-0055). */
+	countries: string[],
 };
 
 export type LibraryFolderView = {
@@ -941,6 +964,19 @@ export type PersonView = {
 	name: string,
 	/**  For the cast: who they play. For the crew: what they did. */
 	part: string | null,
+};
+
+/**  One of a person's films or shows, and their part in it. */
+export type PersonWork = {
+	card: HomeCard,
+	/**  "directed" (or created), "written", "starring". */
+	part: string,
+};
+
+export type PersonWorksView = {
+	works: PersonWork[],
+	/**  Which of them this profile has seen: finished, or rated. */
+	seen: number[],
 };
 
 /**  A picture being chosen: its preview, its size, and the square chosen automatically. */
@@ -1353,6 +1389,13 @@ export type Tier =
 "standard" | 
 /**  >= 16 GB RAM, discrete GPU or strong iGPU, >= 6 cores. */
 "capable";
+
+/**  One file on this PC that is taken to be a title. */
+export type TitleFile = {
+	file_id: number,
+	/**  The file's own name, without its folders. */
+	name: string,
+};
 
 export type TitleView = {
 	id: number,

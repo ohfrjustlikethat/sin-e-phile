@@ -13,6 +13,9 @@ const commands = {
   rateTitle: vi.fn((_id: number, _halves: number | null) => ok(null)),
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
   poster: vi.fn(() => ok(null)),
+  titleWatchlisted: vi.fn((_id: number) => ok(false)),
+  setWatchlisted: vi.fn((_id: number, _on: boolean) => ok(null)),
+  setWatched: vi.fn((_scope: unknown, _watched: boolean) => ok(1)),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 const { MenuCard } = await import("./MenuCard");
@@ -108,4 +111,17 @@ describe("a card's menu (Phase 18, ADR-0056)", () => {
     expect(back.defaultPrevented).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("every card's menu saves to the watchlist and marks a film watched (I22)", async () => {
+    renderCard();
+    const card = screen.getByRole("button", { name: /^Close-Up/ });
+    card.focus();
+    fireEvent.keyDown(card, { key: "ContextMenu" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add to the watchlist" }));
+    await waitFor(() => expect(commands.setWatchlisted).toHaveBeenCalledWith(42, true));
+    fireEvent.keyDown(card, { key: "ContextMenu" });
+    fireEvent.click(await screen.findByRole("button", { name: "Mark watched" }));
+    await waitFor(() => expect(commands.setWatched).toHaveBeenCalledWith({ kind: "title", id: 42 }, true));
+  });
 });
+

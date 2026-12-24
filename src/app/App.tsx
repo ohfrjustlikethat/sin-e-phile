@@ -19,6 +19,7 @@ import { useToasts } from "@/lib/toast";
 import { ProfilePicker } from "@/features/profiles/ProfilePicker";
 import { Onboarding } from "@/features/onboarding/Onboarding";
 import { GettingReady, useCatalogueBuild } from "@/features/onboarding/CatalogueBuild";
+import { PersonScreen } from "@/features/detail/PersonScreen";
 import { RailGrid } from "@/features/home/RailGrid";
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { WatchlistScreen } from "@/features/watchlist/WatchlistScreen";
@@ -339,6 +340,8 @@ export function App() {
               <SettingsScreen />
             ) : downloadsOpen ? (
               <DownloadsScreen />
+            ) : detail !== null && detail < 0 ? (
+              <PersonScreen />
             ) : detail !== null ? (
               <DetailScreen />
             ) : railOpen ? (

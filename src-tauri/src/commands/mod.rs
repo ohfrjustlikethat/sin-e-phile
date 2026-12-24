@@ -24,4 +24,5 @@ pub mod subtitles;
 pub mod system;
 pub mod taste;
 pub mod thumbs;
+pub mod title;
 pub mod torrent;

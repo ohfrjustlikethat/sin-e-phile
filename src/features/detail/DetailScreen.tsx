@@ -16,6 +16,8 @@ import { DOWNLOADS, useDownloads } from "@/features/downloads/useDownloads";
 import { WATCHLIST } from "@/features/watchlist/WatchlistScreen";
 import { HOME } from "@/features/home/HomeScreen";
 import { useArtworkOn, useTitleImage } from "@/features/home/TitleCard";
+import { FixMatch } from "./FixMatch";
+import { TitleRail } from "@/features/home/TitleRail";
 import { ContinueRemoval, RateRow, ShowAverage } from "@/features/ratings/TitleRating";
 
 /**
@@ -343,22 +345,51 @@ export function DetailScreen() {
         <p className="mt-12 max-w-[68ch] text-[17px] leading-[1.65] text-ink-muted">{d.synopsis}</p>
       )}
 
+      {makers.length > 0 && (
+        <section className="mt-14" aria-label={isSeries ? "Created by" : "Directed by"}>
+          <h2 className="label mb-4 border-t border-line-strong pt-3">{isSeries ? "Created by" : "Directed by"}</h2>
+          <ul className="flex flex-wrap gap-x-10 gap-y-2.5 text-[15px]">
+            {makers.map((m) => (
+              <li key={m.person_id}>
+                <button
+                  type="button"
+                  className="text-left text-ink hover:underline"
+                  onClick={() => useUi.getState().openPerson(m.person_id, m.name)}
+                >
+                  {m.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {cast.length > 0 && (
         <section className="mt-14" aria-label="Cast">
           <h2 className="label mb-4 border-t border-line-strong pt-3">Cast</h2>
           <ul className="grid grid-cols-2 gap-x-10 gap-y-2.5 text-[15px] md:grid-cols-3">
             {cast.map((c) => (
               <li key={`${c.name}-${c.character ?? ""}`}>
-                <span className="text-ink">{c.name}</span>
+                <button
+                  type="button"
+                  className="text-left text-ink hover:underline"
+                  onClick={() => useUi.getState().openPerson(c.person_id, c.name)}
+                >
+                  {c.name}
+                </button>
                 {c.character && <span className="block text-[13px] text-ink-faint">{c.character}</span>}
               </li>
             ))}
           </ul>
         </section>
       )}
+      <FixMatch id={d.id} title={d.title} />
       </div>
-      <TitlePoster id={d.id} film={film} />
+      <aside className="hidden w-[300px] shrink-0 lg:block">
+        <TitlePoster id={d.id} film={film} />
+        <Facts d={d} cast={cast.slice(0, 3).map((c) => c.name)} from={plan.phase === "ready" ? plan.plan.from : null} />
+      </aside>
       </div>
+      <MoreLikeThis id={d.id} />
     </article>
   );
 }
@@ -392,7 +423,7 @@ function TitlePoster({ id, film }: { id: number; film: Omit<PosterFilm, "artwork
   const poster = useTitleImage("poster", id, on);
   return (
     // Decorative: the heading names the title, and a focus stop that does nothing would be in the D-pad's way.
-    <aside aria-hidden data-title-poster className="hidden w-[300px] shrink-0 pt-2 lg:block">
+    <div aria-hidden data-title-poster className="pt-2">
       <div className="aspect-[2/3] overflow-hidden rounded-sm border border-line-subtle bg-surface">
         {on && poster.data ? (
           <img src={poster.data} alt="" className="h-full w-full object-cover" />
@@ -400,7 +431,61 @@ function TitlePoster({ id, film }: { id: number; film: Omit<PosterFilm, "artwork
           <TypographicCard film={film} size="lead" />
         )}
       </div>
-    </aside>
+    </div>
+  );
+}
+
+/**
+ * The facts beside the page (Appendix F, I73): with artwork or without, the right column is never half empty — the
+ * rating and its votes, genres, where it comes from, the leading cast, how long, where it plays.
+ */
+function Facts({
+  d,
+  cast,
+  from,
+}: {
+  d: { rating: number | null; votes: number | null; genres: string[]; countries: string[]; runtime_minutes: number | null };
+  cast: string[];
+  from: string | null;
+}) {
+  const rows: [string, string][] = [];
+  // Read defensively: a page cached before these facts existed has none of them.
+  if (d.rating != null) {
+    rows.push(["IMDb", `${d.rating.toFixed(1)}${d.votes ? ` · ${d.votes.toLocaleString()} votes` : ""}`]);
+  }
+  if (d.genres?.length) rows.push(["Genres", d.genres.join(", ")]);
+  if (d.countries?.length) rows.push(["From", d.countries.join(", ")]);
+  if (cast.length) rows.push(["With", cast.join(", ")]);
+  if (d.runtime_minutes) rows.push(["Runtime", `${Math.floor(d.runtime_minutes / 60)} h ${String(d.runtime_minutes % 60).padStart(2, "0")}`]);
+  if (from) rows.push(["Plays from", from]);
+  if (rows.length === 0) return null;
+  return (
+    <dl data-title-facts className="mt-6 grid grid-cols-[96px_1fr] gap-x-4 gap-y-2.5 text-[13px]">
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-ink-faint">{k}</dt>
+          <dd className="text-ink">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** More like this (Phase 19): the meaning index's nearest titles, as a rail; nothing without the meaning index. */
+function MoreLikeThis({ id }: { id: number }) {
+  const near = useQuery({
+    queryKey: ["more-like-this", id],
+    queryFn: async () => {
+      const r = await commands.moreLikeThis(id);
+      return r.status === "ok" ? r.data : [];
+    },
+    staleTime: 5 * 60_000,
+  });
+  if (!near.data || near.data.length === 0) return null;
+  return (
+    <div className="relative pb-16">
+      <TitleRail rail={{ key: "more_like", title: "More like this", items: near.data }} lead={false} why="Close in what it is about" />
+    </div>
   );
 }
 
