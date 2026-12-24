@@ -32,9 +32,9 @@
       },
       {
         "id": "19.3",
-        "text": "Home: Continue watching first (its removal built in Phase 18), then the discovery engine's rails ordered by predicted engagement, an optional hero, and the TV billboard (the focused film's backdrop with a TMDB key, the designed tint without, cross-fading under 300 ms at 60 fps); Home in under 800 ms on Tier 0 with 20 rails (E1, E9).",
-        "status": "not_started",
-        "commit": null
+        "text": "Home: Continue watching first (its removal built in Phase 18), then the discovery engine's rails ordered by predicted engagement, an optional hero, and the TV billboard (the focused film's backdrop with a TMDB key, the designed tint without, cross-fading under 300 ms at 60 fps); Home in under 800 ms on Tier 0 with 20 rails (E1, E9). DONE 2026-12-24 (408c1c5): the feature band follows focus (backdrop with artwork, the designed plate without; Play plays once the page can), rails numbered in the index column, cards toned by kind (I76), a rail mounts its cards near the screen; the discovery rails already come in the bandit's order (bandit.rs:434). B20 closed (effc9e6).",
+        "status": "complete",
+        "commit": "408c1c5"
       },
       {
         "id": "19.4",
@@ -77,8 +77,8 @@
       {
         "id": "E1",
         "text": "Home renders in < 800 ms on Tier 0 with 20 rails.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MEASURED 2026-12-24 (408c1c5): `node tools/uiaudit/home.mjs` (built app, fake backend, 20 rails of 20, Chrome's CPU throttled 4x as the stand-in for Tier 0): every rail laid out and every rail on screen painted 571 / 217 / 223 ms after navigation, slowest 571 < 800 (874 ms before rails mounted near the screen: seen to fail). The backend's Home: kept 0.2 ms (`eval surprise`), a profile switch 1.2 ms p95 (`eval switch`), the first build 593 ms for 650 films on Tier 2, built ahead at launch. Real Tier 0 hardware re-measures it in Phase 22."
       },
       {
         "id": "E2",
@@ -125,8 +125,8 @@
       {
         "id": "E9",
         "text": "Home's billboard shows the focused film's artwork backdrop with a TMDB key and the designed tint without one, cross-fading in under 300 ms as focus moves, at 60 fps.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MEASURED 2026-12-24 (408c1c5): `node tools/uiaudit/home.mjs`, 4x CPU throttle: focus moving along a rail cross-fades the band in 249 ms with the designed plate and 233 ms with the backdrop (a key's artwork, faked), worst frame 17 ms in both (targets 300 ms, 25 ms). Before the band held its own state: 333/351 ms with 67/50 ms frames (seen to fail). The tint is the default (src/features/home/FeatureBand.tsx Plate)."
       },
       {
         "id": "E10",
@@ -2209,8 +2209,8 @@
         {
           "id": "E1",
           "text": "Home renders in < 800 ms on Tier 0 with 20 rails.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MEASURED 2026-12-24 (408c1c5): `node tools/uiaudit/home.mjs` (built app, fake backend, 20 rails of 20, Chrome's CPU throttled 4x as the stand-in for Tier 0): every rail laid out and every rail on screen painted 571 / 217 / 223 ms after navigation, slowest 571 < 800 (874 ms before rails mounted near the screen: seen to fail). The backend's Home: kept 0.2 ms (`eval surprise`), a profile switch 1.2 ms p95 (`eval switch`), the first build 593 ms for 650 films on Tier 2, built ahead at launch. Real Tier 0 hardware re-measures it in Phase 22."
         },
         {
           "id": "E2",
@@ -2257,8 +2257,8 @@
         {
           "id": "E9",
           "text": "Home's billboard shows the focused film's artwork backdrop with a TMDB key and the designed tint without one, cross-fading in under 300 ms as focus moves, at 60 fps.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MEASURED 2026-12-24 (408c1c5): `node tools/uiaudit/home.mjs`, 4x CPU throttle: focus moving along a rail cross-fades the band in 249 ms with the designed plate and 233 ms with the backdrop (a key's artwork, faked), worst frame 17 ms in both (targets 300 ms, 25 ms). Before the band held its own state: 333/351 ms with 67/50 ms frames (seen to fail). The tint is the default (src/features/home/FeatureBand.tsx Plate)."
         },
         {
           "id": "E10",
@@ -2306,9 +2306,9 @@
         },
         {
           "id": "19.3",
-          "text": "Home: Continue watching first (its removal built in Phase 18), then the discovery engine's rails ordered by predicted engagement, an optional hero, and the TV billboard (the focused film's backdrop with a TMDB key, the designed tint without, cross-fading under 300 ms at 60 fps); Home in under 800 ms on Tier 0 with 20 rails (E1, E9).",
-          "status": "not_started",
-          "commit": null
+          "text": "Home: Continue watching first (its removal built in Phase 18), then the discovery engine's rails ordered by predicted engagement, an optional hero, and the TV billboard (the focused film's backdrop with a TMDB key, the designed tint without, cross-fading under 300 ms at 60 fps); Home in under 800 ms on Tier 0 with 20 rails (E1, E9). DONE 2026-12-24 (408c1c5): the feature band follows focus (backdrop with artwork, the designed plate without; Play plays once the page can), rails numbered in the index column, cards toned by kind (I76), a rail mounts its cards near the screen; the discovery rails already come in the bandit's order (bandit.rs:434). B20 closed (effc9e6).",
+          "status": "complete",
+          "commit": "408c1c5"
         },
         {
           "id": "19.4",
@@ -2736,7 +2736,7 @@
       ]
     }
   ],
-  "next_action": "Phase 19: the author may answer B19 (docs/DECISIONS_PENDING.md; default option 1, Wikidata subjects in Phase 22); nothing waits on it. Next, 19.2: mockups before code (ADR-0023), static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, artwork-free first, then with artwork; settle I76/I77/I78 there. Then 19.3 (Home) must close B20: a 650-film profile's switch is 331 ms p95 against 100 (`eval switch`), so decide there between serving a profile's last Home at a switch and refreshing behind it (invalidated by more than the signal fingerprint: progress, Continue watching removals, library scans, catalogue refresh) and cutting what each rebuild reads; measure with `eval switch` and add it to every regression table.",
+  "next_action": "Phase 19, 19.4: Films and TV Shows as ADR-0058's index. Backend first, in crates/persistence (a `browse` repository method with its line in tests/repository_surface.rs): kind, genre, decade, country and movement (title_regions), director (credits), sort (most seen, highest rated, newest, A-Z), a letter, pages of 48; a genre-and-votes index for the slow genres (I79, measure before and after). Then src/features/library: the index page (filters left, sort, letter strip, pages, LB/RB a letter and LT/RT a page, I45), every rail's 'See all' opening it with its filter set (E3), search's filter chips and example searches (I34, I35). Language, awards and lists have no data in the catalogue: say so on the page, record what would feed them.",
   "blockers": [
     {
       "id": "B19",
