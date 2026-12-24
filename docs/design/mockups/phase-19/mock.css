@@ -1,0 +1,186 @@
+/* Phase 19 mockups: the app's own tokens (src/styles/tokens.css), its fonts, and the
+ * pieces both interpretations share. The interpretations differ in layout and hierarchy,
+ * not in palette or type, which ADR-0024 already chose. */
+
+@font-face { font-family: "Bricolage Grotesque"; src: url("../fonts/bricolage-400.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("../fonts/bricolage-600.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("../fonts/bricolage-800.woff2") format("woff2"); font-weight: 800; }
+@font-face { font-family: "Instrument Serif"; src: url("../fonts/instrument-serif-400.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Inter"; src: url("../fonts/inter-400.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Inter"; src: url("../fonts/inter-500.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "Inter"; src: url("../fonts/inter-600.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/jetbrains-mono-400.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/jetbrains-mono-500.woff2") format("woff2"); font-weight: 500; }
+
+:root {
+  --void: #000000;
+  --base: #0a0a0a;
+  --surface: #141312;
+  --raised: #1f1d1b;
+  --overlay: #262421;
+  --line-subtle: #1c1a18;
+  --line: #2c2926;
+  --line-strong: #423e39;
+  --line-interactive: #6a635c;
+  --ink: #f5f2ed;
+  --ink-muted: #b9b5b0;
+  --ink-faint: #958d84;
+  --oxblood: #8e2b34;
+  --oxblood-hover: #a6333e;
+  --oxblood-bright: #c4434f;
+  --oxblood-text: #cb5863;
+  --oxblood-wash: rgba(142, 43, 52, 0.16);
+  --focus-ring: #ffffff;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-ui: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+  --tracking-label: 0.14em;
+  --radius-sm: 2px;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  /* I76: the kinds' flat tones, used only when the taste call is on. */
+  --tone-film: #1a1816;
+  --tone-series: #161b1f;
+  --tone-anime: #1d171c;
+  --gutter: clamp(24px, 4.2vw, 80px);
+}
+
+/* I77: true black for OLED screens. Values step down; the steps keep their ratios. */
+body.true-black {
+  --base: #000000;
+  --surface: #0c0b0b;
+  --raised: #171615;
+  --overlay: #1e1c1a;
+  --line-subtle: #121110;
+  --line: #22201e;
+  --tone-film: #100f0e;
+  --tone-series: #0d1114;
+  --tone-anime: #120e11;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--base);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+/* ── the review bar: not part of the design; how the author switches between states ── */
+.review {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+  padding: 8px var(--gutter);
+  background: #1b1a2a; color: #d9d7f2;
+  font: 12px/1.3 var(--font-ui);
+  border-bottom: 1px solid #3a3860;
+}
+.review strong { font-weight: 600; color: #fff; margin-right: 4px; }
+.review .group { display: flex; gap: 4px; align-items: center; }
+.review button {
+  padding: 4px 9px; border: 1px solid #4a4878; border-radius: 3px; color: #d9d7f2;
+}
+.review button[aria-pressed="true"] { background: #d9d7f2; color: #1b1a2a; border-color: #d9d7f2; }
+.review a { text-decoration: underline; }
+.review .note { color: #a9a6cf; }
+
+/* ── labels and small type ── */
+.label {
+  font: 500 11px/1.2 var(--font-ui);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.mono { font-family: var(--font-mono); }
+.spine { font: 500 11px/1 var(--font-mono); color: var(--oxblood-text); letter-spacing: 0.04em; }
+
+/* ── the focus ring (ADR-0042), shown on one element per screen to show the language ── */
+.focused {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px rgba(0, 0, 0, 0.9), 0 0 22px 6px rgba(196, 67, 79, 0.35);
+  transform: scale(1.06) translateY(-4px);
+  z-index: 2;
+}
+
+/* ── the typographic card: what every title without artwork looks like ── */
+.tcard {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between;
+  aspect-ratio: 2 / 3; padding: 14px 14px 13px;
+  background: var(--surface); border-radius: var(--radius-sm);
+  overflow: hidden; transition: transform 0.35s var(--ease);
+  container-type: inline-size;
+}
+.tcard .t {
+  font: 400 clamp(15px, 13.5cqi, 34px)/1.02 var(--font-serif);
+  letter-spacing: -0.01em; color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tcard .by { font: 500 9.5px/1.3 var(--font-ui); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-faint); }
+.tcard .kind { position: absolute; top: 30px; left: 14px; font: 500 9.5px/1 var(--font-mono); color: var(--ink-faint); letter-spacing: 0.06em; }
+body.tinted .tcard[data-kind="film"] { background: var(--tone-film); }
+body.tinted .tcard[data-kind="series"] { background: var(--tone-series); }
+body.tinted .tcard[data-kind="anime"] { background: var(--tone-anime); }
+
+/* With artwork: the still fills the card; the title is not repeated on it. */
+.tcard.art { padding: 0; background: var(--void); }
+.tcard.art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* Marks for "on this PC" and "can stream" (I43): a square and a ring, never colour alone. */
+.marks { position: absolute; right: 12px; top: 12px; display: flex; gap: 5px; }
+.tcard.art .marks { top: 10px; right: 10px; }
+.tcard.art .mark { border-color: var(--ink); box-shadow: 0 0 0 1px rgba(0,0,0,0.6); }
+.tcard.art .mark.local { background: var(--ink); }
+.mark { width: 8px; height: 8px; border: 1.5px solid var(--ink-muted); }
+.mark.local { background: var(--ink-muted); }
+.mark.stream { border-radius: 50%; }
+
+.progress { height: 3px; background: var(--line-strong); }
+.progress i { display: block; height: 100%; background: var(--oxblood-bright); }
+
+/* ── buttons ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  height: 44px; padding: 0 22px; border-radius: var(--radius-sm);
+  font: 600 13px/1 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase;
+}
+.btn.play { background: var(--oxblood); color: var(--ink); }
+.btn.quiet { border: 1px solid var(--line-interactive); color: var(--ink); }
+.kbd { font: 500 11px/1 var(--font-mono); padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); color: var(--ink-faint); }
+
+/* ── rails ── */
+.rail { margin-top: 44px; }
+.rail-head { display: flex; align-items: baseline; gap: 16px; padding: 0 var(--gutter); }
+.rail-head h2 { margin: 0; font: 800 15px/1 var(--font-display); letter-spacing: -0.01em; text-transform: none; }
+.rail-head .why { color: var(--ink-faint); font-size: 12px; }
+.rail-head .all { margin-left: auto; color: var(--ink-muted); font-size: 12px; }
+.row { display: grid; grid-auto-flow: column; gap: 14px; padding: 16px var(--gutter) 10px; overflow: hidden; }
+
+/* ── the masthead's parts ── */
+.wordmark { display: flex; align-items: center; gap: 10px; font: 800 19px/1 var(--font-display); letter-spacing: -0.03em; }
+.wordmark i { width: 11px; height: 11px; background: var(--oxblood-bright); border-radius: 1px; }
+.dest { display: flex; gap: 28px; font-size: 14px; color: var(--ink-muted); }
+.dest a { position: relative; padding: 6px 0; }
+.dest a.on { color: var(--ink); }
+.dest a.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; background: var(--oxblood-bright); }
+body.hide-live .dest .live { display: none; }
+.tools { display: flex; align-items: center; gap: 18px; font-size: 14px; color: var(--ink-muted); }
+.search-btn { display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px 0 12px; border: 1px solid var(--line-interactive); border-radius: var(--radius-sm); color: var(--ink); }
+.avatar { width: 30px; height: 30px; border-radius: 6px; background: #45505a; display: grid; place-items: center; font: 600 13px/1 var(--font-ui); color: var(--ink); }
+
+.screen { display: none; }
+.screen.on { display: block; }
+
+.gear { width: 20px; height: 20px; color: var(--ink-muted); }
+/* E5: at 1024 x 640 every destination, Search, Downloads and Settings stay visible;
+ * only the gaps give. */
+@media (max-width: 1180px) {
+  .mast { gap: 24px !important; }
+  .dest { gap: 16px; font-size: 13.5px; }
+  .tools { gap: 12px; font-size: 13.5px; }
+}
