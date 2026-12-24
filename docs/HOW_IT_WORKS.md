@@ -443,6 +443,16 @@ for titles without it (`crates/catalogue/src/meaning.rs`), AniList's and TMDB's 
 never learned from (`eval recommend --whole`). How it all fits: `docs/specs/recommender.md`; the story:
 `docs/case-studies/recommender.md`.
 
+### Browsing surfaces ✅ `Phase 19`
+
+The screens a person browses, in the Index design the author chose (ADR-0058): Home's feature band and numbered rails
+(arranged per profile), Films and TV Shows as an index held in memory (`crates/search-engine/src/browse.rs`), title
+and person pages, and Live's designed empty page. Continuity across a relaunch or a crash (`src/lib/continuity.ts`), a
+design lint for §9.0's banned list in CI (`tools/design-lint`), and Appendix F's 27 items, from Playable now
+(`crates/sources/src/playable.rs`) to System status and a title's extras. Measured in the built app by
+`tools/uiaudit/home.mjs` (render, cross-fade, Tab order, 1024x640, layout shift) and walked by pad alone in
+`controller.mjs`; reviewed by the author on `tools/shots`'s screenshot set.
+
 ### Ready to watch ✅ `Phase 16`
 
 The phase that made the release build usable. TV folders are read by their nearest naming folder and
