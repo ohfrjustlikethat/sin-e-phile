@@ -46,6 +46,24 @@ never be empty: if nothing was genuinely rejected, there was no decision.
 | [0039](0039-gitleaks-allowlist-example-candidate-keys.md) | Two example candidate keys are gitleaks false positives | Accepted | 2026-11-05 |
 | [0040](0040-autonomous-delivery.md) | Autonomous delivery: Claude decides, builds, verifies and ships | Accepted | 2026-11-05 |
 | [0041](0041-xbox-controller-as-a-remote.md) | An Xbox controller drives the whole app, like a remote | Accepted | 2026-11-05 |
+| [0042](0042-tv-focus-language.md) | A TV focus language: a white ring, lift, and a living tile | Accepted | 2026-11-06 |
+| [0043](0043-tv-keyboard-and-interface-decisions.md) | The TV keyboard, and the interface decisions that lock the app | Accepted | 2026-11-06 |
+| [0044](0044-release-polish-and-reading.md) | Release polish, reading formats, and an unsigned release | Accepted | 2026-11-07 |
+| [0045](0045-ready-to-watch.md) | Ready to Watch: a fix-first phase, inserted as Phase 16 | Accepted | 2026-11-08 |
+| [0046](0046-improvement-backlog.md) | An improvement backlog, scheduled into the phases | Accepted | 2026-11-16 |
+| [0047](0047-stremio-addon-protocol.md) | Stremio add-ons speak to the app too | Accepted | 2026-11-17 |
+| [0048](0048-posters-keyless-opt-in-and-tmdb.md) | Posters: a keyless image service, opted into, and TMDB with the profile's own key | Accepted | 2026-11-17 |
+| [0049](0049-the-fix-list-later-phases-deepen.md) | The author's fix list: what Phase 16 built, and what later phases deepen | Accepted | 2026-11-17 |
+| [0050](0050-search-by-meaning-on-a-new-install.md) | Search by meaning downloads itself on a new install | Accepted | 2026-11-17 |
+| [0051](0051-the-meaning-index-is-keyed-by-imdb-id.md) | The meaning index is keyed by IMDb id, not by position | Accepted | 2026-11-17 |
+| [0052](0052-a-titles-backdrop.md) | A title's backdrop, from the poster sources the person chose | Accepted | 2026-11-17 |
+| [0053](0053-search-by-meaning-ships-in-the-installer.md) | Search by meaning ships inside the installer | Accepted | 2026-11-17 |
+| [0054](0054-current-on-every-launch.md) | Current on every launch: the catalogue, what it means, and what to recommend | Accepted | 2026-11-18 |
+| [0055](0055-countries-and-movements-from-wikidata.md) | Countries and movements from Wikidata, for the discovery engine | Accepted | 2026-11-19 |
+| [0056](0056-ratings-and-the-authors-ui-answers.md) | Ratings for any title, and the author's interface answers of 2026-11-20 | Accepted | 2026-11-20 |
+| [0057](0057-storage-and-person-search.md) | Disk use, the stream cache, and searching a person | Accepted | 2026-11-21 |
+| [0058](0058-browsing-surfaces-follow-the-index.md) | The browsing surfaces follow the Index interpretation | Accepted | 2026-12-24 |
+| [0059](0059-trakt-through-each-persons-own-app.md) | Trakt through each person's own Trakt app; sync rules written before code | Accepted | 2026-12-25 |
 
 **0002–0008 record decisions that were already locked in `SPEC.md` §5 before this
 repository existed.** They were written in session 0b, after 0009–0015, which is why
