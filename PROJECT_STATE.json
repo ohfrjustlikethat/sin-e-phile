@@ -2,7 +2,7 @@
   "spec_version": "4.10.0",
   "project": "sin-e-phile",
   "last_updated": "2026-12-24",
-  "sessions_completed": 22,
+  "sessions_completed": 23,
   "current_phase": {
     "number": 19,
     "slug": "browsing-surfaces",
@@ -2736,7 +2736,7 @@
       ]
     }
   ],
-  "next_action": "Fix B20 first (rule 13): re-run `SINEPHILE_DATA_DIR=<copy of data/> target/release/eval.exe switch` on a quiet machine to confirm 357.7/878.9 ms p95; find which Home rail costs it (the harness prints liked/seed/nearest/rails; time each rail builder in crates/taste and crates/recommend that Home calls since Phases 17-18); bring switching back under 100 ms p95 with a test or harness line seen to fail, and add `eval switch` to the regression table. Then Phase 19, 19.2: mockups before code (ADR-0023), static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, artwork-free first.",
+  "next_action": "Phase 19: the author may answer B19 (docs/DECISIONS_PENDING.md; default option 1, Wikidata subjects in Phase 22); nothing waits on it. Next, 19.2: mockups before code (ADR-0023), static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, artwork-free first, then with artwork; settle I76/I77/I78 there. Then 19.3 (Home) must close B20: a 650-film profile's switch is 331 ms p95 against 100 (`eval switch`), so decide there between serving a profile's last Home at a switch and refreshing behind it (invalidated by more than the signal fingerprint: progress, Continue watching removals, library scans, catalogue refresh) and cutting what each rebuild reads; measure with `eval switch` and add it to every regression table.",
   "blockers": [
     {
       "id": "B19",
@@ -2748,7 +2748,7 @@
       "id": "B20",
       "raised": "2026-12-24",
       "needs_user": false,
-      "description": "Phase 14 E5 (profile switching instant, under 100 ms p95) has regressed: `eval switch` on the copy of the development data, 2026-12-24, 357.7 ms (no history) and 878.9 ms (650 films) p95, against 32.3 / 37.3 ms recorded in Phase 16. Its own breakdown (liked 40.6 ms, seed 0.3, nearest 1.8, rails without taste 58.2) leaves most of it in building Home's Phase 17-18 rails (Phase 18 measured Home at 377 ms warm, 18.7). Phase 18's regression check did not run `eval switch`, so it merged unseen. Measured during other builds; a quiet re-run comes first. It blocks Phase 19's merge (rule 13), and 19.3's E1 (Home under 800 ms on Tier 0) depends on the same cost."
+      "description": "Phase 14 E5 (profile switching instant, under 100 ms p95) regressed in Phases 17-18 and was found by the cold resume: `eval switch`, quiet, 320.3/330.7 ms (no history) and 874.4/887.2 ms (650 films) p95 on dd08ef8, against 32.3/37.3 ms in Phase 16; Phase 18's regression check never ran it. HALF FIXED in d5fff9b (the catalogue facts kept between Homes for an hour; axes one batched read; output identical by `eval recommend --whole --limit 500`): 49.6/50.6 ms (met) and 334.1/331.1 ms (NOT met). What is left is Home rebuilding every rail at a switch (hybrid rail, base rails, moods, liked, neighbours read twice): 19.3's design question (Home, E1). Blocks Phase 19's merge (rule 13). docs/eval-results.md (B20)."
     }
   ],
   "decisions_pending": [

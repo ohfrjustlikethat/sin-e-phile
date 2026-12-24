@@ -2817,3 +2817,36 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
 - **Next session**: read `PROJECT_STATE.json` and `docs/phases/phase-19-browsing-surfaces.md`; fix anything the author
   reports from the installer; then 19.1 (negation-aware search by meaning), as `next_action` says.
 - **Decisions**: none new. **Spec amendments**: none since A47 (4.10.0).
+
+## 2026-12-24 — Cold resume (32 days): the audit, 19.1, and a regression found
+
+- **Cold resume** (§10.11; last session 2026-11-22): statecheck and doctor clean (WebView2 155 to 159; gitleaks now
+  present); the last five log entries and ADR-0057 read; the repository agreed with the state file (dd08ef8, clean,
+  in step with origin). Rust 967 passed; front end 298 passed (975 and 298 at the end). Every harness against its record (docs/eval-results.md,
+  "Cold resume, 2026-12-24"): all as recorded except taste (40.62% against 40.71%: the development catalogue was
+  replaced in 19.0) and **profile switching, regressed** (below).
+- **Drift and security**: `cargo update --dry-run` would move 300 crates (tauri 2.11 to 2.13, ort rc.13 to rc.15); not
+  taken (rule 15). But `cargo audit` (installed for this) found **29 advisories** and `npm audit` **18** (2 critical):
+  patched to 3 and 0 in 326540b, every fix the first patched release inside its major, zip 8 to 9 with two small code
+  changes; output identical. Left, and why, in D92. CI runs neither audit though R8 says it does (D93).
+- **19.1, negation**: seven negated tuning queries and the rule committed before any run (c22b701); the split and a
+  push built (`query::negation`, `search_engine::ranked`, `eval search --tune-negation`). On the tuning set the split
+  helped (negated 0.0975 to 0.1279) and the push measured nothing; variant B (keyword half on the whole text), its
+  rule committed first (b5e6240), tied; so the split ships at weight 0 (87f2100). Judged once: **E3 0.3276,
+  unchanged**; the grief query still 0 (Antichrist gone, Harold and Maude and A Matter of Life and Death in; 1984 and
+  Cries & Whispers stay). Fourth distinct approach to E3: stopped by §10.9, B19 costs the options, one asked of the
+  author with a default.
+- **B20, found by the cold resume**: `eval switch` (Phase 14 E5, under 100 ms) at 389 / 995 ms p95 against 32.3 / 37.3
+  ms recorded in Phase 16. Phase 18's regression check never ran it. Timed in place: discover::gather re-read the
+  acclaimed list (209 ms) and a pool's facts (174 ms) on every Home, and axes made three queries a title. Both fixed
+  (d5fff9b; output identical by `eval recommend --whole --limit 500`): quiet, 320 to 50 ms with no history, 881 to 333 ms with 650 films. The rest is Home's design;
+  B20 stays open, blocks Phase 19's merge, and goes with 19.3.
+- **Mistakes caught**: Python rewrites turned two CRLF files LF (amended before push); a timing probe shadowed inside a
+  block measured the wrong span (seen from a 0.2 ms query timed at 585 ms, and corrected); a first search timing taken
+  during a compile (72.3 ms) re-run quiet (21 ms) before it was believed.
+- **Not done**: the 19.1 screenshots: tools/shots/capture.ps1 types with SendKeys, which the desktop rule forbids (D94).
+- **Decisions** (mine): the security patches within majors and zip 9; sqlx 0.9 to Phase 22; the 19.1 rules, variant B,
+  and shipping the split at weight 0; stopping E3 by §10.9 and proposing (a) Wikidata subjects for Phase 22; the facts
+  cache's hour and 40,000-title bound; B20's remainder to 19.3. **Spec amendments**: none (spec 4.10.0).
+- **Lesson**: a regression table is only as good as its rows: `eval switch` measured an exit criterion and was left out
+  of two phases' checks, so Home grew tenfold unseen. Every harness that judges a met criterion goes in the table.

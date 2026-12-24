@@ -4,7 +4,7 @@
 > `python tools/state/validate_state.py --progress` (`SPEC.md` §10.1, so the two
 > can never disagree). Edit the state file, then regenerate.
 
-**Spec version 4.10.0** · 22 session(s) completed · last updated 2026-12-24
+**Spec version 4.10.0** · 23 session(s) completed · last updated 2026-12-24
 
 ---
 
@@ -49,14 +49,14 @@
 
 ## What's next
 
-Fix B20 first (rule 13): re-run `SINEPHILE_DATA_DIR=<copy of data/> target/release/eval.exe switch` on a quiet machine to confirm 357.7/878.9 ms p95; find which Home rail costs it (the harness prints liked/seed/nearest/rails; time each rail builder in crates/taste and crates/recommend that Home calls since Phases 17-18); bring switching back under 100 ms p95 with a test or harness line seen to fail, and add `eval switch` to the regression table. Then Phase 19, 19.2: mockups before code (ADR-0023), static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, artwork-free first.
+Phase 19: the author may answer B19 (docs/DECISIONS_PENDING.md; default option 1, Wikidata subjects in Phase 22); nothing waits on it. Next, 19.2: mockups before code (ADR-0023), static HTML with real catalogue data in docs/design/mockups/, two interpretations of the masthead, Home, Films and a detail page, artwork-free first, then with artwork; settle I76/I77/I78 there. Then 19.3 (Home) must close B20: a 650-film profile's switch is 331 ms p95 against 100 (`eval switch`), so decide there between serving a profile's last Home at a switch and refreshing behind it (invalidated by more than the signal fingerprint: progress, Continue watching removals, library scans, catalogue refresh) and cutting what each rebuild reads; measure with `eval switch` and add it to every regression table.
 
 ---
 
 ## Blockers
 
 - **B19** Phase 5 E3 (meaning nDCG@10 > 0.75) has had four distinct approaches and sits at 0.3276: the model (bge-small, P13), plot-first documents (v3), a popularity prior (18.4), negation (19.1). By section 10.9 it stops here. Options: (a) thematic documents: Wikidata's main subject (P921) and genre (P136), asked beside P495/P135 in the hourly pass (ADR-0055), added to each title's document, then a re-embed and index rebuild (hours of Tier 2 machine time, and the installer's meaning files re-hashed, ADR-0053); it attacks the cause seen in 19.1: documents say what a film is about, rarely how it feels. (b) a cross-encoder re-ranking the top 50 meaning results: the largest known lever, but a second model (~90 MB) and ~40-120 ms a meaning query on CPU, over E1's 80 ms p95 unless Tier 2 only. (c) E3 recorded as not met at Phase 19's close with its full history, for Phase 28's case study; changing the 0.75 bar is the author's call, never mine. Taken: (a), carried at Phase 19's close to Phase 22 (which also measures search on Tier 0, P8); if (a) fails there, (c). Asked of the author with that default.
-- **B20** Phase 14 E5 (profile switching instant, under 100 ms p95) has regressed: `eval switch` on the copy of the development data, 2026-12-24, 357.7 ms (no history) and 878.9 ms (650 films) p95, against 32.3 / 37.3 ms recorded in Phase 16. Its own breakdown (liked 40.6 ms, seed 0.3, nearest 1.8, rails without taste 58.2) leaves most of it in building Home's Phase 17-18 rails (Phase 18 measured Home at 377 ms warm, 18.7). Phase 18's regression check did not run `eval switch`, so it merged unseen. Measured during other builds; a quiet re-run comes first. It blocks Phase 19's merge (rule 13), and 19.3's E1 (Home under 800 ms on Tier 0) depends on the same cost.
+- **B20** Phase 14 E5 (profile switching instant, under 100 ms p95) regressed in Phases 17-18 and was found by the cold resume: `eval switch`, quiet, 320.3/330.7 ms (no history) and 874.4/887.2 ms (650 films) p95 on dd08ef8, against 32.3/37.3 ms in Phase 16; Phase 18's regression check never ran it. HALF FIXED in d5fff9b (the catalogue facts kept between Homes for an hour; axes one batched read; output identical by `eval recommend --whole --limit 500`): 49.6/50.6 ms (met) and 334.1/331.1 ms (NOT met). What is left is Home rebuilding every rail at a switch (hybrid rail, base rails, moods, liked, neighbours read twice): 19.3's design question (Home, E1). Blocks Phase 19's merge (rule 13). docs/eval-results.md (B20).
 
 ---
 

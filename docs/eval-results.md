@@ -3903,4 +3903,26 @@ prior, negation); by §10.9 it stops here, with the options costed in `PROJECT_S
 | `modes` purity | 96.6% | 96.6% |
 | `recommend` Recall@20 | +74.1% over popularity | +74.1% |
 | `switch` p95, empty / 650 films (Phase 14 E5, under 100 ms) | 32.3 / 37.3 ms (Phase 16) | **357.7 / 878.9 ms: a regression** (below) |
+| `discovery` (Phase 18 E3, E4; 15,640 test users, 2,077 s) | +40.0%, +1.71 bits, 467,741 labels true | the same |
 
+### B20: profile switching, found by the cold resume, half fixed (2026-12-24)
+
+Phase 14 E5 (switching under 100 ms p95) was last measured in Phase 16 (32.3 / 37.3 ms); Phases 17 and 18 added the
+taste, discovery and mood rails to Home and their regression checks did not run `eval switch`. Timed section by section
+in place (temporary probes, removed): `discover::gather` re-read the acclaimed list (209 ms) and a ~6,800-title pool's
+facts (174 ms) on every Home, though neither depends on the profile; `axes` made three queries a title (140 ms for 650).
+Fixed in d5fff9b: the facts kept in `ModelCache` for an hour (40,000 titles at most), the axes one batched read;
+`eval recommend --whole --limit 500` printed every line the same before and after (only its timings moved: axes 6 s to
+1 s over 500 users). `eval taste` and `eval import` the same on zip 9 (40.62%; 598 right, 0 wrong).
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe switch`, quiet machine, the old build and the new one alternated:
+
+| | Before (dd08ef8) | After (d5fff9b) |
+|---|---|---|
+| No history, p95 | 320.3 / 330.7 ms | **49.6 / 50.6 ms** (met) |
+| 650 films, p95 | 874.4 / 887.2 ms | **334.1 / 331.1 ms** (NOT met) |
+| 650 films, first build (the model too) | 992.2 / 891.1 ms | 599.8 / 596.7 ms |
+
+What is left for a long history is spread over Home: the hybrid rail (~130 ms under load), the base rails (60 ms),
+mood shelves, `liked`, and Phase 17's neighbours read twice. A rebuild of every rail at each switch is the design, and
+it is 19.3's to change (Home, with E1's 800 ms on Tier 0). B20 stays open and blocks Phase 19's merge.
