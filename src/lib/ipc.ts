@@ -14,6 +14,27 @@ export const commands = {
 	 *  moment, not an apology").
 	 */
 	getHardwareProfile: () => __TAURI_INVOKE<HardwareProfile>("get_hardware_profile"),
+	/**  One page of the Films (or TV Shows) index. */
+	browse: (ask: BrowseAsk) => typedError<{
+	cards: HomeCard[],
+	total: number,
+	/**  From 0. */
+	page: number,
+	pages: number,
+	/**  The letters some title found begins with. */
+	letters: string[],
+	/**  After a jump to a letter, where on the page its first title is. */
+	focus: number | null,
+} | null, string>(__TAURI_INVOKE("browse", { ask })),
+	/**  What the filter column offers for films (or TV shows), with counts; `None` while the index is being built. */
+	browseFacets: (shows: boolean) => typedError<{
+	genres: Facet[],
+	decades: Facet[],
+	countries: Facet[],
+	movements: Facet[],
+} | null, string>(__TAURI_INVOKE("browse_facets", { shows })),
+	/**  Directors and creators whose name begins with `prefix`, those with the most titles first. */
+	browseMakers: (prefix: string) => typedError<string[], string>(__TAURI_INVOKE("browse_makers", { prefix })),
 	/**  Open one of `sign_up_page`'s pages in the default browser. */
 	openSignUp: (which: string) => typedError<null, string>(__TAURI_INVOKE("open_sign_up", { which })),
 	/**
@@ -582,6 +603,46 @@ export type Backfilled = {
 	found_by: string,
 };
 
+/**  What the page asks the index. */
+export type BrowseAsk = {
+	shows: boolean,
+	genre: string | null,
+	/**  A decade by its first year: 1990 for the 1990s. */
+	decade: number | null,
+	country: string | null,
+	movement: string | null,
+	/**  A director's or creator's name, as the catalogue spells it. */
+	maker: string | null,
+	/**  Only what is on this PC. */
+	on_this_pc: boolean,
+	sort: BrowseSort,
+	/**  "A" to "Z" or "#": in A-to-Z order, the page where it starts. */
+	letter: string | null,
+	page: number,
+};
+
+export type BrowseFacets = {
+	genres: Facet[],
+	decades: Facet[],
+	countries: Facet[],
+	movements: Facet[],
+};
+
+export type BrowsePageView = {
+	cards: HomeCard[],
+	total: number,
+	/**  From 0. */
+	page: number,
+	pages: number,
+	/**  The letters some title found begins with. */
+	letters: string[],
+	/**  After a jump to a letter, where on the page its first title is. */
+	focus: number | null,
+};
+
+/**  How the index is ordered. */
+export type BrowseSort = "most_seen" | "highest_rated" | "newest" | "title";
+
 /**  One candidate as the expert panel shows it (SPEC.md Phase 9 E5). */
 export type CandidateView = {
 	title: string,
@@ -752,6 +813,11 @@ export type EpisodeView = {
 	watched: boolean,
 	/**  A file of this episode is on this PC (Phase 16). */
 	on_this_pc: boolean,
+};
+
+export type Facet = {
+	name: string,
+	count: number,
 };
 
 /**

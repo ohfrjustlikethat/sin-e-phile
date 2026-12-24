@@ -57,7 +57,6 @@ if (!existsSync(resolve(DIST, "index.html"))) {
 // One profile (so no picker), set up already, and a Home of RAILS rails of CARDS cards; artwork when the address
 // asks (?art=1: a new document, where a #hash would not reload the page). The time every rail is painted is written into the page by the page itself (`__painted`).
 const OVERRIDES = `
-  window.__onboarded = true;
   window.__art = new URLSearchParams(location.search).has("art");
   const kinds = ["film", "series", "anime"];
   const rail = (r) => ({ key: r === 0 ? "taste" : "rail_" + r, title: r === 0 ? "Where your taste points" : "Rail " + (r + 1),
@@ -66,6 +65,8 @@ const OVERRIDES = `
       progress: null, is_show: kinds[i % 3] === "series", kind: kinds[i % 3] })) });
   const still = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#2b3a44"/><rect x="0" y="420" width="1280" height="300" fill="#1d262c"/></svg>');
   window.__fakeOverrides = {
+    // Set up already: the fake's own flag is set after this script, so its answer is replaced instead.
+    onboarding_done: () => true,
     profiles: () => [{ id: 1, name: "Jon", is_default: true, avatar_colour: "slate", is_kids: false, has_pin: false, active: true }],
     home: () => Array.from({ length: ${RAILS} }, (_, r) => rail(r)),
     artwork_settings: () => ({ posters: window.__art, tmdb: false }),

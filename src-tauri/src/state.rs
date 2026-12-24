@@ -59,6 +59,8 @@ pub struct AppState {
     /// Who is watching (Phase 14): every personal read and write is this profile's.
     /// `None` until first asked, then the default profile until someone switches.
     profile: RwLock<Option<i64>>,
+    /// The Films and TV Shows index (Phase 19), once built in the background.
+    browse: RwLock<Option<Arc<sinephile_search_engine::browse::BrowseIndex>>>,
 }
 
 pub struct TorrentRuntime {
@@ -96,6 +98,7 @@ impl AppState {
             torrent: tokio::sync::OnceCell::new(),
             player: RwLock::new(None),
             profile: RwLock::new(None),
+            browse: RwLock::new(None),
         }
     }
 
@@ -115,6 +118,16 @@ impl AppState {
     /// `None` while the model is still loading — about 140 ms after launch on this
     /// machine. A search that arrives first is told the catalogue is not ready yet,
     /// which is the truth and is what the readiness surface exists to express.
+    /// The Films and TV Shows index, if it has been built.
+    pub fn browse(&self) -> Option<Arc<sinephile_search_engine::browse::BrowseIndex>> {
+        self.browse.read().expect("browse lock poisoned").clone()
+    }
+
+    /// Keep a newly built index, in place of any before it.
+    pub fn set_browse(&self, index: Arc<sinephile_search_engine::browse::BrowseIndex>) {
+        *self.browse.write().expect("browse lock poisoned") = Some(index);
+    }
+
     pub fn engine(&self) -> Option<Arc<tokio::sync::Mutex<Engine>>> {
         self.engine.read().expect("engine lock poisoned").clone()
     }

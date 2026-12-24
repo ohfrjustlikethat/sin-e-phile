@@ -55,6 +55,12 @@ export const FAKE = `(() => {
     // Phase 16: profile pictures; none chosen in the flow.
     profile_picture: () => null,
     pick_picture: () => null,
+    // Phase 19: the Films and TV Shows index (ADR-0058).
+    browse: (a) => ({ cards: [{ id: 7, title: "Sunrise", year: 1927, made_by: "F. W. Murnau", runtime_minutes: 94, note: null,
+      progress: null, is_show: false, kind: "film" }], total: 1, page: 0, pages: 1, letters: ["S"], focus: null }),
+    browse_facets: () => ({ genres: [{ name: "Drama", count: 1 }], decades: [{ name: "1920", count: 1 }],
+      countries: [{ name: "Germany", count: 1 }], movements: [] }),
+    browse_makers: () => ["F. W. Murnau"],
     // Phase 16: the catalogue under Films and TV Shows, so neither tab is empty.
     catalogue_rails: (a) => [{ key: "most", title: a.shows ? "Most watched shows" : "Most watched films",
       items: [{ id: 7, title: "Sunrise", year: 1927, made_by: "F. W. Murnau", runtime_minutes: 94, note: null, progress: null, is_show: false, kind: "film" }] }],

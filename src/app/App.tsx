@@ -19,6 +19,7 @@ import { useToasts } from "@/lib/toast";
 import { ProfilePicker } from "@/features/profiles/ProfilePicker";
 import { Onboarding } from "@/features/onboarding/Onboarding";
 import { GettingReady, useCatalogueBuild } from "@/features/onboarding/CatalogueBuild";
+import { RailGrid } from "@/features/home/RailGrid";
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { WatchlistScreen } from "@/features/watchlist/WatchlistScreen";
 import { LibraryShelf } from "@/features/library/LibraryShelf";
@@ -40,6 +41,17 @@ import { surpriseMe } from "@/features/home/surprise";
 /** Full screen for the whole app window (ADR-0042: View, or picking the pad up), from any window state. */
 async function fullscreen(on?: boolean) {
   await setWindowFullscreen(on);
+}
+
+/**
+ * A jump by letter or by page for the long grid that has focus (Appendix F, I45): sent to it as a `pad-jump` event, and
+ * true if there was one. Outside a grid the pad's bumpers and triggers keep their meaning (tabs, Surprise me).
+ */
+function jumpInGrid(by: "letter" | "page", next: boolean): boolean {
+  const grid = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-pad-grid]");
+  if (!grid) return false;
+  grid.dispatchEvent(new CustomEvent("pad-jump", { detail: { by, next } }));
+  return true;
 }
 
 /** The focused tile, if focus is on one (ADR-0042's tilt and press apply to tiles only). */
@@ -71,6 +83,7 @@ export function App() {
   const tasteOpen = useUi((s) => s.tasteOpen);
   const downloadsOpen = useUi((s) => s.downloadsOpen);
   const rateOpen = useUi((s) => s.rateOpen);
+  const railOpen = useUi((s) => s.railOpen !== null);
   const pickerOpen = useUi((s) => s.pickerOpen);
   const setPickerOpen = useUi((s) => s.setPickerOpen);
   const { profiles, loading: profilesLoading } = useProfiles();
@@ -164,6 +177,8 @@ export function App() {
               );
               break;
             case "tab": {
+              // Inside a long grid the bumpers jump a letter, not a tab (Appendix F, I45).
+              if (jumpInGrid("letter", action.next)) break;
               const ui = useUi.getState();
               const i = DESTINATIONS.indexOf(ui.destination);
               const next =
@@ -181,7 +196,12 @@ export function App() {
               useUi.getState().setSettingsOpen(true);
               break;
             case "surprise":
+              // Inside a long grid RT is the next page, as LT is the one before (I45).
+              if (jumpInGrid("page", true)) break;
               void surpriseMe();
+              break;
+            case "page":
+              jumpInGrid("page", action.next);
               break;
             case "options":
               // What the keyboard's context-menu key does, sent to whatever has focus: a
@@ -321,6 +341,8 @@ export function App() {
               <DownloadsScreen />
             ) : detail !== null ? (
               <DetailScreen />
+            ) : railOpen ? (
+              <RailGrid />
             ) : !build.ready && (searching || ["home", "films", "tv"].includes(destination)) ? (
               <GettingReady build={build} />
             ) : searching ? (

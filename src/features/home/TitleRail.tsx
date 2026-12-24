@@ -48,12 +48,16 @@ export function TitleRail({
   lead,
   why,
   number,
+  shows = false,
 }: {
   rail: RailView;
   lead: boolean;
   why: string;
   number?: number;
+  /** Under TV Shows: a See all with a filter opens the TV index. */
+  shows?: boolean;
 }) {
+  const seeAll = useUi((s) => s.seeAll);
   const openDetail = useUi((s) => s.openDetail);
   // Mood shelves (Phase 18) are recommendations too.
   const recommended = RECOMMENDED.has(rail.key) || rail.key.startsWith("mood_");
@@ -73,6 +77,7 @@ export function TitleRail({
         label={rail.title}
         why={why}
         {...(number !== undefined ? { number } : {})}
+        onSeeAll={() => seeAll(rail, shows)}
         items={near ? rail.items : []}
         keyOf={(c) => String(c.id)}
         itemWidth={194}
