@@ -11,6 +11,7 @@ const commands = {
     return ok(null);
   }),
   poster: vi.fn((_id: number) => ok<string | null>("data:image/webp;base64,UklGRg==")),
+  playableIds: vi.fn(() => ok([] as number[])),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 const { TitleCard } = await import("./TitleCard");

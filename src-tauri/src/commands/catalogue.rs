@@ -224,6 +224,7 @@ pub async fn keep_current(app: AppHandle) {
         showing_now(&app).await;
         live_neighbours(&app).await;
         regions(&app).await;
+        playable(&app).await;
         if last_airing.is_none_or(|t| t.elapsed() >= AIRING_EVERY) {
             last_airing = Some(std::time::Instant::now());
             airing(&app).await;
@@ -281,6 +282,26 @@ async fn live_neighbours(app: &AppHandle) {
             }
         }
         Err(error) => tracing::warn!(%error, "live neighbours stopped; the next check resumes"),
+    }
+}
+
+/// Playable now (Appendix F, I41, `sinephile_sources::playable`): the built-in Internet Archive source's most watched
+/// films, matched to the catalogue weekly while that source is on.
+async fn playable(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let Some(db) = state.db() else { return };
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    match sinephile_sources::playable::at_launch(&db, state.http.as_ref(), secs).await {
+        Ok(report) => {
+            tracing::info!(?report, "playable now");
+            if matches!(report, sinephile_sources::playable::Report::Refreshed { matched, .. } if matched > 0)
+            {
+                let _ = app.emit("catalogue-refreshed", ());
+            }
+        }
+        Err(error) => tracing::warn!(%error, "playable now stopped; the next check resumes"),
     }
 }
 

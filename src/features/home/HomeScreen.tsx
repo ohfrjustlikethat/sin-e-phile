@@ -69,6 +69,8 @@ const MOOD = "A mood, found by what films are about rather than their genre";
 const WHY: Record<string, string> = {
   new_episodes: "New in the shows you follow",
   library: "On this PC, newest first",
+  // Appendix F, I41.
+  playable: "Free to watch now: public-domain films from the Internet Archive",
   new: "Out this year, by your taste",
   rising: "Gaining the most ratings since the last update",
   taste: "From what you liked and what you said you love",

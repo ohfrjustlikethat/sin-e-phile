@@ -53,6 +53,19 @@ export function useLibraryIds(): Set<number> {
 }
 const NONE = new Set<number>();
 
+/** The films the built-in source serves whole (Appendix F, I41): their tiles say "Free to stream" (I43). */
+export function usePlayableIds(): Set<number> {
+  const q = useQuery({
+    queryKey: ["playable-ids"],
+    queryFn: async () => {
+      const r = await commands.playableIds();
+      return new Set(r.status === "ok" ? (r.data ?? []) : []);
+    },
+    staleTime: 10 * 60_000,
+  });
+  return q.data ?? NONE;
+}
+
 /** True once `el` comes within a screen of the viewport (and stays true). */
 function useNear(el: React.RefObject<HTMLElement | null>): boolean {
   const [near, setNear] = useState(false);
@@ -90,6 +103,7 @@ export function TitleCard({
 }) {
   const on = useArtworkOn();
   const local = useLibraryIds().has(id);
+  const free = usePlayableIds().has(id);
   const box = useRef<HTMLDivElement>(null);
   const near = useNear(box);
   const poster = useQuery({
@@ -110,6 +124,7 @@ export function TitleCard({
           ...film,
           ...(on && poster.data ? { artwork: poster.data } : {}),
           ...(local && !film.availability ? { availability: "local" as const } : {}),
+          ...(free && !local && !film.availability ? { availability: "stream" as const } : {}),
         }}
         // A poster grows into its title's page (ADR-0044).
         onOpen={() => grow(box.current?.querySelector<HTMLElement>("[data-poster-card] button") ?? null, onOpen)}

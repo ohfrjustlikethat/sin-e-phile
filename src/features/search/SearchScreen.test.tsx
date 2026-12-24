@@ -27,6 +27,8 @@ const commands = {
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
   poster: vi.fn(() => ok(null)),
   recordSignal: vi.fn(() => ok(null)),
+  // Appendix F, I41: what plays free now.
+  playableIds: vi.fn(() => ok([12])),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 const { SearchScreen, filmsFirst, personNote } = await import("./SearchScreen");
@@ -236,6 +238,19 @@ describe("SearchScreen's chips and examples (I34, I35)", () => {
     expect(screen.getByText("Twin Peaks")).toBeInTheDocument();
     fireEvent.click(within(chips).getByRole("button", { name: "Series" }));
     fireEvent.click(within(chips).getByRole("button", { name: "1920s" }));
+    expect(screen.queryByText("Twin Peaks")).toBeNull();
+    expect(screen.getByText("Häxan")).toBeInTheDocument();
+  });
+
+  it("narrows the results to what plays free now, and says so on its tile (I41, I43)", async () => {
+    const old = { ...hit(12, "Häxan", "film"), year: 1922 };
+    commands.search.mockReturnValue(ok({ ...FOUND, hits: [hit(11, "Twin Peaks", "series"), old] }));
+    render(<SearchScreen />);
+    fireEvent.change(screen.getByLabelText("Search the catalogue"), { target: { value: "haxan" } });
+    await screen.findByText("Häxan");
+    await waitFor(() => expect(screen.getByText("Free to stream")).toBeInTheDocument());
+    const chips = screen.getByRole("group", { name: "Narrow the results" });
+    fireEvent.click(within(chips).getByRole("button", { name: "Playable now" }));
     expect(screen.queryByText("Twin Peaks")).toBeNull();
     expect(screen.getByText("Häxan")).toBeInTheDocument();
   });

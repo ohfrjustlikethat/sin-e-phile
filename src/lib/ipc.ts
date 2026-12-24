@@ -452,6 +452,11 @@ export const commands = {
 	home: (hour: number | null) => typedError<RailView[], string>(__TAURI_INVOKE("home", { hour })),
 	/**  How this profile arranged Home (I44). */
 	homeArrangement: () => typedError<HomeArrangement, string>(__TAURI_INVOKE("home_arrangement")),
+	/**
+	 *  The films the built-in source serves whole (Appendix F, I41): the tiles' "Free to stream" mark (I43) and search's
+	 *  Playable now chip.
+	 */
+	playableIds: () => typedError<number[], string>(__TAURI_INVOKE("playable_ids")),
 	/**  Keep this profile's arrangement of Home (I44). */
 	setHomeArrangement: (arrangement: HomeArrangement) => typedError<null, string>(__TAURI_INVOKE("set_home_arrangement", { arrangement })),
 	/**  The watchlist page (Appendix F, I39): what this profile saved, newest first. */

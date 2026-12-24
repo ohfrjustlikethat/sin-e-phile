@@ -67,6 +67,23 @@ pub struct HomeArrangement {
     pub pinned: Vec<String>,
 }
 
+/// The films the built-in source serves whole (Appendix F, I41): the tiles' "Free to stream" mark (I43) and search's
+/// Playable now chip.
+#[tauri::command]
+#[specta::specta]
+pub async fn playable_ids(state: State<'_, AppState>) -> Result<Vec<u32>, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    Ok(
+        sinephile_persistence::repositories::PlayableRepository::new(&db)
+            .list(10_000)
+            .await
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .filter_map(|id| u32::try_from(id).ok())
+            .collect(),
+    )
+}
+
 /// How this profile arranged Home (I44).
 #[tauri::command]
 #[specta::specta]

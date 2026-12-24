@@ -177,6 +177,49 @@ async fn get(http: &dyn Transport, url: String, max: usize) -> Result<String, So
     Ok(response.body)
 }
 
+/// One film of the Archive's feature-film collection, as its search lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArchiveFilm {
+    pub identifier: String,
+    pub title: String,
+    pub year: Option<u16>,
+}
+
+/// The collection's most downloaded films, most first (Appendix F, I41: "Playable now").
+pub async fn most_watched(
+    http: &dyn Transport,
+    rows: usize,
+) -> Result<Vec<ArchiveFilm>, SourceError> {
+    let body = get(http, most_watched_url(rows), MAX_SEARCH_BYTES).await?;
+    Ok(parse_search(&body)?
+        .into_iter()
+        .map(|d| ArchiveFilm {
+            identifier: d.identifier,
+            title: d.title,
+            year: d.year,
+        })
+        .collect())
+}
+
+fn most_watched_url(rows: usize) -> String {
+    let rows = rows.to_string();
+    Url::parse_with_params(
+        SEARCH,
+        &[
+            ("q", "mediatype:(movies) AND collection:(feature_films)"),
+            ("fl[]", "identifier"),
+            ("fl[]", "title"),
+            ("fl[]", "year"),
+            ("sort[]", "downloads desc"),
+            ("rows", rows.as_str()),
+            ("page", "1"),
+            ("output", "json"),
+        ],
+    )
+    .expect("a constant base URL parses")
+    .to_string()
+}
+
 fn search_url(words: &str) -> String {
     // `normalise` leaves only letters, digits and single spaces, so no Lucene syntax
     // from the user's title can reach the query.

@@ -3590,3 +3590,42 @@ async fn browse_repository_surface() {
         .titles
         .is_empty());
 }
+
+#[tokio::test]
+async fn playable_repository_surface() {
+    // Appendix F, I41 (migration 0036): the films the built-in Internet Archive source serves whole.
+    use sinephile_persistence::repositories::PlayableRepository;
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let mut f = Vec::new();
+    for k in 0..3 {
+        f.push(
+            media
+                .insert(&NewMediaItem::film(format!("Film {k}"), 1920 + k))
+                .await
+                .unwrap(),
+        );
+    }
+    let repo = PlayableRepository::new(&db);
+    assert!(repo.list(10).await.unwrap().is_empty());
+    assert_eq!(repo.fetched_at().await.unwrap(), None);
+
+    // replace: rank order kept, a repeat keeps its first place
+    repo.replace(&[f[2], f[0], f[2]], "2026-12-25T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(repo.list(10).await.unwrap(), vec![f[2], f[0]]);
+    assert_eq!(repo.list(1).await.unwrap(), vec![f[2]]);
+    assert_eq!(
+        repo.fetched_at().await.unwrap().as_deref(),
+        Some("2026-12-25T00:00:00Z")
+    );
+
+    // a refresh replaces the whole list
+    repo.replace(&[f[1]], "2027-01-01T00:00:00Z").await.unwrap();
+    assert_eq!(repo.list(10).await.unwrap(), vec![f[1]]);
+    assert_eq!(
+        repo.fetched_at().await.unwrap().as_deref(),
+        Some("2027-01-01T00:00:00Z")
+    );
+}

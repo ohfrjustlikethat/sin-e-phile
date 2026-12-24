@@ -1,3 +1,4 @@
+import { usePlayableIds } from "@/features/home/TitleCard";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { commands, type SearchHit, type SearchResponse, type Why } from "@/lib/ipc";
@@ -144,16 +145,19 @@ export const EXAMPLES = [
 interface Chips {
   kind: "films" | "series" | null;
   local: boolean;
+  /** Appendix F, I41: what the built-in source serves whole, free. */
+  playable: boolean;
   decade: number | null;
 }
-const NO_CHIPS: Chips = { kind: null, local: false, decade: null };
+const NO_CHIPS: Chips = { kind: null, local: false, playable: false, decade: null };
 
-/** Whether a result passes the chips; `local` is what is on this PC. */
-export function passes(hit: SearchHit, chips: Chips, local: Set<number>): boolean {
+/** Whether a result passes the chips; `local` is what is on this PC, `free` what plays free now. */
+export function passes(hit: SearchHit, chips: Chips, local: Set<number>, free: Set<number> = new Set()): boolean {
   const series = hit.kind === "series" || hit.kind === "anime_series";
   if (chips.kind === "films" && series) return false;
   if (chips.kind === "series" && !series) return false;
   if (chips.local && !local.has(hit.id)) return false;
+  if (chips.playable && !free.has(hit.id)) return false;
   if (chips.decade !== null && (hit.year === null || Math.floor(hit.year / 10) * 10 !== chips.decade)) return false;
   return true;
 }
@@ -255,7 +259,8 @@ export function SearchScreen() {
     },
     enabled: chips.local,
   });
-  const hits = found_hits.filter((h) => passes(h, chips, library.data ?? new Set()));
+  const free = usePlayableIds();
+  const hits = found_hits.filter((h) => passes(h, chips, library.data ?? new Set(), free));
   const decades = [...new Set(found_hits.flatMap((h) => (h.year ? [Math.floor(h.year / 10) * 10] : [])))].sort();
 
   /** Down or Enter in the field goes to the first result; the arrows then move through the grid. */
@@ -334,6 +339,7 @@ export function SearchScreen() {
               ["Films", chips.kind === "films", () => setChips((c) => ({ ...c, kind: c.kind === "films" ? null : "films" }))],
               ["Series", chips.kind === "series", () => setChips((c) => ({ ...c, kind: c.kind === "series" ? null : "series" }))],
               ["On this PC", chips.local, () => setChips((c) => ({ ...c, local: !c.local }))],
+              ["Playable now", chips.playable, () => setChips((c) => ({ ...c, playable: !c.playable }))],
             ] as [string, boolean, () => void][]
           ).map(([label, on, toggle]) => (
             <button

@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use sinephile_persistence::repositories::{
     CredentialRepository, DiscoveryRepository, EpisodeRepository, LibraryRepository,
-    MediaRepository, ProfileRepository,
+    MediaRepository, PlayableRepository, ProfileRepository,
 };
 use sinephile_persistence::{Db, DbError};
 use sinephile_recommend::bandit::Context;
@@ -389,6 +389,13 @@ pub async fn rails_at(
     let library = LibraryRepository::new(db)
         .recently_added(PER_RAIL as i64)
         .await?;
+    // Playable now (Appendix F, I41): the built-in source's public-domain films, so a fresh install plays at once.
+    let playable: Vec<i64> = PlayableRepository::new(db)
+        .list(PER_RAIL as i64 * 3)
+        .await?
+        .into_iter()
+        .filter(|id| !seen.contains(id))
+        .collect();
 
     // This year's releases (last year's too while this year's are few), by taste where
     // the model has a vector for them, by votes otherwise. The catalogue has years, not
@@ -661,6 +668,7 @@ pub async fn rails_at(
             Some(&episode_notes),
         ),
         ("library", "Your library".into(), library, None),
+        ("playable", "Playable now".into(), playable, None),
         ("new", "New releases".into(), new_releases, None),
         ("rising", "Rising now".into(), rising, Some(&rising_notes)),
         (

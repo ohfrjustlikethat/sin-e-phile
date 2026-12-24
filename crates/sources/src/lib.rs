@@ -13,6 +13,7 @@ pub mod backfill;
 pub mod links;
 pub mod merge;
 pub mod overview;
+pub mod playable;
 pub mod registry;
 pub mod resolver;
 

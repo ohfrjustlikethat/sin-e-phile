@@ -53,7 +53,8 @@ const AVAILABILITY: Record<
   { label: string; tone: "success" | "info" | "neutral" }
 > = {
   local: { label: "On this PC", tone: "success" },
-  stream: { label: "Stream", tone: "info" },
+  // Appendix F, I43: what the built-in source serves whole, free.
+  stream: { label: "Free to stream", tone: "info" },
   download: { label: "Download", tone: "neutral" },
 };
 

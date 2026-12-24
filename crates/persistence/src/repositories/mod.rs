@@ -15,6 +15,7 @@ pub mod library;
 pub mod meaning;
 pub mod media;
 pub mod neighbours;
+pub mod playable;
 pub mod profiles;
 pub mod regions;
 pub mod search;
@@ -41,6 +42,7 @@ pub use media::{
     RISING_KEY,
 };
 pub use neighbours::{NeighbourRepository, NeighbourSource};
+pub use playable::PlayableRepository;
 pub use profiles::{NewProfile, Profile, ProfileRepository, Viewing, WatchScope};
 pub use regions::{RegionCounts, RegionRepository, Regions};
 pub use search::{Hit, HitDetail, MatchReason, SearchRepository};

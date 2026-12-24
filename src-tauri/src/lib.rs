@@ -169,6 +169,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::taste::correct_taste,
             commands::home::home,
             commands::home::home_arrangement,
+            commands::home::playable_ids,
             commands::home::set_home_arrangement,
             commands::home::watchlist,
             commands::home::library_titles,
