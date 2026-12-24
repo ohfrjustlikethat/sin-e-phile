@@ -511,6 +511,11 @@ try {
     ["Downloads", "choose its network adapter"],
   ]) {
     await waitFor(() => evalJs(`[...document.querySelectorAll("h1")].some((h) => h.textContent === ${JSON.stringify(title)})`), title, 25);
+    // A step opens at its top: the wizard scrolls as one, so a step reached from a scrolled one
+    // used to open part-way down, its "N of 7" and heading out of view (found in the shots, 19.9).
+    await sleep(300);
+    check(await evalJs(`document.querySelector('[aria-label^="Step "]').getBoundingClientRect().top >= 0`),
+      `first run: "${title}" opens at its top, its heading in view`);
     check(await evalJs(`document.body.textContent.includes(${JSON.stringify(check_)})`), `first run: "${title}" says what it is for`);
     await layoutAtSizes(`first run, "${title}"`);
     await (FILLED_BY_PAD[title] ?? (async () => {}))();

@@ -117,6 +117,27 @@ describe("First run (Phase 14)", () => {
     await waitFor(() => expect(done).toHaveBeenCalled());
   });
 
+  it("each step opens at its top, focusing its first control without a jump", async () => {
+    // jsdom has no layout: what is checked is that the wizard asks to be at its top on each step,
+    // and focuses without the browser's own scroll (the pad flow measures the result for real).
+    const scrollTo = vi.fn();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", { value: scrollTo, configurable: true });
+    try {
+      renderIt();
+      const dialog = screen.getByRole("dialog", { name: "Setting up sin·e·phile" });
+      scrollTo.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+      expect(await screen.findByText("What do you like?")).toBeInTheDocument();
+      await waitFor(() => expect(scrollTo.mock.contexts).toContain(dialog));
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    } finally {
+      focus.mockRestore();
+      delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
+    }
+  });
+
   it("the three ways to tell it what you like are one press apart", async () => {
     renderIt();
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));

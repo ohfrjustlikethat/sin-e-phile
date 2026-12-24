@@ -61,6 +61,7 @@ export function Onboarding({ onDone, onLeave }: { onDone: () => void; onLeave?: 
   // The films picked in "What do you like?", shown back in the steps after it (Phase 16: imagery from the picks).
   const [picks, setPicks] = useState<TastePick[]>([]);
   const first = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   // The profile's picture, if one is chosen here (Phase 16): the large avatar shows it.
   const picture = useQuery({
     queryKey: PICTURE(active?.id ?? 0),
@@ -82,9 +83,15 @@ export function Onboarding({ onDone, onLeave }: { onDone: () => void; onLeave?: 
     }
   }, [active]); // the name is filled once, from the profile
 
-  // Each step starts with focus on its first control, for the pad.
+  // Each step starts at its top, with focus on its first control, for the pad. The wizard scrolls
+  // as one, so without the reset a step reached from a scrolled one opened part-way down, its
+  // "N of 7" and heading out of view; focusing without scrolling, then scrolling only as far as
+  // the control needs, keeps the heading in view whenever the control fits below it.
   useEffect(() => {
-    first.current?.querySelector<HTMLElement>("input, button, textarea")?.focus();
+    dialog.current?.scrollTo?.({ top: 0 });
+    const control = first.current?.querySelector<HTMLElement>("input, button, textarea");
+    control?.focus({ preventScroll: true });
+    control?.scrollIntoView?.({ block: "nearest" });
   }, [step, way]);
 
   useEffect(() => {
@@ -129,6 +136,7 @@ export function Onboarding({ onDone, onLeave }: { onDone: () => void; onLeave?: 
 
   return (
     <div
+      ref={dialog}
       role="dialog"
       aria-modal="true"
       aria-label="Setting up sin·e·phile"
