@@ -3841,3 +3841,25 @@ Antichrist, Cries & Whispers). The tuning set gains seven queries of the same sh
 - **Judged** once on `semantic-queries.tsv` (`eval search --report`): E3's bar is 0.75; E4's grief query by its list.
   E2 (43/43 exact titles) must hold, and E1's p95 stay inside 80 ms with the second embedding counted.
 
+### 19.1: the negation weight on the tuning set, variant A (2026-12-24)
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe search --tune-negation`, release build of c22b701's tree plus the
+split (variant A: both halves search the part before the negation), meaning nDCG@10 on the tuning set:
+
+| Setting | All 17 | The 7 negated | The 10 plain |
+|---|---|---|---|
+| No split (today) | 0.2879 | 0.0975 | 0.4213 |
+| Split, weight 0, 0.1, 0.2, 0.3 | **0.3005** | **0.1279** | 0.4213 |
+| Split, weight 0.5 | 0.2879 | 0.0975 | 0.4213 |
+
+Only "Christmas films that aren't romantic" moves (0.2131 to 0.4262); five of the seven score 0 everywhere. By the
+rule: **weight 0**, the split ships (0.0975 to 0.1279), the plain queries unchanged at every weight. Looking at a tuning
+query's list: the push works on the meaning half ("horror films that aren't gory" at 0.3 drops Scream and The Evil Dead,
+gains Paranormal Activity), but the graded answers are not among the 200 nearest, so nDCG cannot see it; and the split
+lets the keyword half match the short leftover as text ("Understanding Horror Films", "4 Films of Horror"), which the
+whole sentence never matched, since BM25 wants every word.
+
+**Variant B, the rule fixed before its run**: the keyword half searches the whole text as before 19.1; only the meaning
+half is split and pushed. The same grid; B's best by the same rule against A's best (0.3005); the better ships, a tie
+to A. Then judged once on the eight, as above.
+
