@@ -3863,3 +3863,44 @@ whole sentence never matched, since BM25 wants every word.
 half is split and pushed. The same grid; B's best by the same rule against A's best (0.3005); the better ships, a tie
 to A. Then judged once on the eight, as above.
 
+### 19.1: variant B on the tuning set, and the judgement on the eight (2026-12-24)
+
+**Variant B** (the keyword half on the whole text; `--tune-negation` on b5e6240's rule): no split 0.2879; weight 0 to
+0.3 **0.3005** (negated 0.1279); 0.5 0.2912. B's best ties A's, so **A ships, at weight 0** (`NEGATION_WEIGHT =
+Some(0.0)`): the clause after the negation is kept out of both halves, and nothing is pushed.
+
+**Judged once** (`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe search --report`, release build, Tier 2 dev machine):
+
+| | Before 19.1 (18.4) | 19.1 |
+|---|---|---|
+| E3 meaning nDCG@10, 8 queries | 0.3276 | **0.3276** (NOT met; target 0.75) |
+| "films about grief that aren't depressing" | 0.0000 | **0.0000** |
+| E2 exact titles | 43/43 | 43/43 |
+| E1 p95 | 20.8 ms | 21.7 ms |
+
+The grief query's ten now: Meet Joe Black, Hereafter, The Queen, Cries & Whispers, Take Shelter, 1984, Harold and Maude,
+The Crying Game, The Haunting, A Matter of Life and Death. Antichrist is gone, and Harold and Maude and A Matter of Life
+and Death are fair answers to it; 1984, Cries & Whispers and The Haunting are not, and none of the four graded answers is
+in the ten (Truly Madly Deeply is not in the meaning index at all: its synopsis is under 300 characters). E4's grief half
+is still not defensible. **E3 has now had four distinct approaches** (the model, plot-first documents, a popularity
+prior, negation); by §10.9 it stops here, with the options costed in `PROJECT_STATE.json` (B19) and put to the author.
+
+### Cold resume, 2026-12-24: every harness against its last record (rule 13, §10.11)
+
+32 days since the last session. The tree of dd08ef8 (no code changes since), release build, the development data's copy:
+
+| Harness | Last recorded | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 | 43/43, 20.8 ms, 0.3276 | 43/43, 21.4 and 20.9 ms (a first run during a compile: 72.3 ms), 0.3276 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | 80/80, 0/10 |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `taste` as shipped / popularity | 40.71% / 34.73% (18.6) | 40.62% / 34.73%, lift 1.17x: the development catalogue was replaced in 19.0 |
+| `update` slowest | 113.2 to 120.9 ms | 92.3 to 100.8 ms |
+| `import` 600 films | 598 right, 0 wrong, 2 asked | the same |
+| `tvlayouts` | 71/71 | 71/71 |
+| `advise` | 10/10 | 10/10 |
+| `modes` purity | 96.6% | 96.6% |
+| `recommend` Recall@20 | +74.1% over popularity | +74.1% |
+| `switch` p95, empty / 650 films (Phase 14 E5, under 100 ms) | 32.3 / 37.3 ms (Phase 16) | **357.7 / 878.9 ms: a regression** (below) |
+

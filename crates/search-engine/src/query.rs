@@ -356,9 +356,151 @@ fn tidy(text: &str) -> String {
     cleaned
 }
 
+/// Where a query says what it is NOT (Phase 19, 19.1): "films about grief that aren't
+/// depressing" is `("films about grief", "depressing")`.
+///
+/// Embedded whole, such a query is one meaning, and "depressing" pulls the results toward
+/// itself. Split, the first part is what is searched for and the second is what results
+/// are pushed away from (`Engine::search`).
+///
+/// Narrow on purpose, like the filters above: only the phrasings in [`NEGATIONS`], only
+/// as whole words, and only when both sides keep a word. "Without a Trace" has nothing
+/// before its "without", so it stays a title. The first phrase found splits; the longer
+/// one wins at the same place ("but not too" over "but not").
+pub fn negation(text: &str) -> Option<(String, String)> {
+    // A curly apostrophe is what a phone types for "aren't". Replaced before anything
+    // else, so the byte offsets below are the same in `text` and in `lower`.
+    let text = text.replace('\u{2019}', "'");
+    let lower = text.to_ascii_lowercase();
+    let mut found: Option<(usize, usize)> = None;
+    for phrase in NEGATIONS {
+        let mut from = 0;
+        while let Some(at) = lower[from..].find(phrase) {
+            let start = from + at;
+            let end = start + phrase.len();
+            let alone = lower[..start]
+                .chars()
+                .next_back()
+                .is_none_or(char::is_whitespace)
+                && lower[end..].chars().next().is_none_or(char::is_whitespace);
+            if alone {
+                let better = match found {
+                    None => true,
+                    Some((s, e)) => start < s || (start == s && end > e),
+                };
+                if better {
+                    found = Some((start, end));
+                }
+                break;
+            }
+            from = end;
+        }
+    }
+    let (start, end) = found?;
+    let meant = text[..start]
+        .trim()
+        .trim_end_matches([',', ';', '-'])
+        .trim();
+    let mut unwanted = text[end..].trim().trim_end_matches(['.', '!', '?']).trim();
+    // "films that are not too long" is about length, not about "too".
+    while let Some((first, rest)) = unwanted.split_once(' ') {
+        if !INTENSIFIERS.contains(&first.to_ascii_lowercase().as_str()) {
+            break;
+        }
+        unwanted = rest.trim();
+    }
+    let has_word = |s: &str| s.chars().any(char::is_alphabetic);
+    (has_word(meant) && has_word(unwanted)).then(|| (meant.to_string(), unwanted.to_string()))
+}
+
+/// The phrasings [`negation`] splits at, lower case.
+const NEGATIONS: [&str; 10] = [
+    "that aren't",
+    "that are not",
+    "which aren't",
+    "which are not",
+    "that isn't",
+    "that is not",
+    "but not too",
+    "but not",
+    "not too",
+    "without",
+];
+
+/// Words that only strengthen what follows them in a negated clause.
+const INTENSIFIERS: [&str; 4] = ["too", "very", "so", "overly"];
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What [`negation`] should return for a query that splits.
+    fn pair(meant: &str, unwanted: &str) -> Option<(String, String)> {
+        Some((meant.to_string(), unwanted.to_string()))
+    }
+
+    #[test]
+    fn a_negated_clause_is_split_from_what_is_meant() {
+        assert_eq!(
+            negation("films about grief that aren't depressing"),
+            pair("films about grief", "depressing")
+        );
+        assert_eq!(
+            negation("detective mysteries without gore"),
+            pair("detective mysteries", "gore")
+        );
+        assert_eq!(
+            negation("Christmas films that are not romantic"),
+            pair("Christmas films", "romantic")
+        );
+    }
+
+    #[test]
+    fn the_longer_phrase_wins_where_two_start_together() {
+        assert_eq!(
+            negation("a thriller but not too violent"),
+            pair("a thriller", "violent")
+        );
+        assert_eq!(
+            negation("a western but not a long one"),
+            pair("a western", "a long one")
+        );
+    }
+
+    #[test]
+    fn intensifiers_and_trailing_punctuation_are_not_the_point() {
+        assert_eq!(
+            negation("films that are not too long."),
+            pair("films", "long")
+        );
+        assert_eq!(
+            negation("space operas, but not very serious!"),
+            pair("space operas", "serious")
+        );
+    }
+
+    #[test]
+    fn a_curly_apostrophe_is_an_apostrophe() {
+        assert_eq!(
+            negation("zombie films that aren\u{2019}t scary"),
+            pair("zombie films", "scary")
+        );
+    }
+
+    #[test]
+    fn nothing_is_split_without_words_on_both_sides() {
+        // A title that starts with the word is not a negation of nothing.
+        assert_eq!(negation("Without a Trace"), None);
+        assert_eq!(negation("films without"), None);
+        // "but" alone is a contrast, not a negation: this query must reach the engine whole.
+        assert_eq!(negation("like Wong Kar-wai but Korean"), None);
+    }
+
+    #[test]
+    fn a_phrase_inside_a_word_is_not_the_phrase() {
+        assert_eq!(negation("knot toothless dragons"), None);
+        assert_eq!(negation("withoutside"), None);
+    }
 
     #[test]
     fn a_decade_becomes_a_range_and_leaves_the_meaning_behind() {

@@ -30,8 +30,11 @@
 pub mod card;
 pub mod query;
 
+use std::collections::HashMap;
+
 use sinephile_persistence::repositories::{Hit, MatchReason, MediaRepository, SearchRepository};
 use sinephile_persistence::{Db, DbError};
+use sinephile_vector_index::brute::cosine_i8;
 use sinephile_vector_index::VectorIndex;
 
 pub use sinephile_embedder::{EmbedError, Embedder};
@@ -73,6 +76,21 @@ pub const POPULARITY_PRIOR: f64 = 0.4;
 /// The nearest titles the popularity prior chooses its candidates from.
 const PRIOR_POOL: i64 = 200;
 
+/// How hard a title is pushed down for being close to what the query said it is NOT
+/// (Phase 19, 19.1): `w * cosine(unwanted, title)` comes off its score among the
+/// [`PRIOR_POOL`] nearest. "Films about grief that aren't depressing" searches for "films
+/// about grief" and pushes away from "depressing" ([`query::negation`]). `None` is the search
+/// before 19.1: the query embedded whole, nothing split.
+///
+/// Chosen on `fixtures/search/meaning-tuning.tsv` by the rule in docs/eval-results.md (19.1):
+/// meaning nDCG@10 over its 17 queries 0.2879 with no split, 0.3005 split with a weight of 0,
+/// 0.1, 0.2 or 0.3, 0.2879 at 0.5; a tie goes to the smaller. So what ships is the SPLIT, with
+/// no push: the negated words are kept out of both halves, which is most of what they did
+/// wrong. The push moves the meaning half the right way on a tuning query, but the answers
+/// graded there are not among its 200 nearest, so nothing measured it; `eval search
+/// --tune-negation` measures it again whenever the model or the documents change.
+pub const NEGATION_WEIGHT: Option<f64> = Some(0.0);
+
 /// Run the fuzzy tier only when everything above found fewer than this.
 const FUZZY_THRESHOLD: usize = 2;
 
@@ -96,6 +114,8 @@ pub struct Semantic {
 pub struct Engine {
     semantic: Option<Semantic>,
     popularity: f64,
+    /// [`NEGATION_WEIGHT`], or the evaluation's.
+    negation: Option<f64>,
     /// The person the last search named, when it did (ADR-0057).
     person: Option<String>,
 }
@@ -106,6 +126,7 @@ impl Engine {
         Self {
             semantic: None,
             popularity: POPULARITY_PRIOR,
+            negation: NEGATION_WEIGHT,
             person: None,
         }
     }
@@ -119,6 +140,7 @@ impl Engine {
         Self {
             semantic: Some(semantic),
             popularity: POPULARITY_PRIOR,
+            negation: NEGATION_WEIGHT,
             person: None,
         }
     }
@@ -127,6 +149,12 @@ impl Engine {
     /// (`eval search --tune-meaning`).
     pub fn set_popularity_prior(&mut self, weight: f64) {
         self.popularity = weight.max(0.0);
+    }
+
+    /// Another negation weight, or `None` for no split at all: the evaluation's sweep
+    /// (`eval search --tune-negation`).
+    pub fn set_negation(&mut self, weight: Option<f64>) {
+        self.negation = weight.map(|w| w.max(0.0));
     }
 
     /// Whether the vector half is available — 5.8's UI needs to say so honestly rather
@@ -260,17 +288,35 @@ impl Engine {
             }
         }
 
+        // WHAT THE QUERY SAYS IT IS NOT (19.1). "Films about grief that aren't depressing"
+        // searches both halves for "films about grief"; "depressing" is embedded apart and
+        // pushes the meaning half's candidates away from it. BM25 never sees the negated
+        // word: matched as text, it would RETRIEVE what was asked to be left out.
+        let (meant, unwanted) = match self.negation.and_then(|_| query::negation(text)) {
+            Some((meant, unwanted)) => (meant, Some(unwanted)),
+            None => (text.to_string(), None),
+        };
+
         // TIER 2. Both halves, as deep as CANDIDATES, then fused by position.
-        let keyword = search.keyword(text, CANDIDATES).await?;
+        let keyword = search.keyword(&meant, CANDIDATES).await?;
         let semantic = match self.semantic.as_mut() {
             Some(semantic) => {
                 // embed_QUERY: this is the side that carries the instruction prefix.
-                let vector = semantic.embedder.embed_query(text)?;
+                let vector = semantic.embedder.embed_query(&meant)?;
                 // Quantised to match the artefact's own representation. Cosine ignores
                 // the per-vector scale the quantiser applies, so this is exact rather
                 // than approximate — see `crates/vector-index`.
                 let quantised = sinephile_embedding::quantise::quantise(&vector);
-                let ids: Vec<i64> = if self.popularity > 0.0 {
+                // The unwanted clause as the query side too: the push is "how well would
+                // this title answer a search for 'depressing'".
+                let push = match (&unwanted, self.negation) {
+                    (Some(clause), Some(weight)) if weight > 0.0 => {
+                        let away = semantic.embedder.embed_query(clause)?;
+                        Some((sinephile_embedding::quantise::quantise(&away), weight))
+                    }
+                    _ => None,
+                };
+                let ids: Vec<i64> = if self.popularity > 0.0 || push.is_some() {
                     let neighbours = semantic
                         .index
                         .search(&quantised.values, PRIOR_POOL as usize)?;
@@ -280,7 +326,24 @@ impl Engine {
                         .iter()
                         .map(|n| (n.media_item_id, n.distance))
                         .collect();
-                    with_popularity(&near, &votes, self.popularity, CANDIDATES as usize)
+                    let penalty: HashMap<i64, f64> = match &push {
+                        Some((away, weight)) => ids
+                            .iter()
+                            .filter_map(|id| {
+                                let stored = semantic.index.vector(*id)?;
+                                let closeness = cosine_i8(&stored, &away.values);
+                                Some((*id, weight * f64::from(closeness)))
+                            })
+                            .collect(),
+                        None => HashMap::new(),
+                    };
+                    ranked(
+                        &near,
+                        &votes,
+                        self.popularity,
+                        &penalty,
+                        CANDIDATES as usize,
+                    )
                 } else {
                     semantic
                         .index
@@ -399,8 +462,20 @@ impl Engine {
 /// Ties to the lower id.
 pub fn with_popularity(
     near: &[(i64, f32)],
-    votes: &std::collections::HashMap<i64, i64>,
+    votes: &HashMap<i64, i64>,
     weight: f64,
+    k: usize,
+) -> Vec<i64> {
+    ranked(near, votes, weight, &HashMap::new(), k)
+}
+
+/// [`with_popularity`], less each title's `penalty` (19.1: the negation weight times how
+/// close it is to what the query said it is not). A title with no penalty loses nothing.
+pub fn ranked(
+    near: &[(i64, f32)],
+    votes: &HashMap<i64, i64>,
+    weight: f64,
+    penalty: &HashMap<i64, f64>,
     k: usize,
 ) -> Vec<i64> {
     let top = near
@@ -415,7 +490,8 @@ pub fn with_popularity(
         .map(|(id, distance)| {
             let seen = votes.get(id).copied().unwrap_or(0).max(0);
             let prior = ((seen + 1) as f64).ln() / scale;
-            (f64::from(1.0 - distance) + weight * prior, *id)
+            let push = penalty.get(id).copied().unwrap_or(0.0);
+            (f64::from(1.0 - distance) + weight * prior - push, *id)
         })
         .collect();
     scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -493,6 +569,22 @@ mod tests {
             with_popularity(&near, &Default::default(), 0.4, 4),
             vec![1, 2, 3, 4]
         );
+    }
+
+    #[test]
+    fn a_title_close_to_what_was_not_wanted_is_pushed_down() {
+        // 19.1: 1 is nearest but answers "depressing" well; with the push it falls below
+        // the nearly-as-near 2, and the far 3 stays last. No penalty is the order without it.
+        let near = [(1, 0.20f32), (2, 0.22), (3, 0.60)];
+        let votes = HashMap::new();
+        let none = HashMap::new();
+        assert_eq!(ranked(&near, &votes, 0.0, &none, 3), vec![1, 2, 3]);
+        let penalty: HashMap<i64, f64> = [(1, 0.3 * 0.8), (2, 0.3 * 0.1)].into();
+        assert_eq!(ranked(&near, &votes, 0.0, &penalty, 3), vec![2, 1, 3]);
+        // The push and the popularity prior add up; neither replaces the other.
+        let famous: HashMap<i64, i64> = [(1, 10), (2, 10), (3, 5_000_000)].into();
+        // 1: 0.80 + 0.06 - 0.24; 2: 0.78 + 0.06 - 0.03; 3: 0.40 + 0.40.
+        assert_eq!(ranked(&near, &famous, 0.4, &penalty, 3), vec![2, 3, 1]);
     }
 
     fn hit(id: i64, why: MatchReason) -> Hit {

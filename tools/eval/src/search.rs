@@ -100,9 +100,17 @@ struct Outcome {
 /// whether fusion is working at all. E2's fixture is exact titles by construction, so it
 /// exercises the short-circuit and says nothing about whether the semantic half returns
 /// anything defensible. E4 asks exactly that question about two named queries.
-pub async fn one(data_dir: &Path, query: &str) -> Result<bool, EvalError> {
+pub async fn one(
+    data_dir: &Path,
+    query: &str,
+    negation: Option<Option<f64>>,
+) -> Result<bool, EvalError> {
     let db = Db::open_in(data_dir).await?;
     let (mut engine, hybrid) = engine(data_dir)?;
+    // `--negation W` (19.1; `--negation none` for no split) instead of the app's weight.
+    if let Some(weight) = negation {
+        engine.set_negation(weight);
+    }
 
     let started = Instant::now();
     let hits = engine.search(&db, query, 10).await?;
@@ -171,6 +179,128 @@ pub async fn tune_meaning(data_dir: &Path, weights: &[f64]) -> Result<bool, Eval
         }
     }
     Ok(true)
+}
+
+/// 19.1: the negation weight on the TUNING set, by the rule in docs/eval-results.md (19.1):
+/// today's search (no split) first, then each of `weights`; the best mean meaning nDCG@10 over
+/// every query wins, a tie to the smaller; 0.8 is tried once if the best is the grid's top.
+/// Queries without a negation must score as they did with no split, and are checked here.
+pub async fn tune_negation(data_dir: &Path, weights: &[f64]) -> Result<bool, EvalError> {
+    let db = Db::open_in(data_dir).await?;
+    let (mut engine, hybrid) = engine(data_dir)?;
+    if !hybrid {
+        println!("search --tune-negation: needs the meaning index and model");
+        return Ok(false);
+    }
+    println!(
+        "search --tune-negation: the negation weight on the tuning set
+"
+    );
+
+    let baseline = meaning_rows(&mut engine, &db, None).await?;
+    print_rows("no split", &baseline);
+
+    let top = weights.iter().copied().fold(f64::MIN, f64::max);
+    let mut grid: Vec<f64> = weights.to_vec();
+    let mut best: Option<(f64, Vec<(String, f64)>)> = None;
+    let mut untouched = true;
+    let mut i = 0;
+    while i < grid.len() {
+        let weight = grid[i];
+        let rows = meaning_rows(&mut engine, &db, Some(weight)).await?;
+        print_rows(&format!("weight {weight:.2}"), &rows);
+        for ((query, before), (_, now)) in baseline.iter().zip(&rows) {
+            if !negated(query) && (before - now).abs() > 1e-9 {
+                untouched = false;
+                println!("      CHANGED without a negation: {query} {before:.4} -> {now:.4}");
+            }
+        }
+        // Strictly better to replace: a tie stays with the smaller weight, tried first.
+        let better = match &best {
+            None => true,
+            Some((_, kept)) => mean(&rows, |_| true) > mean(kept, |_| true) + 1e-12,
+        };
+        if better {
+            best = Some((weight, rows));
+        }
+        let best_is_top = best.as_ref().is_some_and(|(w, _)| *w == top);
+        if i + 1 == grid.len() && best_is_top && !grid.contains(&0.8) {
+            grid.push(0.8);
+        }
+        i += 1;
+    }
+
+    let Some((weight, chosen)) = best else {
+        return Ok(false);
+    };
+    let before = mean(&baseline, |q| negated(q));
+    let after = mean(&chosen, |q| negated(q));
+    println!();
+    println!(
+        "  chosen by the rule: weight {weight:.2}, meaning nDCG@10 {:.4} over every query ({:.4} with no split)",
+        mean(&chosen, |_| true),
+        mean(&baseline, |_| true)
+    );
+    println!(
+        "  negated queries: {before:.4} with no split, {after:.4} chosen: {}",
+        if after > before + 1e-12 {
+            "the split ships"
+        } else {
+            "NOT better, so the split does not ship"
+        }
+    );
+    println!(
+        "  queries without a negation: {}",
+        if untouched {
+            "unchanged at every weight"
+        } else {
+            "CHANGED (see above)"
+        }
+    );
+    Ok(untouched)
+}
+
+/// Each meaning query on the tuning set and its nDCG@10, with the negation weight at `weight`.
+async fn meaning_rows(
+    engine: &mut Engine,
+    db: &Db,
+    weight: Option<f64>,
+) -> Result<Vec<(String, f64)>, EvalError> {
+    engine.set_negation(weight);
+    let outcomes =
+        crate::relevance::run_on(Path::new("fixtures/search/meaning-tuning.tsv"), engine, db)
+            .await?;
+    Ok(outcomes
+        .into_iter()
+        .filter(|o| o.kind == "meaning")
+        .map(|o| (o.query, o.ndcg))
+        .collect())
+}
+
+/// Whether a query says what it is not, as the engine reads it.
+fn negated(query: &str) -> bool {
+    sinephile_search_engine::query::negation(query).is_some()
+}
+
+/// The mean nDCG@10 of the rows whose query `pick` keeps.
+fn mean(rows: &[(String, f64)], pick: impl Fn(&str) -> bool) -> f64 {
+    let kept: Vec<f64> = rows.iter().filter(|(q, _)| pick(q)).map(|r| r.1).collect();
+    kept.iter().sum::<f64>() / kept.len().max(1) as f64
+}
+
+/// One line of the sweep, then each negated query's own score.
+fn print_rows(label: &str, rows: &[(String, f64)]) {
+    println!(
+        "  {label:<10} all {:.4} over {}   negated {:.4} over {}   plain {:.4}",
+        mean(rows, |_| true),
+        rows.len(),
+        mean(rows, negated),
+        rows.iter().filter(|(q, _)| negated(q)).count(),
+        mean(rows, |q| !negated(q)),
+    );
+    for (query, ndcg) in rows.iter().filter(|(q, _)| negated(q)) {
+        println!("      {ndcg:.4}  {query}");
+    }
 }
 
 /// [`run`] with the popularity prior at `prior` instead of the app's (`--prior`).

@@ -49,11 +49,22 @@ async fn main() {
             .position(|a| a == "--query")
             .and_then(|i| args.get(i + 1))
         {
-            Some(query) => search::one(Path::new(&data_dir), query).await,
+            Some(query) => {
+                let negation = args
+                    .iter()
+                    .position(|a| a == "--negation")
+                    .and_then(|i| args.get(i + 1))
+                    .map(|w| w.parse::<f64>().ok());
+                search::one(Path::new(&data_dir), query, negation).await
+            }
             // 18.4: `--tune-meaning` sweeps the popularity prior on the tuning set;
             // `--prior W` runs E1 to E3 with it at W.
             None if args.iter().any(|a| a == "--tune-meaning") => {
                 search::tune_meaning(Path::new(&data_dir), &[0.0, 0.05, 0.1, 0.2, 0.4]).await
+            }
+            // 19.1: `--tune-negation` sweeps the negation weight on the tuning set.
+            None if args.iter().any(|a| a == "--tune-negation") => {
+                search::tune_negation(Path::new(&data_dir), &[0.0, 0.1, 0.2, 0.3, 0.5]).await
             }
             None => {
                 let prior = args
