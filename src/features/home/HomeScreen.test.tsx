@@ -101,4 +101,29 @@ describe("Home, first version (Phase 14)", () => {
     expect(screen.queryByRole("button", { name: "Surprise me" })).toBeNull();
     expect(commands.home).toHaveBeenLastCalledWith(expect.any(Number));
   });
+
+  it("leads with a feature band that follows focus, and Play plays (19.3, ADR-0058)", async () => {
+    useUi.setState({ detail: null, playOnOpen: null });
+    renderHome();
+    // It opens on the first recommendation there is: here widely loved, before Continue watching.
+    expect(await screen.findByRole("region", { name: "Featured: Sunrise" })).toBeInTheDocument();
+    // Focus moves to a card in another rail, and the band goes with it.
+    const heat = within(screen.getByRole("region", { name: "Continue watching" })).getByRole("button", { name: /^Heat/ });
+    fireEvent.focus(heat);
+    const band = await screen.findByRole("region", { name: "Featured: Heat" });
+    expect(within(band).getByText("Michael Mann · 1995 · 2 h 50")).toBeInTheDocument();
+    // More opens its page; Play opens it and asks the page to play once it can.
+    fireEvent.click(within(band).getByRole("button", { name: "More" }));
+    expect(useUi.getState().detail).toBe(1);
+    expect(useUi.getState().playOnOpen).toBeNull();
+    fireEvent.click(within(band).getByRole("button", { name: "Play" }));
+    expect(useUi.getState().playOnOpen).toBe(1);
+  });
+
+  it("numbers each rail in the index column", async () => {
+    renderHome();
+    await screen.findByRole("region", { name: "Widely loved" });
+    const numbers = [...document.querySelectorAll("[data-rail-number]")].map((n) => n.textContent);
+    expect(numbers).toEqual(["01", "02"]);
+  });
 });

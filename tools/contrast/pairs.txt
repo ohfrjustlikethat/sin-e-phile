@@ -13,6 +13,15 @@
 # §9.1 names --ink-faint on --surface as the one to watch. It is line 1 for that reason.
 
 --ink-faint       | --surface   | body  | metadata under cards, secondary labels in panels
+--ink-faint       | --tone-film   | body  | byline on a film's typographic card (I76)
+--ink-faint       | --tone-series | body  | byline and kind mark on a series' typographic card (I76)
+--ink-faint       | --tone-anime  | body  | byline and kind mark on an anime's typographic card (I76)
+--ink             | --tone-film   | large | title on a film's typographic card (I76)
+--ink             | --tone-series | large | title on a series' typographic card (I76)
+--ink             | --tone-anime  | large | title on an anime's typographic card (I76)
+--oxblood-text    | --tone-film   | body  | spine number on a film's typographic card (I76)
+--oxblood-text    | --tone-series | body  | spine number on a series' typographic card (I76)
+--oxblood-text    | --tone-anime  | body  | spine number on an anime's typographic card (I76)
 --ink-faint       | --base      | body  | metadata on the app ground
 --ink-faint       | --raised    | body  | metadata on a hovered card
 --ink-faint       | --overlay   | body  | secondary text in menus and popovers

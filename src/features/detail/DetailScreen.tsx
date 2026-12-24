@@ -15,7 +15,7 @@ import { StreamsPanel } from "./StreamsPanel";
 import { DOWNLOADS, useDownloads } from "@/features/downloads/useDownloads";
 import { WATCHLIST } from "@/features/watchlist/WatchlistScreen";
 import { HOME } from "@/features/home/HomeScreen";
-import { useArtworkOn } from "@/features/home/TitleCard";
+import { useArtworkOn, useTitleImage } from "@/features/home/TitleCard";
 import { ContinueRemoval, RateRow, ShowAverage } from "@/features/ratings/TitleRating";
 
 /**
@@ -143,6 +143,20 @@ export function DetailScreen() {
     const active = document.activeElement;
     if (!active || active === document.body) document.getElementById("detail-play")?.focus();
   }, [plan.phase, item.data]);
+
+  // Play pressed on Home's feature band (19.3): once there is something to play it plays, from where it was left,
+  // once. With nothing to play the page stays, saying why, as if it had been opened.
+  const playOnOpen = useUi((s) => s.playOnOpen);
+  const clearPlayOnOpen = useUi((s) => s.clearPlayOnOpen);
+  useEffect(() => {
+    if (playOnOpen === null || playOnOpen !== id) return;
+    if (plan.phase === "ready") {
+      clearPlayOnOpen();
+      play({ target: plan.plan.open, title: item.data?.title ?? "", mediaItemId: id, start: plan.plan.start });
+    } else if (plan.phase === "none" || isSeries) {
+      clearPlayOnOpen();
+    }
+  }, [playOnOpen, id, plan, isSeries, item.data, play, clearPlayOnOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -347,20 +361,6 @@ export function DetailScreen() {
       </div>
     </article>
   );
-}
-
-/** One of a title's images from the person's chosen sources, or null: none chosen, or none found. */
-function useTitleImage(kind: "poster" | "backdrop", id: number, on: boolean) {
-  return useQuery({
-    // The same key and shape as the cards' poster (TitleCard), so a poster seen in a rail is not fetched again.
-    queryKey: [kind, id],
-    queryFn: async () => {
-      const r = await (kind === "poster" ? commands.poster(id) : commands.backdrop(id));
-      return r.status === "ok" ? r.data : null;
-    },
-    enabled: on,
-    staleTime: Infinity,
-  });
 }
 
 /**

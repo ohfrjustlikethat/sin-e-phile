@@ -24,6 +24,20 @@ export function useArtworkOn(): boolean {
   return s.data ? s.data.posters || s.data.tmdb : false;
 }
 
+/** One of a title's images from the person's chosen sources, or null: none chosen, or none found. The same key
+ * and shape as a card's poster below, so a poster seen in a rail is not fetched again. */
+export function useTitleImage(kind: "poster" | "backdrop", id: number, on: boolean) {
+  return useQuery({
+    queryKey: [kind, id],
+    queryFn: async () => {
+      const r = await (kind === "poster" ? commands.poster(id) : commands.backdrop(id));
+      return r.status === "ok" ? r.data : null;
+    },
+    enabled: on,
+    staleTime: Infinity,
+  });
+}
+
 /** True once `el` comes within a screen of the viewport (and stays true). */
 function useNear(el: React.RefObject<HTMLElement | null>): boolean {
   const [near, setNear] = useState(false);

@@ -135,6 +135,12 @@
 
   /* ── Layout — §9.4 ──────────────────────────────────────────────────────── */
   --index-col: 96px; /* the Take B index column — a layout invariant (ADR-0024) */
+
+  /* ── Kinds (I76, ADR-0058) ── a typographic card's flat tone: a step under --surface in value, so the spine
+   *    number keeps 4.5:1 (it has 4.52 on --surface), told apart by hue. Text on them: tools/contrast/pairs.txt. */
+  --tone-film: #141210;
+  --tone-series: #0f1316;
+  --tone-anime: #150f13;
   --content-max: 1680px;
   --hero-height: 74vh; /* Take A's hero, per the author's choice */
 }

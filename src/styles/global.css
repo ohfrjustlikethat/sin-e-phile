@@ -10,6 +10,20 @@
  * flash of Segoe UI in their place would be a flash of the generic look §9.0
  * exists to prevent. The files are local, so the block is imperceptible.
  */
+/* Home's feature band (19.3): a new card fades in over 200 ms (E9 allows 300), opacity only, so the compositor runs it at 60 fps; the reduced
+ * motion rule in tokens.css shortens it to 100 ms. */
+@keyframes feature-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.feature-fade {
+  animation: feature-in 200ms var(--ease-standard) both;
+}
+
 @font-face {
   font-family: "Bricolage Grotesque";
   src: url("/fonts/bricolage-400.woff2") format("woff2");

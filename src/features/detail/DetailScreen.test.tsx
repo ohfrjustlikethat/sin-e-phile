@@ -159,6 +159,27 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     );
   });
 
+  it("plays by itself when opened from Home's Play, once there is something to play (19.3)", async () => {
+    useUi.setState({ detail: 7, playing: null, playOnOpen: 7 });
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    expect(useUi.getState().playing).toBeNull();
+    resolvePlan({ status: "ok", data: { title: "Sunrise", open: "https://films.example/s.mp4", start: 1200, from: "Internet Archive", offered: 3, ...NO_OFFERS } });
+    await waitFor(() =>
+      expect(useUi.getState().playing).toEqual({ target: "https://films.example/s.mp4", title: "Sunrise", mediaItemId: 7, start: 1200 }),
+    );
+    expect(useUi.getState().playOnOpen).toBeNull();
+  });
+
+  it("plays nothing by itself when opened any other way", async () => {
+    useUi.setState({ detail: 7, playing: null, playOnOpen: null });
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    resolvePlan({ status: "ok", data: { title: "Sunrise", open: "https://films.example/s.mp4", start: 1200, from: "Internet Archive", offered: 3, ...NO_OFFERS } });
+    await screen.findByRole("button", { name: "Resume from 20:00" });
+    expect(useUi.getState().playing).toBeNull();
+  });
+
   it("offers to start over beside Resume, and only when there is a place to resume from", async () => {
     renderIt();
     await screen.findByRole("heading", { level: 1, name: "Sunrise" });
