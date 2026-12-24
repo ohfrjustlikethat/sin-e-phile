@@ -226,6 +226,16 @@ describe("SearchScreen's chips and examples (I34, I35)", () => {
     expect(screen.queryByRole("region", { name: "Try" })).toBeNull();
   });
 
+  it("numbers the results by their place, as a rail does, never 'Uncatalogued'", async () => {
+    commands.search.mockReturnValue(ok({ ...FOUND, hits: [hit(11, "Twin Peaks", "series"), hit(12, "Häxan", "film")] }));
+    render(<SearchScreen />);
+    fireEvent.change(screen.getByLabelText("Search the catalogue"), { target: { value: "peaks" } });
+    await screen.findByText("Häxan");
+    expect(screen.getByText("№ 001")).toBeInTheDocument();
+    expect(screen.getByText("№ 002")).toBeInTheDocument();
+    expect(screen.queryByText("Uncatalogued")).toBeNull();
+  });
+
   it("narrows the results to films, to series, or to a decade", async () => {
     const old = { ...hit(12, "Häxan", "film"), year: 1922 };
     commands.search.mockReturnValue(ok({ ...FOUND, hits: [hit(11, "Twin Peaks", "series"), old] }));

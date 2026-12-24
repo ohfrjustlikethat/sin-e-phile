@@ -203,7 +203,8 @@ export function TypographicCard({
       style={film.kind ? { backgroundColor: TONE[film.kind] } : undefined}
     >
       <span className="spine">
-        {film.spine !== undefined ? `№ ${String(film.spine).padStart(3, "0")}` : "Uncatalogued"}
+        {/* Every card is a catalogue title: without a place to number, the line is left blank, never "Uncatalogued". */}
+        {film.spine !== undefined ? `№ ${String(film.spine).padStart(3, "0")}` : "\u00a0"}
       </span>
       {/* The kind in words too, never the tone alone (WCAG 1.4.1): a film needs no mark. */}
       {film.kind && film.kind !== "film" && (

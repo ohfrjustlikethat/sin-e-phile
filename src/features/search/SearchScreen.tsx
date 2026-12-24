@@ -444,6 +444,8 @@ export function SearchScreen() {
                     title: hit.title,
                     year: hit.year ?? 0,
                     director: hit.made_by ?? "",
+                    // Its place in the results, as a rail numbers its cards (the author: never "Uncatalogued").
+                    spine: i + 1,
                     tag: KIND_MARK[hit.kind],
                     note: personNote(hit.why, response?.person ?? null) ?? WHY_NOTE[hit.why],
                   }}
