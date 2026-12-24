@@ -23,6 +23,10 @@
 .feature-fade {
   animation: feature-in 200ms var(--ease-standard) both;
 }
+/* The ambient screen's titles fade in slowly (ADR-0043): a room's light, not a page change. */
+.ambient-fade {
+  animation: feature-in 1200ms var(--ease-standard) both;
+}
 
 @font-face {
   font-family: "Bricolage Grotesque";

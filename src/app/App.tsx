@@ -20,6 +20,7 @@ import { ProfilePicker } from "@/features/profiles/ProfilePicker";
 import { Onboarding } from "@/features/onboarding/Onboarding";
 import { GettingReady, useCatalogueBuild } from "@/features/onboarding/CatalogueBuild";
 import { PersonScreen } from "@/features/detail/PersonScreen";
+import { AmbientScreen } from "./AmbientScreen";
 import { ResumeOffer } from "./ResumeOffer";
 import { recordPlaying, startSession, watchForClose } from "@/lib/continuity";
 import { toast } from "@/lib/toast";
@@ -171,6 +172,11 @@ export function App() {
       startGamepad({
         player: sendPlayerIntent,
         nav: (action) => {
+          // The ambient screen: any press brings the page back and goes no further (ADR-0043).
+          if (useUi.getState().ambient) {
+            useUi.getState().setAmbient(false);
+            return;
+          }
           switch (action.kind) {
             case "move": {
               // Left and Right set a focused slider rather than leave it (Phase 16).
@@ -351,6 +357,7 @@ export function App() {
           <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
             <BackBar />
             <ResumeOffer film={resumed.film} />
+            <AmbientScreen />
             {rateOpen ? (
               <RateScreen />
             ) : settingsOpen && reviewOpen ? (

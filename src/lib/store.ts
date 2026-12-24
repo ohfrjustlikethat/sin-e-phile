@@ -150,6 +150,9 @@ interface UiState {
   play: (p: Playing) => void;
   /** Open a title's page on top of the current tab's trail. */
   openDetail: (id: number) => void;
+  /** The ambient screen is showing (ADR-0043): the next press only brings the page back. */
+  ambient: boolean;
+  setAmbient: (on: boolean) => void;
   /** People's names by id, for their pages and the Back bar (Phase 19, I46). */
   personNames: Record<number, string>;
   /** Open a person's page on the current tab's trail, as `-id`: Back walks film, person, film as it walks films. */
@@ -273,6 +276,8 @@ export const useUi = create<UiState>()(
         ),
       play: (playing) => set({ playing }),
       playOnOpen: null,
+      ambient: false,
+      setAmbient: (ambient) => set({ ambient }),
       personNames: {},
       openPerson: (id, name) => {
         set((s) => ({ personNames: { ...s.personNames, [id]: name } }));
