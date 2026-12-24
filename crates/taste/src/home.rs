@@ -435,9 +435,13 @@ pub async fn rails_at(
                 .copied()
                 .collect();
             let loved = crate::hybrid::loved_with(db, &weighed, &met).await?;
-            let mut facts = crate::discover::Cache::default();
+            // The catalogue's facts and the acclaimed are the same for every profile and change
+            // at most hourly: kept between Homes (B20), put back whether or not gathering failed.
+            let (read_at, mut facts) = cache.take_discover();
             let gathered =
-                crate::discover::gather(db, &mut **s, modes, &met, &loved, &mut facts).await?;
+                crate::discover::gather(db, &mut **s, modes, &met, &loved, &mut facts).await;
+            cache.keep_discover(read_at, facts);
+            let gathered = gathered?;
             // A kids profile asks each arm for more: what does not suit
             // children, or runs longer, is left out below.
             let asked: Vec<(Arm, usize)> = plan.iter().map(|(arm, n)| (*arm, n * more)).collect();

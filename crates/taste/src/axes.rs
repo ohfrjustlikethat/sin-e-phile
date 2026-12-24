@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use sinephile_persistence::repositories::MediaRepository;
+use sinephile_persistence::repositories::{Facts, MediaRepository};
 use sinephile_persistence::{Db, DbError};
 
 use crate::Statements;
@@ -68,23 +68,28 @@ pub async fn axes(db: &Db, weighed: &[(i64, f64)], said: &Statements) -> Result<
     let media = MediaRepository::new(db);
     let (mut decades, mut lengths, mut genres, mut directors, mut avoids) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // One batched read (B20, 2026-12-24): a title at a time it was three queries each, 140 ms
+    // of a profile switch for 650 films.
+    let ids: Vec<i64> = weighed.iter().map(|(id, _)| *id).collect();
+    let facts: HashMap<i64, Facts> = media
+        .facts(&ids)
+        .await?
+        .into_iter()
+        .map(|f| (f.id, f))
+        .collect();
     for (id, w) in weighed {
-        let Some(m) = media.by_id(*id).await? else {
+        let Some(f) = facts.get(id) else {
             continue;
         };
-        let names: Vec<String> = media
-            .credits(*id, 8)
-            .await?
-            .into_iter()
-            .filter(|c| c.role == "director")
-            .map(|c| c.name)
-            .collect();
-        let kinds = media.genres(*id).await?;
+        // The directors among a title's first eight credits, as before: credits list
+        // directors first, so these are all of them unless a title has more than eight.
+        let names: Vec<String> = f.directors.iter().take(8).map(|(_, n)| n.clone()).collect();
+        let kinds = f.genres.clone();
         if *w > 0.0 {
-            if let Some(y) = m.release_year {
+            if let Some(y) = f.year {
                 decades.push((decade(y).to_string(), *w));
             }
-            if let Some(r) = m.runtime_minutes {
+            if let Some(r) = f.runtime_minutes {
                 lengths.push((length_band(r).to_string(), *w));
             }
             genres.extend(kinds.into_iter().map(|g| (g, *w)));

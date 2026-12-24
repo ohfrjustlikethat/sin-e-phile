@@ -106,9 +106,42 @@ pub struct ModelCache {
     /// Home's rails as last built for each profile: what Surprise me picks from while they
     /// are current (`home::recent`).
     pub(crate) homes: std::sync::Mutex<std::collections::HashMap<i64, crate::home::Built>>,
+    /// What the discovery rails read that does not depend on the profile (titles' facts, the
+    /// acclaimed), and when it was first read: kept between Homes for [`FACTS_FOR`].
+    discover: std::sync::Mutex<Option<(std::time::Instant, crate::discover::Cache)>>,
 }
 
+/// How long the discovery rails' catalogue facts are kept between Homes. Facts change at
+/// most hourly, when the hourly pass asks Wikidata for countries (ADR-0055). Read again on
+/// every Home, they were 380 of a profile switch's 1,000 ms (B20, 2026-12-24).
+pub const FACTS_FOR: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// Past this many titles' facts the cache starts again: a bound on memory however many
+/// profiles share it (about 7,000 titles a profile's Home reads).
+pub const FACTS_KEPT: usize = 40_000;
+
 impl ModelCache {
+    /// The discovery rails' kept facts, taken out for one Home, or an empty cache when there
+    /// are none, they are older than [`FACTS_FOR`], or they have grown past [`FACTS_KEPT`].
+    /// Taken rather than borrowed, because gathering awaits the database and a lock may not
+    /// be held across an await; [`Self::keep_discover`] puts it back.
+    pub(crate) fn take_discover(&self) -> (std::time::Instant, crate::discover::Cache) {
+        let kept = self.discover.lock().ok().and_then(|mut d| d.take());
+        match kept {
+            Some((at, cache)) if at.elapsed() < FACTS_FOR && cache.len() <= FACTS_KEPT => {
+                (at, cache)
+            }
+            _ => (std::time::Instant::now(), crate::discover::Cache::default()),
+        }
+    }
+
+    /// Put back what [`Self::take_discover`] took, with the time it was first read.
+    pub(crate) fn keep_discover(&self, at: std::time::Instant, cache: crate::discover::Cache) {
+        if let Ok(mut d) = self.discover.lock() {
+            *d = Some((at, cache));
+        }
+    }
+
     /// The profile's modes and the titles it has met, built now only if its signals moved.
     pub async fn get(
         &self,
@@ -276,5 +309,25 @@ mod tests {
         assert_eq!(day_of("1970-01-02 00:00:00"), Some(1.0));
         assert_eq!(day_of("2026-11-07T12:00:00Z"), Some(20_764.0));
         assert_eq!(day_of("nonsense"), None);
+    }
+
+    #[test]
+    fn the_discovery_facts_are_kept_between_homes_for_an_hour() {
+        // B20: what one Home read comes back to the next, with the time it was first read.
+        let cache = ModelCache::default();
+        let (at, facts) = cache.take_discover();
+        assert!(facts.is_empty());
+        cache.keep_discover(at, crate::discover::Cache::with_facts(3));
+        let (again, facts) = cache.take_discover();
+        assert_eq!((again, facts.len()), (at, 3));
+
+        // Older than an hour, or past the bound, it starts again.
+        let old = std::time::Instant::now()
+            .checked_sub(FACTS_FOR + std::time::Duration::from_secs(1))
+            .expect("the clock is past an hour");
+        cache.keep_discover(old, crate::discover::Cache::with_facts(3));
+        assert!(cache.take_discover().1.is_empty(), "an hour old");
+        cache.keep_discover(at, crate::discover::Cache::with_facts(FACTS_KEPT + 1));
+        assert!(cache.take_discover().1.is_empty(), "too many kept");
     }
 }
