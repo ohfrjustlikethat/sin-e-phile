@@ -756,7 +756,9 @@ mod tests {
                 .unwrap()
         };
         assert_eq!(count().await, 0, "built ahead: nothing recorded");
-        record_once(&db, &cache, me, Context::Evening).await.unwrap();
+        record_once(&db, &cache, me, Context::Evening)
+            .await
+            .unwrap();
         assert_eq!(count().await, 1, "the first look records it");
         // The table itself folds a repeat within the moment, so clear it: a second look must
         // record nothing because the Home knows it was recorded, not because of the table.
@@ -764,7 +766,9 @@ mod tests {
             .execute(db.pool())
             .await
             .unwrap();
-        record_once(&db, &cache, me, Context::Evening).await.unwrap();
+        record_once(&db, &cache, me, Context::Evening)
+            .await
+            .unwrap();
         assert_eq!(count().await, 0, "a second look does not");
     }
 }
