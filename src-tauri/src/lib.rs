@@ -218,6 +218,12 @@ pub fn run() {
             concat!(env!("CARGO_MANIFEST_DIR"), "/../src/lib/ipc.ts"),
         )
         .expect("failed to export TypeScript bindings");
+    // Bindings only, and no window: regenerating `ipc.ts` need not open the app on the
+    // desktop or touch any data (`SINEPHILE_BINDINGS_ONLY=1 target/debug/sin-e-phile.exe`).
+    #[cfg(debug_assertions)]
+    if std::env::var_os("SINEPHILE_BINDINGS_ONLY").is_some() {
+        return;
+    }
 
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())

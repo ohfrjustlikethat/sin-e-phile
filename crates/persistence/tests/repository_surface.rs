@@ -2603,6 +2603,27 @@ async fn media_facts_surface() {
     assert!(facts[1].genres.is_empty() && facts[1].directors.is_empty());
     assert!(media.facts(&[]).await.unwrap().is_empty());
 
+    // cards (Phase 19) — what a card shows, many titles in one read
+    let mut cards = media.cards(&[heat, thief, 999_999]).await.expect("cards");
+    cards.sort_by_key(|c| c.id);
+    assert_eq!(cards.len(), 2, "an id the catalogue lacks is left out");
+    assert_eq!(
+        (
+            cards[0].title.as_str(),
+            cards[0].year,
+            cards[0].runtime_minutes,
+            cards[0].kind
+        ),
+        ("Heat", Some(1995), Some(170), MediaKind::Film)
+    );
+    assert_eq!(
+        cards[0].made_by.as_deref(),
+        Some("Michael Mann, A. Second"),
+        "directors in billing order, two at most"
+    );
+    assert_eq!(cards[1].made_by, None, "an actor is not a maker");
+    assert!(media.cards(&[]).await.unwrap().is_empty());
+
     // Phase 18: its rating, and the countries and movements Wikidata gave (migration 0033).
     sqlx::query("UPDATE media_items SET rating = 83 WHERE id = ?")
         .bind(heat)

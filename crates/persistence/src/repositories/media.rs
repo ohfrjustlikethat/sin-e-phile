@@ -38,6 +38,18 @@ pub struct Appearance {
     pub character: Option<String>,
 }
 
+/// What a title's card shows, read for many titles at once ([`MediaRepository::cards`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardFacts {
+    pub id: i64,
+    pub title: String,
+    pub year: Option<i64>,
+    pub runtime_minutes: Option<i64>,
+    pub kind: MediaKind,
+    /// Its directors or creators, two at most, billing order: "Joel Coen, Ethan Coen".
+    pub made_by: Option<String>,
+}
+
 /// What the recommender weighs about a title, read for many titles at once (Phase 17).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Facts {
@@ -485,6 +497,50 @@ impl<'a> MediaRepository<'a> {
     }
 
     /// A title's genres, by name (Phase 15's taste axes).
+    /// What a card shows for each of `ids` the catalogue holds (Phase 19): title, year,
+    /// runtime, kind, and who directed or created it; in no particular order. One query per
+    /// 500 titles: a Home of twenty rails was four hundred reads, one a card.
+    pub async fn cards(&self, ids: &[i64]) -> Result<Vec<CardFacts>, DbError> {
+        let mut out = Vec::with_capacity(ids.len());
+        for chunk in ids.chunks(500) {
+            let marks = vec!["?"; chunk.len()].join(",");
+            let sql = format!(
+                "SELECT m.id, m.primary_title, m.release_year, m.runtime_minutes, m.kind,
+                        (SELECT group_concat(name, ', ') FROM (
+                            SELECT p.name FROM credits c JOIN people p ON p.id = c.person_id
+                             WHERE c.media_item_id = m.id AND c.role IN ('director', 'creator')
+                             ORDER BY c.role = 'creator', c.billing IS NULL, c.billing
+                             LIMIT 2))
+                   FROM media_items m WHERE m.id IN ({marks})"
+            );
+            type Row = (
+                i64,
+                String,
+                Option<i64>,
+                Option<i64>,
+                MediaKind,
+                Option<String>,
+            );
+            let mut q = sqlx::query_as::<_, Row>(&sql);
+            for id in chunk {
+                q = q.bind(id);
+            }
+            for (id, title, year, runtime_minutes, kind, made_by) in
+                q.fetch_all(self.db.pool()).await?
+            {
+                out.push(CardFacts {
+                    id,
+                    title,
+                    year,
+                    runtime_minutes,
+                    kind,
+                    made_by,
+                });
+            }
+        }
+        Ok(out)
+    }
+
     /// [`Facts`] for each of `ids` the catalogue holds, in no particular order: a rail's
     /// thousand candidates in four queries per 500 rather than four per title.
     pub async fn facts(&self, ids: &[i64]) -> Result<Vec<Facts>, DbError> {

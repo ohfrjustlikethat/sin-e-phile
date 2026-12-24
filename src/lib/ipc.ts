@@ -645,6 +645,9 @@ export type Capability =
 /**  Full motion design: hover previews, background blur, parallax. */
 "full_motion";
 
+/**  What kind of title a card is, for its tone and its mark (Appendix F, I76). */
+export type CardKind = "film" | "series" | "anime";
+
 export type CatalogueItem = {
 	name: string,
 	description: string,
@@ -785,6 +788,7 @@ export type HomeCard = {
 	progress: number | null,
 	/**  A show, rated season by season (ADR-0056); anything else is rated as a whole. */
 	is_show: boolean,
+	kind: CardKind,
 };
 
 export type ImportView = {

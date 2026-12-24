@@ -17,6 +17,26 @@ const ONBOARDED: &str = "onboarding.done";
 pub(crate) static MODELS: std::sync::LazyLock<sinephile_taste::model::ModelCache> =
     std::sync::LazyLock::new(Default::default);
 
+/// What kind of title a card is, for its tone and its mark (Appendix F, I76).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CardKind {
+    Film,
+    Series,
+    Anime,
+}
+
+impl From<sinephile_persistence::MediaKind> for CardKind {
+    fn from(kind: sinephile_persistence::MediaKind) -> Self {
+        use sinephile_persistence::MediaKind as K;
+        match kind {
+            K::Series | K::Episode => CardKind::Series,
+            K::AnimeFilm | K::AnimeSeries => CardKind::Anime,
+            _ => CardKind::Film,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct HomeCard {
     pub id: i32,
@@ -30,6 +50,7 @@ pub struct HomeCard {
     pub progress: Option<f64>,
     /// A show, rated season by season (ADR-0056); anything else is rated as a whole.
     pub is_show: bool,
+    pub kind: CardKind,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -237,37 +258,38 @@ pub async fn set_discovery_budget(state: State<'_, AppState>, value: f64) -> Res
 }
 
 /// What a card shows for each title, in the order given; a title the catalogue no longer
-/// holds is left out.
+/// holds is left out. One read for all of them (`MediaRepository::cards`).
 pub(crate) async fn home_cards(
     db: &sinephile_persistence::Db,
     ids: &[i64],
 ) -> Result<Vec<HomeCard>, String> {
-    let mut cards = sinephile_search_engine::card::cards(db, ids)
-        .await
-        .map_err(|e| e.to_string())?;
-    let media = MediaRepository::new(db);
-    let mut out = Vec::new();
-    for &id in ids {
-        let Some(m) = media.by_id(id).await.map_err(|e| e.to_string())? else {
-            continue;
-        };
-        let card = cards.remove(&id).unwrap_or_default();
-        out.push(HomeCard {
-            id: id as i32,
-            title: m.primary_title,
-            year: m.release_year.map(|y| y as i32),
-            made_by: card.made_by,
-            runtime_minutes: m.runtime_minutes.map(|r| r as i32),
+    let by_id: std::collections::HashMap<i64, sinephile_persistence::repositories::CardFacts> =
+        MediaRepository::new(db)
+            .cards(ids)
+            .await
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|c| (c.id, c))
+            .collect();
+    Ok(ids
+        .iter()
+        .filter_map(|id| by_id.get(id).cloned())
+        .map(|c| HomeCard {
+            id: c.id as i32,
+            title: c.title,
+            year: c.year.map(|y| y as i32),
+            made_by: c.made_by,
+            runtime_minutes: c.runtime_minutes.map(|r| r as i32),
             note: None,
             progress: None,
             is_show: matches!(
-                m.kind,
+                c.kind,
                 sinephile_persistence::MediaKind::Series
                     | sinephile_persistence::MediaKind::AnimeSeries
             ),
-        });
-    }
-    Ok(out)
+            kind: c.kind.into(),
+        })
+        .collect())
 }
 
 /// The watchlist page (Appendix F, I39): what this profile saved, newest first.
