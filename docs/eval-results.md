@@ -3945,3 +3945,27 @@ switched off), `a_home_built_ahead_is_recorded_as_shown_once_when_first_looked_a
 | 650 films, p95 | 874.4 ms | 334.1 ms | **1.2 ms** (Phase 14 E5 met again) |
 | 650 films, the first build | 992.2 ms | 599.8 ms | 593.2 ms (built ahead at launch) |
 | Home's rails, warm (`eval surprise`) | 377 ms (18.7) | | **0.2 ms** |
+
+### 19.4: the Films and TV Shows index, SQL against memory (I79, 2026-12-24)
+
+Before (read-only SQL on the development catalogue, `scratchpad/browse_bench.py`, three runs, the best): the first page
+of a broad filter was fast (all films 0 ms, Documentary 47, Western 56, 1990s 67), the selective ones walked the whole
+votes index: **Wong Kar-wai 3,694 ms, Cinema Novo 1,925 ms, newest 1,477 ms, Western page 20 935 ms, counting the
+westerns 2,254 ms**; `sort_title` is NULL on every row, so A to Z had no index.
+
+After (`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe browse`, 58cf1cc): 238,421 titles with 100 votes or more read
+in **5.1 s** (four reads at once; 17.6 s one after another, cold) and built in 226 ms, in the background at launch and
+after a catalogue refresh. Every question, best of five:
+
+| Question | ms | found |
+|---|---|---|
+| all films, most seen / page 50 | 1.29 / 1.27 | 194,246 |
+| Documentary / Western / War | 0.76 / 0.53 / 0.55 | 20,435 / 2,892 / 3,894 |
+| Western, page 20 | 0.54 | 2,892 |
+| 1990s / France / Cinema Novo | 0.72 / 0.04 / 0.00 | 17,915 / 4,805 / 6 |
+| letter M (A to Z) | 2.05 | page 2,152 of 4,047 |
+| highest rated (5,000+ votes) / newest | 0.12 / 1.87 | 20,439 / 194,246 |
+| Wong Kar-wai / France, 1990s, Drama | 0.00 / 0.02 | 21 / 370 |
+| TV shows A to Z / kids | 0.80 / 0.67 | 44,175 / 13,151 |
+
+Slowest 2.05 ms, against 3.7 s; counts exact. Facets: 28 genres, 16 decades, 178 countries, 22 movements.
