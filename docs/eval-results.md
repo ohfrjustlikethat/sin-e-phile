@@ -4091,6 +4091,10 @@ SQLite's clock; they now take the import's).
 No regression after the fix. E3 stays at 0.3276, carried to Phase 22 (B19).
 
 Home's E1 in the pre-push run (`node tools/uiaudit/home.mjs`, 4x CPU throttle): cold first load **868 ms**, then 730, 781,
-804, 819, 819 (target 800; 582 to 636 ms on 2026-12-24). phase-19's own build, in a worktree on the same machine minutes
-later: **827, 841, 812, 766**. The same either way, so not Phase 20's code; the budget's margin is gone on this machine
-today (AC, Balanced). Warm loads 204 to 372 ms, unchanged. D99 gives Phase 22 the cold path (one 635 KB chunk).
+804, 819, 819, 748, 818, 813 (target 800; 582 to 636 ms at 00:16 today, 19.8). phase-19's own build, in a worktree on the
+same machine: **827, 841, 812, 766**: the same code fails the same way. The Chrome the harness drives updated itself to
+159.0.8154.113 at 02:48, between the two. A probe of each load (navigation timing): the first reaches DOMContentLoaded at
+147 to 164 ms against 57 to 65 warm, then paints at 813 to 820 against 214 to 276; the difference is Home's first render
+running without V8's code cache. Twelve screens split off (`React.lazy`, main chunk 635 to 363 KB): 805, 829, 802, so not
+the bundle's size (V8 compiles fully only what runs); reverted. Warm loads unchanged. D99 gives Phase 22 Home's cold
+first render; no Phase 20 regression.
