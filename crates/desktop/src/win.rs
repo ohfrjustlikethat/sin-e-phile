@@ -20,13 +20,8 @@ use windows::Win32::System::Threading::{
     POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0,
 };
 use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
-use windows::Win32::UI::Shell::{
-    ITaskbarList3, TaskbarList, TBPF_ERROR, TBPF_INDETERMINATE, TBPF_NOPROGRESS, TBPF_NORMAL,
-    TBPF_PAUSED,
-};
 
 use crate::media::Display;
-use crate::progress::Bar;
 
 /// winnt.h's POWER_REQUEST_CONTEXT_VERSION (the windows crate keeps it in SystemServices, not worth a feature).
 const POWER_REQUEST_CONTEXT_VERSION: u32 = 0;
@@ -209,46 +204,201 @@ impl MediaControls {
     }
 }
 
-/// The taskbar button's progress bar for the window `hwnd`.
-pub struct TaskbarProgress {
-    list: ITaskbarList3,
-    hwnd: HWND,
-}
+/// The taskbar button: its progress bar for downloads and its thumbnail toolbar (back ten seconds, play or pause,
+/// forward ten seconds). ITaskbarList3 belongs to the window's thread, so everything here runs on the main thread:
+/// [`taskbar::install`] subclasses the window, the buttons are added when Windows says the taskbar button exists
+/// (`TaskbarButtonCreated`, again after Explorer restarts), and [`taskbar::progress`] and [`taskbar::playing`] are
+/// called through the main thread's queue.
+pub mod taskbar {
+    use std::cell::RefCell;
+    use std::sync::OnceLock;
 
-// SAFETY: ITaskbarList3 is used from one thread at a time behind the caller's lock.
-unsafe impl Send for TaskbarProgress {}
+    use windows::core::{w, Result};
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject};
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+    use windows::Win32::UI::Shell::{
+        DefSubclassProc, ITaskbarList3, SetWindowSubclass, TaskbarList, TBPF_ERROR,
+        TBPF_INDETERMINATE, TBPF_NOPROGRESS, TBPF_NORMAL, TBPF_PAUSED, THBF_ENABLED, THBF_HIDDEN,
+        THBN_CLICKED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THUMBBUTTON,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateIconIndirect, RegisterWindowMessageW, HICON, ICONINFO, WM_COMMAND,
+    };
 
-impl TaskbarProgress {
-    pub fn for_window(hwnd: isize) -> Result<TaskbarProgress> {
-        // SAFETY: COM is initialised on the calling thread by the caller (Tauri's main thread is).
+    use super::Status;
+    use crate::glyphs::{pixels, Glyph};
+    use crate::progress::Bar;
+
+    /// The toolbar's buttons, as `on_click` receives them.
+    pub const BACK: u32 = 1;
+    pub const PLAY_PAUSE: u32 = 2;
+    pub const FORWARD: u32 = 3;
+    const SIZE: u32 = 32;
+
+    struct Taskbar {
+        list: ITaskbarList3,
+        hwnd: HWND,
+        play: HICON,
+        pause: HICON,
+        back: HICON,
+        forward: HICON,
+    }
+
+    thread_local! {
+        static TASKBAR: RefCell<Option<Taskbar>> = const { RefCell::new(None) };
+        /// What was asked before the taskbar button existed, applied once it does.
+        static WANTED: RefCell<(Option<Bar>, Option<Status>)> = const { RefCell::new((None, None)) };
+    }
+    static ON_CLICK: OnceLock<Box<dyn Fn(u32) + Send + Sync>> = OnceLock::new();
+    static CREATED: OnceLock<u32> = OnceLock::new();
+
+    fn icon(glyph: Glyph) -> Result<HICON> {
+        let px = pixels(glyph, SIZE);
+        let mask = vec![0u8; (SIZE * SIZE / 8) as usize];
+        // SAFETY: both buffers hold SIZE x SIZE pixels at their depth; the bitmaps are copied into the icon and freed.
+        unsafe {
+            let colour = CreateBitmap(SIZE as i32, SIZE as i32, 1, 32, Some(px.as_ptr().cast()));
+            let mono = CreateBitmap(SIZE as i32, SIZE as i32, 1, 1, Some(mask.as_ptr().cast()));
+            let info = ICONINFO {
+                fIcon: true.into(),
+                xHotspot: 0,
+                yHotspot: 0,
+                hbmMask: mono,
+                hbmColor: colour,
+            };
+            let icon = CreateIconIndirect(&info);
+            let _ = DeleteObject(colour.into());
+            let _ = DeleteObject(mono.into());
+            icon
+        }
+    }
+
+    fn button(id: u32, icon: HICON, tip: &str, hidden: bool) -> THUMBBUTTON {
+        let mut b = THUMBBUTTON {
+            dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
+            iId: id,
+            hIcon: icon,
+            dwFlags: if hidden {
+                THBF_ENABLED | THBF_HIDDEN
+            } else {
+                THBF_ENABLED
+            },
+            ..Default::default()
+        };
+        for (i, c) in tip.encode_utf16().take(259).enumerate() {
+            b.szTip[i] = c;
+        }
+        b
+    }
+
+    fn buttons(t: &Taskbar, status: Status) -> [THUMBBUTTON; 3] {
+        let hidden = status == Status::Closed;
+        let (middle, tip) = match status {
+            Status::Playing => (t.pause, "Pause"),
+            _ => (t.play, "Play"),
+        };
+        [
+            button(BACK, t.back, "Back 10 seconds", hidden),
+            button(PLAY_PAUSE, middle, tip, hidden),
+            button(FORWARD, t.forward, "Forward 10 seconds", hidden),
+        ]
+    }
+
+    /// Subclasses the window `hwnd` (on its own thread), with `on_click` called for each toolbar press.
+    pub fn install(hwnd: isize, on_click: impl Fn(u32) + Send + Sync + 'static) -> Result<()> {
+        let _ = ON_CLICK.set(Box::new(on_click));
+        // SAFETY: a constant string; the message number is the same for every process.
+        let _ = CREATED.set(unsafe { RegisterWindowMessageW(w!("TaskbarButtonCreated")) });
+        // SAFETY: `hwnd` is the app's own window, on this thread; the subclass lives as long as it does.
+        unsafe { SetWindowSubclass(HWND(hwnd as *mut _), Some(subclass), 0x5e1e, 0) }.ok()
+    }
+
+    unsafe extern "system" fn subclass(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _id: usize,
+        _data: usize,
+    ) -> LRESULT {
+        if CREATED.get() == Some(&msg) {
+            let _ = created(hwnd);
+        } else if msg == WM_COMMAND && ((wparam.0 >> 16) & 0xffff) as u32 == THBN_CLICKED {
+            if let Some(f) = ON_CLICK.get() {
+                f((wparam.0 & 0xffff) as u32);
+            }
+        }
+        // SAFETY: every message goes on to the window's own procedure.
+        unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+    }
+
+    fn created(hwnd: HWND) -> Result<()> {
+        // SAFETY: on the window's thread, where COM is initialised.
         let list: ITaskbarList3 =
             unsafe { CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER) }?;
         unsafe { list.HrInit() }?;
-        Ok(TaskbarProgress {
+        let t = Taskbar {
             list,
-            hwnd: HWND(hwnd as *mut _),
-        })
+            hwnd,
+            play: icon(Glyph::Play)?,
+            pause: icon(Glyph::Pause)?,
+            back: icon(Glyph::Back)?,
+            forward: icon(Glyph::Forward)?,
+        };
+        unsafe {
+            t.list
+                .ThumbBarAddButtons(hwnd, &buttons(&t, Status::Closed))
+        }?;
+        TASKBAR.with(|c| *c.borrow_mut() = Some(t));
+        let (bar, status) = WANTED.with(|w| *w.borrow());
+        if let Some(bar) = bar {
+            progress(bar);
+        }
+        if let Some(status) = status {
+            playing(status);
+        }
+        Ok(())
     }
 
-    pub fn show(&self, bar: Bar) -> Result<()> {
-        const SCALE: u64 = 10_000;
-        let value = |f: f64| (f.clamp(0.0, 1.0) * SCALE as f64) as u64;
-        // SAFETY: `hwnd` is the app's own window.
-        unsafe {
-            match bar {
-                Bar::None => self.list.SetProgressState(self.hwnd, TBPF_NOPROGRESS),
-                Bar::Indeterminate => self.list.SetProgressState(self.hwnd, TBPF_INDETERMINATE),
-                Bar::Normal(f) | Bar::Paused(f) | Bar::Error(f) => {
-                    let state = match bar {
-                        Bar::Paused(_) => TBPF_PAUSED,
-                        Bar::Error(_) => TBPF_ERROR,
-                        _ => TBPF_NORMAL,
-                    };
-                    self.list.SetProgressState(self.hwnd, state)?;
-                    self.list.SetProgressValue(self.hwnd, value(f), SCALE)
+    /// The downloads' bar (main thread only).
+    pub fn progress(bar: Bar) {
+        WANTED.with(|w| w.borrow_mut().0 = Some(bar));
+        TASKBAR.with(|c| {
+            let Some(t) = c.borrow().as_ref().map(|t| (t.list.clone(), t.hwnd)) else {
+                return;
+            };
+            let (list, hwnd) = t;
+            const SCALE: u64 = 10_000;
+            let value = |f: f64| (f.clamp(0.0, 1.0) * SCALE as f64) as u64;
+            // SAFETY: on the window's thread.
+            let _ = unsafe {
+                match bar {
+                    Bar::None => list.SetProgressState(hwnd, TBPF_NOPROGRESS),
+                    Bar::Indeterminate => list.SetProgressState(hwnd, TBPF_INDETERMINATE),
+                    Bar::Normal(f) | Bar::Paused(f) | Bar::Error(f) => {
+                        let state = match bar {
+                            Bar::Paused(_) => TBPF_PAUSED,
+                            Bar::Error(_) => TBPF_ERROR,
+                            _ => TBPF_NORMAL,
+                        };
+                        list.SetProgressState(hwnd, state)
+                            .and_then(|()| list.SetProgressValue(hwnd, value(f), SCALE))
+                    }
                 }
+            };
+        });
+    }
+
+    /// The toolbar for what plays: shown with play or pause while a film is open, hidden otherwise (main thread only).
+    pub fn playing(status: Status) {
+        WANTED.with(|w| w.borrow_mut().1 = Some(status));
+        TASKBAR.with(|c| {
+            if let Some(t) = c.borrow().as_ref() {
+                // SAFETY: on the window's thread.
+                let _ = unsafe { t.list.ThumbBarUpdateButtons(t.hwnd, &buttons(t, status)) };
             }
-        }
+        });
     }
 }
 

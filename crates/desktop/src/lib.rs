@@ -3,6 +3,7 @@
 //! pure function here, tested; the Windows calls that carry it out are in [`win`].
 
 pub mod awake;
+pub mod glyphs;
 pub mod jump;
 pub mod media;
 pub mod progress;

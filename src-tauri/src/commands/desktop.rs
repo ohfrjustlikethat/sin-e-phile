@@ -15,7 +15,6 @@ use crate::state::AppState;
 
 struct Desktop {
     media: Option<Arc<win::MediaControls>>,
-    taskbar: Option<win::TaskbarProgress>,
     display: Option<win::DisplayRequest>,
     awake: Awake,
     status: Option<win::Status>,
@@ -41,15 +40,16 @@ pub fn setup(app: &AppHandle) {
         .inspect_err(|error| tracing::warn!(%error, "media keys unavailable"))
         .ok()
         .map(Arc::new);
-    let taskbar = win::TaskbarProgress::for_window(hwnd)
-        .inspect_err(|error| tracing::warn!(%error, "taskbar progress unavailable"))
-        .ok();
+    // The taskbar button's bar and toolbar live on this (the main) thread, added when Windows creates the button.
+    let toolbar = app.clone();
+    if let Err(error) = win::taskbar::install(hwnd, move |id| on_toolbar(&toolbar, id)) {
+        tracing::warn!(%error, "taskbar toolbar unavailable");
+    }
     let display = win::DisplayRequest::new()
         .inspect_err(|error| tracing::warn!(%error, "display request unavailable"))
         .ok();
     *DESKTOP.lock().expect("desktop") = Some(Desktop {
         media,
-        taskbar,
         display,
         awake: Awake::default(),
         status: None,
@@ -79,6 +79,17 @@ fn on_button(app: &AppHandle, button: win::Button) {
     let _ = app.emit("media-key", intent);
 }
 
+/// A thumbnail toolbar button, as the player's own intent.
+fn on_toolbar(app: &AppHandle, id: u32) {
+    let intent = match id {
+        win::taskbar::BACK => json!({ "kind": "seek", "seconds": -10 }),
+        win::taskbar::PLAY_PAUSE => json!({ "kind": "toggle_pause" }),
+        win::taskbar::FORWARD => json!({ "kind": "seek", "seconds": 10 }),
+        _ => return,
+    };
+    let _ = app.emit("media-key", intent);
+}
+
 fn now_seconds() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -87,7 +98,7 @@ fn now_seconds() -> f64 {
 }
 
 /// The player's state, a few times a second: the display kept awake or not (I18), the flyout's play state.
-pub fn player_tick(open: bool, paused: bool) {
+pub fn player_tick(app: &AppHandle, open: bool, paused: bool) {
     let mut guard = DESKTOP.lock().expect("desktop");
     let Some(d) = guard.as_mut() else {
         return;
@@ -108,11 +119,12 @@ pub fn player_tick(open: bool, paused: bool) {
         if let Some(m) = &d.media {
             let _ = m.status(status);
         }
+        let _ = app.run_on_main_thread(move || win::taskbar::playing(status));
     }
 }
 
 /// The downloads, as the taskbar button's bar.
-pub fn downloads(items: &[progress::Item]) {
+pub fn downloads(app: &AppHandle, items: &[progress::Item]) {
     let mut guard = DESKTOP.lock().expect("desktop");
     let Some(d) = guard.as_mut() else {
         return;
@@ -120,9 +132,7 @@ pub fn downloads(items: &[progress::Item]) {
     let bar = progress::bar(items);
     if d.bar != Some(bar) {
         d.bar = Some(bar);
-        if let Some(t) = &d.taskbar {
-            let _ = t.show(bar);
-        }
+        let _ = app.run_on_main_thread(move || win::taskbar::progress(bar));
     }
 }
 

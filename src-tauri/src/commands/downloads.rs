@@ -267,7 +267,7 @@ pub async fn downloads_loop(app: AppHandle) {
                     })
                 })
                 .collect();
-            crate::commands::desktop::downloads(&items);
+            crate::commands::desktop::downloads(&app, &items);
         }
     }
 }
