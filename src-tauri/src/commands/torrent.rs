@@ -17,6 +17,9 @@ pub struct TorrentSettingsView {
     pub upload_limit_kib: Option<u32>,
     pub peer_limit: u32,
     pub keep_seeding: bool,
+    /// With keep_seeding: stop at this many tenths of its size shared, or after these hours (Appendix F, I49).
+    pub seed_ratio_tenths: Option<u32>,
+    pub seed_hours: Option<u32>,
     pub bind_interface: Option<String>,
     /// Adapters to offer, connected first.
     pub adapters: Vec<AdapterView>,
@@ -98,6 +101,8 @@ pub async fn torrent_settings(state: State<'_, AppState>) -> Result<TorrentSetti
         upload_limit_kib: s.upload_limit_kib,
         peer_limit: s.peer_limit,
         keep_seeding: s.keep_seeding,
+        seed_ratio_tenths: s.seed_ratio_tenths,
+        seed_hours: s.seed_hours,
         bind_interface: s.bind_interface,
         adapters: settings::adapters()
             .into_iter()
@@ -112,12 +117,16 @@ pub async fn torrent_settings(state: State<'_, AppState>) -> Result<TorrentSetti
 
 #[tauri::command]
 #[specta::specta]
+// One argument per field of Settings, Network's form, as the IPC surface names them.
+#[allow(clippy::too_many_arguments)]
 pub async fn set_torrent_settings(
     state: State<'_, AppState>,
     download_limit_kib: Option<u32>,
     upload_limit_kib: Option<u32>,
     peer_limit: u32,
     keep_seeding: bool,
+    seed_ratio_tenths: Option<u32>,
+    seed_hours: Option<u32>,
     bind_interface: Option<String>,
 ) -> Result<(), String> {
     let db = state.db().ok_or("the library is still opening")?;
@@ -130,6 +139,8 @@ pub async fn set_torrent_settings(
         upload_limit_kib,
         peer_limit,
         keep_seeding,
+        seed_ratio_tenths,
+        seed_hours,
         bind_interface: bind_interface.filter(|n| !n.trim().is_empty()),
         // Set on the Downloads page, not here: kept as it is.
         stream_cache_gib: TorrentSettings::parse(stored.as_deref()).stream_cache_gib,

@@ -49,7 +49,7 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "downloads", label: "Streamed films kept, at most", says: "The cache of streamed films, oldest out first." },
   { section: "downloads", label: "Web UI address", says: "Your own qBittorrent, to download with instead." },
   { section: "network", label: "Use only this network adapter", says: "Downloads stop if your VPN's adapter drops." },
-  { section: "network", label: "Stop sharing when a download finishes", says: "Seeding ends when a download does." },
+  { section: "network", label: "When a download finishes", says: "Stop sharing, share back what it took, for a day, or keep." },
   { section: "network", label: "Download limit, KB/s", says: "The most downloads may take of your connection." },
   { section: "network", label: "Upload limit, KB/s", says: "The most sharing may send." },
   { section: "network", label: "Peers per torrent", says: "How many others one download talks to." },

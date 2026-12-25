@@ -72,6 +72,8 @@ pub struct Download {
     pub finished_at: Option<String>,
     /// The one file of the torrent wanted (a season pack's episode); `None`, all of it.
     pub file_index: Option<i64>,
+    /// Its own seeding rule (Appendix F, I49): `None` follows the default.
+    pub seeding: Option<String>,
 }
 
 /// A torrent's bytes would fill a screen; the debug view says how many there are.
@@ -113,7 +115,7 @@ pub struct NewDownload<'a> {
 const COLUMNS: &str =
     "id, media_item_id, title, source, torrent, backend, backend_id, priority, state,
     total_bytes, done_bytes, limit_kib, not_before, reason, error, file_path, added_at, finished_at,
-    file_index";
+    file_index, seeding";
 
 fn row(r: &SqliteRow) -> Result<Download, sqlx::Error> {
     Ok(Download {
@@ -136,6 +138,7 @@ fn row(r: &SqliteRow) -> Result<Download, sqlx::Error> {
         added_at: r.try_get("added_at")?,
         finished_at: r.try_get("finished_at")?,
         file_index: r.try_get("file_index")?,
+        seeding: r.try_get("seeding")?,
     })
 }
 
@@ -251,6 +254,16 @@ impl<'a> DownloadRepository<'a> {
         sqlx::query("UPDATE downloads SET priority = ?2 WHERE id = ?1")
             .bind(id)
             .bind(priority)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+
+    /// A download's own seeding rule, or None to follow the default (Appendix F, I49).
+    pub async fn set_seeding(&self, id: i64, rule: Option<&str>) -> Result<(), DbError> {
+        sqlx::query("UPDATE downloads SET seeding = ?2 WHERE id = ?1")
+            .bind(id)
+            .bind(rule.filter(|r| !r.trim().is_empty()))
             .execute(self.db.pool())
             .await?;
         Ok(())

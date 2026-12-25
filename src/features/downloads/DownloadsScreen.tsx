@@ -6,6 +6,7 @@ import { useUi } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { age, fraction, inProgress, n, rate, reorder, size, status } from "./format";
 import { DOWNLOADS, STORAGE, useDownloads } from "./useDownloads";
+import { SEEDING_CHOICES } from "./seeding";
 
 /**
  * Downloads — SPEC.md Phase 13.
@@ -216,6 +217,15 @@ function DownloadItem({
             onChange={(e) =>
               act.mutate(commands.downloadLimit(d.id, e.target.value ? Number(e.target.value) : null))
             }
+          />
+        </div>
+        {/* Appendix F, I49: this download's own seeding rule, or Settings, Network's. */}
+        <div className="w-52">
+          <Select
+            aria-label={`When ${d.title} finishes`}
+            options={[{ value: "", label: "As in Settings" }, ...SEEDING_CHOICES.map((c) => ({ value: c.value, label: c.label }))]}
+            value={d.seeding ?? ""}
+            onChange={(e) => act.mutate(commands.downloadSeeding(d.id, e.target.value || null))}
           />
         </div>
         <span className="flex-1" />

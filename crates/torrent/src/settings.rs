@@ -22,6 +22,12 @@ pub struct TorrentSettings {
     pub bind_interface: Option<String>,
     /// The most streamed films may keep on disk, GB (ADR-0057: 20 unless chosen).
     pub stream_cache_gib: u32,
+    /// With `keep_seeding`: stop once it has given back this many tenths of its size this session (10: as much as
+    /// it took), or after `seed_hours`, whichever comes first (Appendix F, I49). Neither: keep sharing.
+    #[serde(default)]
+    pub seed_ratio_tenths: Option<u32>,
+    #[serde(default)]
+    pub seed_hours: Option<u32>,
 }
 
 impl Default for TorrentSettings {
@@ -33,6 +39,8 @@ impl Default for TorrentSettings {
             keep_seeding: false,
             bind_interface: None,
             stream_cache_gib: 20,
+            seed_ratio_tenths: None,
+            seed_hours: None,
         }
     }
 }
@@ -76,15 +84,23 @@ impl TorrentSettings {
         Ok(())
     }
 
+    /// The default seeding rule these settings make.
+    pub fn seeding(&self) -> SeedingPolicy {
+        match (self.keep_seeding, self.seed_ratio_tenths, self.seed_hours) {
+            (false, _, _) => SeedingPolicy::StopAtCompletion,
+            (true, None, None) => SeedingPolicy::KeepSeeding,
+            (true, ratio_tenths, hours) => SeedingPolicy::Until {
+                ratio_tenths,
+                hours,
+            },
+        }
+    }
+
     pub fn apply(&self, mut config: EngineConfig) -> EngineConfig {
         config.download_limit = self.download_limit_kib.map(|k| k.saturating_mul(1024));
         config.upload_limit = self.upload_limit_kib.map(|k| k.saturating_mul(1024));
         config.peer_limit = Some(self.peer_limit as usize);
-        config.seeding = if self.keep_seeding {
-            SeedingPolicy::KeepSeeding
-        } else {
-            SeedingPolicy::StopAtCompletion
-        };
+        config.seeding = self.seeding();
         config.bind_interface = self.bind_interface.clone();
         config.stream_cache_bytes = u64::from(self.stream_cache_gib) * 1024 * 1024 * 1024;
         config
@@ -159,6 +175,45 @@ mod tests {
         .apply(EngineConfig::new("x"));
         assert_eq!(c.upload_limit, Some(102_400));
         assert_eq!(c.seeding, SeedingPolicy::StopAtCompletion);
+    }
+
+    #[test]
+    fn the_seeding_rule_by_ratio_or_time() {
+        use crate::engine::seeding_done;
+        let gib = 1u64 << 30;
+        let keep = |ratio, hours| TorrentSettings {
+            keep_seeding: true,
+            seed_ratio_tenths: ratio,
+            seed_hours: hours,
+            ..Default::default()
+        };
+        assert_eq!(keep(None, None).seeding(), SeedingPolicy::KeepSeeding);
+        let r = keep(Some(10), None).seeding();
+        assert!(
+            !seeding_done(r, gib - 1, gib, 999_999),
+            "not yet as much as it took"
+        );
+        assert!(seeding_done(r, gib, gib, 0), "as much as it took");
+        let t = keep(None, Some(24)).seeding();
+        assert!(!seeding_done(t, 0, gib, 24 * 3600 - 1));
+        assert!(
+            seeding_done(t, 0, gib, 24 * 3600),
+            "a day after it finished"
+        );
+        let both = keep(Some(20), Some(1)).seeding();
+        assert!(seeding_done(both, 0, gib, 3600), "whichever comes first");
+        assert!(seeding_done(SeedingPolicy::StopAtCompletion, 0, gib, 0));
+        assert!(!seeding_done(
+            SeedingPolicy::KeepSeeding,
+            99 * gib,
+            gib,
+            u64::MAX
+        ));
+        let old: TorrentSettings = serde_json::from_str(
+            r#"{"download_limit_kib":null,"upload_limit_kib":null,"peer_limit":128,"keep_seeding":true,"bind_interface":null,"stream_cache_gib":20}"#,
+        )
+        .expect("settings saved before I49 still read");
+        assert_eq!(old.seeding(), SeedingPolicy::KeepSeeding);
     }
 
     #[test]

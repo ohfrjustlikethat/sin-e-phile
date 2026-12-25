@@ -173,7 +173,7 @@ export const commands = {
 	found_by: string,
 } | null, string>(__TAURI_INVOKE("search_backfill", { query })),
 	torrentSettings: () => typedError<TorrentSettingsView, string>(__TAURI_INVOKE("torrent_settings")),
-	setTorrentSettings: (downloadLimitKib: number | null, uploadLimitKib: number | null, peerLimit: number, keepSeeding: boolean, bindInterface: string | null) => typedError<null, string>(__TAURI_INVOKE("set_torrent_settings", { downloadLimitKib, uploadLimitKib, peerLimit, keepSeeding, bindInterface })),
+	setTorrentSettings: (downloadLimitKib: number | null, uploadLimitKib: number | null, peerLimit: number, keepSeeding: boolean, seedRatioTenths: number | null, seedHours: number | null, bindInterface: string | null) => typedError<null, string>(__TAURI_INVOKE("set_torrent_settings", { downloadLimitKib, uploadLimitKib, peerLimit, keepSeeding, seedRatioTenths, seedHours, bindInterface })),
 	torrents: () => typedError<TorrentView[], string>(__TAURI_INVOKE("torrents")),
 	torrentPause: (id: string) => typedError<null, string>(__TAURI_INVOKE("torrent_pause", { id })),
 	torrentResume: (id: string) => typedError<null, string>(__TAURI_INVOKE("torrent_resume", { id })),
@@ -689,6 +689,11 @@ export const commands = {
 	playerScreenshot: (subtitles: boolean, title: string) => typedError<string, string>(__TAURI_INVOKE("player_screenshot", { subtitles, title })),
 	audioSettings: () => typedError<AudioSettingsView, string>(__TAURI_INVOKE("audio_settings")),
 	setAudioSettings: (device: string | null, passthrough: boolean) => typedError<null, string>(__TAURI_INVOKE("set_audio_settings", { device, passthrough })),
+	/**
+	 *  A download's own seeding rule (Appendix F, I49): "stop", "keep", "ratio:<tenths>", "hours:<hours>", or None to
+	 *  follow Settings, Network. Given to the torrent engine at once when it holds the download.
+	 */
+	downloadSeeding: (id: number, rule: string | null) => typedError<null, string>(__TAURI_INVOKE("download_seeding", { id, rule })),
 	voiceStatus: () => typedError<VoiceStatusView, string>(__TAURI_INVOKE("voice_status")),
 	/**
 	 *  Listens on the default microphone once: what is heard so far comes as `voice-heard` events, and the cleaned
@@ -1036,6 +1041,8 @@ export type DownloadView = {
 	reason: string | null,
 	error: string | null,
 	file_path: string | null,
+	/**  Its own seeding rule, or None to follow Settings, Network (Appendix F, I49). */
+	seeding: string | null,
 };
 
 export type DownloadsSettingsView = {
@@ -1826,6 +1833,9 @@ export type TorrentSettingsView = {
 	upload_limit_kib: number | null,
 	peer_limit: number,
 	keep_seeding: boolean,
+	/**  With keep_seeding: stop at this many tenths of its size shared, or after these hours (Appendix F, I49). */
+	seed_ratio_tenths: number | null,
+	seed_hours: number | null,
 	bind_interface: string | null,
 	/**  Adapters to offer, connected first. */
 	adapters: AdapterView[],

@@ -2524,6 +2524,14 @@ async fn download_repository_surface() {
     repo.set_state(high, DownloadState::Active).await.unwrap();
     repo.set_priority(low, 9).await.unwrap();
     repo.set_limit(high, Some(0)).await.unwrap();
+    // set_seeding: a download's own rule, read back; empty is the default again
+    repo.set_seeding(high, Some("ratio:10")).await.unwrap();
+    assert_eq!(
+        repo.get(high).await.unwrap().unwrap().seeding.as_deref(),
+        Some("ratio:10")
+    );
+    repo.set_seeding(high, Some("")).await.unwrap();
+    assert_eq!(repo.get(high).await.unwrap().unwrap().seeding, None);
     repo.set_not_before(high, None).await.unwrap();
     let d = repo.get(high).await.unwrap().unwrap();
     assert_eq!(

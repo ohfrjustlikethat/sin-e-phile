@@ -250,6 +250,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::player::player_screenshot,
             commands::player::audio_settings,
             commands::player::set_audio_settings,
+            commands::downloads::download_seeding,
             commands::voice::voice_status,
             commands::voice::voice_listen,
             commands::voice::voice_cancel,

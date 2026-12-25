@@ -54,6 +54,8 @@ pub struct DownloadView {
     pub reason: Option<String>,
     pub error: Option<String>,
     pub file_path: Option<String>,
+    /// Its own seeding rule, or None to follow Settings, Network (Appendix F, I49).
+    pub seeding: Option<String>,
 }
 
 impl From<Download> for DownloadView {
@@ -72,6 +74,7 @@ impl From<Download> for DownloadView {
             reason: d.reason,
             error: d.error,
             file_path: d.file_path,
+            seeding: d.seeding,
         }
     }
 }
@@ -561,6 +564,32 @@ pub async fn download_title(
         .map_err(|e| e.to_string())?
         .map(DownloadView::from)
         .ok_or_else(|| "the download was not recorded".into())
+}
+
+/// A download's own seeding rule (Appendix F, I49): "stop", "keep", "ratio:<tenths>", "hours:<hours>", or None to
+/// follow Settings, Network. Given to the torrent engine at once when it holds the download.
+#[tauri::command]
+#[specta::specta]
+pub async fn download_seeding(
+    state: State<'_, AppState>,
+    id: i32,
+    rule: Option<String>,
+) -> Result<(), String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let repo = DownloadRepository::new(&db);
+    repo.set_seeding(i64::from(id), rule.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    if let (Some(rt), Ok(Some(d))) = (state.torrent_if_started(), repo.get(i64::from(id)).await) {
+        if let Some(backend_id) = d.backend_id.filter(|_| d.backend == "librqbit") {
+            rt.engine.set_seeding(
+                &backend_id,
+                rule.as_deref()
+                    .and_then(sinephile_downloads::backend::seeding_rule),
+            );
+        }
+    }
+    Ok(())
 }
 
 /// Higher runs first.

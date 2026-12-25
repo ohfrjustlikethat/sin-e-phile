@@ -10,6 +10,8 @@ const VIEW: TorrentSettingsView = {
   upload_limit_kib: null,
   peer_limit: 128,
   keep_seeding: false,
+  seed_ratio_tenths: null,
+  seed_hours: null,
   bind_interface: null,
   adapters: [
     { name: "VPN", connected: true },
@@ -39,8 +41,16 @@ describe("NetworkSection", () => {
 
   it("defaults to stopping sharing at completion, and says so", async () => {
     renderIt();
-    const toggle = await screen.findByRole("switch", { name: "Stop sharing when a download finishes" });
-    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(await screen.findByLabelText("When a download finishes")).toHaveValue("stop");
+  });
+
+  it("a seeding rule by ratio is saved as tenths (Appendix F, I49)", async () => {
+    renderIt();
+    fireEvent.change(await screen.findByLabelText("When a download finishes"), { target: { value: "ratio:10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(commands.setTorrentSettings).toHaveBeenCalledWith(null, null, 128, true, 10, null, null),
+    );
   });
 
   it("saves a VPN binding and empty limits as no limit", async () => {
@@ -50,7 +60,7 @@ describe("NetworkSection", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(commands.setTorrentSettings).toHaveBeenCalledWith(null, null, 128, false, "VPN"),
+      expect(commands.setTorrentSettings).toHaveBeenCalledWith(null, null, 128, false, null, null, "VPN"),
     );
     expect(await screen.findByRole("status")).toHaveTextContent("The limits apply now");
   });

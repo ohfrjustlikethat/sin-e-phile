@@ -182,6 +182,8 @@ impl Backend for Rqbit {
                 .map(|i| vec![i]),
             ..Default::default()
         };
+        // Appendix F, I49: its own seeding rule, if it has one; the default otherwise.
+        let rule = d.seeding.as_deref().and_then(seeding_rule);
         let id = self
             .engine
             .add(source_of(d)?, options())
@@ -200,13 +202,16 @@ impl Backend for Rqbit {
                     // Same drive: a rename. Another drive: the pieces are fetched again.
                     std::fs::rename(&old, &target).ok();
                 }
-                return self
+                let id = self
                     .engine
                     .add(source_of(d)?, options())
                     .await
-                    .map_err(refused);
+                    .map_err(refused)?;
+                self.engine.set_seeding(&id, rule);
+                return Ok(id);
             }
         }
+        self.engine.set_seeding(&id, rule);
         Ok(id)
     }
 
@@ -255,8 +260,60 @@ impl Backend for Rqbit {
     }
 }
 
+/// A download's seeding rule as stored (Appendix F, I49): "stop", "keep", "ratio:<tenths>" or "hours:<hours>"; anything
+/// else is no rule of its own (the default applies).
+pub fn seeding_rule(text: &str) -> Option<sinephile_torrent::SeedingPolicy> {
+    use sinephile_torrent::SeedingPolicy as P;
+    let number = |prefix: &str| {
+        text.strip_prefix(prefix)
+            .and_then(|n| n.trim().parse::<u32>().ok())
+            .filter(|n| *n > 0)
+    };
+    match text.trim() {
+        "stop" => Some(P::StopAtCompletion),
+        "keep" => Some(P::KeepSeeding),
+        _ => {
+            if let Some(r) = number("ratio:") {
+                Some(P::Until {
+                    ratio_tenths: Some(r),
+                    hours: None,
+                })
+            } else {
+                number("hours:").map(|h| P::Until {
+                    ratio_tenths: None,
+                    hours: Some(h),
+                })
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_downloads_own_seeding_rule_is_read() {
+        use sinephile_torrent::SeedingPolicy as P;
+        assert_eq!(seeding_rule("stop"), Some(P::StopAtCompletion));
+        assert_eq!(seeding_rule("keep"), Some(P::KeepSeeding));
+        assert_eq!(
+            seeding_rule("ratio:15"),
+            Some(P::Until {
+                ratio_tenths: Some(15),
+                hours: None
+            })
+        );
+        assert_eq!(
+            seeding_rule("hours:24"),
+            Some(P::Until {
+                ratio_tenths: None,
+                hours: Some(24)
+            })
+        );
+        assert_eq!(seeding_rule("ratio:0"), None);
+        assert_eq!(seeding_rule("ratio:lots"), None);
+        assert_eq!(seeding_rule(""), None);
+    }
+
     use super::*;
 
     fn with_source(source: String) -> Download {
@@ -280,6 +337,7 @@ mod tests {
             added_at: String::new(),
             finished_at: None,
             file_index: None,
+            seeding: None,
         }
     }
 
