@@ -145,7 +145,8 @@ function ListBody({ list, name, description }: { list: ListId; name: string; des
   if (entries.isError) return <p className="text-sm text-ink-muted">{entries.error.message}</p>;
 
   return (
-    <>
+    // A measure for the ledger: at 1920 wide a full-width line put its priority a screen away from its title.
+    <div className="max-w-[1120px]">
       <header className="mb-6 flex flex-wrap items-baseline justify-between gap-4">
         <div>
           <h1 className="font-display text-[34px] font-extrabold leading-none tracking-[-0.02em] text-ink">{name}</h1>
@@ -222,7 +223,7 @@ function ListBody({ list, name, description }: { list: ListId; name: string; des
           </ol>
         </>
       )}
-    </>
+    </div>
   );
 }
 

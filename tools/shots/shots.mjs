@@ -107,6 +107,12 @@ const OVERRIDES = `
       year: f.year, kind: "film", why: "meaning", made_by: f.made_by, runtime_minutes: f.runtime_minutes, excerpt: null })), searchable_titles: 900000,
       catalogue_partial: false, semantic: true, ready: true }),
     watchlist: () => pick(films, 9, 17),
+    // Phase 20: the Watchlist as a ledger, in the person's order, with priorities, notes and tags.
+    list_entries: () => pick(films, 9, 17).map((c, i) => ({ card: c, priority: [3, 0, 2, 0, 1, 0, 0, 2, 0][i] ?? 0,
+      note: i === 0 ? "On the big screen if it comes back" : i === 2 ? "With Mia" : null, added_at: "2026-12-20 20:00:00",
+      tags: i === 0 ? ["silent"] : i === 2 ? ["date night", "noir"] : i === 4 ? ["noir"] : [] })),
+    lists: () => [{ id: 1, name: "Silent", description: null, count: 6 }, { id: 2, name: "Date night", description: null, count: 4 }],
+    title_lists: () => [],
     library_titles: (a) => (a.shows ? [] : pick(films, 6, 5)),
     artwork_settings: () => ({ posters: window.__art, tmdb: false }),
     poster: (a) => (window.__art ? standIn(a.id, 342, 513) : null),
