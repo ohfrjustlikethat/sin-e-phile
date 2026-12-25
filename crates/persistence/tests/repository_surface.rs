@@ -4008,3 +4008,222 @@ async fn anime_watched_surface() {
         vec![(bebop, 1, 2, false), (akira, 0, 0, true)]
     );
 }
+
+#[tokio::test]
+async fn sync_repository_surface() {
+    // Phase 20, 20.4 (migration 0040): links, the queue, conflicts, unplaced, state; and remove_watch_at.
+    use sinephile_persistence::repositories::{SyncRepository, SyncState};
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let a = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let b = media
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.create("Ada", true).await.unwrap();
+    let them = profiles.create("Jon", false).await.unwrap();
+    let repo = SyncRepository::new(&db);
+    const T: &str = "trakt";
+
+    // link, links: a second link keeps a remote id learnt earlier when given none
+    repo.link(
+        me,
+        T,
+        "watch",
+        a,
+        "2024-03-01 21:00:00",
+        "991",
+        Some("2024-03-01T21:00:00Z"),
+        "2026-12-25T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    repo.link(
+        me,
+        T,
+        "watch",
+        a,
+        "2024-03-01 21:00:00",
+        "",
+        None,
+        "2026-12-26T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    repo.link(
+        me,
+        T,
+        "rating",
+        b,
+        "",
+        "",
+        Some("2024-01-01T00:00:00Z"),
+        "2026-12-25T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    let watches = repo.links(me, T, "watch").await.unwrap();
+    assert_eq!(watches.len(), 1);
+    assert_eq!(
+        (watches[0].remote_id.as_str(), watches[0].synced_at.as_str()),
+        ("991", "2026-12-26T10:00:00Z")
+    );
+    assert!(repo.links(them, T, "watch").await.unwrap().is_empty());
+    // unlink
+    assert!(repo.unlink(me, T, "rating", b, "").await.unwrap());
+    assert!(!repo.unlink(me, T, "rating", b, "").await.unwrap());
+
+    // enqueue (the same write once), queue, queue_failed, dequeue
+    assert!(repo
+        .enqueue(me, T, "rate", b, "2026-12-25T09:00:00Z", Some(8), None)
+        .await
+        .unwrap());
+    assert!(!repo
+        .enqueue(me, T, "rate", b, "2026-12-25T09:00:00Z", Some(8), None)
+        .await
+        .unwrap());
+    assert!(repo
+        .enqueue(
+            me,
+            T,
+            "remove_watch",
+            a,
+            "2024-03-01 21:00:00",
+            None,
+            Some("991")
+        )
+        .await
+        .unwrap());
+    let q = repo.queue(me, T).await.unwrap();
+    assert_eq!(q.len(), 2);
+    assert_eq!(
+        (q[0].op.as_str(), q[0].value, q[1].remote_id.as_deref()),
+        ("rate", Some(8), Some("991"))
+    );
+    repo.queue_failed(q[0].id, "Trakt answered 503")
+        .await
+        .unwrap();
+    let q2 = repo.queue(me, T).await.unwrap();
+    assert_eq!(
+        (q2[0].attempts, q2[0].last_error.as_deref()),
+        (1, Some("Trakt answered 503"))
+    );
+    repo.dequeue(q[1].id).await.unwrap();
+    assert_eq!(repo.queue(me, T).await.unwrap().len(), 1);
+
+    // add_conflict, conflicts, conflict, resolve_conflict
+    let c = repo
+        .add_conflict(
+            me,
+            T,
+            "rating",
+            b,
+            "8",
+            "6",
+            "2026-12-24T08:00:00Z",
+            "service",
+            "2026-12-25T10:00:00Z",
+        )
+        .await
+        .unwrap();
+    assert_eq!(repo.conflicts(me, T).await.unwrap()[0].other, "6");
+    assert_eq!(
+        repo.conflict(me, c).await.unwrap().unwrap().other_side,
+        "service"
+    );
+    assert!(repo.conflict(them, c).await.unwrap().is_none());
+    assert!(!repo.resolve_conflict(them, c).await.unwrap());
+    assert!(repo.resolve_conflict(me, c).await.unwrap());
+    assert!(repo.conflicts(me, T).await.unwrap().is_empty());
+
+    // put_unplaced (twice: said again), unplaced, drop_unplaced
+    repo.put_unplaced(
+        me,
+        T,
+        "watch",
+        "imdb:tt9999999",
+        "Unknown Film",
+        Some(2030),
+        "{}",
+        "2026-12-25T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    repo.put_unplaced(
+        me,
+        T,
+        "watch",
+        "imdb:tt9999999",
+        "Unknown Film",
+        Some(2030),
+        "{}",
+        "2026-12-26T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    let un = repo.unplaced(me, T).await.unwrap();
+    assert_eq!(
+        (un.len(), un[0].seen_at.as_str()),
+        (1, "2026-12-26T10:00:00Z")
+    );
+    assert!(repo
+        .drop_unplaced(me, T, "watch", "imdb:tt9999999")
+        .await
+        .unwrap());
+
+    // state, set_state: an error keeps what the last good run recorded
+    assert_eq!(repo.state(me, T).await.unwrap(), SyncState::default());
+    let good = SyncState {
+        activities: Some("{}".into()),
+        synced_at: Some("2026-12-25T10:00:00Z".into()),
+        moved: Some("{\"in\":3}".into()),
+        last_error: None,
+    };
+    repo.set_state(me, T, &good).await.unwrap();
+    repo.set_state(
+        me,
+        T,
+        &SyncState {
+            last_error: Some("Trakt answered 503".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let st = repo.state(me, T).await.unwrap();
+    assert_eq!(
+        (st.synced_at, st.last_error.as_deref()),
+        (good.synced_at.clone(), Some("Trakt answered 503"))
+    );
+
+    // forget
+    repo.forget(me, T).await.unwrap();
+    assert!(
+        repo.links(me, T, "watch").await.unwrap().is_empty()
+            && repo.queue(me, T).await.unwrap().is_empty()
+    );
+    assert_eq!(repo.state(me, T).await.unwrap(), SyncState::default());
+
+    // remove_watch_at: one watch, by its start
+    profiles
+        .record_watch_at(me, a, 5_000, true, "2024-03-01 21:00:00")
+        .await
+        .unwrap();
+    profiles
+        .record_watch_at(me, a, 5_000, true, "2025-06-02 20:00:00")
+        .await
+        .unwrap();
+    assert!(profiles
+        .remove_watch_at(me, a, "2024-03-01 21:00:00")
+        .await
+        .unwrap());
+    assert!(!profiles
+        .remove_watch_at(me, a, "2024-03-01 21:00:00")
+        .await
+        .unwrap());
+    assert_eq!(profiles.viewings(me).await.unwrap().len(), 1);
+}

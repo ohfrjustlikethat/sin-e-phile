@@ -372,6 +372,26 @@ impl<'a> ProfileRepository<'a> {
             .collect())
     }
 
+    /// Remove one watch, the one that started at `started_at` (a sync: a watch removed on the other side). Whether
+    /// there was one.
+    pub async fn remove_watch_at(
+        &self,
+        profile_id: i64,
+        media_item_id: i64,
+        started_at: &str,
+    ) -> Result<bool, DbError> {
+        let gone = sqlx::query(
+            "DELETE FROM watch_events WHERE profile_id = ? AND media_item_id = ? AND started_at = ?",
+        )
+        .bind(profile_id)
+        .bind(media_item_id)
+        .bind(started_at)
+        .execute(self.db.pool())
+        .await?
+        .rows_affected();
+        Ok(gone > 0)
+    }
+
     /// The title's own rating, in half stars.
     pub async fn rating(
         &self,

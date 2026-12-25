@@ -79,5 +79,5 @@ of day of a watch or rating (Letterboxd keeps the day). Importing reads back eve
 watches, ratings with their day, the Watchlist with its day, tags, and named lists in their order with their notes.
 
 **MyAnimeList's XML** goes out the same way for anime, with each status mapped: watched to *Completed*, on the
-Watchlist to *Plan to Watch*, part watched to *Watching*; the score is the rating out of ten (half stars doubled), and
+Watchlist to *Plan to Watch*, part watched to *Watching*; the score is the rating in half stars, which is already out of ten, and
 AniList imports the same file.

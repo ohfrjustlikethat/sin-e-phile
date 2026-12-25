@@ -40,3 +40,41 @@ pub fn secs_of(iso: &str) -> Option<i64> {
     let days = era * 146_097 + doe - 719_468;
     Some(days * 86_400 + hh * 3_600 + mm * 60 + ss)
 }
+
+/// Any of the app's stored times, or a service's, as seconds since 1970: `2026-12-25T10:00:00Z`, with fractions of a
+/// second (`…:00.000Z`) or an offset of `+00:00`, and the database's own `2026-12-25 10:00:00` (UTC).
+pub fn secs_of_any(text: &str) -> Option<i64> {
+    let t = text.trim();
+    let (date, rest) = t.get(..10).zip(t.get(10..))?;
+    let rest = rest.trim_start_matches(['T', ' ']);
+    let clock = rest.get(..8).unwrap_or(rest);
+    if clock.len() < 8 {
+        return secs_of(&format!("{date}T00:00:00Z")).filter(|_| rest.is_empty());
+    }
+    secs_of(&format!("{date}T{clock}Z"))
+}
+
+/// Seconds since 1970 as the database writes a time: `2026-12-25 10:00:00`.
+pub fn sql_of(secs: i64) -> String {
+    iso_of(secs)
+        .replace('T', " ")
+        .trim_end_matches('Z')
+        .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_stored_shape_reads_as_the_same_second() {
+        let t = 1_798_192_800; // 2026-12-25T10:00:00Z
+        assert_eq!(secs_of_any("2026-12-25T10:00:00Z"), Some(t));
+        assert_eq!(secs_of_any("2026-12-25T10:00:00.000Z"), Some(t));
+        assert_eq!(secs_of_any("2026-12-25T10:00:00+00:00"), Some(t));
+        assert_eq!(secs_of_any("2026-12-25 10:00:00"), Some(t));
+        assert_eq!(secs_of_any("2026-12-25"), Some(t - 36_000));
+        assert_eq!(secs_of_any("soon"), None);
+        assert_eq!(sql_of(t), "2026-12-25 10:00:00");
+    }
+}

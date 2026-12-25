@@ -23,6 +23,7 @@ pub mod regions;
 pub mod search;
 pub mod sources;
 pub mod subtitles;
+pub mod sync;
 
 pub use availability::{Answer, AvailabilityRepository};
 pub use backfill::{BackfillRepository, BackfilledRow};
@@ -54,3 +55,4 @@ pub use sources::{
     AddonRow, BackendRow, DirectLinkRepository, DirectLinkRow, Sample, SourceRepository,
 };
 pub use subtitles::{CachedSubtitle, QuotaDay, SubtitleRepository};
+pub use sync::{Conflict, Link, Queued, SyncRepository, SyncState, Unplaced};

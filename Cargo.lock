@@ -5704,6 +5704,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sinephile-sync"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sinephile-metadata-api",
+ "sinephile-persistence",
+ "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
 name = "sinephile-taste"
 version = "0.1.0"
 dependencies = [
