@@ -1741,7 +1741,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I49 | Seeding rules: by ratio or by time, a default and per download | 21 | S | 9d5323d |
 | I50 | Ask before quitting mid-download; optionally keep downloading in the tray | 21 | M | 2a89b1f |
 | I51 | Connection health in Downloads: port reachable, DHT nodes, the bound adapter | 22 | S | 9700c1d |
-| I52 | Faster torrent starts: DHT state saved sooner and the best copy pre-started (D61, D63); an abandoned swarm removed (D69) | 22 | M | |
+| I52 | Faster torrent starts: DHT state saved sooner and the best copy pre-started (D61, D63); an abandoned swarm removed (D69) | 22 | M | 6c80b28 |
 | I53 | Subtitle files inside a torrent used (D70); a stream hashed for subtitle lookup (D71) | 24 | M | |
 
 **Settings and the system**
