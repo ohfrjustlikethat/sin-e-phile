@@ -348,4 +348,112 @@ pub async fn export(
     for (id, ds) in &days {
         let Some((n, y)) = name(id) else { continue };
         let first = ds.iter().next().cloned().unwrap_or_default();
-        watched.push((first.clone(), n.clone(), y.clone(), format!("{first},{n},{y},")));
+        watched.push((
+            first.clone(),
+            n.clone(),
+            y.clone(),
+            format!("{first},{n},{y},"),
+        ));
+        let t = tags
+            .get(id)
+            .map(|t| field(&t.join(", ")))
+            .unwrap_or_default();
+        for (i, d) in ds.iter().enumerate() {
+            let rewatch = if i > 0 { "Yes" } else { "" };
+            diary.push((
+                d.clone(),
+                n.clone(),
+                y.clone(),
+                format!("{d},{n},{y},,,{rewatch},{t},{d}"),
+            ));
+        }
+    }
+    let mut rated = Vec::new();
+    for (id, halves, at) in &ratings {
+        let Some((n, y)) = name(id) else { continue };
+        let stars = if halves % 2 == 0 {
+            format!("{}", halves / 2)
+        } else {
+            format!("{}.5", halves / 2)
+        };
+        let d = day(at);
+        rated.push((
+            d.clone(),
+            n.clone(),
+            y.clone(),
+            format!("{d},{n},{y},,{stars}"),
+        ));
+    }
+    let mut saved = Vec::new();
+    for e in &watchlist {
+        let Some((n, y)) = name(&e.media_item_id) else {
+            continue;
+        };
+        let d = e.added_at.as_deref().map(day).unwrap_or_default();
+        saved.push((d.clone(), n.clone(), y.clone(), format!("{d},{n},{y},")));
+    }
+    let lines = |head: &str, rows: Vec<(String, String, String, String)>| {
+        let mut out = String::from(head);
+        for r in sorted(rows) {
+            out.push_str(&r.3);
+            out.push('\n');
+        }
+        out
+    };
+    let mut files = vec![
+        (
+            "watched.csv".to_string(),
+            lines("Date,Name,Year,Letterboxd URI\n", watched),
+        ),
+        (
+            "diary.csv".to_string(),
+            lines(
+                "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n",
+                diary,
+            ),
+        ),
+        (
+            "ratings.csv".to_string(),
+            lines("Date,Name,Year,Letterboxd URI,Rating\n", rated),
+        ),
+        (
+            "watchlist.csv".to_string(),
+            lines("Date,Name,Year,Letterboxd URI\n", saved),
+        ),
+    ];
+    for (l, entries) in named_entries {
+        let mut text = format!(
+            "Letterboxd list export v7\nDate,Name,Tags,URL,Description\n,{},,,{}\n\nPosition,Name,Year,URL,Description\n",
+            field(&l.name),
+            field(l.description.as_deref().unwrap_or_default())
+        );
+        let mut position = 0;
+        for e in entries {
+            let Some((n, y)) = name(&e.media_item_id) else {
+                continue;
+            };
+            position += 1;
+            text.push_str(&format!(
+                "{position},{n},{y},,{}\n",
+                field(e.note.as_deref().unwrap_or_default())
+            ));
+        }
+        files.push((format!("lists/{}.csv", slug(&l.name)), text));
+    }
+    Ok(files)
+}
+
+/// Write files as a `.zip` at `path` (an export to hand to Letterboxd, or to keep).
+pub fn write_zip(path: &Path, files: &[(String, String)]) -> std::io::Result<()> {
+    use std::io::Write;
+    let f = std::fs::File::create(path)?;
+    let mut z = zip::ZipWriter::new(f);
+    let opt = zip::write::SimpleFileOptions::default();
+    for (name, text) in files {
+        z.start_file(name.as_str(), opt)
+            .map_err(std::io::Error::other)?;
+        z.write_all(text.as_bytes())?;
+    }
+    z.finish().map_err(std::io::Error::other)?;
+    Ok(())
+}
