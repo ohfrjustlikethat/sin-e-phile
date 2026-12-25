@@ -1,0 +1,60 @@
+# Phase 22 — Performance Engineering and the Low-End Path
+
+**Status:** in_progress · **Depends on:** 19 (21 optional) · **Sessions:** 2
+
+> The single file a session reads to know what it is doing. Generated from
+> `SPEC.md` §15 by `tools/phasedoc/generate.py`. Working file, not a document.
+
+## Goal
+
+Meet every budget in Section 2.3 on a genuinely weak machine.
+
+## Deliverables
+
+Profiling of every hot path — startup, search, home render, playback start, library scan, recommender ranking — with before/after numbers recorded. Startup optimisation: lazy module initialisation, deferred index loading, a fast path to first paint. Memory: audit every cache, add explicit budgets and eviction, verify no leaks over a long session. Database: query plan review, index audit, batching, prepared-statement reuse. Frontend: bundle analysis and code splitting, render profiling, memoisation where measured (not speculatively), image decode off the main thread. Tier 0 path fully implemented and *tested on real constrained hardware or a hard-constrained VM* — 4 GB RAM, 2 cores, no hardware decode. Benchmarks added to CI with regression thresholds so performance can't silently rot. A `docs/PERFORMANCE.md` recording every budget, current measurement, and how it was achieved.
+
+## Exit criteria
+
+- [ ] **E1** Every budget in Section 2.3 met on the constrained test configuration.
+- [ ] **E2** No memory growth over a 4-hour session with continuous playback.
+- [ ] **E3** Idle memory is measured over the whole process tree, WebView2's processes included, in the release build, and meets §2.3 (ADR-0044).
+- [ ] **E4** CI fails on a > 10% regression in any tracked benchmark.
+- [ ] **E5** The Tier 0 experience is genuinely good, not merely functional — verified by the manual test plan.
+
+## Subtasks
+
+- [ ] **22.0** Plan and decisions: the constrained test configuration (Windows 11 Home has no Hyper-V: a Job Object capping memory at 4 GB and the CPU at 2 cores, hardware decode off, on this machine, unless the author has real Tier 0 hardware; recorded in an ADR); what each budget in SPEC.md section 2.3 is measured by; the phase's order; Phase 21's author batch re-asked.
+- [ ] **22.1** Profile every hot path before changing anything (startup, search, Home's render, playback start, a library scan, the recommender's ranking), each with a before number and its command in docs/PERFORMANCE.md and docs/eval-results.md; D99 (Home's cold first render under the Chrome the harness drives) among them.
+- [ ] **22.2** Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth.
+- [ ] **22.3** The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread.
+- [ ] **22.4** Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail.
+- [ ] **22.5** The Tier 0 path (E1, E5): every section 2.3 budget measured on the constrained configuration, and the Tier 0 manual test plan in docs/MANUAL_TESTS.md.
+- [ ] **22.6** Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92.
+- [ ] **22.7** Close: learning note (profiling rather than guessing, caching and eviction, memoisation's cost, performance regression tests), HOW_IT_WORKS, README, the author batch (Phase 21's E2, E3, E5 and what it carried in, plus the Tier 0 plan), regression check, merge and tag phase-22.
+
+## Improvements assigned (SPEC.md Appendix F)
+
+Deliverables, not exit criteria: each is done or carried by name at close (ADR-0046).
+
+- [ ] **I19** (M) HDR handled deliberately: passed through on an HDR display, tone-mapped on SDR; the display and decoder probed (D67)
+- [ ] **I20** (S) A busy sound device does not delay the picture, and the player says the device is in use (D64)
+- [ ] **I36** (M) Typo tolerance that works: a weak keyword hit no longer blocks a good fuzzy one (D31), within the budget (D30)
+- [ ] **I37** (S) Exact-title searches skip the embedding (D35); the indices warmed after launch (D34, D82)
+- [ ] **I51** (S) Connection health in Downloads: port reachable, DHT nodes, the bound adapter
+- [ ] **I52** (M) Faster torrent starts: DHT state saved sooner and the best copy pre-started (D61, D63); an abandoned swarm removed (D69)
+- [ ] **I65** (S) Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check
+- [ ] **I82** (S) TMDB's poster address cached per title on disk (one `find` call per title per session today)
+- [ ] **I83** (S) HEIC and AVIF profile pictures, through Windows' own decoder
+- [ ] **I84** (M) Two episodes of one season pack downloading at once (D87)
+- [ ] **I85** (S) Logs and Downloads follow the data folder the app opened (D88)
+
+## Learning note
+
+How to profile rather than guess; where time actually goes in a desktop app; caching and eviction; why premature memoisation in React makes things slower; regression testing performance.
+
+---
+
+<!-- subtask log: appended during the phase -->
+
+## Work log
+

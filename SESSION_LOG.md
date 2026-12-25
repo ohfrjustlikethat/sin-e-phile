@@ -2972,3 +2972,7 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   schema error because a check's output was piped through `tail`; both caught before a push.
 - **Next time**: write any file holding backslashes with the Edit or Write tools; read a check's exit code, never its
   last line.
+- **The merge** (5762df3, tag phase-21): main's last CI run, on Phase 20's state-only close (2c7f743), had failed
+  unseen: the pad flow timed out waiting for Play after leaving the player on the shared runner. The commit changed no
+  code; the failed job re-run once passed (51726694994, attempt 2). CI and the installer round trip green on main for
+  the merge (51793311871, 51793311979). Phase 22 opened.

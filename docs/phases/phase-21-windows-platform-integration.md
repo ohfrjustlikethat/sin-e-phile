@@ -1,6 +1,6 @@
 # Phase 21 — Windows Platform Integration
 
-**Status:** in_progress · **Depends on:** 12, 19 · **Sessions:** 2–3
+**Status:** complete · **Depends on:** 12, 19 · **Sessions:** 2–3
 
 > The single file a session reads to know what it is doing. Generated from
 > `SPEC.md` §15 by `tools/phasedoc/generate.py`. Working file, not a document.
@@ -30,7 +30,7 @@ It stops feeling like a web app in a window and starts feeling like a Windows ap
 - [x] **21.4** Deep shell integration (E4): a thumbnail and preview handler for library files, property columns (title, year, watched, rating) and watched/unwatched icon overlays, in a COM DLL crate registered and removed with the rest; the overlay slot limit documented honestly where it blocks. DONE 2026-12-25 (2775843, 4c7b7b8, c4d3780, 987771a): the thumbnail index the app keeps; sinephile_shell_ext.dll (posters scaled with WIC and marked when watched, every other file handed to Windows' own video provider, IInitializeWithItem because that provider takes nothing else, so out of process isolation, panics caught, unloadable when idle), tested in-process; the fifth switch in Settings registering it per user (62 values, the real hive identical after); npm run release and the installer CI carry the DLL. E4 met under its clause (11 of 11 overlay slots taken). Property columns: D102.
 - [x] **21.5** High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author. DONE 2026-12-25 (9bd4c2f, adbcde5): per-monitor v2 confirmed (tao); edge rounding for the video window at fractional scales; the page re-places it when only the scale changes; shots.mjs --dpi at 100, 150, 200 %. The real window at each scale and on two monitors is the author's (E5's batch).
 - [x] **21.6** The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). DONE 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 (6fb7470, D74 paid), I29 (691ce89, D73 paid), I49 seeding rules (9d5323d, migration 0043), I48 storage rule (5c41ac0), I26 .nfo ids (01020af), I27 library health (58b2056), I64 pad system menu (57d0d6c), I50 quit asks / tray (2a89b1f), watched folders in Settings (09793e7), I30 split seasons by TMDB's numbering (a84c65f, migration 0044, D85 paid), I62 remap keys and pad buttons (5e5f95e).
-- [ ] **21.7** Close: learning note (shell extensions and COM, the registry and cleanup, SMTC, DPI awareness, the overlay limit), HOW_IT_WORKS, README, the author batch (DPI, media keys, a magnet link from a browser, overlays in Explorer, the uninstall registry check, plus what Phase 20 carried in), regression check, merge and tag phase-21.
+- [x] **21.7** Close: learning note (shell extensions and COM, the registry and cleanup, SMTC, DPI awareness, the overlay limit), HOW_IT_WORKS, README, the author batch (DPI, media keys, a magnet link from a browser, overlays in Explorer, the uninstall registry check, plus what Phase 20 carried in), regression check, merge and tag phase-21.
 
 ## Improvements assigned (SPEC.md Appendix F)
 
@@ -72,3 +72,50 @@ Windows shell extensions and COM; the registry and why cleanup matters; SMTC; DP
 - **21.5** High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scale · `adbcde5`
 - **21.6** The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce):
 - **21.3** Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognitio · `0ac8852`
+- **21.7** Close: learning note (shell extensions and COM, the registry and cleanup, SMTC, DPI awareness, t · `5762df3`
+
+<!-- closed: written at phase end -->
+
+---
+
+## Outcome
+
+**Complete.** Merged as `5762df3`.
+
+### Evidence per criterion
+
+**E1** — Every registration is cleanly reversible; uninstalling leaves no orphaned registry entries. Verify this.
+
+> crates/shell/tests/registry.rs against a scratch HKCU subtree (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote, looking_at_a_machine_key_asks_only_to_read; each protection seen to fail); `cargo run -p sinephile-shell --example roundtrip` on the development machine's own HKCU (3f91648): 51 values written, all 274 lines of the touched paths identical after removal; the real installer on a fresh CI runner, tools/shell/installer_roundtrip.py (.github/workflows/installer.yml): install silently, register every switch, uninstall silently, 0 new registry lines naming the app afterwards (run 51740799449, with 85bef3b's post-uninstall hook); seen to fail with the pre-uninstall hook skipped (91 orphans, run 51734920250) and before 85bef3b (Tauri's own install-folder key, run 51734265300).
+
+**E2** — Media keys control playback with correct metadata in the Windows volume flyout.
+
+**Not met; carried to Phase 22.** The app's half is built and measured: SMTC's session read back by crates/desktop/examples/sessions.rs (playing, paused, playing again by its own toggle). The volume flyout showing a library film's title and poster, and a real keyboard's media keys, need the author's eyes and hands in the real window (synthetic input on their desktop is ruled out). Asked in docs/MANUAL_TESTS.md's Phase 21 batch.
+
+> Measured, not yet met: the media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); in the real window (debug build, scratch data, 2026-12-25) `crates/desktop/examples/sessions.rs` read Windows' media session as the flyout does: dev.sinephile.app, title "Silent Test Pattern (2026)", Playing; `--toggle` (play/pause through the session, as a media key) paused and resumed the film: status 4, then 5, then 4. Not yet: a library film's year and poster in the flyout, and the media keys pressed, which are the author's (Phase 21's batch).
+
+**E3** — Clicking a magnet link in a browser opens sin-e-phile and starts resolving.
+
+**Not met; carried to Phase 22.** Built and tested to the click: registration, argument forwarding and the link's acceptance are tested; clicking a link in a real browser needs the author, whose PC gives magnet: to another app until they choose sin-e-phile in Windows' Default apps. Asked in docs/MANUAL_TESTS.md's Phase 21 batch.
+
+> BUILT AND TESTED 2026-12-25: `magnet:` registered per user from the manifest when chosen in Settings, Windows (crates/shell/tests/registry.rs registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, with the protocol among what is written and removed); a link reaches the running app through single instance and is accepted only if it starts `magnet:?` (crates/shell/src/args.rs each_verb_and_link_is_understood, anything_else_is_an_ordinary_start); src-tauri/src/commands/shell.rs open_link resolves it through the torrent engine's play path. NOT MET until a link is clicked in a real browser: on the author's PC another app holds magnet: (Windows' Default apps decides, and only the author may choose); asked in docs/MANUAL_TESTS.md's Phase 21 batch.
+
+**E4** — Icon overlays appear in Explorer for library files. (If the overlay-handler slot limit blocks this, document the limitation honestly and ship the rest.)
+
+> Met under the criterion's own clause: the overlay-handler slot limit blocks overlays. Evidence: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers on the development machine holds 11 handlers ahead of any plain name (OneDrive 7 with leading spaces, a vendor's 3, Enhanced Storage 1), all of Explorer's usable slots, as on any Windows 11 PC with OneDrive (R5 triggered, docs/RISKS.md); pushing other apps out with leading spaces is refused (ADR-0060 decision 5). Documented: docs/specs/shell-extension.md section 3. The rest shipped: posters as Explorer thumbnails with the watched mark drawn in, which needs no overlay slot (sinephile_shell_ext.dll, 4c7b7b8, c4d3780, 987771a; crates/shell-ext/tests/thumb.rs a_library_film_shows_its_poster_scaled_to_fit_and_marked_when_watched, a_watched_library_film_without_a_poster_gets_windows_frame_with_the_mark, a_file_the_app_does_not_know_gets_windows_own_thumbnail; each seen to fail). How it looks in the author's Explorer is in Phase 21's batch.
+
+**E5** — Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.
+
+**Not met; carried to Phase 22.** Measured headless and in code: per-monitor v2 awareness, the player window's edges rounded at 100 to 200% (crates/player host tests), the page's scale watcher, 33 screenshots at three sizes and three scales (docs/design/review/phase-21/dpi). Windows' own display scale changed on the author's screens, and a window dragged between two monitors of different scales, need the author's hardware and hands. Asked in docs/MANUAL_TESTS.md's Phase 21 batch.
+
+> Measured, not yet met: the process is per-monitor DPI aware (v2, set by tao at start); the video window's placement rounds each edge (crates/player host::tests::at_every_scale_edges_meet_with_no_seam at 100, 125, 150, 175 and 200 %, the old rounding seen to fail; 9bd4c2f); the page places it again when the scale changes with no resize (src/lib/scale.test.ts, onScaleChange); the main surfaces laid out as Windows does a 1920x1080 screen at 100, 150 and 200 % (`node tools/shots/shots.mjs --dpi`: 33 screenshots in docs/design/review/phase-21/dpi, nothing off the side, every masthead button on the screen; seen to fail at 640x360; adbcde5). Not yet: the real window at each scale and across two monitors of different scale, which needs the author's displays (Phase 21's batch).
+
+### Debt incurred
+
+- **D100** Found in Phase 21: SPEC.md section 7's subtitle order ends with "Tier 2 only: locally generated via Whisper" (Phase 10's pipeline), never built. The engine now exists (crates/whisper, 61badb6) and hears the voice key on Tier 2 (21.3). Left: subtitles made from it, carried to Phase 23 (Vision Layer, Tier 2: the on-device model phase) because a whole film needs what a spoken title does not: the cached decoder (past key values), 30 s windows with timestamps stitched into cues, and hours of CPU per film run in the background with progress; a feature of its own, measured against a film's published subtitles.
+- **D101** Voice search on Windows' own speech finds a spoken title first 26 times in 43 (eval voice, synthetic speech): one-word titles are heard as everyday words or with "The" in front, and the title grammar offered beside dictation rarely wins. Two ways to try, measured with eval voice: a grammar-first pass (titles only, dictation if its confidence is low), and the recogniser's alternates (ISpRecoResult::GetAlternates) matched against the catalogue.
+- **D102** Explorer property columns (title, year, watched, rating), SPEC.md Phase 21's deep shell integration, not built: a property handler is registered only under HKLM (administrator), must stand in for Windows' own property handler for every video file (duration, resolution and the rest chained through), and a "Watched" column needs a property schema registered machine-wide (PSRegisterPropertySchema, administrator). That is ADR-0060's elevated opt-in plus a second COM class in crates/shell-ext; the thumbnail provider (with the watched mark) shipped instead. Built when the elevated registration path exists.
+
+### Next phase starts by
+
+Phase 22, 22.0: write docs/adr/0061-constrained-test-configuration.md (Windows 11 Home has no Hyper-V: a Job Object capping the release build at 4 GB and 2 cores with hardware decode off, unless the author has real Tier 0 hardware; what measures each SPEC.md section 2.3 budget), then 22.1: profile every hot path before changing anything, each number and its command recorded in docs/PERFORMANCE.md and docs/eval-results.md.
