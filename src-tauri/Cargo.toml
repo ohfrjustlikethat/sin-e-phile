@@ -34,6 +34,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-window-state = "2"
+# A second launch (an Explorer verb, a file, a magnet: link) hands its arguments to the running window (ADR-0060).
+tauri-plugin-single-instance = "=2.4.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 specta = "=2.0.0-rc.25"
@@ -79,6 +81,7 @@ sinephile-library = { path = "../crates/library" }
 sinephile-downloads = { path = "../crates/downloads" }
 sinephile-imports = { path = "../crates/imports" }
 sinephile-sync = { path = "../crates/sync" }
+sinephile-shell = { path = "../crates/shell" }
 sinephile-taste = { path = "../crates/taste" }
 notify = { version = "=8.2.0", default-features = false }
 

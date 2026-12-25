@@ -7,6 +7,7 @@
 //! - [`unregister`] deletes exactly what the record says, and the record itself; nothing else. Settings' Remove from
 //!   Windows, the uninstaller and the tests all run it.
 
+pub mod args;
 pub mod reg;
 
 use std::io::Error;

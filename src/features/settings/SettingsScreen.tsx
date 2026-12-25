@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { commands, type Capability, type HardwareProfile, type Tier } from "@/lib/ipc";
 import { SETTINGS_SECTIONS, useUi, type SettingsSection } from "@/lib/store";
 import { Backups } from "./Backups";
+import { WindowsIntegration } from "./WindowsIntegration";
 import { Settings as DownloadsSettings } from "@/features/downloads/DownloadsScreen";
 import { NetworkSection } from "./NetworkSection";
 import { ControllerSection } from "./ControllerSection";
@@ -140,6 +141,8 @@ function AboutSection() {
       <SystemStatus />
       {/* Appendix F, I58: the database's check, the daily copies, back up and restore. */}
       <Backups />
+      {/* Phase 21, ADR-0060: the Explorer verbs, Open with, magnet links, start with Windows. */}
+      <WindowsIntegration />
       {profile.isPending && <Skeleton />}
       {profile.isError && (
         <p className="text-sm text-danger">

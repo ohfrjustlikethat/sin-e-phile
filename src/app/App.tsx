@@ -3,6 +3,7 @@ import { Masthead } from "@/app/Masthead";
 import { PlayerScreen } from "@/features/player/PlayerScreen";
 import { DetailScreen } from "@/features/detail/DetailScreen";
 import { useDropToPlay } from "@/features/player/useDropToPlay";
+import { useLaunches } from "./launches";
 import { sendPlayerIntent } from "@/features/player/intentBus";
 import { adjustValue, moveFocus, moveHeld, startGamepad } from "@/lib/gamepad";
 import { LiveScreen } from "@/features/live/LiveScreen";
@@ -137,6 +138,8 @@ export function App() {
     };
   }, [resumed]);
   useDropToPlay();
+  // Phase 21: a file, a folder or a magnet link handed over by Windows (ADR-0060).
+  useLaunches();
   const [palette, setPalette] = useState(false);
   // Search keeps its own trail and words while away (Phase 16); see `Tab` in src/lib/store.ts.
   const searching = useUi((s) => s.tab === "search");

@@ -240,6 +240,11 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::home::discovery_budget,
             commands::home::set_discovery_budget,
             commands::home::surprise_me,
+            commands::shell::launch_request,
+            commands::shell::shell_status,
+            commands::shell::set_shell,
+            commands::shell::open_default_apps,
+            commands::shell::open_link,
         ])
         // `AssetProgress` travels as an EVENT payload, so no command signature mentions it
         // and specta would not export it. Registered explicitly rather than hand-written in
@@ -279,7 +284,17 @@ pub fn run() {
         return;
     }
 
+    // The uninstaller's `--unregister-shell` takes back every registration and ends here, with no window
+    // (ADR-0060); any other request is kept for the window.
+    if commands::shell::first_launch() {
+        return;
+    }
+
     tauri::Builder::default()
+        // First, as the plugin requires: a second launch hands its arguments over and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            commands::shell::forwarded(app, argv);
+        }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {

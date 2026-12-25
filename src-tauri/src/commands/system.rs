@@ -100,7 +100,12 @@ pub fn frontend_ready(window: tauri::Window) -> u32 {
 
     tracing::info!(cold_start_ms = elapsed_ms, "frontend interactive");
     let _ = window.show();
-    let _ = window.set_focus();
+    if crate::commands::shell::start_minimized() {
+        // Started with Windows (ADR-0060): on the taskbar, not in the way.
+        let _ = window.minimize();
+    } else {
+        let _ = window.set_focus();
+    }
     elapsed_ms
 }
 

@@ -659,6 +659,22 @@ export const commands = {
 	/**  In the library: it plays at once. */
 	on_this_pc: boolean,
 } | null, string>(__TAURI_INVOKE("surprise_me", { hour })),
+	/**  The first launch's request, once. */
+	launchRequest: () => __TAURI_INVOKE<{
+	/**  "play", "add" or "link". */
+	kind: string,
+	target: string,
+} | null>("launch_request"),
+	shellStatus: () => typedError<ShellStatusView, string>(__TAURI_INVOKE("shell_status")),
+	/**  Registers exactly `choices` (taking back anything else); all off is Remove from Windows. */
+	setShell: (choices: ShellChoices) => typedError<ShellStatusView, string>(__TAURI_INVOKE("set_shell", { choices })),
+	/**  Windows' own default-apps page for this app, where the person chooses what it opens (ADR-0060: never taken). */
+	openDefaultApps: () => typedError<null, string>(__TAURI_INVOKE("open_default_apps")),
+	/**
+	 *  A clicked `magnet:` link (Phase 21 E3): the torrent engine resolves it, chooses the main video file and serves it
+	 *  on the local stream server, as any stream (ADR-0057: only the watched file is fetched).
+	 */
+	openLink: (link: string) => typedError<OpenedLinkView, string>(__TAURI_INVOKE("open_link", { link })),
 };
 
 /* Types */
@@ -1097,6 +1113,13 @@ export type ItemDetail = {
 	countries: string[],
 };
 
+/**  What a launch asks the window to do. */
+export type LaunchView = {
+	/**  "play", "add" or "link". */
+	kind: string,
+	target: string,
+};
+
 export type LibraryFolderView = {
 	id: number,
 	path: string,
@@ -1184,6 +1207,12 @@ export type NewEpisodeView = {
 	card: HomeCard,
 	/**  "S2 E5", or "New episode" when the catalogue does not number it. */
 	label: string,
+};
+
+/**  A link resolved to something the player opens. */
+export type OpenedLinkView = {
+	url: string,
+	title: string,
 };
 
 /**  One optional download, as the consent screen needs it. */
@@ -1474,6 +1503,23 @@ export type ShelfView = {
 	files: number,
 	bytes: number | null,
 	hours: number | null,
+};
+
+/**  What the person turned on in Settings, About, Windows. */
+export type ShellChoices = {
+	menu: boolean,
+	open_with: boolean,
+	links: boolean,
+	start_with_windows: boolean,
+};
+
+/**  What is registered, read back from Windows. */
+export type ShellStatusView = {
+	choices: ShellChoices,
+	/**  The registration points at another copy of the app (a moved portable folder). */
+	other_copy: string | null,
+	/**  `magnet:` links already open another app; this one is a candidate in Windows' default apps. */
+	links_held_elsewhere: boolean,
 };
 
 /**  A file of the show's, placed by its own name rather than by the catalogue. */

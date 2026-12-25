@@ -7,6 +7,7 @@ const SOURCES = {
   ...import.meta.glob("./SettingsScreen.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("./SystemStatus.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("./Backups.tsx", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob("./WindowsIntegration.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../downloads/DownloadsScreen.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../search/MeaningDownload.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../home/RailArrange.tsx", { query: "?raw", import: "default", eager: true }),
