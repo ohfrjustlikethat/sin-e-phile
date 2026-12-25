@@ -273,6 +273,21 @@ impl<'a> SearchRepository<'a> {
             .collect())
     }
 
+    /// Appendix F, I37 (D34, D82): touch the indexes a first search and a first profile switch read, in the background
+    /// after launch, so neither waits on the disk: the word index, the titles index and the votes index.
+    pub async fn warm(&self) -> Result<(), DbError> {
+        for word in ["the", "night", "love", "man"] {
+            self.keyword(word, 50).await?;
+            self.exact_title(word, 10).await?;
+        }
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM (SELECT id FROM media_items ORDER BY rating_votes DESC LIMIT 5000)",
+        )
+        .fetch_one(self.db.pool())
+        .await?;
+        Ok(())
+    }
+
     pub async fn exact_title(&self, query: &str, limit: i64) -> Result<Vec<Hit>, DbError> {
         let normalised = normalise_query(query);
         if normalised.is_empty() {

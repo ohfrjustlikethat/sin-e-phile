@@ -227,6 +227,10 @@ impl Engine {
         // be the one failure E2 is not allowed to have.
         let mut results = search.exact_title(query, limit).await?;
         let mut seen: Vec<i64> = results.iter().map(|h| h.media_item_id).collect();
+        // Appendix F, I37 (D35): a film found by its exact name is what was asked for. The rest of the page comes from
+        // the words alone: no query embedding, no vector search, and no loading the model for it (Phase 22 loads it
+        // on demand), where the meaning half added 2.4 ms of embedding and 4.2 ms of vector search to every title typed.
+        let by_name = !results.is_empty();
         if results.len() as i64 >= limit {
             results.truncate(limit as usize);
             return Ok(results);
@@ -303,7 +307,7 @@ impl Engine {
 
         // TIER 2. Both halves, as deep as CANDIDATES, then fused by position.
         let keyword = search.keyword(&meant, CANDIDATES).await?;
-        let semantic = match self.semantic.as_mut() {
+        let semantic = match self.semantic.as_mut().filter(|_| !by_name) {
             Some(semantic) => {
                 // embed_QUERY: this is the side that carries the instruction prefix.
                 let vector = semantic.embedder.embed_query(&meant)?;

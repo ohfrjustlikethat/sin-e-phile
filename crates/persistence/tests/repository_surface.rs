@@ -1305,6 +1305,9 @@ async fn db_surface() {
     // indexed_count — empty is zero, not an error
     assert_eq!(search.indexed_count().await.expect("indexed_count"), 0);
 
+    // warm (Phase 22, I37): touches the indexes; on an empty catalogue it simply succeeds
+    search.warm().await.expect("warm");
+
     // `search_indexed` has a foreign key onto media_items, so the row has to exist.
     let probe = MediaRepository::new(&db)
         .insert(&NewMediaItem::film("Probe Title", 1970))

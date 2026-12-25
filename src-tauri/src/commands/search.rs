@@ -227,3 +227,35 @@ pub async fn model_upkeep(app: tauri::AppHandle) {
         }
     }
 }
+
+/// Appendix F, I37 (D34, D82): once, 30 seconds after launch (Home and the launch's first work are done by then), the
+/// indexes a first search and a first profile switch read are touched, and the vector index read through the
+/// operating system's cache (not the app's memory), so neither waits on the disk.
+pub async fn warm_after_launch(app: tauri::AppHandle) {
+    use tauri::Manager as _;
+    tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+    let state = app.state::<AppState>();
+    let started = std::time::Instant::now();
+    if let Some(db) = state.db() {
+        if let Err(error) = sinephile_persistence::repositories::SearchRepository::new(&db)
+            .warm()
+            .await
+        {
+            tracing::warn!(%error, "the search indexes were not warmed");
+        }
+    }
+    let mut read = 0;
+    if let Some(dir) = state.data_dir() {
+        let index = sinephile_vector_index::index_path(&dir);
+        read = tauri::async_runtime::spawn_blocking(move || {
+            sinephile_vector_index::warm(&index).unwrap_or(0)
+        })
+        .await
+        .unwrap_or(0);
+    }
+    tracing::info!(
+        ms = started.elapsed().as_millis() as u64,
+        vector_index_mb = read / 1_048_576,
+        "search warmed"
+    );
+}

@@ -343,6 +343,7 @@ pub fn run() {
             tauri::async_runtime::spawn(commands::home::warm_models(app.handle().clone()));
             tauri::async_runtime::spawn(commands::browse::warm(app.handle().clone()));
             tauri::async_runtime::spawn(commands::search::model_upkeep(app.handle().clone()));
+            tauri::async_runtime::spawn(commands::search::warm_after_launch(app.handle().clone()));
 
             // THE DATABASE OPENS OFF THE STARTUP PATH, and the catalogue refreshes
             // itself behind it (D37, ADR-0030). Both on a background task, because

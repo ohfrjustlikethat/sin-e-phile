@@ -83,6 +83,24 @@ pub fn added_path(index_path: &Path) -> PathBuf {
     index_path.with_extension("added.usearch")
 }
 
+/// Appendix F, I37 (D34): read a saved index through once, so the operating system holds its pages and a search's
+/// first touches of the mapped graph are served from memory rather than the disk (the first search after a cold start
+/// measured 131.9 ms at worst, against 7 ms warm). Read in pieces into one buffer: the app's own memory does not grow,
+/// only Windows' file cache. Returns the bytes read.
+pub fn warm(path: &Path) -> std::io::Result<u64> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let mut buffer = vec![0u8; 1 << 20];
+    let mut total = 0u64;
+    loop {
+        let n = file.read(&mut buffer)?;
+        if n == 0 {
+            return Ok(total);
+        }
+        total += n as u64;
+    }
+}
+
 /// Neighbours per node in the graph (HNSW's *M*).
 ///
 /// 16 is usearch's own default and the value the HNSW paper reports as the knee for
@@ -498,6 +516,17 @@ impl Companion {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn warming_reads_the_whole_file_and_a_missing_one_says_so() {
+        let dir = std::env::temp_dir().join(format!("sinephile-warm-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("graph.usearch");
+        std::fs::write(&file, vec![7u8; 3 * (1 << 20) + 5]).unwrap();
+        assert_eq!(super::warm(&file).unwrap(), 3 * (1 << 20) + 5);
+        assert!(super::warm(&dir.join("missing.usearch")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
     use sinephile_embedding::{artefact, quantise, Header, Quantisation};
 

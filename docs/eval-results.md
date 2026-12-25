@@ -4252,3 +4252,11 @@ step, `sinephile_desktop::win::private_mb`) and a half-second trace:
 | ONNX Runtime, linked in | from a 325 MB static library | a share of the exe |
 
 An install is about 195 MB against §2.3's 120 MB: **not met**. The decision is the author's (DECISIONS_PENDING P15).
+
+### 22.6: I37, exact titles skip the meaning half, 2026-12-26
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe search`, three runs, quiet machine (the first straight after the
+compile): exact titles **43/43** (E2), meaning nDCG@10 **0.3276** and topical **0.2307** unchanged, latency **p50 1.2 to
+1.5 ms, p95 10.4 to 10.6 ms** (22.6 ms on the first run), against p50 about 7 ms and p95 18.9 to 21.4 ms before. A film
+found by its exact name no longer costs a query embedding and a vector search for the rest of its page (D35), nor, now
+the model loads on demand, the model's loading.
