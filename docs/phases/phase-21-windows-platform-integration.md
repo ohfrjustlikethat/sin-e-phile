@@ -1,0 +1,68 @@
+# Phase 21 — Windows Platform Integration
+
+**Status:** in_progress · **Depends on:** 12, 19 · **Sessions:** 2–3
+
+> The single file a session reads to know what it is doing. Generated from
+> `SPEC.md` §15 by `tools/phasedoc/generate.py`. Working file, not a document.
+
+## Goal
+
+It stops feeling like a web app in a window and starts feeling like a Windows application.
+
+## Deliverables
+
+**Voice search** (ADR-0043): the TV keyboard's voice key, using Windows' own offline speech recognition on every tier and Whisper instead on Tier 2; nothing leaves the PC. **Explorer context menu**: right-click any video file → "Play in sin-e-phile" / "Add to library" (registered properly, and cleanly removable). **File associations**: optional handler registration for `.mkv`, `.mp4`, `.avi`, `.mov`, `.webm`, and — importantly — the `magnet:` protocol, so a magnet link clicked anywhere opens sin-e-phile. **Watched folders** with live `ReadDirectoryChangesW` monitoring (from Phase 12), surfaced properly in Settings. **Taskbar and shell**: jump list with Continue Watching entries and quick actions; taskbar progress during downloads; thumbnail toolbar with playback controls; **System Media Transport Controls** so keyboard media keys, the Windows volume flyout, and Bluetooth remotes all control playback with correct now-playing metadata and artwork. **Deep shell integration** (the ambitious part): an Explorer thumbnail/preview handler for library files, rich property columns (title, year, watched status, rating), and watched/unwatched icon overlays on library folders. Single-instance enforcement with argument forwarding. Optional start-with-Windows. Proper high-DPI and multi-monitor handling. Windows notifications for completed downloads and newly-available watchlist items.
+
+## Exit criteria
+
+- [ ] **E1** Every registration is cleanly reversible; uninstalling leaves no orphaned registry entries. Verify this.
+- [ ] **E2** Media keys control playback with correct metadata in the Windows volume flyout.
+- [ ] **E3** Clicking a magnet link in a browser opens sin-e-phile and starts resolving.
+- [ ] **E4** Icon overlays appear in Explorer for library files. (If the overlay-handler slot limit blocks this, document the limitation honestly and ship the rest.)
+- [ ] **E5** Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.
+
+## Subtasks
+
+- [ ] **21.0** Plan and decisions: an ADR for shell integration (every registration per user under HKCU, written from one manifest that Settings' Remove from Windows and the uninstaller both read, so E1's 'cleanly reversible' is one code path; the overlay handler slot limit (R5); shell extensions as a separate COM DLL crate); the phase's order; Phase 20's author batch re-asked.
+- [ ] **21.1** Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal).
+- [ ] **21.2** Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests).
+- [ ] **21.3** Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set.
+- [ ] **21.4** Deep shell integration (E4): a thumbnail and preview handler for library files, property columns (title, year, watched, rating) and watched/unwatched icon overlays, in a COM DLL crate registered and removed with the rest; the overlay slot limit documented honestly where it blocks.
+- [ ] **21.5** High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author.
+- [ ] **21.6** The library and downloads, Appendix F for Phase 21: watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules.
+- [ ] **21.7** Close: learning note (shell extensions and COM, the registry and cleanup, SMTC, DPI awareness, the overlay limit), HOW_IT_WORKS, README, the author batch (DPI, media keys, a magnet link from a browser, overlays in Explorer, the uninstall registry check, plus what Phase 20 carried in), regression check, merge and tag phase-21.
+
+## Improvements assigned (SPEC.md Appendix F)
+
+Deliverables, not exit criteria: each is done or carried by name at close (ADR-0046).
+
+- [ ] **I16** (S) A screenshot key, saved to Pictures, with or without subtitles
+- [ ] **I17** (M) A choice of audio output device, and passthrough to a receiver
+- [ ] **I18** (S) The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests`
+- [ ] **I26** (M) `.nfo` files (an IMDb or TMDB id inside) read as the strongest identification signal
+- [ ] **I27** (M) Library health: duplicates (keep the better copy), episodes missing from a season, files that will not play
+- [ ] **I28** (S) A drive that is not connected shows its films as "drive not connected", not gone; missing files purged after a quiet period (D74)
+- [ ] **I29** (S) A file holding two episodes is offered for both (D73)
+- [ ] **I30** (M) A show IMDb splits where others do not (D85), mapped with TMDB's numbering when a key is present
+- [ ] **I31** (L) Optional rename-and-organise: off by default, a preview first, an undo log
+- [ ] **I48** (S) A storage rule: keep downloads under N GB, delete watched first, automatically
+- [ ] **I49** (S) Seeding rules: by ratio or by time, a default and per download
+- [ ] **I50** (M) Ask before quitting mid-download; optionally keep downloading in the tray
+- [ ] **I62** (M) Remap keys and pad buttons
+- [ ] **I63** (S) Start in TV mode: a `--tv` flag, and when a controller is connected at launch
+- [ ] **I64** (S) A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC
+
+## Risks named by this phase
+
+- **R5** — Windows shell integration hits platform limits
+
+## Learning note
+
+Windows shell extensions and COM; the registry and why cleanup matters; SMTC; DPI awareness; the shell icon overlay limit and why so many apps fight over it.
+
+---
+
+<!-- subtask log: appended during the phase -->
+
+## Work log
+

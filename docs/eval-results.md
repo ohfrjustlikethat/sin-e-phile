@@ -4098,3 +4098,10 @@ same machine: **827, 841, 812, 766**: the same code fails the same way. The Chro
 running without V8's code cache. Twelve screens split off (`React.lazy`, main chunk 635 to 363 KB): 805, 829, 802, so not
 the bundle's size (V8 compiles fully only what runs); reverted. Warm loads unchanged. D99 gives Phase 22 Home's cold
 first render; no Phase 20 regression.
+
+The final pre-push run (c4f2f7f): E1 844 ms (D99, above) and one 33 ms frame in E9's plate cross-fade, straight after
+`controller.mjs`; E9 alone three times after it: worst frame 17 ms each (plate 249, 248, 235 ms; artwork 235, 231, 232).
+CI green on the branch before the merge.
+CI on main for the merge (7ddbc7a, a tree identical to c4f2f7f's, which passed on the branch): the controller flow's
+"the shrink runs at 60 fps" saw one 33 ms frame (25 allowed) on the shared runner, the first failure of that check in
+the last 40 runs; the failed job re-run once: worst frame 17 ms, every job green.
