@@ -118,7 +118,10 @@ pub async fn export_history(
     else {
         return Ok(None);
     };
-    let day = sinephile_downloads::now_iso().chars().take(10).collect::<String>();
+    let day = sinephile_downloads::now_iso()
+        .chars()
+        .take(10)
+        .collect::<String>();
     let folder = std::path::PathBuf::from(folder);
     let path = match format.as_str() {
         "letterboxd" => {
