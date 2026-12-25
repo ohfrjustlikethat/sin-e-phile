@@ -2843,7 +2843,7 @@
       ]
     }
   ],
-  "next_action": "Phase 22: finish 22.3 with render profiling (React's profiler over Home and a title page in the built app, tools/uiaudit), then 22.2's cache budgets (every in-memory cache named with its bound in docs/PERFORMANCE.md), then the carried items in 22.6 (D92 the libsqlite3 advisory; D96 hover previews; Phase 20 E4's mood half; Phase 5 E3 with B19), then 22.7's close.",
+  "next_action": "Phase 22: D92, the sqlx 0.9.1 upgrade (the plan and the 66 sites are in known_debt D92): bump the ten sqlx pins and the futures pins, audit each dynamic SQL string and wrap it in sqlx::AssertSqlSafe with its reason, build, fix what follows, run the repository surface test and every eval; then 22.3's render profiling, D96 (hover previews for files on this PC, measured, or why not), Phase 20 E4's mood half, Phase 5 E3 with B19, and 22.7's close.",
   "blockers": [
     {
       "id": "B19",
@@ -3655,7 +3655,7 @@
     {
       "id": "D92",
       "phase_raised": 19,
-      "text": "cargo audit (2026-12-24): libsqlite3-sys 0.30 carries SQLite CVE-2026-119375 (RUSTSEC-2026-0459, local, needs user interaction); the fix is libsqlite3-sys 0.39, which needs sqlx 0.9, a major upgrade under every repository method (the repository surface test is what makes it safe). Planned for Phase 22, whose benchmarks measure persistence anyway. ringbuf 0.4 (RUSTSEC-2026-0293) comes with librqbit-utp 0.7.0, the latest; uTP is off (ListenerMode::TcpOnly, librqbit's default, which engine.rs keeps) and the flagged calls only move bytes, which have no Drop. rsa (RUSTSEC-2023-0071) is in Cargo.lock from sqlx's MySQL driver and never compiled."
+      "text": "TRIED 2026-12-26 (Phase 22), reverted, still Phase 22's: sqlx =0.9.1 resolves once crates/catalogue's futures-util pin moves to =0.3.34 (crates/library pins futures =0.3.31 too), and then refuses 66 dynamic SQL strings in crates/persistence until each is audited and wrapped in sqlx::AssertSqlSafe: media.rs 12, library.rs 9, profiles.rs 8, archive.rs 7, search.rs 6, catalogue.rs 4, browse.rs 4, regions.rs 3, neighbours.rs 3, downloads.rs 3, meaning.rs 2, sync/lists/episodes/discovery/availability 1 each. Each needs its reason (fixed fragments and generated placeholders, values bound; archive.rs's table names from a fixed list); follow-on API changes are unknown until those compile. Was: cargo audit (2026-12-24): libsqlite3-sys 0.30 carries SQLite CVE-2026-119375 (RUSTSEC-2026-0459, local, needs user interaction); the fix is libsqlite3-sys 0.39, which needs sqlx 0.9, a major upgrade under every repository method (the repository surface test is what makes it safe). Planned for Phase 22, whose benchmarks measure persistence anyway. ringbuf 0.4 (RUSTSEC-2026-0293) comes with librqbit-utp 0.7.0, the latest; uTP is off (ListenerMode::TcpOnly, librqbit's default, which engine.rs keeps) and the flagged calls only move bytes, which have no Drop. rsa (RUSTSEC-2023-0071) is in Cargo.lock from sqlx's MySQL driver and never compiled."
     },
     {
       "id": "D93",
