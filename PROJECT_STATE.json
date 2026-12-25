@@ -26,14 +26,14 @@
       },
       {
         "id": "20.2",
-        "text": "Smart views and availability (E4): available now (a local file, Playable now, an add-on's answer), hard to find, short enough for tonight (runtime against the hour), leaving soon only where a source says so, matches your mood (Phase 18's mood shelves); newly available tracked and surfaced on Home and the list. Judged on a real watchlist (the 50 of `eval import`'s Letterboxd export, and the author's) by rules written before the run.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Smart views and availability (E4): available now, hard to find, short enough for tonight, leaving soon where determinable, matches your mood; newly available tracked and surfaced on Home and the list; judged on a real watchlist by rules written before the run. DONE 2026-12-25: rules first (docs/specs/smart-views.md, a7f896b; the moods' genre gates 02ff07a before their code); migration 0039 and the sources' answers recorded on every plan and by a daily check of listed titles (302fa63, b41dc24; Settings, Sources switch f797251); sinephile_taste::views, each rule a test (seen to fail); the page's view row and Home's 'Now available from your lists' (48a808d); eval views (a7b01e0). Leaving soon not offered (no source says it; D97). E4: four views met; Matches your mood 4 of 6 moods within the bar on the judged list, so NOT met (docs/eval-results.md, Phase 20).",
+        "status": "complete",
+        "commit": "a7b01e0"
       },
       {
         "id": "20.3",
         "text": "Files out and round trips (E2): Letterboxd CSV export (watched, ratings, diary, watchlist) whose export -> import -> export is byte-identical in its data; MAL XML export with anime list status mapping (AniList imports it too); IMDb ratings import kept; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -84,7 +84,7 @@
         "id": "E4",
         "text": "Smart views return sensible results on a real watchlist.",
         "met": false,
-        "evidence": null
+        "evidence": "MEASURED 2026-12-25 (a7b01e0, b41dc24): `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe views --ask --from 1150` (docs/specs/smart-views.md section 3; a real 50-film watchlist from MovieLens' most-rated, judged once): Available now (4), Hard to find (46), Short enough for tonight (32 at 21:30) and Newly available (0 on a first answer) each hold exactly what their definition says, checked both ways against facts read straight from the database; Leaving soon not offered (no source says it, D97). Matches your mood, by meaning at the nearest tenth with genre gates: 13 shown in the moods' first fives, 3 off; 4 of 6 moods within 'at most one in five off', Strange and dreamlike (1 of 2) and Quietly devastating (1 of 3) not. NOT MET for the mood view: plot-first documents sit at much the same distance from every mood (B19's cause). Tuning runs and the 2% cut tried first are in docs/eval-results.md, Phase 20."
       },
       {
         "id": "E5",
@@ -2323,7 +2323,7 @@
           "id": "E4",
           "text": "Smart views return sensible results on a real watchlist.",
           "met": false,
-          "evidence": null
+          "evidence": "MEASURED 2026-12-25 (a7b01e0, b41dc24): `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe views --ask --from 1150` (docs/specs/smart-views.md section 3; a real 50-film watchlist from MovieLens' most-rated, judged once): Available now (4), Hard to find (46), Short enough for tonight (32 at 21:30) and Newly available (0 on a first answer) each hold exactly what their definition says, checked both ways against facts read straight from the database; Leaving soon not offered (no source says it, D97). Matches your mood, by meaning at the nearest tenth with genre gates: 13 shown in the moods' first fives, 3 off; 4 of 6 moods within 'at most one in five off', Strange and dreamlike (1 of 2) and Quietly devastating (1 of 3) not. NOT MET for the mood view: plot-first documents sit at much the same distance from every mood (B19's cause). Tuning runs and the 2% cut tried first are in docs/eval-results.md, Phase 20."
         },
         {
           "id": "E5",
@@ -2347,14 +2347,14 @@
         },
         {
           "id": "20.2",
-          "text": "Smart views and availability (E4): available now (a local file, Playable now, an add-on's answer), hard to find, short enough for tonight (runtime against the hour), leaving soon only where a source says so, matches your mood (Phase 18's mood shelves); newly available tracked and surfaced on Home and the list. Judged on a real watchlist (the 50 of `eval import`'s Letterboxd export, and the author's) by rules written before the run.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Smart views and availability (E4): available now, hard to find, short enough for tonight, leaving soon where determinable, matches your mood; newly available tracked and surfaced on Home and the list; judged on a real watchlist by rules written before the run. DONE 2026-12-25: rules first (docs/specs/smart-views.md, a7f896b; the moods' genre gates 02ff07a before their code); migration 0039 and the sources' answers recorded on every plan and by a daily check of listed titles (302fa63, b41dc24; Settings, Sources switch f797251); sinephile_taste::views, each rule a test (seen to fail); the page's view row and Home's 'Now available from your lists' (48a808d); eval views (a7b01e0). Leaving soon not offered (no source says it; D97). E4: four views met; Matches your mood 4 of 6 moods within the bar on the judged list, so NOT met (docs/eval-results.md, Phase 20).",
+          "status": "complete",
+          "commit": "a7b01e0"
         },
         {
           "id": "20.3",
           "text": "Files out and round trips (E2): Letterboxd CSV export (watched, ratings, diary, watchlist) whose export -> import -> export is byte-identical in its data; MAL XML export with anime list status mapping (AniList imports it too); IMDb ratings import kept; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2731,7 +2731,7 @@
       ]
     }
   ],
-  "next_action": "Phase 20, 20.2: smart views and availability. Write the rules for 'sensible' first (docs/specs/smart-views.md: what each view is and how E4 is judged on a real watchlist), then build them in a crate (crates/taste/src/views.rs: available now from local files, Playable now and the stream cache; hard to find; short enough for tonight; leaving soon only where a source says so; matches your mood from Phase 18's shelves), a 'newly available' record per profile, IPC, and views on the Watchlist page (src/features/watchlist/).",
+  "next_action": "Phase 20, 20.3: files out and round trips (E2). Write the round-trip rule first (docs/specs/sync.md gains 'Files': what a Letterboxd export holds and what 'preserves all data' means field by field), then Letterboxd CSV export (watched, ratings, diary, watchlist) in crates/imports/src/letterboxd.rs beside its reader, an export -> import -> export test in crates/imports/tests/, MAL XML export with anime status mapping in crates/imports/src/mal.rs, then I60 (Netflix viewing-activity CSV; Kodi and Jellyfin watched state), IPC in src-tauri/src/commands/imports.rs and Settings, Profiles.",
   "blockers": [
     {
       "id": "B19",
@@ -3569,6 +3569,11 @@
       "id": "D96",
       "phase_raised": 19,
       "text": "Hover previews (Phase 19's goal: muted, 400 ms dwell, still frame then motion, disableable) are carried to Phase 22: a stream has nothing to show without fetching video on hover, and a file on this PC needs frames cut and cached (FFmpeg) and a muted clip played in the webview; both are the performance trap Phase 19's learning note names, to be built where Tier 0's budgets are measured. Phase 22 builds them for files on this PC first, measured, or records why not."
+    },
+    {
+      "id": "D97",
+      "phase_raised": 20,
+      "text": "Leaving soon (Phase 20's smart views, 'where determinable') is not offered: no source the app speaks says when a title leaves it. The stream cache could say it of a streamed title (its next evictions, ADR-0057), which needs each streamed torrent mapped to its title when it is opened (the cache keys streams by info hash only). Small; worth it only if streamed-and-paused films are common. Revisit in Phase 22, where the stream cache's working is measured."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."
