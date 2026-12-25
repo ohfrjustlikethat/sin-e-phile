@@ -1731,7 +1731,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I44 | Home per profile: hide, pin and reorder rails | 19 | M | d4d47f7 |
 | I45 | Jump by letter (LB/RB) and by page (LT/RT) in long grids | 19 | S | 58cf1cc |
 | I46 | A person's page: the filmography in order, with "seen 4 of 23" | 19 | S | 8c1d11b |
-| I47 | Follow a show, and an Upcoming page: new episodes of followed shows by date | 20 | M | |
+| I47 | Follow a show, and an Upcoming page: new episodes of followed shows by date | 20 | M | 2a854a7 |
 
 **Downloads and the network**
 
@@ -1752,8 +1752,8 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I55 | Search inside Settings; a one-line explanation of each setting; reset a section | 19 | M | 338f1b7 |
 | I56 | Run the first run again from Settings | 19 | S | d4d47f7 |
 | I57 | Button hints fade after a few sessions, with a setting to keep them | 19 | S | 464af27 |
-| I58 | Back up and restore: one file of profiles, history, ratings, watchlist and settings (never the catalogue); a daily backup kept seven days; an integrity check at launch | 20 | M | |
-| I59 | Private session: watch without recording history or changing taste; hide a title from history | 20 | S | |
+| I58 | Back up and restore: one file of profiles, history, ratings, watchlist and settings (never the catalogue); a daily backup kept seven days; an integrity check at launch | 20 | M | 46b5e7b |
+| I59 | Private session: watch without recording history or changing taste; hide a title from history | 20 | S | 1af1967 |
 | I60 | Import a Netflix viewing-activity CSV, and watched state from Kodi and Jellyfin | 20 | M | dbe4d76, 15f2488 |
 | I61 | A share card: a film with your rating, or your year in film, saved as an image | 20 | S | 8d3cea1 |
 | I62 | Remap keys and pad buttons | 21 | M | |

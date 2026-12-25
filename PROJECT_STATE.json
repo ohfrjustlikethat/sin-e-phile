@@ -50,14 +50,14 @@
       },
       {
         "id": "20.6",
-        "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history. The archive and the backup carry 20.1's lists, order, priority, notes and tags.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history. The archive and the backup carry 20.1's lists, order, priority, notes and tags. DONE 2026-12-25: I59 (1af1967: a private session that keeps nothing and says so in the masthead; Hide from your history); I47 (2a854a7: migration 0041, Follow on a show's page, the Watchlist page's Upcoming tab: AniList's dated airings and this month's new episodes; the catalogue has no air dates); I58 (46b5e7b: archive version 2 with ratings, which it had never carried, season ratings, lists, tags and profile settings, still reading version 1; one backup file of every profile, restored by name and additively; a daily copy kept seven; PRAGMA quick_check at launch; Settings, About).",
+        "status": "complete",
+        "commit": "46b5e7b"
       },
       {
         "id": "20.7",
         "text": "Close: learning note (OAuth device flow, two-way sync and conflicts, idempotency), HOW_IT_WORKS, README, the author batch (Trakt on their own account, Phase 19 E11, Phase 7 E7, Phase 14 E6), regression check, merge and tag phase-20.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       }
     ],
@@ -2371,14 +2371,14 @@
         },
         {
           "id": "20.6",
-          "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history. The archive and the backup carry 20.1's lists, order, priority, notes and tags.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history. The archive and the backup carry 20.1's lists, order, priority, notes and tags. DONE 2026-12-25: I59 (1af1967: a private session that keeps nothing and says so in the masthead; Hide from your history); I47 (2a854a7: migration 0041, Follow on a show's page, the Watchlist page's Upcoming tab: AniList's dated airings and this month's new episodes; the catalogue has no air dates); I58 (46b5e7b: archive version 2 with ratings, which it had never carried, season ratings, lists, tags and profile settings, still reading version 1; one backup file of every profile, restored by name and additively; a daily copy kept seven; PRAGMA quick_check at launch; Settings, About).",
+          "status": "complete",
+          "commit": "46b5e7b"
         },
         {
           "id": "20.7",
           "text": "Close: learning note (OAuth device flow, two-way sync and conflicts, idempotency), HOW_IT_WORKS, README, the author batch (Trakt on their own account, Phase 19 E11, Phase 7 E7, Phase 14 E6), regression check, merge and tag phase-20.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         }
       ],
@@ -2731,7 +2731,7 @@
       ]
     }
   ],
-  "next_action": "Phase 20, 20.6: I59 a private session (no history, no taste change; a profile flag the player and signals honour) and hiding a title from history; I47 follow a show and an Upcoming page from the airing schedule and new episodes; I58 back up and restore (crates/persistence/src/archive.rs gains lists, order, priority, notes, tags and the Trakt client id; a daily backup kept seven days in data/backups; an integrity check at launch with PRAGMA quick_check). Then 20.7: notes, docs, regression, the author batch, close.",
+  "next_action": "Phase 20, 20.7: docs/learning/phase-20-notes.md (built, why, concepts with file:line, five questions), HOW_IT_WORKS's watchlist and sync stub, README, docs/MANUAL_TESTS.md's Phase 20 batch (Trakt on the author's own app for E1; Phase 19 E11; Phase 7 E7; Phase 14 E6's seven first-run shots; the smart views on their own install), the regression check against docs/eval-results.md, then close: E1 and the carried-in criteria to Phase 21's author batch, E4's mood half to Phase 22 with B19, merge and tag phase-20.",
   "blockers": [
     {
       "id": "B19",
