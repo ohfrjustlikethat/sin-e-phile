@@ -2843,7 +2843,7 @@
       ]
     }
   ],
-  "next_action": "Phase 22: D92, the sqlx 0.9.1 upgrade (the plan and the 66 sites are in known_debt D92): bump the ten sqlx pins and the futures pins, audit each dynamic SQL string and wrap it in sqlx::AssertSqlSafe with its reason, build, fix what follows, run the repository surface test and every eval; then 22.3's render profiling, D96 (hover previews for files on this PC, measured, or why not), Phase 20 E4's mood half, Phase 5 E3 with B19, and 22.7's close.",
+  "next_action": "Phase 22, D92: upgrade sqlx to =0.9.1 in crates/persistence/Cargo.toml and the nine other Cargo.toml files that pin =0.8.6, moving crates/catalogue/Cargo.toml's futures-util pin to =0.3.34; then audit each of the 66 dynamic SQL strings the compiler lists in crates/persistence/src (counts per file in known_debt D92) and wrap it in sqlx::AssertSqlSafe with a one-line reason (fixed fragments and generated placeholders, values bound); build, fix what follows, and run crates/persistence/tests/repository_surface.rs and target/release/eval.exe all. After it: 22.3's render profiling (tools/uiaudit/home.mjs), D96, Phase 20 E4's mood half, Phase 5 E3 with B19, 22.7's close.",
   "blockers": [
     {
       "id": "B19",
