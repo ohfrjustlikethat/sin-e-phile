@@ -150,6 +150,16 @@ jobs:
       - run: cargo test --workspace --all-features
         if: steps.detect.outputs.present == 'true'
 
+      # Phase 22, E4: the tracked benchmarks, as costs that repeat exactly (allocations and bytes over fixed synthetic
+      # data; wall-clock time on a shared runner moves more than the 10% the gate allows). More than 10% above
+      # tools/bench/baseline.json fails; a deliberate saving updates the baseline (`--update`).
+      - name: Tracked benchmarks (E4)
+        if: steps.detect.outputs.present == 'true'
+        shell: bash
+        run: |
+          cargo run -q -p bench > bench.json
+          python tools/bench/compare.py bench.json
+
   # ───────────────────────────────────────────────────────────────────────────
   # Frontend. Same arrangement — wired now, active from Phase 1.
   # ───────────────────────────────────────────────────────────────────────────
@@ -187,6 +197,11 @@ jobs:
 
       - run: npm run build
         if: steps.detect.outputs.present == 'true'
+
+      # Phase 22, E4: the frontend's bytes held to within 10% of tools/bench/baseline.json.
+      - name: Tracked benchmarks, the frontend's bytes (E4)
+        if: steps.detect.outputs.present == 'true'
+        run: python tools/bench/compare.py --frontend dist
 
       # Phase 2. WCAG AA is a spec requirement (SPEC.md §9.1), and contrast is
       # exactly the kind of thing that regresses invisibly when a token is nudged

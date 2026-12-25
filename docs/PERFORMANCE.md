@@ -18,19 +18,30 @@ moment they are produced (CLAUDE.md rule 10); this page is the summary, kept to 
 
 ## The budgets
 
-From `SPEC.md` §2.3. Latest: 22.1's baseline, 2026-12-25 (`docs/eval-results.md`, Phase 22).
+From `SPEC.md` §2.3. Latest: after 22.2, 2026-12-26 (`docs/eval-results.md`, Phase 22; the baseline in brackets).
 
 | Metric | Budget (Tier 0) | Unconstrained | Tier 0 configuration | Status |
 |---|---|---|---|---|
-| Cold start to interactive Home | < 4.0 s (< 2.0 s Tier 2) | median 1.99 s (first frame 559 ms) | median 891 ms (first frame 712 ms) | Tier 0 met; Tier 2 at the edge |
+| Cold start to interactive Home | < 4.0 s (< 2.0 s Tier 2) | median 1.04 s, first frame 608 ms (1.99 s) | median 1.45 s, first frame 795 ms (891 ms, a partial Home) | met |
 | Search keystroke → results, incl. query embedding | < 80 ms p95 | 19.8 ms | 19.3 ms (23.4 ms throttled to 50%) | met |
 | Play → first frame, local | < 500 ms | 764 to 1460 ms | 792 to 981 ms | **not met** |
 | Play → first frame, healthy swarm | < 8 s | 9 of 10 under 8 s (Phase 7) | — | to measure in the job |
-| Idle RAM, whole process tree | < 250 MB (< 200 MB Tier 2) | median 398 MB | median 311 MB | **not met** |
+| Idle RAM, whole process tree | < 250 MB (< 200 MB Tier 2) | median 173 MB (398) | median 173 MB (311) | **met** (E3) |
 | Home screen scroll | 60 fps sustained | worst frame 17 ms | — | met headless |
-| Installed size, excluding optional downloads | < 120 MB | 210.8 MB (exe 77.6, libmpv 115.5, DirectML 17.7) | — | **not met** |
+| Installed size, excluding optional downloads | < 120 MB | about 195 MB (exe 77.7, libmpv 115.5; DirectML is not needed) | — | **not met**: P15, the author's |
 | Home render, 20 rails | < 800 ms (4x CPU throttle) | 617 to 680 ms | — | met |
 | Scan 10,000 files | < 3 min | 37.4 s | 87.8 s | met |
+
+## Benchmarks in CI (E4)
+
+`cargo run -p bench` (`tools/bench`) counts the heap allocations and bytes of the hot paths over fixed synthetic data:
+parsing the fixture file names ten times, building the Films and TV index from 50,000 rows, 336 of the page's
+questions to it, 100 keyword searches and 300 identifications over a 3,000-title catalogue. `tools/bench/compare.py`
+holds them, and the built frontend's script and style bytes, to `tools/bench/baseline.json`: more than 10% above fails
+CI and the pre-push run. Costs, not times, because they repeat exactly (the database paths within about 0.1%), where a
+shared runner's clock moves by more than the 10% the gate allows; more work or more memory churned shows every time. A
+deliberate saving is recorded with `--update`, so the gate moves down with the code. Seen to fail: a needless copy of
+every title in the index's build, +24.4% allocations.
 
 ## Recorded artefact sizes
 
