@@ -37,6 +37,7 @@ pub async fn reset_settings(state: State<'_, AppState>, section: String) -> Resu
                 state,
                 sinephile_downloads::manager::DEFAULT_MAX_ACTIVE as u32,
                 None,
+                false,
             )
             .await
         }

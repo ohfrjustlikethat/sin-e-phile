@@ -394,7 +394,7 @@ export const commands = {
 	downloadTonight: (id: number, tonight: boolean) => typedError<null, string>(__TAURI_INVOKE("download_tonight", { id, tonight })),
 	downloadsSettings: () => typedError<DownloadsSettingsView, string>(__TAURI_INVOKE("downloads_settings")),
 	/**  How many run at once (1 to 10) and the size budget (GiB; `None` for the whole disk). */
-	setDownloadsSettings: (maxActive: number, budgetGib: number | null) => typedError<null, string>(__TAURI_INVOKE("set_downloads_settings", { maxActive, budgetGib })),
+	setDownloadsSettings: (maxActive: number, budgetGib: number | null, autoClear: boolean) => typedError<null, string>(__TAURI_INVOKE("set_downloads_settings", { maxActive, budgetGib, autoClear })),
 	/**
 	 *  The user's own qBittorrent (ADR-0029): its Web API address, user and password. An
 	 *  empty address removes it; `password: None` keeps the one stored, `Some("")` clears it.
@@ -1048,6 +1048,8 @@ export type DownloadView = {
 export type DownloadsSettingsView = {
 	max_active: number,
 	budget_gib: number | null,
+	/**  Appendix F, I48: watched downloads cleared automatically to keep within the budget. */
+	auto_clear: boolean,
 	qbittorrent_address: string | null,
 	qbittorrent_user: string | null,
 	qbittorrent_has_password: boolean,

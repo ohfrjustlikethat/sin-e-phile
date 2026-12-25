@@ -36,6 +36,10 @@ pub const QBIT_PASSWORD: &str = "qbittorrent.password";
 /// speed by hour (`measure::Hourly` as JSON).
 pub const MAX_ACTIVE: &str = "downloads.max_active";
 pub const BUDGET_GIB: &str = "downloads.budget_gib";
+/// Appendix F, I48: "1" when watched downloads are cleared automatically to keep within the budget.
+pub const AUTO_CLEAR: &str = "downloads.auto_clear";
+/// The storage rule is due a look: at launch, and when Settings saves it (besides after each finished download).
+static CLEAR_DUE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 pub const HOURLY: &str = "downloads.hourly";
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -202,7 +206,8 @@ pub async fn downloads_loop(app: AppHandle) {
         let Some(db) = app.state::<AppState>().db() else {
             continue;
         };
-        if MANAGER.lock().await.is_none() {
+        let clear_due = CLEAR_DUE.swap(false, std::sync::atomic::Ordering::Relaxed);
+        if MANAGER.lock().await.is_none() && !clear_due {
             let open = DownloadRepository::new(&db)
                 .open()
                 .await
@@ -214,8 +219,10 @@ pub async fn downloads_loop(app: AppHandle) {
         let Ok(m) = manager(&app).await else {
             continue;
         };
+        let mut finished_any = false;
         match m.tick(&now_iso()).await {
             Ok(t) => {
+                finished_any = !t.finished.is_empty();
                 if !(t.started.is_empty()
                     && t.held.is_empty()
                     && t.finished.is_empty()
@@ -247,6 +254,9 @@ pub async fn downloads_loop(app: AppHandle) {
                 }
             }
             Err(error) => tracing::warn!(%error, "downloads tick failed"),
+        }
+        if clear_due || finished_any {
+            clear_to_budget(&app, &db, &m).await;
         }
         log.add(&db, m.speed()).await;
         let _ = app.emit("downloads-changed", ());
@@ -494,6 +504,36 @@ pub async fn download_advice(
     Ok(Some(view(advise(&inputs), size)))
 }
 
+/// Appendix F, I48: with the rule on and a budget set, clear watched downloads (watched by every profile; largest,
+/// then oldest, first) until the rest fits, and say which in a notice.
+async fn clear_to_budget(app: &AppHandle, db: &sinephile_persistence::Db, m: &Manager) {
+    if setting(db, AUTO_CLEAR).await.as_deref() != Some("1") {
+        return;
+    }
+    let Some(budget) = budget_bytes(db).await else {
+        return;
+    };
+    let ids = match storage::over_budget(db, budget, unix_now()).await {
+        Ok(ids) => ids,
+        Err(error) => return tracing::warn!(%error, "the storage rule could not look"),
+    };
+    let repo = DownloadRepository::new(db);
+    for id in ids {
+        let title = repo.get(id).await.ok().flatten().map(|d| d.title);
+        match m.clear(id).await {
+            Ok(()) => {
+                tracing::info!(id, "cleared by the storage rule");
+                if let Some(title) = title {
+                    let _ = app.emit("download-cleared", title);
+                }
+            }
+            Err(error) => tracing::warn!(id, %error, "the storage rule could not clear"),
+        }
+    }
+    let _ = app.emit("library-changed", 0);
+    let _ = app.emit("downloads-changed", ());
+}
+
 async fn budget_bytes(db: &sinephile_persistence::Db) -> Option<u64> {
     setting(db, BUDGET_GIB)
         .await
@@ -634,6 +674,8 @@ pub async fn download_tonight(app: AppHandle, id: i32, tonight: bool) -> Result<
 pub struct DownloadsSettingsView {
     pub max_active: u32,
     pub budget_gib: Option<f64>,
+    /// Appendix F, I48: watched downloads cleared automatically to keep within the budget.
+    pub auto_clear: bool,
     pub qbittorrent_address: Option<String>,
     pub qbittorrent_user: Option<String>,
     pub qbittorrent_has_password: bool,
@@ -657,6 +699,7 @@ pub async fn downloads_settings(
             .await
             .and_then(|v| v.parse().ok())
             .filter(|g: &f64| *g > 0.0),
+        auto_clear: setting(&db, AUTO_CLEAR).await.as_deref() == Some("1"),
         qbittorrent_address: plain(creds.get(profile, QBIT_ADDRESS).await.ok().flatten()),
         qbittorrent_user: plain(creds.get(profile, QBIT_USER).await.ok().flatten()),
         qbittorrent_has_password: creds
@@ -675,6 +718,7 @@ pub async fn set_downloads_settings(
     state: State<'_, AppState>,
     max_active: u32,
     budget_gib: Option<f64>,
+    auto_clear: bool,
 ) -> Result<(), String> {
     let db = state.db().ok_or("the library is still opening")?;
     if !(1..=10).contains(&max_active) {
@@ -690,7 +734,12 @@ pub async fn set_downloads_settings(
         .set_setting(BUDGET_GIB, budget.as_deref().unwrap_or(""))
         .await
         .map_err(|e| e.to_string())?;
+    profiles
+        .set_setting(AUTO_CLEAR, if auto_clear { "1" } else { "" })
+        .await
+        .map_err(|e| e.to_string())?;
     rebuild_manager().await;
+    CLEAR_DUE.store(true, std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }
 

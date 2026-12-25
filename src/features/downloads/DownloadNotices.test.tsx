@@ -20,4 +20,11 @@ describe("completion notices (SPEC.md Phase 13)", () => {
     act(() => handlers["download-failed"]?.({ payload: "Tabu" }));
     expect(screen.getByText("Tabu stopped downloading. Downloads says why.")).toBeInTheDocument();
   });
+
+  it("says what the storage rule deleted (Appendix F, I48)", async () => {
+    render(<DownloadNotices />);
+    await act(async () => {});
+    act(() => handlers["download-cleared"]?.({ payload: "Nosferatu" }));
+    expect(screen.getByText("Nosferatu was watched, and deleted to stay within the space set aside.")).toBeInTheDocument();
+  });
 });

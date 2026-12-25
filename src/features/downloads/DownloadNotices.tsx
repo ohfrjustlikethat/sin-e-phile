@@ -13,7 +13,7 @@ export function DownloadNotices() {
 
   useEffect(() => {
     let n = 0;
-    const push = (text: string, tone: "success" | "danger") =>
+    const push = (text: string, tone: "success" | "danger" | "neutral") =>
       setToasts((t) => [...t, { id: `download-${Date.now()}-${n++}`, text, tone }]);
     const finished = onEvent<string>("download-finished", (title) =>
       push(`${title} has downloaded, and is in your library.`, "success"),
@@ -21,9 +21,14 @@ export function DownloadNotices() {
     const failed = onEvent<string>("download-failed", (title) =>
       push(`${title} stopped downloading. Downloads says why.`, "danger"),
     );
+    // Appendix F, I48: the storage rule says what it deleted.
+    const cleared = onEvent<string>("download-cleared", (title) =>
+      push(`${title} was watched, and deleted to stay within the space set aside.`, "neutral"),
+    );
     return () => {
       finished();
       failed();
+      cleared();
     };
   }, []);
 

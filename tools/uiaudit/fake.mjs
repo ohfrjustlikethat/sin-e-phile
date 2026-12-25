@@ -148,7 +148,7 @@ export const FAKE = `(() => {
       return null;
     },
     downloads_storage: () => ({ used_bytes: 0, free_bytes: 200 * 1024 ** 3, budget_bytes: null, items: [] }),
-    downloads_settings: () => ({ max_active: 3, budget_gib: null, qbittorrent_address: null,
+    downloads_settings: () => ({ max_active: 3, budget_gib: null, auto_clear: false, qbittorrent_address: null,
       qbittorrent_user: null, qbittorrent_has_password: false }),
     // Phase 14: first run (the wizard), then Home's rails.
     onboarding_done: () => window.__onboarded,

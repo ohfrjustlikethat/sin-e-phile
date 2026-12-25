@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, EmptyState, Input, ProgressBar, Select } from "@/design-system";
+import { Badge, Button, EmptyState, Input, ProgressBar, Select, Toggle } from "@/design-system";
 import { commands, type DownloadRow, type DownloadsSettingsView, type StoredView } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import { toast } from "@/lib/toast";
@@ -389,6 +389,7 @@ function SettingsForm({ initial }: { initial: DownloadsSettingsView }) {
   const client = useQueryClient();
   const [atOnce, setAtOnce] = useState(initial.max_active.toString());
   const [budget, setBudget] = useState(initial.budget_gib?.toString() ?? "");
+  const [autoClear, setAutoClear] = useState(initial.auto_clear);
   const [address, setAddress] = useState(initial.qbittorrent_address ?? "");
   const [user, setUser] = useState(initial.qbittorrent_user ?? "");
   const [password, setPassword] = useState("");
@@ -397,7 +398,7 @@ function SettingsForm({ initial }: { initial: DownloadsSettingsView }) {
   const save = useMutation({
     mutationFn: async () => {
       const gib = Number.parseFloat(budget);
-      await ok(commands.setDownloadsSettings(Number(atOnce), Number.isFinite(gib) && gib > 0 ? gib : null));
+      await ok(commands.setDownloadsSettings(Number(atOnce), Number.isFinite(gib) && gib > 0 ? gib : null, autoClear));
       await ok(commands.setQbittorrent(address, user, password === "" ? null : password));
     },
     onSuccess: () => {
@@ -436,6 +437,14 @@ function SettingsForm({ initial }: { initial: DownloadsSettingsView }) {
           onChange={(e) => setBudget(e.target.value)}
         />
       </div>
+      {/* Appendix F, I48: the storage rule. */}
+      <Toggle
+        checked={autoClear}
+        onChange={setAutoClear}
+        disabled={!(Number.parseFloat(budget) > 0)}
+        label="Clear watched downloads to stay within it"
+        description="When downloads go over the space set aside, watched ones are deleted, largest first, until the rest fits. A film not everyone on this PC has seen through is never deleted."
+      />
       <p className="text-[11px] leading-relaxed text-ink-faint">
         Speed limits for all downloads together are in Settings → Network.
       </p>

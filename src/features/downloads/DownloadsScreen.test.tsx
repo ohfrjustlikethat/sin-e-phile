@@ -35,7 +35,7 @@ const commands = {
     }),
   ),
   downloadsSettings: vi.fn(() =>
-    ok({ max_active: 3, budget_gib: 20, qbittorrent_address: null, qbittorrent_user: null, qbittorrent_has_password: false }),
+    ok({ max_active: 3, budget_gib: 20, auto_clear: false, qbittorrent_address: null, qbittorrent_user: null, qbittorrent_has_password: false }),
   ),
   downloadPause: vi.fn(() => ok(null)),
   downloadResume: vi.fn(() => ok(null)),
@@ -122,8 +122,18 @@ describe("Downloads (SPEC.md Phase 13)", () => {
     fireEvent.change(screen.getByLabelText("Downloading at once"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(commands.setQbittorrent).toHaveBeenCalledWith("http://localhost:8080", "me", null));
-    expect(commands.setDownloadsSettings).toHaveBeenCalledWith(2, 20);
+    expect(commands.setDownloadsSettings).toHaveBeenCalledWith(2, 20, false);
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
+  });
+
+  it("the storage rule is saved with the space, and needs a space set (Appendix F, I48)", async () => {
+    renderIt();
+    const rule = await screen.findByRole("switch", { name: "Clear watched downloads to stay within it" });
+    fireEvent.click(rule);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(commands.setDownloadsSettings).toHaveBeenCalledWith(3, 20, true));
+    fireEvent.change(screen.getByLabelText("Space to set aside, GB"), { target: { value: "" } });
+    expect(rule).toBeDisabled();
   });
 
   it("says what to do when nothing is downloading", async () => {
