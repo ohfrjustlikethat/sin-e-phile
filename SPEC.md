@@ -1685,9 +1685,9 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I13 | A whole season downloaded in one press; optionally the next N unwatched episodes of a followed show kept downloaded, from the user's own sources | 24 | M | |
 | I14 | The mouse in the player, verified and completed: a click pauses, a double-click is full screen, the wheel is volume, the pointer hides when idle | 19 | S | 3dfc91e |
 | I15 | Extras (featurettes, deleted scenes) offered under "Extras" on the film or show's page instead of being left out | 19 | M | 80922aa |
-| I16 | A screenshot key, saved to Pictures, with or without subtitles | 21 | S | |
-| I17 | A choice of audio output device, and passthrough to a receiver | 21 | M | |
-| I18 | The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests` | 21 | S | |
+| I16 | A screenshot key, saved to Pictures, with or without subtitles | 21 | S | 4f674a3 |
+| I17 | A choice of audio output device, and passthrough to a receiver | 21 | M | d2a5d2d |
+| I18 | The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests` | 21 | S | 01516ce |
 | I19 | HDR handled deliberately: passed through on an HDR display, tone-mapped on SDR; the display and decoder probed (D67) | 22 | M | |
 | I20 | A busy sound device does not delay the picture, and the player says the device is in use (D64) | 22 | S | |
 
@@ -1757,7 +1757,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I60 | Import a Netflix viewing-activity CSV, and watched state from Kodi and Jellyfin | 20 | M | dbe4d76, 15f2488 |
 | I61 | A share card: a film with your rating, or your year in film, saved as an image | 20 | S | 8d3cea1 |
 | I62 | Remap keys and pad buttons | 21 | M | |
-| I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | |
+| I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | b299c83 |
 | I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | |
 | I65 | Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check | 22 | S | |
 | I66 | Text size (90–150%) independent of TV mode; a high-contrast option | 28 | M | |

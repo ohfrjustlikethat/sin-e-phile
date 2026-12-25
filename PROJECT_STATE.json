@@ -50,7 +50,7 @@
       },
       {
         "id": "21.6",
-        "text": "The library and downloads, Appendix F for Phase 21: watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules.",
+        "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 start in TV mode with --tv or a controller at launch (b299c83, XInput asked by the backend), I16 S / Shift+S save the frame to Pictures (4f674a3), I17 the sound output and passthrough (d2a5d2d). Left: watched folders in Settings, I26, I27, I28, I29, I30, I48, I49, I50, I62, I64.",
         "status": "in_progress",
         "commit": null
       },
@@ -2467,7 +2467,7 @@
         },
         {
           "id": "21.6",
-          "text": "The library and downloads, Appendix F for Phase 21: watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules.",
+          "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 start in TV mode with --tv or a controller at launch (b299c83, XInput asked by the backend), I16 S / Shift+S save the frame to Pictures (4f674a3), I17 the sound output and passthrough (d2a5d2d). Left: watched folders in Settings, I26, I27, I28, I29, I30, I48, I49, I50, I62, I64.",
           "status": "in_progress",
           "commit": null
         },
@@ -2786,7 +2786,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.6, Appendix F for Phase 21, one at a time with tests, Done column filled as each lands: watched folders surfaced in Settings (crates/library/src/watch.rs exists: show each folder's watching state and last change); I16 a screenshot key (mpv screenshot-to-file into Pictures, with or without subtitles); I17 audio output device and passthrough (mpv audio-device, audio-spdif); I26 .nfo ids; I27 library health; I28 drive not connected; I29 two-episode files; I30 TMDB numbering for split shows; I48 a storage rule; I49 seeding rules. Read each item's row in SPEC.md Appendix F first. Then 21.3's Whisper (D100), then 21.7.",
+  "next_action": "Phase 21, 21.6: the rest of Appendix F for Phase 21, each with tests and its Done column: I64 a pad system menu (hold Menu: switch profile, Settings, exit, sleep or shut down the PC), I49 seeding rules (crates/torrent SeedingPolicy exists: ratio or time, a default and per download), I48 a storage rule (keep downloads under N GB, delete watched first), I28 drive not connected (crates/library watch.rs and scan.rs mark_missing/purge_missing; D74), I29 two-episode files offered for both (D73; identify.rs covers), I26 .nfo ids, I27 library health, I30 TMDB numbering for split shows (D85), I50 ask before quitting mid-download and keep downloading in the tray, I62 remap keys and pad buttons, watched folders surfaced in Settings. Then 21.3's Whisper (D100), then 21.7.",
   "blockers": [
     {
       "id": "B19",

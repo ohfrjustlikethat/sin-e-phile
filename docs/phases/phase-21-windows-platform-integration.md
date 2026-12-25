@@ -29,16 +29,16 @@ It stops feeling like a web app in a window and starts feeling like a Windows ap
 - [ ] **21.3** Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set. PROGRESS 2026-12-25: Windows' own speech done (68349f4): crates/voice (SAPI 5's in-process recogniser, dictation, offline, the default microphone, the 5,000 most-voted titles offered as phrases; what was heard cleaned into a search), the TV keyboard's voice key (shown only where Windows has a recogniser; what is heard written as it is heard; B stops a listen), eval voice (synthetic speech: titles found first 26/43, in the first five 28/43; docs/eval-results.md). Left: Whisper on Tier 2, one shared engine (D100), built after 21.6 so it does not hold up the shell work.
 - [x] **21.4** Deep shell integration (E4): a thumbnail and preview handler for library files, property columns (title, year, watched, rating) and watched/unwatched icon overlays, in a COM DLL crate registered and removed with the rest; the overlay slot limit documented honestly where it blocks. DONE 2026-12-25 (2775843, 4c7b7b8, c4d3780, 987771a): the thumbnail index the app keeps; sinephile_shell_ext.dll (posters scaled with WIC and marked when watched, every other file handed to Windows' own video provider, IInitializeWithItem because that provider takes nothing else, so out of process isolation, panics caught, unloadable when idle), tested in-process; the fifth switch in Settings registering it per user (62 values, the real hive identical after); npm run release and the installer CI carry the DLL. E4 met under its clause (11 of 11 overlay slots taken). Property columns: D102.
 - [x] **21.5** High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author. DONE 2026-12-25 (9bd4c2f, adbcde5): per-monitor v2 confirmed (tao); edge rounding for the video window at fractional scales; the page re-places it when only the scale changes; shots.mjs --dpi at 100, 150, 200 %. The real window at each scale and on two monitors is the author's (E5's batch).
-- [ ] **21.6** The library and downloads, Appendix F for Phase 21: watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules.
+- [ ] **21.6** The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 start in TV mode with --tv or a controller at launch (b299c83, XInput asked by the backend), I16 S / Shift+S save the frame to Pictures (4f674a3), I17 the sound output and passthrough (d2a5d2d). Left: watched folders in Settings, I26, I27, I28, I29, I30, I48, I49, I50, I62, I64.
 - [ ] **21.7** Close: learning note (shell extensions and COM, the registry and cleanup, SMTC, DPI awareness, the overlay limit), HOW_IT_WORKS, README, the author batch (DPI, media keys, a magnet link from a browser, overlays in Explorer, the uninstall registry check, plus what Phase 20 carried in), regression check, merge and tag phase-21.
 
 ## Improvements assigned (SPEC.md Appendix F)
 
 Deliverables, not exit criteria: each is done or carried by name at close (ADR-0046).
 
-- [ ] **I16** (S) A screenshot key, saved to Pictures, with or without subtitles
-- [ ] **I17** (M) A choice of audio output device, and passthrough to a receiver
-- [ ] **I18** (S) The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests`
+- [x] **I16** (S) A screenshot key, saved to Pictures, with or without subtitles · `4f674a3`
+- [x] **I17** (M) A choice of audio output device, and passthrough to a receiver · `d2a5d2d`
+- [x] **I18** (S) The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests` · `01516ce`
 - [ ] **I26** (M) `.nfo` files (an IMDb or TMDB id inside) read as the strongest identification signal
 - [ ] **I27** (M) Library health: duplicates (keep the better copy), episodes missing from a season, files that will not play
 - [ ] **I28** (S) A drive that is not connected shows its films as "drive not connected", not gone; missing files purged after a quiet period (D74)
@@ -49,7 +49,7 @@ Deliverables, not exit criteria: each is done or carried by name at close (ADR-0
 - [ ] **I49** (S) Seeding rules: by ratio or by time, a default and per download
 - [ ] **I50** (M) Ask before quitting mid-download; optionally keep downloading in the tray
 - [ ] **I62** (M) Remap keys and pad buttons
-- [ ] **I63** (S) Start in TV mode: a `--tv` flag, and when a controller is connected at launch
+- [x] **I63** (S) Start in TV mode: a `--tv` flag, and when a controller is connected at launch · `b299c83`
 - [ ] **I64** (S) A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC
 
 ## Risks named by this phase
