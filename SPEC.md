@@ -1754,7 +1754,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I57 | Button hints fade after a few sessions, with a setting to keep them | 19 | S | 464af27 |
 | I58 | Back up and restore: one file of profiles, history, ratings, watchlist and settings (never the catalogue); a daily backup kept seven days; an integrity check at launch | 20 | M | |
 | I59 | Private session: watch without recording history or changing taste; hide a title from history | 20 | S | |
-| I60 | Import a Netflix viewing-activity CSV, and watched state from Kodi and Jellyfin | 20 | M | |
+| I60 | Import a Netflix viewing-activity CSV, and watched state from Kodi and Jellyfin | 20 | M | dbe4d76, 15f2488 |
 | I61 | A share card: a film with your rating, or your year in film, saved as an image | 20 | S | |
 | I62 | Remap keys and pad buttons | 21 | M | |
 | I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | |

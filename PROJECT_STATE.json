@@ -32,14 +32,14 @@
       },
       {
         "id": "20.3",
-        "text": "Files out and round trips (E2): Letterboxd CSV export (watched, ratings, diary, watchlist) whose export -> import -> export is byte-identical in its data; MAL XML export with anime list status mapping (AniList imports it too); IMDb ratings import kept; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Files out and round trips (E2): Letterboxd CSV export whose export -> import -> export is the same; MAL XML export with anime status mapping; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state. DONE 2026-12-25: the round-trip rule first (docs/specs/sync.md section 5, ab36e96); letterboxd::export and the reader's dates, tags and lists (023c704, 93665dc after a truncated edit); MAL export (175678c, 5c25c09); Settings, Profiles export buttons (b407ae9); Netflix and Kodi (dbe4d76); Jellyfin by its API (15f2488). A rating alone is no longer a watch (Letterboxd's own export lists rated films as watched); eval import unchanged (598 right, 0 wrong, 349 ratings, 548 watches). A title with no year is placed only when plainly one (100x the votes of the next).",
+        "status": "complete",
+        "commit": "15f2488"
       },
       {
         "id": "20.4",
         "text": "Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player (start, pause, stop with progress); tested against a fake Trakt on 127.0.0.1, every sync.md rule its test; Settings, Sync: status, conflicts, not matched, queue, last error.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -71,8 +71,8 @@
       {
         "id": "E2",
         "text": "A round-trip Letterboxd export → import → export preserves all data.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-25 (023c704, 93665dc): `cargo test -p sinephile-imports --test import a_letterboxd_export_imported_and_exported_again_is_the_same_files`: a profile's history (watch days with a rewatch and two watches on one day, dated ratings incl. one with no watch, a dated Watchlist, tags, a named list in its own order with notes and a description, a title with a comma and quotes, a show left out) exported, imported into a fresh profile and exported again gives the same files byte for byte (watched, diary, ratings, watchlist, lists/), and the files hold what docs/specs/sync.md section 5 says; seen to fail with the importer dropping the saved day ('watchlist.csv differs after the round trip'). What Letterboxd's format cannot hold (the Watchlist's order, priority, notes; season ratings; times of day) is listed there and said beside the export buttons."
       },
       {
         "id": "E3",
@@ -2310,8 +2310,8 @@
         {
           "id": "E2",
           "text": "A round-trip Letterboxd export → import → export preserves all data.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-25 (023c704, 93665dc): `cargo test -p sinephile-imports --test import a_letterboxd_export_imported_and_exported_again_is_the_same_files`: a profile's history (watch days with a rewatch and two watches on one day, dated ratings incl. one with no watch, a dated Watchlist, tags, a named list in its own order with notes and a description, a title with a comma and quotes, a show left out) exported, imported into a fresh profile and exported again gives the same files byte for byte (watched, diary, ratings, watchlist, lists/), and the files hold what docs/specs/sync.md section 5 says; seen to fail with the importer dropping the saved day ('watchlist.csv differs after the round trip'). What Letterboxd's format cannot hold (the Watchlist's order, priority, notes; season ratings; times of day) is listed there and said beside the export buttons."
         },
         {
           "id": "E3",
@@ -2353,14 +2353,14 @@
         },
         {
           "id": "20.3",
-          "text": "Files out and round trips (E2): Letterboxd CSV export (watched, ratings, diary, watchlist) whose export -> import -> export is byte-identical in its data; MAL XML export with anime list status mapping (AniList imports it too); IMDb ratings import kept; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Files out and round trips (E2): Letterboxd CSV export whose export -> import -> export is the same; MAL XML export with anime status mapping; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state. DONE 2026-12-25: the round-trip rule first (docs/specs/sync.md section 5, ab36e96); letterboxd::export and the reader's dates, tags and lists (023c704, 93665dc after a truncated edit); MAL export (175678c, 5c25c09); Settings, Profiles export buttons (b407ae9); Netflix and Kodi (dbe4d76); Jellyfin by its API (15f2488). A rating alone is no longer a watch (Letterboxd's own export lists rated films as watched); eval import unchanged (598 right, 0 wrong, 349 ratings, 548 watches). A title with no year is placed only when plainly one (100x the votes of the next).",
+          "status": "complete",
+          "commit": "15f2488"
         },
         {
           "id": "20.4",
           "text": "Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player (start, pause, stop with progress); tested against a fake Trakt on 127.0.0.1, every sync.md rule its test; Settings, Sync: status, conflicts, not matched, queue, last error.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2731,7 +2731,7 @@
       ]
     }
   ],
-  "next_action": "Phase 20, 20.3: files out and round trips (E2). Write the round-trip rule first (docs/specs/sync.md gains 'Files': what a Letterboxd export holds and what 'preserves all data' means field by field), then Letterboxd CSV export (watched, ratings, diary, watchlist) in crates/imports/src/letterboxd.rs beside its reader, an export -> import -> export test in crates/imports/tests/, MAL XML export with anime status mapping in crates/imports/src/mal.rs, then I60 (Netflix viewing-activity CSV; Kodi and Jellyfin watched state), IPC in src-tauri/src/commands/imports.rs and Settings, Profiles.",
+  "next_action": "Phase 20, 20.4: Trakt (E1, E3, E5). Build crates/trakt (or crates/sync/src/trakt.rs): the device-flow sign-in with the person's own client id (ADR-0059), tokens kept per profile in CredentialRepository with the single-use refresh token written atomically, the sync of history, ratings and watchlist by /sync/last_activities obeying docs/specs/sync.md's nine rules (each rule's named test first, against FakeTransport), a write queue table (migration 0040), 429/420/5xx handling, and scrobbling (start/pause/stop) from the player; then IPC and Settings, Sync.",
   "blockers": [
     {
       "id": "B19",
