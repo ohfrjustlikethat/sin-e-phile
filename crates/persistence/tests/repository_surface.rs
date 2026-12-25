@@ -4633,3 +4633,61 @@ async fn accepted_files_are_what_the_library_holds() {
     );
     assert_eq!(e.kind, "episode");
 }
+
+/// Appendix F, I82 (migration 0046): TMDB's address for a title's picture, kept and replaced; "none" kept as such.
+#[tokio::test]
+async fn artwork_repository_surface() {
+    use sinephile_persistence::repositories::{Address, ArtworkRepository};
+    let db = Db::in_memory().await.expect("open");
+    let film = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let art = ArtworkRepository::new(&db);
+    assert_eq!(art.address(film, "poster").await.unwrap(), None);
+    art.set_address(
+        film,
+        "poster",
+        Some("https://example.org/p.jpg"),
+        "2026-12-26T00:00:00Z",
+    )
+    .await
+    .unwrap();
+    art.set_address(film, "backdrop", None, "2026-12-26T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(
+        art.address(film, "poster").await.unwrap(),
+        Some(Address {
+            url: Some("https://example.org/p.jpg".into()),
+            fetched_at: "2026-12-26T00:00:00Z".into()
+        })
+    );
+    assert_eq!(
+        art.address(film, "backdrop").await.unwrap().unwrap().url,
+        None,
+        "none is remembered as none"
+    );
+    art.set_address(
+        film,
+        "poster",
+        Some("https://example.org/q.jpg"),
+        "2027-01-02T00:00:00Z",
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        art.address(film, "poster")
+            .await
+            .unwrap()
+            .unwrap()
+            .fetched_at,
+        "2027-01-02T00:00:00Z"
+    );
+    assert!(
+        art.set_address(film, "logo", None, "2026-12-26T00:00:00Z")
+            .await
+            .is_err(),
+        "only poster or backdrop"
+    );
+}

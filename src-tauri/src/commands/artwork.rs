@@ -137,15 +137,7 @@ async fn image(state: &State<'_, AppState>, id: i32, art: Art) -> Result<Option<
         return Ok(None);
     };
     let tmdb = match key {
-        Some(key) => {
-            let tmdb = Tmdb::new(state.http.clone(), key);
-            match art {
-                Art::Poster => tmdb.poster_url(&imdb).await,
-                Art::Backdrop => tmdb.backdrop_url(&imdb).await,
-            }
-            .ok()
-            .flatten()
-        }
+        Some(key) => tmdb_address(&db, state, key, i64::from(id), art, &imdb).await,
         None => None,
     };
     let urls = sources(art, tmdb, keyless, &imdb);
@@ -153,6 +145,48 @@ async fn image(state: &State<'_, AppState>, id: i32, art: Art) -> Result<Option<
         Some(found) => Ok(Some(found)),
         None => Ok(local_picture(state, &db, id, art, true).await),
     }
+}
+
+/// TMDB's address for a title's picture, from what was learnt before while it stands (Appendix F, I82: an address a
+/// month, "none" a week), else asked of TMDB and kept. A TMDB that does not answer is not "none": nothing is kept.
+async fn tmdb_address(
+    db: &sinephile_persistence::Db,
+    state: &State<'_, AppState>,
+    key: String,
+    id: i64,
+    art: Art,
+    imdb: &str,
+) -> Option<String> {
+    use sinephile_persistence::repositories::ArtworkRepository;
+    let kind = match art {
+        Art::Poster => "poster",
+        Art::Backdrop => "backdrop",
+    };
+    let repo = ArtworkRepository::new(db);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    if let Ok(Some(known)) = repo.address(id, kind).await {
+        let fetched = sinephile_persistence::time::secs_of(&known.fetched_at).unwrap_or(0);
+        if sinephile_artwork::addresses::still_good(known.url.is_some(), fetched, now) {
+            return known.url;
+        }
+    }
+    let tmdb = Tmdb::new(state.http.clone(), key);
+    let asked = match art {
+        Art::Poster => tmdb.poster_url(imdb).await,
+        Art::Backdrop => tmdb.backdrop_url(imdb).await,
+    };
+    let found = asked.ok()?;
+    let _ = repo
+        .set_address(
+            id,
+            kind,
+            found.as_deref(),
+            &sinephile_persistence::time::iso_of(now),
+        )
+        .await;
+    found
 }
 
 /// A library title's own picture (Appendix F, I24), kept once made: `frame` false asks only for its chosen one (beside
