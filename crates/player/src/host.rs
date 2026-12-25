@@ -370,17 +370,23 @@ pub struct Placement {
 impl Placement {
     /// The host's bounds `(x, y, width, height)` in physical pixels, and the holes
     /// relative to the host's own top-left.
+    ///
+    /// Each EDGE is rounded, and a size is the difference of its two edges (Phase 21, E5): at
+    /// a fractional scale (125, 150, 175 %) rounding a position and a size apart can leave a
+    /// one-pixel seam between the video and the page, or a hole a pixel off its panel.
     pub fn physical(&self) -> ((i32, i32, i32, i32), Vec<Cutout>) {
         let px = |v: f64| (v * self.scale).round() as i32;
-        let bounds = (px(self.x), px(self.y), px(self.width), px(self.height));
+        let (left, top) = (px(self.x), px(self.y));
+        let (right, bottom) = (px(self.x + self.width), px(self.y + self.height));
+        let bounds = (left, top, right - left, bottom - top);
         let holes = self
             .cutouts
             .iter()
             .map(|&(x, y, width, height, radius)| Cutout {
-                x: px(x - self.x),
-                y: px(y - self.y),
-                width: px(width),
-                height: px(height),
+                x: px(x) - left,
+                y: px(y) - top,
+                width: px(x + width) - px(x),
+                height: px(y + height) - px(y),
                 radius: px(radius),
             })
             .collect();
@@ -512,6 +518,46 @@ mod tests {
                 radius: 3
             }]
         );
+    }
+
+    #[test]
+    fn at_every_scale_edges_meet_with_no_seam() {
+        // Phase 21, E5: 100, 125, 150, 175 and 200 %, with CSS positions that fall between pixels.
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            let p = Placement {
+                x: 10.3,
+                y: 7.7,
+                width: 801.5,
+                height: 450.25,
+                scale,
+                cutouts: vec![
+                    (30.6, 400.2, 760.4, 40.3, 4.0),
+                    (10.3, 7.7, 801.5, 20.1, 0.0),
+                ],
+            };
+            let ((x, y, w, h), holes) = p.physical();
+            let edge = |v: f64| (v * scale).round() as i32;
+            assert_eq!(
+                (x, x + w),
+                (edge(10.3), edge(10.3 + 801.5)),
+                "{scale}: the host's left and right"
+            );
+            assert_eq!(
+                (y, y + h),
+                (edge(7.7), edge(7.7 + 450.25)),
+                "{scale}: its top and bottom"
+            );
+            // A panel's hole sits exactly on the panel's own pixels.
+            assert_eq!(x + holes[0].x, edge(30.6), "{scale}");
+            assert_eq!(
+                x + holes[0].x + holes[0].width,
+                edge(30.6 + 760.4),
+                "{scale}"
+            );
+            // A panel along the stage's edge starts at the host's own edge, not a pixel in.
+            assert_eq!((holes[1].x, holes[1].y), (0, 0), "{scale}");
+            assert_eq!(holes[1].width, w, "{scale}: the full width, no seam");
+        }
     }
 
     #[test]

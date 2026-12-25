@@ -15,6 +15,7 @@ import { moment } from "./endCard";
 import { previewLeft, tileAt } from "./scrubPreview";
 import { usePlaybackChoice } from "@/lib/playbackChoice";
 import { setWindowFullscreen } from "@/lib/fullscreen";
+import { onScaleChange } from "@/lib/scale";
 
 /**
  * The player — SPEC.md Phase 8, ADR-0020 (solid chrome through cutouts) and ADR-0021
@@ -320,6 +321,9 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     const ro = new ResizeObserver(layout);
     if (stage.current) ro.observe(stage.current);
     window.addEventListener("resize", layout);
+    // Phase 21, E5: moved to a monitor of another scale, the page may keep its CSS size, so no resize is seen; the
+    // native video window must still be placed again in the new physical pixels.
+    const offScale = onScaleChange(layout);
     // An overlay appearing or going away reshapes the holes in the same frame.
     let queued = 0;
     const mo = new MutationObserver(() => {
@@ -335,6 +339,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       mo.disconnect();
       cancelAnimationFrame(queued);
       window.removeEventListener("resize", layout);
+      offScale();
     };
   }, [layout, menu]);
 
