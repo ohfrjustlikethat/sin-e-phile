@@ -52,6 +52,8 @@
 - **A queue that keeps what failed** — `crates/sync/src/engine.rs:819` (`push`).
 - **Linking on purpose to nothing** (a scrobble Trakt counted and the app did not) — `crates/sync/src/engine.rs:276`.
 - **A stateful fake server** — `crates/sync/tests/fake/mod.rs` (the rules' tests run against it).
+- **Two dates for one fact** (the day a rating was given, the day this app learnt it; a view reads the later) —
+  `crates/persistence/migrations/0042_rating_learnt.up.sql`.
 - **Versioned files that still read old versions** — `crates/persistence/src/archive.rs:82` (`#[serde(default)]`).
 - **An additive restore** — `crates/persistence/src/backup.rs:59`; **a rolling daily copy** at `:129`.
 - **SQLite's own integrity check** — `crates/persistence/src/db.rs:146` (`PRAGMA quick_check`).
