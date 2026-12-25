@@ -22,7 +22,7 @@ sinephile-vector-index = { path = "../../crates/vector-index" }
 # The CLI constructs the HTTP clients it hands to the pipeline — which transport and
 # which rate limit is a caller's decision, not the pipeline's.
 sinephile-metadata-api = { path = "../../crates/metadata-api" }
-sqlx = { version = "=0.8.6", default-features = false, features = [
+sqlx = { version = "=0.9.1", default-features = false, features = [
     "runtime-tokio", "sqlite", "macros",
 ] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
