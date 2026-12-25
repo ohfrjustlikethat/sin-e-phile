@@ -50,7 +50,7 @@
       },
       {
         "id": "21.6",
-        "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 a drive not connected keeps its films and missing files wait 30 quiet days (6fb7470, D74 paid), I29 a two-episode file offered for both (691ce89, D73 paid). Left: watched folders in Settings, I26, I27, I30, I48, I49, I50, I62, I64.",
+        "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 (6fb7470, D74 paid), I29 (691ce89, D73 paid), I49 seeding rules by ratio or time, default and per download (9d5323d, migration 0043). Left: watched folders in Settings, I26, I27, I30, I48, I50, I62, I64.",
         "status": "in_progress",
         "commit": null
       },
@@ -2467,7 +2467,7 @@
         },
         {
           "id": "21.6",
-          "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 a drive not connected keeps its films and missing files wait 30 quiet days (6fb7470, D74 paid), I29 a two-episode file offered for both (691ce89, D73 paid). Left: watched folders in Settings, I26, I27, I30, I48, I49, I50, I62, I64.",
+          "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 (6fb7470, D74 paid), I29 (691ce89, D73 paid), I49 seeding rules by ratio or time, default and per download (9d5323d, migration 0043). Left: watched folders in Settings, I26, I27, I30, I48, I50, I62, I64.",
           "status": "in_progress",
           "commit": null
         },
@@ -2786,7 +2786,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.6, I49 next: seeding rules by ratio or time, a default and per download. In crates/torrent/src/engine.rs extend SeedingPolicy (keep StopAtCompletion and KeepSeeding, add Until { ratio, minutes }) with a pure, tested `seeding_done(policy, uploaded, size, seeded_secs)`, a per-torrent override map, and watch_completion applying it; the default in Settings, Downloads (src-tauri/src/commands/torrent.rs TorrentSettingsView), the per-download rule on the downloads row. Then I48, I64, I26, I27, I30, I50, I62, watched folders (docs/phases/phase-21-windows-platform-integration.md).",
+  "next_action": "Phase 21, 21.6, I48 next: a storage rule (keep downloads under N GB, delete watched first, automatically). A pure planner in crates/downloads/src/storage.rs (finished downloads, their sizes and whether watched, oldest first: which to delete to get under the cap, never one not yet watched), tested; the cap in Settings, Downloads (src-tauri/src/commands/downloads.rs set_downloads_settings), applied after each finished download in downloads_loop. Then I64, I26, I27, I30, I50, I62, watched folders (docs/phases/phase-21-windows-platform-integration.md).",
   "blockers": [
     {
       "id": "B19",

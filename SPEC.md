@@ -1738,7 +1738,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | ID | Improvement | Phase | Size | Done |
 |---|---|---|---|---|
 | I48 | A storage rule: keep downloads under N GB, delete watched first, automatically | 21 | S | |
-| I49 | Seeding rules: by ratio or by time, a default and per download | 21 | S | |
+| I49 | Seeding rules: by ratio or by time, a default and per download | 21 | S | 9d5323d |
 | I50 | Ask before quitting mid-download; optionally keep downloading in the tray | 21 | M | |
 | I51 | Connection health in Downloads: port reachable, DHT nodes, the bound adapter | 22 | S | |
 | I52 | Faster torrent starts: DHT state saved sooner and the best copy pre-started (D61, D63); an abandoned swarm removed (D69) | 22 | M | |
