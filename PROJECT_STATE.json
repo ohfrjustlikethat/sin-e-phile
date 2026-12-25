@@ -26,8 +26,8 @@
       },
       {
         "id": "22.2",
-        "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth.",
-        "status": "not_started",
+        "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (four hours of playback without growth), every cache's budget.",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -77,8 +77,8 @@
       {
         "id": "E3",
         "text": "Idle memory is measured over the whole process tree, WebView2's processes included, in the release build, and meets §2.3 (ADR-0044).",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-26 (a5dec96): idle memory over the whole process tree, WebView2's six processes included, release build, 45 s after Home: median 173 MB (worst 178) inside the constrained test configuration (Tier 0, ADR-0061) and 173 MB (worst 177) unconstrained, against §2.3's 250 MB (Tier 0) and 200 MB (Tier 2); `python tools/perf/launches.py --exe target/release/sin-e-phile.exe --data <scratch copy> --runs 5 --settle 45 [--tier0]` (tools/perf/tree_memory.py: private working set, Task Manager's \"Memory\"). Baseline 398 MB / 311 MB (929bb9e). docs/eval-results.md Phase 22, 22.2."
       },
       {
         "id": "E4",
@@ -2510,8 +2510,8 @@
         {
           "id": "E3",
           "text": "Idle memory is measured over the whole process tree, WebView2's processes included, in the release build, and meets §2.3 (ADR-0044).",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-26 (a5dec96): idle memory over the whole process tree, WebView2's six processes included, release build, 45 s after Home: median 173 MB (worst 178) inside the constrained test configuration (Tier 0, ADR-0061) and 173 MB (worst 177) unconstrained, against §2.3's 250 MB (Tier 0) and 200 MB (Tier 2); `python tools/perf/launches.py --exe target/release/sin-e-phile.exe --data <scratch copy> --runs 5 --settle 45 [--tier0]` (tools/perf/tree_memory.py: private working set, Task Manager's \"Memory\"). Baseline 398 MB / 311 MB (929bb9e). docs/eval-results.md Phase 22, 22.2."
         },
         {
           "id": "E4",
@@ -2541,8 +2541,8 @@
         },
         {
           "id": "22.2",
-          "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth.",
-          "status": "not_started",
+          "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (four hours of playback without growth), every cache's budget.",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2843,7 +2843,7 @@
       ]
     }
   ],
-  "next_action": "Phase 22, 22.1: measure every hot path before changing anything, unconstrained and inside `python tools/tier0/launch.py --`: cold start to interactive Home (the app's own timing, src-tauri/src/lib.rs frontend_ready), search (eval search), play to first frame (local), idle RAM over the whole process tree (a new tools/perf/tree_memory.py), Home's render and scroll, a library scan, the recommender's ranking; each number and its command into docs/PERFORMANCE.md and docs/eval-results.md.",
+  "next_action": "Phase 22, 22.2, E2 next: a four-hour session of continuous playback without memory growth. Extend tools/perf/tree_memory.py's --watch into a soak (sample the tree every minute to a CSV, report the slope over the last three hours), run the release build playing a long local clip on loop (SINEPHILE_AUTOPLAY needs a debug build: add a release-honoured --play <path> argument in crates/shell/src/args.rs), inside the Tier 0 job; then the cache audit (every cache's budget and eviction, docs/PERFORMANCE.md).",
   "blockers": [
     {
       "id": "B19",

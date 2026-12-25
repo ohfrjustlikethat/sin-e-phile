@@ -1759,7 +1759,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I62 | Remap keys and pad buttons | 21 | M | 5e5f95e |
 | I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | b299c83 |
 | I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | 57d0d6c |
-| I65 | Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check | 22 | S | |
+| I65 | Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check | 22 | S | 640c595 |
 | I66 | Text size (90–150%) independent of TV mode; a high-contrast option | 28 | M | |
 | I67 | Copy a diagnostic report (versions, tier, what was found, last errors, no file names); open the log folder | 28 | S | |
 | I68 | An opt-in notice that a newer version exists, off by default | 28 | S | |

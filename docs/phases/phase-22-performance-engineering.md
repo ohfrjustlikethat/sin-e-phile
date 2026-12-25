@@ -17,15 +17,15 @@ Profiling of every hot path — startup, search, home render, playback start, li
 
 - [ ] **E1** Every budget in Section 2.3 met on the constrained test configuration.
 - [ ] **E2** No memory growth over a 4-hour session with continuous playback.
-- [ ] **E3** Idle memory is measured over the whole process tree, WebView2's processes included, in the release build, and meets §2.3 (ADR-0044).
+- [x] **E3** Idle memory is measured over the whole process tree, WebView2's processes included, in the release build, and meets §2.3 (ADR-0044).
 - [ ] **E4** CI fails on a > 10% regression in any tracked benchmark.
 - [ ] **E5** The Tier 0 experience is genuinely good, not merely functional — verified by the manual test plan.
 
 ## Subtasks
 
-- [ ] **22.0** Plan and decisions: the constrained test configuration (Windows 11 Home has no Hyper-V: a Job Object capping memory at 4 GB and the CPU at 2 cores, hardware decode off, on this machine, unless the author has real Tier 0 hardware; recorded in an ADR); what each budget in SPEC.md section 2.3 is measured by; the phase's order; Phase 21's author batch re-asked.
-- [ ] **22.1** Profile every hot path before changing anything (startup, search, Home's render, playback start, a library scan, the recommender's ranking), each with a before number and its command in docs/PERFORMANCE.md and docs/eval-results.md; D99 (Home's cold first render under the Chrome the harness drives) among them.
-- [ ] **22.2** Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth.
+- [x] **22.0** Plan and decisions: the constrained test configuration (Windows 11 Home has no Hyper-V: a Job Object capping memory at 4 GB and the CPU at 2 cores, hardware decode off, on this machine, unless the author has real Tier 0 hardware; recorded in an ADR); what each budget in SPEC.md section 2.3 is measured by; the phase's order; Phase 21's author batch re-asked. DONE 2026-12-25 (aa15dc5): ADR-0061; tools/tier0/launch.py (4 GB, 2 CPUs, decode off, --slow); tiers::detect honours the job and affinity (inside it: 4096 MB, 2 cores, no decoder, Tier 0); the player's hwdec follows the profile.
+- [x] **22.1** Profile every hot path before changing anything (startup, search, Home's render, playback start, a library scan, the recommender's ranking), each with a before number and its command in docs/PERFORMANCE.md and docs/eval-results.md; D99 (Home's cold first render under the Chrome the harness drives) among them. DONE 2026-12-25 (929bb9e): docs/eval-results.md Phase 22, docs/PERFORMANCE.md. Not met: idle memory (398 MB, 311 MB as Tier 0), local first frame (764 to 1460 ms), installed size (210.8 MB), interactive Home on Tier 2 (2.0 s). Causes found: browse index built and rebuilt at launch, a 27 s integrity check every launch, libmpv's size.
+- [ ] **22.2** Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (four hours of playback without growth), every cache's budget.
 - [ ] **22.3** The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread.
 - [ ] **22.4** Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail.
 - [ ] **22.5** The Tier 0 path (E1, E5): every section 2.3 budget measured on the constrained configuration, and the Tier 0 manual test plan in docs/MANUAL_TESTS.md.
@@ -42,7 +42,7 @@ Deliverables, not exit criteria: each is done or carried by name at close (ADR-0
 - [ ] **I37** (S) Exact-title searches skip the embedding (D35); the indices warmed after launch (D34, D82)
 - [ ] **I51** (S) Connection health in Downloads: port reachable, DHT nodes, the bound adapter
 - [ ] **I52** (M) Faster torrent starts: DHT state saved sooner and the best copy pre-started (D61, D63); an abandoned swarm removed (D69)
-- [ ] **I65** (S) Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check
+- [x] **I65** (S) Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check · `640c595`
 - [ ] **I82** (S) TMDB's poster address cached per title on disk (one `find` call per title per session today)
 - [ ] **I83** (S) HEIC and AVIF profile pictures, through Windows' own decoder
 - [ ] **I84** (M) Two episodes of one season pack downloading at once (D87)
@@ -57,4 +57,5 @@ How to profile rather than guess; where time actually goes in a desktop app; cac
 <!-- subtask log: appended during the phase -->
 
 ## Work log
-
+- **22.0** Plan and decisions: the constrained test configuration (Windows 11 Home has no Hyper-V: a Job Ob · `aa15dc5`
+- **22.1** Profile every hot path before changing anything (startup, search, Home's render, playback start, · `929bb9e`
