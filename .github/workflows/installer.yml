@@ -1,0 +1,39 @@
+name: Installer
+
+# Phase 21 E1 (ADR-0060): the real NSIS installer on a fresh runner, which has no sin-e-phile installed. Install,
+# register every switch, uninstall, and fail on any registry entry left naming the app. Runs when what it protects
+# changes, and by hand.
+on:
+  push:
+    paths:
+      - "crates/shell/**"
+      - "src-tauri/windows/**"
+      - "src-tauri/tauri.conf.json"
+      - "src-tauri/src/commands/shell.rs"
+      - "tools/shell/**"
+      - ".github/workflows/installer.yml"
+  workflow_dispatch:
+
+jobs:
+  roundtrip:
+    name: Uninstalling leaves nothing (E1)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the installer
+        run: npm run tauri build
+
+      - name: Install, register, uninstall, compare
+        run: python tools/shell/installer_roundtrip.py
