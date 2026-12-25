@@ -385,7 +385,7 @@ pub async fn import(
             match &e.rated_on {
                 Some(day) => {
                     profiles
-                        .rate_at(profile, id, halves, &format!("{day}T00:00:00Z"))
+                        .rate_at(profile, id, halves, &format!("{day}T00:00:00Z"), now)
                         .await?
                 }
                 None => profiles.rate(profile, id, Some(halves)).await?,

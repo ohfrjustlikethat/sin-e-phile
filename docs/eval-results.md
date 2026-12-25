@@ -4052,3 +4052,40 @@ devastating: The Unbearable Lightness of Being, The Ice Storm, Secret Window (of
 read as a rate). Popular films' plot-first documents sit at much the same distance from every mood's sentence (cuts
 0.49 to 0.60, the list's titles within 0.1 of them): the cause B19 found for search, whose option (a), documents that say
 what a film is about thematically, is Phase 22's.
+
+### Regression check before merging Phase 20 (rule 13), 2026-12-25
+
+Every harness, release build of 2d9a9c7's tree (20.6 done; the commits after it are documents and state until the fix
+below), the development data's copy, `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe <harness>`, against Phase 19's:
+
+| Harness | Phase 19 | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 22.1 and 20.0 ms quiet, 0.3276 | 43/43, **20.9 and 23.1 ms** quiet (49.0 straight after the compile), 0.3276 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | 80/80, 0/10 |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` read / slowest question | 5.1 s quiet / 2.02 ms | 10.1 s under the run's load / 1.99 ms |
+| `switch` p95, empty / 650 films | 1.3 / 1.4 ms | 1.5 / 1.8 ms |
+| `surprise` slowest press | 2.4 ms | 2.3 ms |
+| `taste` as shipped / popularity | 40.62% / 34.73% | **39.03%** at first, then **40.71%** / 34.73% after the fix below |
+| `update` slowest | 93.2 to 100.5 ms | 92.4 ms |
+| `import` 600 films | 598 right, 0 wrong, 2 asked | the same; 349 ratings, 548 watches, 50 saved in 2.6 s; again: 0 new |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same |
+| `advise` | 9/10 | 9/10 (target 8) |
+| `modes` | E1 met, the same three modes | the same |
+| `recommend` Recall@20 | +74.1% over popularity | +74.1% |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line |
+| `views --from 1150` (new, 20.2) | | Available now 4, Hard to find 46, Short enough 32, Newly 0; the moods 6, 1, 2, 2, 0, 3 of 50 (E4's run) |
+
+**`taste` regressed, and is fixed.** 20.3 (023c704) gave imported ratings the day they were given (a Letterboxd round
+trip and Trakt need it), so a MovieLens history arrived years faded against the half-lives tuned on ratings that start
+fresh at import (Phase 15): 40.62% to 39.03%. Seen by setting the importer back to `rate()` for one run: 40.71%. The fix
+(migration 0042): ratings keep the day given (`rated_at`, what the exports and Trakt read) and record when this app learnt
+them (`learnt_at`, the import's or the sync's own clock); what the taste model reads dates a rating by the later; the
+same rating sent again keeps its first learnt day. Run again: **40.71%**, lift over chance 98x, over popularity 1.17x.
+Not identical to Phase 19's: users 3 and 12 match exactly; in user 72 one fold of five now picks 5 modes by silhouette
+where it picked 3 (modes alone 11.58% against 11.86%). That was not traced to a change; the shipped figure, the one the
+table tracks, is not below Phase 19's, and it no longer depends on the day the harness runs (ratings once took
+SQLite's clock; they now take the import's).
+
+No regression after the fix. E3 stays at 0.3276, carried to Phase 22 (B19).

@@ -564,7 +564,9 @@ async fn run(
                     repo.enqueue(profile, SERVICE, "rate", item, &iso_of(lat), Some(lv), None)
                         .await?;
                 } else {
-                    profiles.rate_at(profile, item, rv, &iso_of(rat)).await?;
+                    profiles
+                        .rate_at(profile, item, rv, &iso_of(rat), &iso_of(now))
+                        .await?;
                     let (v, at) = keep(rv, rat);
                     repo.link(
                         profile,
@@ -597,7 +599,9 @@ async fn run(
                     repo.enqueue(profile, SERVICE, "unrate", item, &iso_of(now), None, None)
                         .await?;
                 } else {
-                    profiles.rate_at(profile, item, rv, &iso_of(rat)).await?;
+                    profiles
+                        .rate_at(profile, item, rv, &iso_of(rat), &iso_of(now))
+                        .await?;
                     let (v, at) = keep(rv, rat);
                     repo.link(
                         profile,

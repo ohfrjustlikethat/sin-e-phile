@@ -297,15 +297,21 @@ async fn a_letterboxd_export_imported_and_exported_again_is_the_same_files() {
         .unwrap();
     // Ratings on their days, one for a film never watched here.
     profiles
-        .rate_at(a, sunrise, 9, "2024-03-02T10:00:00Z")
+        .rate_at(
+            a,
+            sunrise,
+            9,
+            "2024-03-02T10:00:00Z",
+            "2024-03-02T10:00:00Z",
+        )
         .await
         .unwrap();
     profiles
-        .rate_at(a, lock, 6, "2023-01-11T09:00:00Z")
+        .rate_at(a, lock, 6, "2023-01-11T09:00:00Z", "2023-01-11T09:00:00Z")
         .await
         .unwrap();
     profiles
-        .rate_at(a, ordet, 10, "2024-08-08T08:00:00Z")
+        .rate_at(a, ordet, 10, "2024-08-08T08:00:00Z", "2024-08-08T08:00:00Z")
         .await
         .unwrap();
     // The Watchlist with its days; tags; a named list in its own order with notes.
@@ -496,11 +502,11 @@ async fn a_myanimelist_export_maps_each_status_and_reads_back() {
             .unwrap();
     }
     profiles
-        .rate_at(me, fma, 10, "2024-01-02T00:00:00Z")
+        .rate_at(me, fma, 10, "2024-01-02T00:00:00Z", "2024-01-02T00:00:00Z")
         .await
         .unwrap();
     profiles
-        .rate_at(me, akira, 7, "2024-02-03T00:00:00Z")
+        .rate_at(me, akira, 7, "2024-02-03T00:00:00Z", "2024-02-03T00:00:00Z")
         .await
         .unwrap();
     profiles.add_to_watchlist(me, mononoke, None).await.unwrap();

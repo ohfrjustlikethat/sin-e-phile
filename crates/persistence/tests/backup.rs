@@ -74,7 +74,13 @@ async fn a_backup_restores_every_profile_into_another_installation() {
         .await
         .unwrap();
     profiles
-        .rate_at(ada, sunrise, 9, "2026-01-02T10:00:00Z")
+        .rate_at(
+            ada,
+            sunrise,
+            9,
+            "2026-01-02T10:00:00Z",
+            "2026-03-04T00:00:00Z",
+        )
         .await
         .unwrap();
     profiles.rate_season(ada, peaks, 2, Some(7)).await.unwrap();
@@ -187,6 +193,16 @@ async fn a_backup_restores_every_profile_into_another_installation() {
     .await
     .unwrap();
     assert_eq!(season, Some(7));
+    // An imported rating comes back with the day it was given and the day this app learnt it (migration 0042), so the
+    // taste model reads it as it did before the backup.
+    assert_eq!(
+        bp.ratings_stored(b_ada).await.unwrap()[0].2,
+        "2026-01-02T10:00:00Z"
+    );
+    assert_eq!(
+        bp.ratings(b_ada).await.unwrap()[0].2,
+        "2026-03-04T00:00:00Z"
+    );
     assert_eq!(
         bl.entries(b_kid.id, ListRef::Watchlist).await.unwrap()[0].media_item_id,
         b_ordet

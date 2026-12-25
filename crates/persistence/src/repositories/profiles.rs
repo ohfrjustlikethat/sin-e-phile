@@ -301,14 +301,17 @@ impl<'a> ProfileRepository<'a> {
         Ok(())
     }
 
-    /// A rating given at `rated_at` (an import or a sync: the day it was given elsewhere), in half stars 1 to 10.
-    /// It replaces a rating only if it is not older than the one held, so an old file never overwrites a newer rating.
+    /// A rating given at `rated_at` (an import or a sync: the day it was given elsewhere), in half stars 1 to 10, and
+    /// learnt by this app at `learnt_at` (the import's or the sync's own clock; migration 0042: what the taste model
+    /// reads dates it by the later, and the same rating sent again keeps the day it was first learnt). It replaces a
+    /// rating only if it is not older than the one held, so an old file never overwrites a newer rating.
     pub async fn rate_at(
         &self,
         profile_id: i64,
         media_item_id: i64,
         halves: i64,
         rated_at: &str,
+        learnt_at: &str,
     ) -> Result<(), DbError> {
         if !(1..=10).contains(&halves) {
             return Err(DbError::Invalid(format!(
@@ -316,15 +319,19 @@ impl<'a> ProfileRepository<'a> {
             )));
         }
         sqlx::query(
-            "INSERT INTO ratings (profile_id, media_item_id, halves, rated_at) VALUES (?1, ?2, ?3, ?4)
+            "INSERT INTO ratings (profile_id, media_item_id, halves, rated_at, learnt_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT (profile_id, media_item_id) DO UPDATE
-               SET halves = excluded.halves, rated_at = excluded.rated_at
+               SET learnt_at = CASE WHEN excluded.halves = ratings.halves AND excluded.rated_at = ratings.rated_at
+                                    THEN ratings.learnt_at ELSE excluded.learnt_at END,
+                      halves = excluded.halves, rated_at = excluded.rated_at
                WHERE excluded.rated_at >= ratings.rated_at",
         )
         .bind(profile_id)
         .bind(media_item_id)
         .bind(halves)
         .bind(rated_at)
+        .bind(learnt_at)
         .execute(self.db.pool())
         .await?;
         Ok(())

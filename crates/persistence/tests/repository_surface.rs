@@ -3815,11 +3815,11 @@ async fn list_repository_surface() {
 
     // rate_at and ratings_stored: a dated rating; an older one never replaces a newer
     profiles
-        .rate_at(me, a, 7, "2026-12-01T00:00:00Z")
+        .rate_at(me, a, 7, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")
         .await
         .unwrap();
     profiles
-        .rate_at(me, a, 3, "2026-11-01T00:00:00Z")
+        .rate_at(me, a, 3, "2026-11-01T00:00:00Z", "2026-11-01T00:00:00Z")
         .await
         .unwrap();
     assert_eq!(
@@ -3827,12 +3827,39 @@ async fn list_repository_surface() {
         vec![(a, 7, "2026-12-01T00:00:00Z".to_string())]
     );
     profiles
-        .rate_at(me, a, 9, "2026-12-02T00:00:00Z")
+        .rate_at(me, a, 9, "2026-12-02T00:00:00Z", "2026-12-10T00:00:00Z")
         .await
         .unwrap();
     assert_eq!(profiles.ratings_stored(me).await.unwrap()[0].1, 9);
+    // Migration 0042: what the taste model reads (ratings) dates a rating by the later of the day it was given and
+    // the day this app learnt it; ratings_stored keeps the day it was given. The same rating sent again keeps the day
+    // it was first learnt (a re-import must not make an old rating fresh); a changed one is learnt anew.
+    assert_eq!(
+        profiles.ratings(me).await.unwrap()[0].2,
+        "2026-12-10T00:00:00Z"
+    );
+    assert_eq!(
+        profiles.ratings_stored(me).await.unwrap()[0].2,
+        "2026-12-02T00:00:00Z"
+    );
+    profiles
+        .rate_at(me, a, 9, "2026-12-02T00:00:00Z", "2026-12-20T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(
+        profiles.ratings(me).await.unwrap()[0].2,
+        "2026-12-10T00:00:00Z"
+    );
+    profiles
+        .rate_at(me, a, 8, "2026-12-02T00:00:00Z", "2026-12-20T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(
+        profiles.ratings(me).await.unwrap()[0].2,
+        "2026-12-20T00:00:00Z"
+    );
     assert!(profiles
-        .rate_at(me, a, 11, "2026-12-03T00:00:00Z")
+        .rate_at(me, a, 11, "2026-12-03T00:00:00Z", "2026-12-03T00:00:00Z")
         .await
         .is_err());
 

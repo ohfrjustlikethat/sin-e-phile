@@ -93,6 +93,9 @@ pub struct RatingRecord {
     pub item: ItemRef,
     pub halves: i64,
     pub rated_at: String,
+    /// When this app learnt of it, if after it was given (an import or a sync; migration 0042).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub learnt_at: Option<String>,
 }
 
 /// A show's season rated (ADR-0056).
@@ -291,7 +294,7 @@ impl<'a> Archiver<'a> {
                 .await?;
 
         let ratings = sqlx::query(&format!(
-            "SELECT e.source, e.external_id, m.primary_title, r.halves, r.rated_at
+            "SELECT e.source, e.external_id, m.primary_title, r.halves, r.rated_at, r.learnt_at
              FROM ratings r JOIN media_items m ON m.id = r.media_item_id
              JOIN external_ids e ON e.media_item_id = m.id
              WHERE r.profile_id = ? AND {best} ORDER BY r.rated_at"
@@ -305,6 +308,7 @@ impl<'a> Archiver<'a> {
                 item: item_ref(&row)?,
                 halves: row.try_get("halves")?,
                 rated_at: row.try_get("rated_at")?,
+                learnt_at: row.try_get("learnt_at")?,
             })
         })
         .collect::<Result<Vec<_>, ArchiveError>>()?;
@@ -559,15 +563,17 @@ impl<'a> Archiver<'a> {
                 continue;
             };
             sqlx::query(
-                "INSERT INTO ratings (profile_id, media_item_id, halves, rated_at) VALUES (?1, ?2, ?3, ?4)
+                "INSERT INTO ratings (profile_id, media_item_id, halves, rated_at, learnt_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT (profile_id, media_item_id) DO UPDATE
-                   SET halves = excluded.halves, rated_at = excluded.rated_at
+                   SET halves = excluded.halves, rated_at = excluded.rated_at, learnt_at = excluded.learnt_at
                    WHERE excluded.rated_at > ratings.rated_at",
             )
             .bind(profile_id)
             .bind(id)
             .bind(record.halves.clamp(1, 10))
             .bind(&record.rated_at)
+            .bind(&record.learnt_at)
             .execute(&mut *tx)
             .await?;
             summary.ratings += 1;

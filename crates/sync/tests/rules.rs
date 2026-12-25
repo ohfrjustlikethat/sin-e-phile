@@ -114,9 +114,15 @@ async fn the_first_sync_adds_both_ways_and_removes_nothing() {
     p.record_watch_at(w.me, w.ids[0], 5_000, true, &sql_of(NOW - 10 * DAY))
         .await
         .unwrap();
-    p.rate_at(w.me, w.ids[0], 8, &iso_of(NOW - 9 * DAY))
-        .await
-        .unwrap();
+    p.rate_at(
+        w.me,
+        w.ids[0],
+        8,
+        &iso_of(NOW - 9 * DAY),
+        &iso_of(NOW - 9 * DAY),
+    )
+    .await
+    .unwrap();
     p.add_to_watchlist_at(w.me, w.ids[1], &sql_of(NOW - 8 * DAY))
         .await
         .unwrap();
@@ -207,12 +213,24 @@ async fn a_watch_seen_twice_is_one_watch_and_two_sittings_are_two() {
 async fn a_removal_loses_to_a_newer_change_on_the_other_side() {
     let w = world().await;
     let p = w.profiles();
-    p.rate_at(w.me, w.ids[0], 8, &iso_of(NOW - 9 * DAY))
-        .await
-        .unwrap();
-    p.rate_at(w.me, w.ids[1], 7, &iso_of(NOW - 9 * DAY))
-        .await
-        .unwrap();
+    p.rate_at(
+        w.me,
+        w.ids[0],
+        8,
+        &iso_of(NOW - 9 * DAY),
+        &iso_of(NOW - 9 * DAY),
+    )
+    .await
+    .unwrap();
+    p.rate_at(
+        w.me,
+        w.ids[1],
+        7,
+        &iso_of(NOW - 9 * DAY),
+        &iso_of(NOW - 9 * DAY),
+    )
+    .await
+    .unwrap();
     p.add_to_watchlist_at(w.me, w.ids[2], &sql_of(NOW - 9 * DAY))
         .await
         .unwrap();
@@ -260,18 +278,36 @@ async fn a_removal_loses_to_a_newer_change_on_the_other_side() {
 async fn both_sides_rated_the_newer_wins_and_the_older_is_offered() {
     let w = world().await;
     let p = w.profiles();
-    p.rate_at(w.me, w.ids[0], 8, &iso_of(NOW - 9 * DAY))
-        .await
-        .unwrap();
-    p.rate_at(w.me, w.ids[1], 8, &iso_of(NOW - 9 * DAY))
-        .await
-        .unwrap();
+    p.rate_at(
+        w.me,
+        w.ids[0],
+        8,
+        &iso_of(NOW - 9 * DAY),
+        &iso_of(NOW - 9 * DAY),
+    )
+    .await
+    .unwrap();
+    p.rate_at(
+        w.me,
+        w.ids[1],
+        8,
+        &iso_of(NOW - 9 * DAY),
+        &iso_of(NOW - 9 * DAY),
+    )
+    .await
+    .unwrap();
     w.sync_at(NOW - 5 * DAY).await;
     // Film 0: here at day -3, Trakt at day -2 (Trakt is newer). Film 1: here at day -1, Trakt at day -2 (here is newer).
-    p.rate_at(w.me, w.ids[0], 6, &iso_of(NOW - 3 * DAY))
-        .await
-        .unwrap();
-    p.rate_at(w.me, w.ids[1], 4, &iso_of(NOW - DAY))
+    p.rate_at(
+        w.me,
+        w.ids[0],
+        6,
+        &iso_of(NOW - 3 * DAY),
+        &iso_of(NOW - 3 * DAY),
+    )
+    .await
+    .unwrap();
+    p.rate_at(w.me, w.ids[1], 4, &iso_of(NOW - DAY), &iso_of(NOW - DAY))
         .await
         .unwrap();
     {
@@ -355,9 +391,15 @@ async fn a_sync_run_twice_changes_nothing() {
     p.record_watch_at(w.me, w.ids[0], 5_000, true, &sql_of(NOW - 10 * DAY))
         .await
         .unwrap();
-    p.rate_at(w.me, w.ids[0], 8, &iso_of(NOW - 9 * DAY))
-        .await
-        .unwrap();
+    p.rate_at(
+        w.me,
+        w.ids[0],
+        8,
+        &iso_of(NOW - 9 * DAY),
+        &iso_of(NOW - 9 * DAY),
+    )
+    .await
+    .unwrap();
     p.add_to_watchlist_at(w.me, w.ids[1], &sql_of(NOW - 8 * DAY))
         .await
         .unwrap();
@@ -396,7 +438,13 @@ async fn a_sync_run_twice_changes_nothing() {
 async fn a_failed_push_stays_queued_and_goes_later() {
     let w = world().await;
     w.profiles()
-        .rate_at(w.me, w.ids[0], 8, &iso_of(NOW - 9 * DAY))
+        .rate_at(
+            w.me,
+            w.ids[0],
+            8,
+            &iso_of(NOW - 9 * DAY),
+            &iso_of(NOW - 9 * DAY),
+        )
         .await
         .unwrap();
     w.trakt.state.lock().unwrap().fail_writes = Some(503);
