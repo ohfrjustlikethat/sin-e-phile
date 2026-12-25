@@ -9,6 +9,9 @@ const commands = {
 const toasts: string[] = [];
 vi.mock("@/lib/ipc", () => ({ commands }));
 vi.mock("@/lib/toast", () => ({ toast: (t: string) => toasts.push(t) }));
+const surprised = vi.fn();
+vi.mock("@/features/home/surprise", () => ({ surpriseMe: () => surprised() }));
+const { useUi } = await import("@/lib/store");
 const { folderOf, handleLaunch } = await import("./launches");
 
 beforeEach(() => {
@@ -53,6 +56,17 @@ describe("a launch from Windows (ADR-0060)", () => {
     await handleLaunch({ kind: "link", target: "magnet:?dn=x" }, play);
     expect(play).not.toHaveBeenCalled();
     expect(toasts.at(-1)).toBe("That link could not be opened: no peers answered");
+  });
+
+  it("the jump list's entries open a title, Search, Surprise me and Downloads", async () => {
+    await handleLaunch({ kind: "resume", target: "42" }, vi.fn());
+    expect(useUi.getState().detail).toBe(42);
+    await handleLaunch({ kind: "search", target: "" }, vi.fn());
+    expect(useUi.getState().tab).toBe("search");
+    await handleLaunch({ kind: "downloads", target: "" }, vi.fn());
+    expect(useUi.getState().downloadsOpen).toBe(true);
+    await handleLaunch({ kind: "surprise", target: "" }, vi.fn());
+    expect(surprised).toHaveBeenCalled();
   });
 
   it("finds the folder with either slash", () => {

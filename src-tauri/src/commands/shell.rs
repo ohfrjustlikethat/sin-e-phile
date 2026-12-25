@@ -19,7 +19,7 @@ static MINIMIZED: Mutex<bool> = Mutex::new(false);
 /// What a launch asks the window to do.
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct LaunchView {
-    /// "play", "add" or "link".
+    /// "play", "add", "link", or from the jump list "resume" (a title id), "search", "surprise", "downloads".
     pub kind: String,
     pub target: String,
 }
@@ -29,6 +29,10 @@ fn view(launch: Launch) -> Option<LaunchView> {
         Launch::Play(p) => ("play", p.to_string_lossy().into_owned()),
         Launch::AddToLibrary(p) => ("add", p.to_string_lossy().into_owned()),
         Launch::OpenLink(l) => ("link", l),
+        Launch::Resume(id) => ("resume", id.to_string()),
+        Launch::Search => ("search", String::new()),
+        Launch::Surprise => ("surprise", String::new()),
+        Launch::Downloads => ("downloads", String::new()),
         Launch::Minimized | Launch::UnregisterShell | Launch::Normal => return None,
     };
     Some(LaunchView {

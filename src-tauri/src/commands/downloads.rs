@@ -231,6 +231,13 @@ pub async fn downloads_loop(app: AppHandle) {
                 ] {
                     for id in ids {
                         if let Ok(Some(d)) = repo.get(*id).await {
+                            // Phase 21: Windows' own notification when the window is not in front.
+                            if event == "download-finished" {
+                                crate::commands::desktop::notify_if_away(
+                                    &app,
+                                    sinephile_desktop::toast::download_finished(&d.title),
+                                );
+                            }
                             let _ = app.emit(event, d.title);
                         }
                     }

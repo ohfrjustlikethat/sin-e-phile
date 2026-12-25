@@ -290,6 +290,10 @@ pub fn run() {
     if commands::shell::first_launch() {
         return;
     }
+    // The installer's AppUserModelID, before any window: Windows' notifications and the jump list (Phase 21).
+    if let Err(error) = sinephile_desktop::win::set_app_id(sinephile_desktop::toast::APP_ID) {
+        tracing::warn!(%error, "no app id; notifications may not show");
+    }
 
     tauri::Builder::default()
         // First, as the plugin requires: a second launch hands its arguments over and exits.
@@ -358,6 +362,10 @@ pub fn run() {
                 // The catalogue keeps itself current from here on: checked now and every
                 // hour, an interrupted refresh finished first (Phase 16).
                 tauri::async_runtime::spawn(crate::commands::catalogue::keep_current(
+                    db_handle.clone(),
+                ));
+                // Phase 21: the taskbar button's jump list from Continue watching.
+                tauri::async_runtime::spawn(crate::commands::desktop::refresh_jump_list(
                     db_handle.clone(),
                 ));
             });

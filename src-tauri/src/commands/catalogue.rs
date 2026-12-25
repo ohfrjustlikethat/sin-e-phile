@@ -324,9 +324,38 @@ async fn listed(app: &AppHandle) {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64);
     match sinephile_playback::daily_check(&db, &resolver, secs, Duration::from_secs(1)).await {
-        Ok(Some(asked)) => tracing::info!(asked, "the lists' sources checked"),
+        Ok(Some(asked)) => {
+            tracing::info!(asked, "the lists' sources checked");
+            // Phase 21: what this check found newly available, as a Windows notification.
+            notify_newly_available(app, &db, secs).await;
+        }
         Ok(None) => {}
         Err(error) => tracing::warn!(%error, "the lists' check stopped; tomorrow's resumes"),
+    }
+}
+
+/// The titles on the profile's lists that became available since `since` (this check's start), as one notification.
+async fn notify_newly_available(app: &AppHandle, db: &sinephile_persistence::Db, since: i64) {
+    let state = app.state::<AppState>();
+    let Ok(me) = state.profile().await else {
+        return;
+    };
+    let Ok(ids) =
+        sinephile_persistence::repositories::availability::AvailabilityRepository::new(db)
+            .newly_listed(me, &sinephile_persistence::time::iso_of(since))
+            .await
+    else {
+        return;
+    };
+    let media = sinephile_persistence::repositories::media::MediaRepository::new(db);
+    let mut titles = Vec::new();
+    for id in ids {
+        if let Ok(Some(item)) = media.by_id(id).await {
+            titles.push(item.primary_title);
+        }
+    }
+    if let Some(xml) = sinephile_desktop::toast::newly_available(&titles) {
+        crate::commands::desktop::notify_if_away(app, xml);
     }
 }
 

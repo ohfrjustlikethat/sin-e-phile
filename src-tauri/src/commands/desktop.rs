@@ -184,3 +184,60 @@ pub async fn now_playing(
     }
     Ok(())
 }
+
+/// The taskbar button's jump list from Continue watching (Phase 21), set on the main thread, which owns COM. Run
+/// when the library opens and whenever a viewing ends.
+pub async fn refresh_jump_list(app: AppHandle) {
+    use sinephile_desktop::jump;
+    let state = app.state::<AppState>();
+    let Some(db) = state.db() else {
+        return;
+    };
+    let Ok(me) = state.profile().await else {
+        return;
+    };
+    let Ok(picked) = sinephile_taste::continuing::continuing(&db, me, jump::MAX_WATCHING).await
+    else {
+        return;
+    };
+    let media_repo = MediaRepository::new(&db);
+    let mut watching = Vec::new();
+    for c in picked {
+        if let Ok(Some(item)) = media_repo.by_id(c.card).await {
+            let title = match &c.note {
+                Some(note) => format!("{} · {note}", item.primary_title),
+                None => item.primary_title,
+            };
+            watching.push(jump::Watching {
+                media_item_id: c.card,
+                title,
+            });
+        }
+    }
+    let entries = jump::continue_watching(&watching);
+    let exe = std::env::current_exe()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let _ = app.run_on_main_thread(move || {
+        if let Err(error) = win::set_jump_list(&exe, &entries, &jump::tasks()) {
+            tracing::warn!(%error, "jump list");
+        }
+    });
+}
+
+/// A Windows notification (`toast` XML), only when the window is not in front: in front, the page's own notice is
+/// enough. On the main thread, which owns COM.
+pub fn notify_if_away(app: &AppHandle, xml: String) {
+    let away = app
+        .get_webview_window("main")
+        .and_then(|w| w.is_focused().ok())
+        .is_none_or(|focused| !focused);
+    if !away {
+        return;
+    }
+    let _ = app.run_on_main_thread(move || {
+        if let Err(error) = win::notify(sinephile_desktop::toast::APP_ID, &xml) {
+            tracing::warn!(%error, "notification");
+        }
+    });
+}

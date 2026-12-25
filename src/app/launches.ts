@@ -4,6 +4,7 @@ import { commands, type LaunchView } from "@/lib/ipc";
 import { useUi, type Playing } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { titleFromPath } from "@/features/player/useDropToPlay";
+import { surpriseMe } from "@/features/home/surprise";
 
 function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -17,7 +18,8 @@ export function folderOf(path: string): string {
 
 /**
  * What a launch from Windows asks (ADR-0060): play a file (an Explorer verb or Open with), add a file's folder to the
- * library, or open a clicked magnet link (Phase 21 E3), which the torrent engine resolves while the person is told.
+ * library, or open a clicked magnet link (Phase 21 E3), which the torrent engine resolves while the person is told; from
+ * the jump list, a title to resume, Search, Surprise me or Downloads.
  */
 export async function handleLaunch(launch: LaunchView, play: (p: Playing) => void): Promise<void> {
   if (launch.kind === "play") {
@@ -32,6 +34,16 @@ export async function handleLaunch(launch: LaunchView, play: (p: Playing) => voi
     const r = await commands.openLink(launch.target);
     if (r.status === "ok") play({ target: r.data.url, title: r.data.title, mediaItemId: null, start: null });
     else toast(`That link could not be opened: ${r.error}`, "danger");
+  } else if (launch.kind === "resume") {
+    // The jump list's Continue watching: the title's page, its Resume first.
+    const id = Number(launch.target);
+    if (Number.isInteger(id) && id > 0) useUi.getState().openDetail(id);
+  } else if (launch.kind === "search") {
+    useUi.getState().searchNow();
+  } else if (launch.kind === "surprise") {
+    await surpriseMe();
+  } else if (launch.kind === "downloads") {
+    useUi.getState().setDownloadsOpen(true);
   }
 }
 

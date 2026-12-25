@@ -6,5 +6,6 @@ pub mod awake;
 pub mod jump;
 pub mod media;
 pub mod progress;
+pub mod toast;
 #[cfg(windows)]
 pub mod win;

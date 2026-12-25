@@ -14,6 +14,12 @@ pub enum Launch {
     AddToLibrary(PathBuf),
     /// A `magnet:` link clicked anywhere (Phase 21 E3).
     OpenLink(String),
+    /// A jump list entry in Continue watching: that title's page, to resume it (Phase 21, 21.2).
+    Resume(i64),
+    /// The jump list's quick actions.
+    Search,
+    Surprise,
+    Downloads,
     /// Started with Windows: open minimised.
     Minimized,
     /// The uninstaller's request: take back every registration, then exit.
@@ -51,6 +57,21 @@ pub fn parse(args: &[String]) -> Launch {
         } else {
             Launch::Normal
         };
+    }
+    if let Some(id) = value("--resume")
+        .and_then(|v| v.parse::<i64>().ok())
+        .filter(|id| *id > 0)
+    {
+        return Launch::Resume(id);
+    }
+    for (flag, launch) in [
+        ("--search", Launch::Search),
+        ("--surprise", Launch::Surprise),
+        ("--downloads", Launch::Downloads),
+    ] {
+        if args.iter().any(|a| a == flag) {
+            return launch;
+        }
     }
     if args.iter().any(|a| a == "--unregister-shell") {
         return Launch::UnregisterShell;
@@ -90,6 +111,10 @@ mod tests {
             p(&["--open-link", "MAGNET:?dn=x"]),
             Launch::OpenLink("MAGNET:?dn=x".into())
         );
+        assert_eq!(p(&["--resume", "42"]), Launch::Resume(42));
+        assert_eq!(p(&["--search"]), Launch::Search);
+        assert_eq!(p(&["--surprise"]), Launch::Surprise);
+        assert_eq!(p(&["--downloads"]), Launch::Downloads);
         assert_eq!(p(&["--minimized"]), Launch::Minimized);
         assert_eq!(p(&["--unregister-shell"]), Launch::UnregisterShell);
         assert_eq!(
@@ -107,5 +132,7 @@ mod tests {
         assert_eq!(p(&["--play", "  "]), Launch::Normal);
         assert_eq!(p(&[r"C:\Windows\notepad.exe"]), Launch::Normal);
         assert_eq!(p(&["--unknown", "value"]), Launch::Normal);
+        assert_eq!(p(&["--resume", "abc"]), Launch::Normal);
+        assert_eq!(p(&["--resume", "-3"]), Launch::Normal);
     }
 }

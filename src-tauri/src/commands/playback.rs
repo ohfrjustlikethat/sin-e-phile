@@ -461,6 +461,7 @@ pub async fn save_position(
 #[tauri::command]
 #[specta::specta]
 pub async fn end_viewing(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     id: i32,
     played: f64,
@@ -497,6 +498,8 @@ pub async fn end_viewing(
         .filter(|d| *d > 0.0)
         .map_or(0.0, |d| position / d * 100.0);
     crate::commands::sync::scrobble_stop(&state, me, i64::from(id), progress, counted);
+    // Phase 21: Continue watching changed, and the jump list follows it.
+    tauri::async_runtime::spawn(crate::commands::desktop::refresh_jump_list(app));
     Ok(())
 }
 

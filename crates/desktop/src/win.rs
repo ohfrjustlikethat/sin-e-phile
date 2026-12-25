@@ -251,3 +251,115 @@ impl TaskbarProgress {
         }
     }
 }
+
+/// Gives the process the installer's AppUserModelID (`toast::APP_ID`), before any window exists: Windows then shows
+/// its notifications and keeps its jump list with a pinned shortcut.
+pub fn set_app_id(id: &str) -> Result<()> {
+    use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    // SAFETY: a NUL-terminated string, copied by Windows.
+    unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(id)) }
+}
+
+/// Shows a toast (`toast::xml`) as the app `id`.
+pub fn notify(id: &str, xml: &str) -> Result<()> {
+    use windows::Data::Xml::Dom::XmlDocument;
+    use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+    let doc = XmlDocument::new()?;
+    doc.LoadXml(&HSTRING::from(xml))?;
+    let toast = ToastNotification::CreateToastNotification(&doc)?;
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(id))?.Show(&toast)
+}
+
+/// A string PROPVARIANT (VT_LPWSTR), its string allocated by COM; freed by `PropVariantClear`.
+fn string_value(s: &str) -> Result<windows::Win32::System::Com::StructuredStorage::PROPVARIANT> {
+    use windows::Win32::System::Com::CoTaskMemAlloc;
+    use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
+    use windows::Win32::System::Variant::VT_LPWSTR;
+    let wide: Vec<u16> = s.encode_utf16().chain(Some(0)).collect();
+    // SAFETY: the allocation holds `wide`, copied in whole; PropVariantClear frees it with CoTaskMemFree.
+    unsafe {
+        let p = CoTaskMemAlloc(wide.len() * 2) as *mut u16;
+        if p.is_null() {
+            return Err(windows::core::Error::from(
+                windows::Win32::Foundation::E_OUTOFMEMORY,
+            ));
+        }
+        std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
+        let mut value = PROPVARIANT::default();
+        (*value.Anonymous.Anonymous).vt = VT_LPWSTR;
+        (*value.Anonymous.Anonymous).Anonymous.pwszVal = PWSTR(p);
+        Ok(value)
+    }
+}
+
+fn link(exe: &str, entry: &crate::jump::Entry) -> Result<windows::Win32::UI::Shell::IShellLinkW> {
+    use windows::core::Interface;
+    use windows::Win32::Storage::EnhancedStorage::PKEY_Title;
+    use windows::Win32::System::Com::StructuredStorage::PropVariantClear;
+    use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    let args = entry
+        .args
+        .iter()
+        .map(|a| {
+            if a.contains(' ') {
+                format!("\"{a}\"")
+            } else {
+                a.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    // SAFETY: COM objects created and used on this thread; strings are copied by the callee.
+    unsafe {
+        let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        shell_link.SetPath(&HSTRING::from(exe))?;
+        shell_link.SetArguments(&HSTRING::from(args.as_str()))?;
+        shell_link.SetIconLocation(&HSTRING::from(exe), 0)?;
+        let store: IPropertyStore = shell_link.cast()?;
+        let mut title = string_value(&entry.title)?;
+        let set = store.SetValue(&PKEY_Title, &title);
+        PropVariantClear(&mut title)?;
+        set?;
+        store.Commit()?;
+        Ok(shell_link)
+    }
+}
+
+/// The taskbar button's jump list: a "Continue watching" category, then the quick actions as tasks.
+pub fn set_jump_list(
+    exe: &str,
+    watching: &[crate::jump::Entry],
+    tasks: &[crate::jump::Entry],
+) -> Result<()> {
+    use windows::core::Interface;
+    use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
+    use windows::Win32::UI::Shell::{
+        DestinationList, EnumerableObjectCollection, ICustomDestinationList,
+    };
+    // SAFETY: COM objects created and used on this thread.
+    unsafe {
+        let list: ICustomDestinationList =
+            CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER)?;
+        let mut slots = 0u32;
+        let _removed: IObjectArray = list.BeginList(&mut slots)?;
+        if !watching.is_empty() {
+            let items: IObjectCollection =
+                CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)?;
+            for entry in watching {
+                items.AddObject(&link(exe, entry)?)?;
+            }
+            list.AppendCategory(
+                &HSTRING::from("Continue watching"),
+                &items.cast::<IObjectArray>()?,
+            )?;
+        }
+        let actions: IObjectCollection =
+            CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)?;
+        for entry in tasks {
+            actions.AddObject(&link(exe, entry)?)?;
+        }
+        list.AddUserTasks(&actions.cast::<IObjectArray>()?)?;
+        list.CommitList()
+    }
+}
