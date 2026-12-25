@@ -2035,6 +2035,89 @@ async fn detail_and_default_profile_surface() {
     assert_eq!(profiles.all().await.unwrap().len(), 1);
 }
 
+/// Appendix F, I29 (D73): a file holding two episodes is matched to the first, and files_for_item offers it for the
+/// second too; never for the one after, nor for an episode of another season.
+#[tokio::test]
+async fn a_file_of_two_episodes_is_offered_for_both() {
+    use sinephile_persistence::repositories::{
+        FileMatch, LibraryRepository, MatchMethod, NewLocalFile, Upserted,
+    };
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let episodes = EpisodeRepository::new(&db);
+    let series = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Series),
+            primary_title: "Twin Peaks".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    episodes.create_series(series, false).await.unwrap();
+    let s1 = episodes.create_season(series, 1, None).await.unwrap();
+    let s2 = episodes.create_season(series, 2, None).await.unwrap();
+    let mut ep = Vec::new();
+    for (season, id, n) in [(1, s1, 1), (1, s1, 2), (1, s1, 3), (2, s2, 2)] {
+        let e = media
+            .insert(&NewMediaItem {
+                kind: Some(MediaKind::Episode),
+                primary_title: format!("S{season}E{n}"),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        episodes
+            .create_episode(e, series, Some(id), Some(season), Some(n), None)
+            .await
+            .unwrap();
+        ep.push(e);
+    }
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder(r"D:\TV").await.unwrap();
+    let Upserted::New(file) = repo
+        .upsert_file(&NewLocalFile {
+            folder_id: folder,
+            path: r"D:\TV\Twin.Peaks.S01E01-E02.mkv",
+            size_bytes: 1000,
+            modified_at: None,
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("new");
+    };
+    repo.set_match(
+        file,
+        &FileMatch {
+            media_item_id: ep[0],
+            confidence: 1.0,
+            method: MatchMethod::Filename,
+            covers: 2,
+            confirmed: false,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        repo.files_for_item(ep[0]).await.unwrap().len(),
+        1,
+        "the first"
+    );
+    assert_eq!(
+        repo.files_for_item(ep[1]).await.unwrap().len(),
+        1,
+        "the second, which it also holds"
+    );
+    assert!(
+        repo.files_for_item(ep[2]).await.unwrap().is_empty(),
+        "not the third"
+    );
+    assert!(
+        repo.files_for_item(ep[3]).await.unwrap().is_empty(),
+        "not season 2's second"
+    );
+}
+
 /// Exercise every public method on `LibraryRepository` (Phase 12, migration 0021).
 #[tokio::test]
 async fn library_repository_surface() {

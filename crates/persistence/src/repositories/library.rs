@@ -713,8 +713,19 @@ impl<'a> LibraryRepository<'a> {
         let rows = sqlx::query(&format!(
             "SELECT {FILE_COLUMNS} FROM local_files l
              WHERE l.missing_since IS NULL AND l.id IN (
-                 SELECT local_file_id FROM local_file_matches
-                  WHERE media_item_id = ?1 AND (is_confirmed = 1 OR confidence >= ?2))
+                 SELECT m.local_file_id FROM local_file_matches m
+                  WHERE (m.is_confirmed = 1 OR m.confidence >= ?2)
+                    AND (m.media_item_id = ?1
+                         -- Appendix F, I29: a file holding several episodes, matched to the first, is also the
+                         -- next ones in its season, as many as it covers.
+                         OR (m.covers > 1 AND EXISTS (
+                             SELECT 1 FROM episodes first
+                               JOIN episodes this ON this.series_id = first.series_id
+                                                 AND this.season_number = first.season_number
+                              WHERE first.media_item_id = m.media_item_id
+                                AND this.media_item_id = ?1
+                                AND this.episode_number > first.episode_number
+                                AND this.episode_number < first.episode_number + m.covers))))
              ORDER BY l.size_bytes DESC"
         ))
         .bind(media_item_id)
