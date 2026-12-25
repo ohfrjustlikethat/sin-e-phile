@@ -12,6 +12,7 @@ import { SettingsScreen } from "@/features/settings/SettingsScreen";
 import { ReviewScreen } from "@/features/library/ReviewScreen";
 import { DownloadsScreen } from "@/features/downloads/DownloadsScreen";
 import { RateScreen } from "@/features/ratings/RateScreen";
+import { StatsScreen } from "@/features/stats/StatsScreen";
 import { TasteProfile } from "@/features/taste/TasteProfile";
 import { DownloadNotices } from "@/features/downloads/DownloadNotices";
 import { ToastStack } from "@/design-system";
@@ -87,6 +88,7 @@ export function App() {
   const playing = useUi((s) => s.playing);
   const reviewOpen = useUi((s) => s.reviewOpen);
   const tasteOpen = useUi((s) => s.tasteOpen);
+  const statsOpen = useUi((s) => s.statsOpen);
   const downloadsOpen = useUi((s) => s.downloadsOpen);
   const rateOpen = useUi((s) => s.rateOpen);
   const railOpen = useUi((s) => s.railOpen !== null);
@@ -152,6 +154,8 @@ export function App() {
       ? "review"
       : s.tasteOpen
         ? "taste"
+        : s.statsOpen
+        ? "stats"
         : s.settingsOpen
           ? `settings|${s.settingsSection}`
           : s.downloadsOpen
@@ -374,6 +378,8 @@ export function App() {
               <ReviewScreen />
             ) : settingsOpen && tasteOpen ? (
               <TasteProfile />
+            ) : settingsOpen && statsOpen ? (
+              <StatsScreen />
             ) : settingsOpen ? (
               <SettingsScreen />
             ) : downloadsOpen ? (

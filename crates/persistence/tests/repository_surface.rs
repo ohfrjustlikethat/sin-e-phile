@@ -4242,3 +4242,51 @@ async fn sync_repository_surface() {
         .unwrap());
     assert_eq!(profiles.viewings(me).await.unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn library_file_shapes_surface() {
+    // Phase 20, I32: each present file's height, codec, size and length; missing and ignored files left out.
+    use sinephile_persistence::repositories::library::{NewLocalFile, Probe};
+    use sinephile_persistence::repositories::LibraryRepository;
+    let db = Db::in_memory().await.expect("open");
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder("D:/Films").await.unwrap();
+    let mut ids = Vec::new();
+    for (path, size) in [
+        ("D:/Films/a.mkv", 4_000),
+        ("D:/Films/b.mkv", 3_000),
+        ("D:/Films/c.mkv", 2_000),
+    ] {
+        let up = repo
+            .upsert_file(&NewLocalFile {
+                folder_id: folder,
+                path,
+                size_bytes: size,
+                modified_at: None,
+            })
+            .await
+            .unwrap();
+        ids.push(repo.file_by_path(path).await.unwrap().unwrap().id);
+        let _ = up;
+    }
+    repo.set_probe(
+        ids[0],
+        &Probe {
+            duration_seconds: Some(6_000),
+            video_codec: Some("hevc".into()),
+            audio_codec: None,
+            width: Some(1920),
+            height: Some(1080),
+            audio_languages: vec![],
+            container_title: None,
+        },
+    )
+    .await
+    .unwrap();
+    repo.mark_missing(ids[1]).await.unwrap();
+    repo.set_ignored(ids[2], true).await.unwrap();
+    assert_eq!(
+        repo.file_shapes().await.unwrap(),
+        vec![(Some(1080), Some("hevc".to_string()), 4_000, Some(6_000))]
+    );
+}

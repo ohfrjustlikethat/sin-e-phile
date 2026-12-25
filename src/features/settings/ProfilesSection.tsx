@@ -96,6 +96,9 @@ export function ProfilesSection() {
             <Button variant="secondary" size="sm" onClick={() => setTasteOpen(true)}>
               See {active.name}'s taste
             </Button>
+            <Button variant="secondary" size="sm" className="ml-3" onClick={() => useUi.getState().setStatsOpen(true)}>
+              See {active.name}'s watching
+            </Button>
           </div>
         </div>
       )}

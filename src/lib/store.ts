@@ -117,6 +117,9 @@ interface UiState {
   /** The taste profile (Phase 15), a settings sub-screen like the review queue. */
   tasteOpen: boolean;
   setTasteOpen: (open: boolean) => void;
+  /** Watch stats (Phase 20, ADR-0043), a settings sub-screen like the taste profile. */
+  statsOpen: boolean;
+  setStatsOpen: (open: boolean) => void;
   /** The Downloads page (Phase 13), opened from the masthead. */
   downloadsOpen: boolean;
   setDownloadsOpen: (open: boolean) => void;
@@ -198,7 +201,7 @@ export const useUi = create<UiState>()(
       },
       goTab: (tab) =>
         set((s) => {
-          const overlay = s.settingsOpen || s.downloadsOpen || s.reviewOpen || s.tasteOpen;
+          const overlay = s.settingsOpen || s.downloadsOpen || s.reviewOpen || s.tasteOpen || s.statsOpen;
           // Pressed while it is already showing: back to its start.
           const again = s.tab === tab && !overlay;
           if (again) forgetScroll(`${tab}|`);
@@ -212,6 +215,7 @@ export const useUi = create<UiState>()(
             downloadsOpen: false,
             reviewOpen: false,
             tasteOpen: false,
+            statsOpen: false,
             rateOpen: false,
             railOpen: null,
             navSeq: s.navSeq + 1,
@@ -226,6 +230,7 @@ export const useUi = create<UiState>()(
           downloadsOpen: false,
           reviewOpen: false,
           tasteOpen: false,
+          statsOpen: false,
           rateOpen: false,
           navSeq: s.navSeq + 1,
         })),
@@ -236,6 +241,7 @@ export const useUi = create<UiState>()(
         else if (s.rateOpen) set({ ...step, rateOpen: false });
         else if (s.reviewOpen) set({ ...step, reviewOpen: false });
         else if (s.tasteOpen) set({ ...step, tasteOpen: false });
+        else if (s.statsOpen) set({ ...step, statsOpen: false });
         else if (s.settingsOpen) set({ ...step, settingsOpen: false });
         else if (s.downloadsOpen) set({ ...step, downloadsOpen: false });
         else if (s.trails[s.tab].length > 0) {
@@ -252,7 +258,10 @@ export const useUi = create<UiState>()(
       setReviewOpen: (reviewOpen) => set({ reviewOpen }),
       tasteOpen: false,
       setTasteOpen: (tasteOpen) =>
-        set(tasteOpen ? { tasteOpen, settingsOpen: true, reviewOpen: false, downloadsOpen: false, detail: null } : { tasteOpen }),
+        set(tasteOpen ? { tasteOpen, statsOpen: false, settingsOpen: true, reviewOpen: false, downloadsOpen: false, detail: null } : { tasteOpen }),
+      statsOpen: false,
+      setStatsOpen: (statsOpen) =>
+        set(statsOpen ? { statsOpen, tasteOpen: false, settingsOpen: true, reviewOpen: false, downloadsOpen: false, detail: null } : { statsOpen }),
       downloadsOpen: false,
       rateOpen: false,
       setRateOpen: (rateOpen) => set({ rateOpen }),
@@ -262,7 +271,7 @@ export const useUi = create<UiState>()(
       setDownloadsOpen: (downloadsOpen) =>
         set(
           downloadsOpen
-            ? { downloadsOpen, settingsOpen: false, reviewOpen: false, tasteOpen: false, rateOpen: false, detail: null }
+            ? { downloadsOpen, settingsOpen: false, reviewOpen: false, tasteOpen: false, statsOpen: false, rateOpen: false, detail: null }
             : { downloadsOpen },
         ),
       playing: null,
@@ -273,8 +282,8 @@ export const useUi = create<UiState>()(
       setSettingsOpen: (settingsOpen) =>
         set(
           settingsOpen
-            ? { settingsOpen, reviewOpen: false, tasteOpen: false, downloadsOpen: false, rateOpen: false }
-            : { settingsOpen, reviewOpen: false, tasteOpen: false },
+            ? { settingsOpen, reviewOpen: false, tasteOpen: false, statsOpen: false, downloadsOpen: false, rateOpen: false }
+            : { settingsOpen, reviewOpen: false, tasteOpen: false, statsOpen: false },
         ),
       play: (playing) => set({ playing }),
       playOnOpen: null,
@@ -302,6 +311,7 @@ export const useUi = create<UiState>()(
             downloadsOpen: false,
             reviewOpen: false,
             tasteOpen: false,
+            statsOpen: false,
             rateOpen: false,
             navSeq: s.navSeq + 1,
           };

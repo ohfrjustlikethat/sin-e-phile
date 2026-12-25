@@ -22,6 +22,7 @@ pub mod reset;
 pub mod search;
 pub mod series;
 pub mod sources;
+pub mod stats;
 pub mod subtitles;
 pub mod sync;
 pub mod system;

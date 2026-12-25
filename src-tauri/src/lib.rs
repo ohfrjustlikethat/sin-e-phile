@@ -220,6 +220,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::sync::trakt_use_other,
             commands::sync::trakt_keep,
             commands::sync::trakt_scrobble,
+            commands::stats::watch_stats,
+            commands::stats::save_share_card,
             commands::playback::end_viewing,
             commands::playback::record_signal,
             commands::home::onboarding_done,

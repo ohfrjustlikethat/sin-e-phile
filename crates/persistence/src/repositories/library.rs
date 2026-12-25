@@ -650,6 +650,19 @@ impl<'a> LibraryRepository<'a> {
         Ok(())
     }
 
+    /// Every file on this PC (not missing, not ignored) as Watch stats groups them (Appendix F, I32): (height,
+    /// video codec, bytes, seconds).
+    pub async fn file_shapes(
+        &self,
+    ) -> Result<Vec<(Option<i64>, Option<String>, i64, Option<i64>)>, DbError> {
+        Ok(sqlx::query_as(
+            "SELECT height, video_codec, size_bytes, duration_seconds FROM local_files
+             WHERE missing_since IS NULL AND ignored_at IS NULL",
+        )
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
     /// Everything on this PC the library stands behind, a show once however many of its
     /// episodes are here: the shows (`shows`) or the films, by title. The Films and TV
     /// Shows pages until Phase 19 adds the catalogue around them (Phase 16).

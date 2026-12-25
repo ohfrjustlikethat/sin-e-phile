@@ -597,6 +597,13 @@ export const commands = {
 	 *  failure is logged, never shown, and never waits on the player.
 	 */
 	traktScrobble: (id: number, progress: number | null, moment: string) => typedError<null, string>(__TAURI_INVOKE("trakt_scrobble", { id, progress, moment })),
+	/**  The profile watching's stats, its `year` in film. */
+	watchStats: (year: number) => typedError<StatsView, string>(__TAURI_INVOKE("watch_stats", { year })),
+	/**
+	 *  Save a share card the page drew (a PNG) into a folder Windows' picker asks for (Appendix F, I61). The file written,
+	 *  or `None` when the picker was cancelled. Nothing is sent anywhere: sharing it is the person's to do.
+	 */
+	saveShareCard: (png: number[], name: string) => typedError<string | null, string>(__TAURI_INVOKE("save_share_card", { png, name })),
 	/**
 	 *  The player left a title (Phase 15): seconds actually played, where it stopped, its
 	 *  length. Recorded as a viewing, completed or abandoned at its point; a skim is not.
@@ -904,6 +911,11 @@ export type CutoutRect = {
 	width: number | null,
 	height: number | null,
 	radius: number | null,
+};
+
+export type DecadeView = {
+	decade: number,
+	titles: number,
 };
 
 /**  What signing in shows: the code to type and where. */
@@ -1256,11 +1268,22 @@ export type RailView = {
 	items: HomeCard[],
 };
 
+export type RatedView = {
+	card: HomeCard,
+	halves: number,
+};
+
 export type RatingView = {
 	source: string,
 	/**  Out of ten. */
 	score: number | null,
 	votes: number | null,
+};
+
+export type ReturnedView = {
+	person_id: number,
+	name: string,
+	films: number,
 };
 
 export type ReviewItemView = {
@@ -1396,6 +1419,14 @@ export type SheetsView = {
 	count: number,
 };
 
+export type ShelfView = {
+	resolution: string,
+	codec: string,
+	files: number,
+	bytes: number | null,
+	hours: number | null,
+};
+
 /**  A file of the show's, placed by its own name rather than by the catalogue. */
 export type ShelvedView = {
 	path: string,
@@ -1486,6 +1517,17 @@ export type StatementsView = {
 	subtitles: number | null,
 	runtime: number | null,
 	form: number | null,
+};
+
+export type StatsView = {
+	hours: number | null,
+	films: number,
+	episodes: number,
+	directors: ReturnedView[],
+	decades: DecadeView[],
+	year: YearView,
+	/**  What is on this PC, by resolution and codec. */
+	shelves: ShelfView[],
 };
 
 export type StorageView = {
@@ -1751,6 +1793,20 @@ export type Why =
 "directed" | 
 /**  The query named a person, who wrote it. */
 "written";
+
+export type YearView = {
+	year: number,
+	hours: number | null,
+	films: number,
+	episodes: number,
+	first_time: number,
+	/**  Films watched each month, January first. */
+	by_month: number[],
+	top_genre: string | null,
+	top_country: string | null,
+	best: RatedView[],
+	oldest: HomeCard | null,
+};
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

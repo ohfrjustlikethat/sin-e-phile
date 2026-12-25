@@ -30,6 +30,7 @@ interface Where {
   downloadsOpen: boolean;
   reviewOpen: boolean;
   tasteOpen: boolean;
+  statsOpen?: boolean;
   rateOpen?: boolean;
 }
 
@@ -46,7 +47,7 @@ export function backLabel(s: Where, titleOf: TitleOf): string | null {
   const trail = s.trails[s.tab];
   // Rating films goes back to the page it was opened over: Your taste, or Home.
   if (s.rateOpen) return hereLabel({ ...s, rateOpen: false }, titleOf);
-  if (s.reviewOpen || s.tasteOpen) return "Settings";
+  if (s.reviewOpen || s.tasteOpen || s.statsOpen) return "Settings";
   // The page showing under Settings or Downloads: a title, or the tab itself.
   if (s.settingsOpen || s.downloadsOpen) return tabPage(s, titleOf);
   if (trail.length >= 2) return titleOf(trail[trail.length - 2]!) ?? "the title before";
@@ -60,6 +61,7 @@ export function hereLabel(s: Where, titleOf: TitleOf): string {
   if (s.rateOpen) return "Rate films";
   if (s.settingsOpen && s.reviewOpen) return "Check your library";
   if (s.settingsOpen && s.tasteOpen) return "Your taste";
+  if (s.settingsOpen && s.statsOpen) return "Your watching";
   if (s.settingsOpen) return "Settings";
   if (s.downloadsOpen) return "Downloads";
   return tabPage(s, titleOf);
@@ -83,6 +85,7 @@ function useWhere(): Where {
       downloadsOpen: s.downloadsOpen,
       reviewOpen: s.reviewOpen,
       tasteOpen: s.tasteOpen,
+      statsOpen: s.statsOpen,
       rateOpen: s.rateOpen,
     })),
   );
