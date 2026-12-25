@@ -1788,7 +1788,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I81 | Add-on logos on the add-on cards, fetched by the backend like posters (a monogram stands in) | 19 | S | 87d2faf |
 | I82 | TMDB's poster address cached per title on disk (one `find` call per title per session today) | 22 | S | 0a34542 |
 | I83 | HEIC and AVIF profile pictures, through Windows' own decoder | 22 | S | 0c9f78e |
-| I84 | Two episodes of one season pack downloading at once (D87) | 22 | M | |
+| I84 | Two episodes of one season pack downloading at once (D87) | 22 | M | 77536ca |
 | I85 | Logs and Downloads follow the data folder the app opened (D88) | 22 | S | |
 | I86 | The keyless poster switch and the TMDB key as one "Artwork" choice in the first run, after Phase 19's mockups | 19 | S | dcf775f |
 
