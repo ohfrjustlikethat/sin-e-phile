@@ -3587,6 +3587,11 @@
       "id": "D98",
       "phase_raised": 20,
       "text": "Trakt sync sends and receives films' ratings only. A show is rated by season here (ADR-0056); Trakt holds season ratings at /sync/ratings/seasons (show ids and the season number). Mapping them both ways, with the same rules as films' ratings, is the follow-up; until then a show's season ratings stay here and are not overwritten by Trakt."
+    },
+    {
+      "id": "D99",
+      "phase_raised": 20,
+      "text": "Home's E1 (Phase 19: 20 rails painted under 800 ms at 4x CPU throttle, `node tools/uiaudit/home.mjs`) has lost its margin on the development machine: the cold first load measured 766 to 841 ms on 2026-12-25 for phase-19's own build and 781 to 868 ms for Phase 20's (582 to 636 ms on 2026-12-24), warm loads unchanged (204 to 372 ms); the same code both ways, so the machine's state, not a change. The bundle is one 635 KB chunk (586 KB at phase-19). Phase 22 (performance on Tier 0) to split the cold path (Vite's code splitting: Settings, Stats, the player and onboarding loaded when opened) so the budget holds with margin."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."
