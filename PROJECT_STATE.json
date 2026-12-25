@@ -32,7 +32,7 @@
       },
       {
         "id": "22.3",
-        "text": "The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread. PROGRESS 2026-12-26: Home's cold first paint 827-860 ms to 499-523 (373ac4b: Home's faces preloaded; the late fonts under font-display: block were the cost, found from the load's own timeline); code splitting measured (650 KB to 305 KB, 10-15 ms, within noise) and not kept. Left: the query plans and index audit; render profiling.",
+        "text": "The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread. PROGRESS 2026-12-26: Home's cold first paint 827-860 to 499-523 ms (373ac4b, fonts preloaded; splitting measured, not kept); the index audit (tools/perf/query_plans.py, 5bc5b07: the warm-up 520 to 2.9 ms, voice phrases 409 to 14.7 ms, the launch's matrix check); the votes index covering (f0dab13, 0049: acclaimed 2.2 s to 2.9 ms) and the names index without case (c525dc6, 0050: director lookups 115 to 0.1 ms). Left: render profiling.",
         "status": "in_progress",
         "commit": null
       },
@@ -44,9 +44,9 @@
       },
       {
         "id": "22.5",
-        "text": "The Tier 0 path (E1, E5): every section 2.3 budget measured on the constrained configuration, and the Tier 0 manual test plan in docs/MANUAL_TESTS.md.",
-        "status": "not_started",
-        "commit": null
+        "text": "The Tier 0 path (E1, E5): every section 2.3 budget measured on the constrained configuration, and the Tier 0 manual test plan in docs/MANUAL_TESTS.md. DONE 2026-12-26: every section 2.3 budget measured in the constrained configuration (E1's evidence; docs/PERFORMANCE.md updated), fixing on the way a cold Home of 5.0 s (migration 0049, f0dab13) and meaning-query p95 of 115 ms (migration 0050, c525dc6); the Tier 0 manual plan written (docs/MANUAL_TESTS.md, the Phase 22 batch). E1 not met on two rows that are the author's decisions (P15 installed size, P16 a sleeping sound device) and two by hand.",
+        "status": "complete",
+        "commit": "c525dc6"
       },
       {
         "id": "22.6",
@@ -66,7 +66,7 @@
         "id": "E1",
         "text": "Every budget in Section 2.3 met on the constrained test configuration.",
         "met": false,
-        "evidence": null
+        "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch."
       },
       {
         "id": "E2",
@@ -90,7 +90,7 @@
         "id": "E5",
         "text": "The Tier 0 experience is genuinely good, not merely functional — verified by the manual test plan.",
         "met": false,
-        "evidence": null
+        "evidence": "NOT MET YET: needs the author's eyes on a weak machine (or this one inside tools/tier0/launch.py): the plan is docs/MANUAL_TESTS.md, the Phase 22 batch (2026-12-26)."
       }
     ]
   },
@@ -2499,7 +2499,7 @@
           "id": "E1",
           "text": "Every budget in Section 2.3 met on the constrained test configuration.",
           "met": false,
-          "evidence": null
+          "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch."
         },
         {
           "id": "E2",
@@ -2523,7 +2523,7 @@
           "id": "E5",
           "text": "The Tier 0 experience is genuinely good, not merely functional — verified by the manual test plan.",
           "met": false,
-          "evidence": null
+          "evidence": "NOT MET YET: needs the author's eyes on a weak machine (or this one inside tools/tier0/launch.py): the plan is docs/MANUAL_TESTS.md, the Phase 22 batch (2026-12-26)."
         }
       ],
       "subtasks": [
@@ -2547,7 +2547,7 @@
         },
         {
           "id": "22.3",
-          "text": "The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread. PROGRESS 2026-12-26: Home's cold first paint 827-860 ms to 499-523 (373ac4b: Home's faces preloaded; the late fonts under font-display: block were the cost, found from the load's own timeline); code splitting measured (650 KB to 305 KB, 10-15 ms, within noise) and not kept. Left: the query plans and index audit; render profiling.",
+          "text": "The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread. PROGRESS 2026-12-26: Home's cold first paint 827-860 to 499-523 ms (373ac4b, fonts preloaded; splitting measured, not kept); the index audit (tools/perf/query_plans.py, 5bc5b07: the warm-up 520 to 2.9 ms, voice phrases 409 to 14.7 ms, the launch's matrix check); the votes index covering (f0dab13, 0049: acclaimed 2.2 s to 2.9 ms) and the names index without case (c525dc6, 0050: director lookups 115 to 0.1 ms). Left: render profiling.",
           "status": "in_progress",
           "commit": null
         },
@@ -2559,9 +2559,9 @@
         },
         {
           "id": "22.5",
-          "text": "The Tier 0 path (E1, E5): every section 2.3 budget measured on the constrained configuration, and the Tier 0 manual test plan in docs/MANUAL_TESTS.md.",
-          "status": "not_started",
-          "commit": null
+          "text": "The Tier 0 path (E1, E5): every section 2.3 budget measured on the constrained configuration, and the Tier 0 manual test plan in docs/MANUAL_TESTS.md. DONE 2026-12-26: every section 2.3 budget measured in the constrained configuration (E1's evidence; docs/PERFORMANCE.md updated), fixing on the way a cold Home of 5.0 s (migration 0049, f0dab13) and meaning-query p95 of 115 ms (migration 0050, c525dc6); the Tier 0 manual plan written (docs/MANUAL_TESTS.md, the Phase 22 batch). E1 not met on two rows that are the author's decisions (P15 installed size, P16 a sleeping sound device) and two by hand.",
+          "status": "complete",
+          "commit": "c525dc6"
         },
         {
           "id": "22.6",
@@ -2843,7 +2843,7 @@
       ]
     }
   ],
-  "next_action": "Phase 22: 22.3's query plans and index audit (EXPLAIN QUERY PLAN for every repository read the app runs per page or per keystroke, on the development data's scratch copy, C:/Users/hashi/AppData/Local/Temp/claude/cb57a0ecc3f43c1b/5d68e3cc-bfed-4db3-ab40-5481fcfd5f6f/scratchpad/data), then 22.5: every section 2.3 budget measured inside tools/tier0/launch.py (tools/perf/launches.py --tier0; target/release/eval.exe search in the job; the local first frame with scratchpad/i20/late.py; the swarm first frame from crates/playback/tests/end_to_end.rs in the job).",
+  "next_action": "Phase 22: finish 22.3 with render profiling (React's profiler over Home and a title page in the built app, tools/uiaudit), then 22.2's cache budgets (every in-memory cache named with its bound in docs/PERFORMANCE.md), then the carried items in 22.6 (D92 the libsqlite3 advisory; D96 hover previews; Phase 20 E4's mood half; Phase 5 E3 with B19), then 22.7's close.",
   "blockers": [
     {
       "id": "B19",

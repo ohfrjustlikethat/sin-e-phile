@@ -22,14 +22,14 @@ From `SPEC.md` §2.3. Latest: after 22.2, 2026-12-26 (`docs/eval-results.md`, Ph
 
 | Metric | Budget (Tier 0) | Unconstrained | Tier 0 configuration | Status |
 |---|---|---|---|---|
-| Cold start to interactive Home | < 4.0 s (< 2.0 s Tier 2) | median 1.04 s, first frame 608 ms (1.99 s) | median 1.45 s, first frame 795 ms (891 ms, a partial Home) | met |
-| Search keystroke → results, incl. query embedding | < 80 ms p95 | 19.8 ms | 19.3 ms (23.4 ms throttled to 50%) | met |
-| Play → first frame, local | < 500 ms | 764 to 1460 ms | 792 to 981 ms | **not met** |
-| Play → first frame, healthy swarm | < 8 s | 9 of 10 under 8 s (Phase 7) | — | to measure in the job |
-| Idle RAM, whole process tree | < 250 MB (< 200 MB Tier 2) | median 173 MB (398) | median 173 MB (311) | **met** (E3) |
-| Home screen scroll | 60 fps sustained | worst frame 17 ms | — | met headless |
+| Cold start to interactive Home | < 4.0 s (< 2.0 s Tier 2) | median 1.04 s, first frame 608 ms | **cold 2.59 s** (the first launch, migration 0049 run in it; 5.04 s before 0049), then median 1.23 s; first frame median 823 ms | **met** |
+| Search keystroke → results, incl. query embedding | < 80 ms p95 | exact titles 11.5 ms, meaning queries 19.6 ms | exact titles **9.3 to 9.6 ms**, meaning and filter queries **14.6 to 15.5 ms** (111 to 115 before migration 0050) | **met** |
+| Play → first frame, local | < 500 ms | device awake 367 to 383 ms; held 319 to 333; asleep 942 to 2,022 | device awake **363 to 373 ms**; held 475 to 501 (210 to 252 warm); asleep **2,134 to 2,145 ms** (waking it: 1,350) | met awake, **not met asleep**: P16, the author's |
+| Play → first frame, healthy swarm | < 8 s | 9 of 10 under 8 s (Phase 7) | the app's own path, a loopback swarm, 24 to 33 ms; a real swarm's peers take 2 to 55 s to find here (D61) | pipeline met; a real swarm by hand (docs/MANUAL_TESTS.md) |
+| Idle RAM, whole process tree | < 250 MB (< 200 MB Tier 2) | median 173 MB (398) | **median 168 MB** (311 before 22.2) | **met** (E3) |
+| Home screen scroll | 60 fps sustained | worst frame 17 ms (headless, 4x CPU throttle) | — | met headless; the real window by hand |
 | Installed size, excluding optional downloads | < 120 MB | about 195 MB (exe 77.7, libmpv 115.5; DirectML is not needed) | — | **not met**: P15, the author's |
-| Home render, 20 rails | < 800 ms (4x CPU throttle) | 617 to 680 ms | — | met |
+| Home render, 20 rails | < 800 ms (4x CPU throttle) | cold 499 to 523 ms (850 before the fonts were preloaded, 22.3) | — | met |
 | Scan 10,000 files | < 3 min | 37.4 s | 87.8 s | met |
 
 ## Benchmarks in CI (E4)
