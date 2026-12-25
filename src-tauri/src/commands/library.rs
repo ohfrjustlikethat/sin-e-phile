@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,12 @@ pub struct LibraryFolderView {
     pub scanning: bool,
     /// Its root is there now: false for a drive not connected (Appendix F, I28), whose films stay in the library.
     pub reachable: bool,
+    /// Phase 21: watched live (ReadDirectoryChangesW), so new files appear as they arrive.
+    pub watching: bool,
+    /// Why it is not watched, when Windows refused (a network share may not report changes).
+    pub watch_error: Option<String>,
+    /// When the watcher last brought a change in (seconds since 1970).
+    pub last_change: Option<f64>,
 }
 
 /// Sent as `library-scan` while a folder is scanned.
@@ -48,6 +54,9 @@ pub struct LibraryScanEvent {
 static SCANNING: Mutex<Option<HashSet<i64>>> = Mutex::new(None);
 /// One watcher per folder; dropping one stops it.
 static WATCHERS: Mutex<Option<HashMap<i64, notify::RecommendedWatcher>>> = Mutex::new(None);
+/// Phase 21, for Settings: why a folder could not be watched, and when each watcher last brought a change in.
+static WATCH_ERRORS: LazyLock<Mutex<HashMap<i64, String>>> = LazyLock::new(Default::default);
+static LAST_CHANGE: LazyLock<Mutex<HashMap<i64, f64>>> = LazyLock::new(Default::default);
 /// Every watcher's changes, to the one task that applies them.
 static CHANGES: OnceLock<tokio::sync::mpsc::UnboundedSender<(i64, Change)>> = OnceLock::new();
 
@@ -79,6 +88,17 @@ pub async fn library_folders(state: State<'_, AppState>) -> Result<Vec<LibraryFo
             id: f.id as i32,
             scanning: scanning(f.id),
             reachable: std::path::Path::new(&f.path).is_dir(),
+            watching: WATCHERS
+                .lock()
+                .expect("watchers")
+                .as_ref()
+                .is_some_and(|m| m.contains_key(&f.id)),
+            watch_error: WATCH_ERRORS
+                .lock()
+                .expect("watch errors")
+                .get(&f.id)
+                .cloned(),
+            last_change: LAST_CHANGE.lock().expect("last change").get(&f.id).copied(),
             path: f.path,
             files: f.files as i32,
             scanned_at: f.scanned_at,
@@ -277,8 +297,15 @@ fn ensure_watched(id: i64, root: &Path) {
     }) {
         Ok(watcher) => {
             map.insert(id, watcher);
+            WATCH_ERRORS.lock().expect("watch errors").remove(&id);
         }
-        Err(error) => tracing::warn!(folder = id, %error, "could not watch the folder"),
+        Err(error) => {
+            tracing::warn!(folder = id, %error, "could not watch the folder");
+            WATCH_ERRORS
+                .lock()
+                .expect("watch errors")
+                .insert(id, error.to_string());
+        }
     }
 }
 
@@ -352,6 +379,10 @@ pub async fn library_loop(app: AppHandle) {
                     Err(error) => tracing::warn!(folder = id, %error, "library change failed"),
                 }
             }
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0.0, |d| d.as_secs_f64());
+            LAST_CHANGE.lock().expect("last change").insert(id, now);
             let _ = app.emit("library-changed", id as i32);
         }
     }

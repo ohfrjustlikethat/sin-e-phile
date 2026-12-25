@@ -1227,6 +1227,12 @@ export type LibraryFolderView = {
 	scanning: boolean,
 	/**  Its root is there now: false for a drive not connected (Appendix F, I28), whose films stay in the library. */
 	reachable: boolean,
+	/**  Phase 21: watched live (ReadDirectoryChangesW), so new files appear as they arrive. */
+	watching: boolean,
+	/**  Why it is not watched, when Windows refused (a network share may not report changes). */
+	watch_error: string | null,
+	/**  When the watcher last brought a change in (seconds since 1970). */
+	last_change: number | null,
 };
 
 /**  Sent as `library-scan` while a folder is scanned. */

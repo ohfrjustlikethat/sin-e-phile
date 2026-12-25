@@ -33,6 +33,26 @@ export function folderName(path: string): string {
 }
 
 /** "Identifying 120 of 900", "Looking… 3,400 files so far". */
+/**
+ * Phase 21: whether a folder is watched, in words. Watched, new files appear as they arrive; not, they are found at
+ * each launch and on Rescan. `now` and `lastChange` are seconds since 1970.
+ */
+export function watchLine(
+  f: Pick<LibraryFolderView, "watching" | "watch_error" | "reachable" | "last_change">,
+  now: number,
+): string | null {
+  if (!f.reachable) return null; // the drive line says it all
+  if (!f.watching) {
+    return f.watch_error
+      ? "Not watched (Windows does not report changes here): new files are found at each launch, and on Rescan."
+      : null; // not watched yet: its first scan has not finished
+  }
+  if (f.last_change === null) return "Watched: new files appear as they arrive.";
+  const mins = Math.max(0, Math.round((now - f.last_change) / 60));
+  const ago = mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
+  return `Watched: new files appear as they arrive. Last change ${ago}.`;
+}
+
 export function scanLine(e: LibraryScanEvent | undefined): string | null {
   if (!e) return null;
   switch (e.phase) {
@@ -213,6 +233,9 @@ function FolderRow(p: {
         <p className="mt-0.5 text-xs text-ink-muted" aria-live="polite">
           {status}
         </p>
+        {!p.line && watchLine(folder, Date.now() / 1000) && (
+          <p className="mt-0.5 text-xs text-ink-faint">{watchLine(folder, Date.now() / 1000)}</p>
+        )}
       </div>
       <div className="flex shrink-0 gap-1">
         <Button variant="ghost" size="sm" onClick={p.onRescan} aria-label={`Rescan ${folder.path}`}>

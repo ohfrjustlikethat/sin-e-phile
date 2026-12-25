@@ -3,7 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
-const FOLDER = { id: 1, path: "D:\\Films", files: 1204, scanned_at: "2026-11-07T10:00:00Z", scanning: false, reachable: true };
+const FOLDER = {
+  id: 1, path: "D:\\Films", files: 1204, scanned_at: "2026-11-07T10:00:00Z", scanning: false, reachable: true,
+  watching: true, watch_error: null as string | null, last_change: null as number | null,
+};
 const commands = {
   libraryFolders: vi.fn(() => ok([FOLDER])),
   libraryReviewCount: vi.fn(() => ok(31)),
@@ -22,7 +25,7 @@ vi.mock("@tauri-apps/api/event", () => ({
     return Promise.resolve(() => undefined);
   }),
 }));
-const { LibrarySection, scanLine, folderName } = await import("./LibrarySection");
+const { LibrarySection, scanLine, folderName, watchLine } = await import("./LibrarySection");
 
 function renderIt() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -51,6 +54,19 @@ describe("Settings → Library (SPEC.md Phase 12)", () => {
     expect(scanLine(event("identifying", 120, 900))).toBe("Identifying 120 of 900");
     expect(scanLine(event("done", 900, 900))).toBeNull();
     expect(scanLine(undefined)).toBeNull();
+  });
+
+  it("says whether a folder is watched, and when it last changed (Phase 21)", async () => {
+    const at = { watching: true, watch_error: null, reachable: true, last_change: null };
+    expect(watchLine(at, 1000)).toBe("Watched: new files appear as they arrive.");
+    expect(watchLine({ ...at, last_change: 1000 - 300 }, 1000)).toBe(
+      "Watched: new files appear as they arrive. Last change 5 min ago.",
+    );
+    expect(watchLine({ ...at, watching: false, watch_error: "Access is denied." }, 1000)).toMatch(/^Not watched/);
+    expect(watchLine({ ...at, watching: false }, 1000)).toBeNull();
+    expect(watchLine({ ...at, reachable: false }, 1000)).toBeNull();
+    renderIt();
+    expect(await screen.findByText("Watched: new files appear as they arrive.")).toBeInTheDocument();
   });
 
   it("names a folder by its last part, a drive by itself", () => {
@@ -116,7 +132,7 @@ describe("Settings → Library (SPEC.md Phase 12)", () => {
     const w = window as unknown as Record<string, unknown>;
     w.__TAURI_INTERNALS__ = {};
     try {
-      const added = { id: 2, path: "E:\\TV", files: 0, scanned_at: "2026-11-17T10:00:00Z", scanning: true, reachable: true };
+      const added = { ...FOLDER, id: 2, path: "E:\\TV", files: 0, scanned_at: "2026-11-17T10:00:00Z", scanning: true };
       renderIt();
       await screen.findByText("Films");
       await waitFor(() => expect(handlers["library-scan"]).toBeDefined());
