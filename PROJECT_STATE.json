@@ -3701,6 +3701,11 @@
       "id": "D102",
       "phase_raised": 21,
       "text": "Explorer property columns (title, year, watched, rating), SPEC.md Phase 21's deep shell integration, not built: a property handler is registered only under HKLM (administrator), must stand in for Windows' own property handler for every video file (duration, resolution and the rest chained through), and a \"Watched\" column needs a property schema registered machine-wide (PSRegisterPropertySchema, administrator). That is ADR-0060's elevated opt-in plus a second COM class in crates/shell-ext; the thumbnail provider (with the watched mark) shipped instead. Built when the elevated registration path exists."
+    },
+    {
+      "id": "D103",
+      "phase_raised": 21,
+      "text": "Two front-end focus tests have each failed once under the full vitest run's load and passed alone every time: src/features/profiles/ProfilePicker.test.tsx (the PIN, during Phase 21) and src/features/detail/ListsAction.test.tsx (focus on opening, at Phase 21's close, dfb5803: 4 of 4 alone, 437 of 437 on the next full run). A test that fails by timing teaches people to re-run rather than read. Phase 22 profiles the suite: find what each waits on (a focus moved in an effect after a query resolves) and wait for that, not for time."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."
