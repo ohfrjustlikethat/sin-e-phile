@@ -538,3 +538,134 @@ async fn a_myanimelist_export_maps_each_status_and_reads_back() {
         "watching is not a finished watch"
     );
 }
+
+#[tokio::test]
+async fn netflix_viewing_activity_reads_films_and_shows_with_either_date_order() {
+    // Phase 20, I60: Netflix's CSV, Title and Date, months or days first as the account's country writes them.
+    use sinephile_imports::netflix::show_of;
+    assert_eq!(
+        show_of("The Crown: Season 2: Misadventure"),
+        Some("The Crown")
+    );
+    assert_eq!(
+        show_of("Chernobyl: Limited Series: Episode 1"),
+        Some("Chernobyl")
+    );
+    assert_eq!(show_of("Roma"), None);
+    let dir = tempfile::tempdir().unwrap();
+    let us = dir.path().join("NetflixViewingHistory.csv");
+    std::fs::write(&us, "Title,Date\n\"Roma\",\"12/24/26\"\n\"The Crown: Season 2: Misadventure\",\"11/03/26\"\n\"The Crown: Season 2: Beryl\",\"12/01/26\"\n\"Roma\",\"1/2/25\"\n").unwrap();
+    let (format, entries) = read(&us).unwrap();
+    assert_eq!(format, Format::Netflix);
+    let roma = entries.iter().find(|e| e.title == "Roma").unwrap();
+    assert_eq!(
+        roma.watches,
+        vec![Some("2025-01-02".into()), Some("2026-12-24".into())]
+    );
+    assert_eq!(roma.year, None);
+    let crown = entries.iter().find(|e| e.title == "The Crown").unwrap();
+    assert_eq!(
+        crown.watches,
+        vec![Some("2026-12-01".into())],
+        "a show once, on its latest day"
+    );
+    // A day over 12 first: the whole file is day first.
+    let uk = dir.path().join("history.csv");
+    std::fs::write(&uk, "Title,Date\nRoma,24/12/2026\nAmélie,02/03/2026\n").unwrap();
+    let (_, entries) = read(&uk).unwrap();
+    assert_eq!(
+        entries
+            .iter()
+            .find(|e| e.title == "Amélie")
+            .unwrap()
+            .watches,
+        vec![Some("2026-03-02".into())]
+    );
+}
+
+#[tokio::test]
+async fn a_title_with_no_year_is_placed_only_when_it_is_plainly_one() {
+    use sinephile_imports::{place, Entry, Kind};
+    let db = Db::in_memory().await.unwrap();
+    let media = MediaRepository::new(&db);
+    let with_votes = |t: &str, y: i64, v: i64| NewMediaItem {
+        rating_votes: Some(v),
+        ..NewMediaItem::film(t, y)
+    };
+    let roma = media
+        .insert(&with_votes("Roma", 2018, 180_000))
+        .await
+        .unwrap();
+    media
+        .insert(&with_votes("Roma", 1972, 1_200))
+        .await
+        .unwrap();
+    media
+        .insert(&with_votes("Heat", 1995, 700_000))
+        .await
+        .unwrap();
+    media
+        .insert(&with_votes("Heat", 1986, 9_000))
+        .await
+        .unwrap();
+    let film = |t: &str| Entry {
+        title: t.into(),
+        kind: Some(Kind::Film),
+        ..Default::default()
+    };
+    assert_eq!(
+        place(&db, &film("Roma")).await.unwrap(),
+        Ok(roma),
+        "150 times the votes of the next"
+    );
+    assert!(
+        place(&db, &film("Heat")).await.unwrap().is_err(),
+        "78 times is not plainly one"
+    );
+}
+
+#[tokio::test]
+async fn kodi_exported_library_reads_played_and_rated_films() {
+    // Phase 20, I60: Kodi's videodb.xml.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("videodb.xml");
+    std::fs::write(
+        &path,
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<videodb>
+  <version>1</version>
+  <movie>
+    <title>Heat</title>
+    <year>1995</year>
+    <uniqueid type="imdb" default="true">tt0113277</uniqueid>
+    <playcount>2</playcount>
+    <lastplayed>2025-11-02 21:14:00</lastplayed>
+    <userrating>9</userrating>
+    <actor><name>Al Pacino</name><role>Vincent Hanna</role></actor>
+    <set><name>Michael Mann &amp; friends</name></set>
+  </movie>
+  <movie>
+    <title>Thief</title>
+    <year>1981</year>
+    <id>tt0083190</id>
+    <playcount>0</playcount>
+  </movie>
+  <tvshow><title>Twin Peaks</title><playcount>3</playcount></tvshow>
+</videodb>"#,
+    )
+    .unwrap();
+    let (format, entries) = read(&path).unwrap();
+    assert_eq!(format, Format::Kodi);
+    assert_eq!(
+        entries.len(),
+        1,
+        "Thief was never played; a show is left out"
+    );
+    let heat = &entries[0];
+    assert_eq!(
+        (heat.title.as_str(), heat.year, heat.imdb.as_deref()),
+        ("Heat", Some(1995), Some("tt0113277"))
+    );
+    assert_eq!(heat.watches, vec![Some("2025-11-02".into())]);
+    assert_eq!(heat.rating, Some(9.0));
+}

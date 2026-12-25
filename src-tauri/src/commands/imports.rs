@@ -15,7 +15,7 @@ pub struct UnmatchedView {
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct ImportView {
-    /// "Letterboxd" | "Trakt" | "IMDb" | "MyAnimeList"
+    /// "Letterboxd" | "Trakt" | "IMDb" | "MyAnimeList" | "Netflix" | "Kodi"
     pub from: String,
     pub entries: u32,
     pub matched: u32,
@@ -39,7 +39,7 @@ pub async fn pick_import_file(app: AppHandle) -> Result<Option<String>, String> 
         std::thread::spawn(move || {
             crate::commands::library::picker::file(
                 owner,
-                "Choose your Letterboxd, Trakt, IMDb or MyAnimeList export",
+                "Choose your Letterboxd, Trakt, IMDb, MyAnimeList, Netflix or Kodi export",
                 None,
             )
         })

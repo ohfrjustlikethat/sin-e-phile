@@ -5,6 +5,7 @@
 //! - [`imdb`]: the ratings CSV.
 //! - [`trakt`]: the JSON export (watched, ratings, watchlist; a `.zip` of them too).
 //! - [`mal`]: MyAnimeList's XML, which AniList also exports.
+//! - [`netflix`]: Netflix's viewing activity (Title, Date), and [`kodi`]: Kodi's exported library (Phase 20, I60).
 //!
 //! Each is read into [`Entry`]s; [`import`] matches them to the catalogue (an IMDb or MAL
 //! id where the file gives one, otherwise the exact title and year) and records them for
@@ -13,8 +14,10 @@
 
 pub mod csv;
 pub mod imdb;
+pub mod kodi;
 pub mod letterboxd;
 pub mod mal;
+pub mod netflix;
 pub mod trakt;
 
 use std::collections::HashMap;
@@ -86,6 +89,8 @@ pub enum Format {
     Trakt,
     Imdb,
     Mal,
+    Netflix,
+    Kodi,
 }
 
 impl Format {
@@ -95,6 +100,8 @@ impl Format {
             Self::Trakt => "Trakt",
             Self::Imdb => "IMDb",
             Self::Mal => "MyAnimeList",
+            Self::Netflix => "Netflix",
+            Self::Kodi => "Kodi",
         }
     }
 }
@@ -112,6 +119,9 @@ pub fn read(path: &Path) -> Result<(Format, Vec<Entry>), ImportError> {
     }
     let bytes = std::fs::read(path).map_err(|e| ImportError::Read(name.clone(), e.to_string()))?;
     let text = String::from_utf8_lossy(&bytes);
+    if text.contains("<videodb") {
+        return Ok((Format::Kodi, kodi::read(&text)?));
+    }
     if lower.ends_with(".xml")
         || text.trim_start().starts_with("<?xml")
         || text.contains("<myanimelist>")
@@ -122,6 +132,9 @@ pub fn read(path: &Path) -> Result<(Format, Vec<Entry>), ImportError> {
         return Ok((Format::Trakt, trakt::read(&text, &lower)?));
     }
     let table = csv::Table::parse(&text).ok_or_else(|| ImportError::Unknown(name.clone()))?;
+    if table.has("title") && table.has("date") && !table.has("year") && table.headers_len() == 2 {
+        return Ok((Format::Netflix, netflix::read(&table)));
+    }
     if table.has("const") && table.has("your rating") {
         return Ok((Format::Imdb, imdb::read(&table)));
     }
@@ -297,9 +310,17 @@ pub async fn place(db: &Db, e: &Entry) -> Result<Result<i64, String>, DbError> {
         .filter(|m| kind_fits(e.kind, m))
         .collect();
     let Some(year) = e.year else {
-        // Without a year only an unambiguous name is taken.
-        return Ok(match candidates.as_slice() {
-            [one] => Ok(one.id),
+        // Without a year (Netflix's history gives none): an only title by that name, or one plainly the one meant, a
+        // hundred times the votes of the next, as a year either side is judged. Anything closer is asked about.
+        let mut by_votes: Vec<(i64, i64)> = candidates
+            .iter()
+            .map(|m| (m.id, m.rating_votes.unwrap_or(0)))
+            .collect();
+        by_votes.sort_by_key(|c| std::cmp::Reverse(c.1));
+        by_votes.dedup_by_key(|c| c.0);
+        return Ok(match by_votes.as_slice() {
+            [one] => Ok(one.0),
+            [first, second, ..] if first.1 >= 100 * second.1.max(1) => Ok(first.0),
             [] => Err("no title by that name in the catalogue".into()),
             _ => Err("more than one title by that name, and no year to tell them apart".into()),
         });

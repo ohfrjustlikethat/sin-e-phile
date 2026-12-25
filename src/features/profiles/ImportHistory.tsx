@@ -51,7 +51,7 @@ export function ImportHistory({ onImported }: { onImported?: (v: ImportView) => 
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[13px] leading-relaxed text-ink-muted">
-        From Letterboxd (the export .zip), Trakt, IMDb (your ratings) or MyAnimeList and AniList. Your ratings,
+        From Letterboxd (the export .zip), Trakt, IMDb (your ratings), MyAnimeList and AniList, Netflix (your viewing activity) or Kodi (its exported library). Your ratings,
         what you have watched and when, and your watchlist come across; nothing leaves this PC.
       </p>
       <div className="flex items-end gap-2">

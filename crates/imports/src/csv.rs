@@ -59,6 +59,11 @@ impl Table {
         })
     }
 
+    /// How many columns the header names.
+    pub fn headers_len(&self) -> usize {
+        self.header.len()
+    }
+
     pub fn has(&self, column: &str) -> bool {
         self.header
             .iter()
