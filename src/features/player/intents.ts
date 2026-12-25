@@ -21,6 +21,7 @@ export type Intent =
    * picture, the in-app mini player (ADR-0043), and the sound's delay. */
   | { kind: "player_menu" }
   | { kind: "stats" }
+  | { kind: "screenshot"; subtitles: boolean }
   | { kind: "shortcuts" }
   | { kind: "pip" }
   | { kind: "mini" }
@@ -103,6 +104,11 @@ export function keyIntent(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" 
     case "i":
     case "I":
       return { kind: "stats" };
+    // Appendix F, I16: S saves the frame to Pictures with its subtitles, Shift+S without (mpv's own keys).
+    case "s":
+      return { kind: "screenshot", subtitles: true };
+    case "S":
+      return { kind: "screenshot", subtitles: false };
     case "?":
       return { kind: "shortcuts" };
     case "Escape":
@@ -162,6 +168,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "J / L", pad: "LT / RT", does: "Back or forward 10 s (30 s on the pad)", sample: k("j"), intent: { kind: "seek", seconds: -10 } },
   { keys: "↑ / ↓", pad: "D-pad ↑ / ↓", does: "Volume", sample: k("ArrowUp"), intent: { kind: "volume", delta: 5 } },
   { keys: "M", pad: null, does: "Mute", sample: k("m"), intent: { kind: "mute" } },
+  { keys: "S / Shift + S", pad: null, does: "Save the frame to Pictures, with or without subtitles", sample: k("s"), intent: { kind: "screenshot", subtitles: true } },
   { keys: "F", pad: "View", does: "Full screen", sample: k("f"), intent: { kind: "fullscreen" } },
   { keys: ", / .", pad: null, does: "One frame back or forward, paused", sample: k(","), intent: { kind: "frame", forward: false } },
   { keys: "[ / ]", pad: null, does: "Slower or faster", sample: k("]"), intent: { kind: "speed", faster: true } },

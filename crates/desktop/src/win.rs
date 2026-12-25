@@ -524,3 +524,16 @@ pub fn controller_connected() -> bool {
         unsafe { XInputGetState(slot, &mut state) == 0 }
     })
 }
+
+/// The person's Pictures folder (Appendix F, I16's screenshots go in a folder inside it).
+pub fn pictures_dir() -> Option<std::path::PathBuf> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_Pictures, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+    // SAFETY: the path is allocated by the shell and freed here.
+    unsafe {
+        let p = SHGetKnownFolderPath(&FOLDERID_Pictures, KF_FLAG_DEFAULT, None).ok()?;
+        let path = p.to_string().ok().map(std::path::PathBuf::from);
+        CoTaskMemFree(Some(p.0 as *const _));
+        path
+    }
+}

@@ -335,6 +335,29 @@ pub async fn player_action(state: State<'_, AppState>, action: PlayerAction) -> 
     .map_err(err)
 }
 
+/// Appendix F, I16: the frame on screen saved to Pictures\sin-e-phile, with the subtitles or without, named for
+/// `title` and the moment; returns where it went.
+#[tauri::command]
+#[specta::specta]
+pub async fn player_screenshot(
+    state: State<'_, AppState>,
+    subtitles: bool,
+    title: String,
+) -> Result<String, String> {
+    let rt = state.player().ok_or("nothing is playing")?;
+    let dir = sinephile_desktop::win::pictures_dir()
+        .ok_or("Windows did not say where Pictures is")?
+        .join("sin-e-phile");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let at = rt.player.state().position.unwrap_or(0.0);
+    let path = sinephile_player::screenshot::unique(
+        &dir,
+        &sinephile_player::screenshot::file_name(&title, at),
+    );
+    rt.player.save_screenshot(&path, subtitles).map_err(err)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 /// Pause, and hand the page the frame on screen so it can draw the pause overlay over
 /// it while the video window is hidden (ADR-0021). Returns a `data:` URI.
 #[tauri::command]

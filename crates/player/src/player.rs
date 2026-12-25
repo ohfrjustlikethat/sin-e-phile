@@ -242,6 +242,17 @@ impl Player {
         *self.pointer.lock().expect("pointer") = Some(handler);
     }
 
+    /// Appendix F, I16: the frame on screen to a PNG at `path`, at the film's own resolution, with the subtitles
+    /// drawn in or not (the pause overlay's still is [`Player::screenshot`], at window resolution).
+    pub fn save_screenshot(
+        &self,
+        path: &std::path::Path,
+        subtitles: bool,
+    ) -> Result<(), PlayerError> {
+        let what = if subtitles { "subtitles" } else { "video" };
+        self.cmd(&["screenshot-to-file", &path.to_string_lossy(), what])
+    }
+
     fn cmd(&self, args: &[&str]) -> Result<(), PlayerError> {
         self.mpv.command(args).map_err(PlayerError::Mpv)
     }

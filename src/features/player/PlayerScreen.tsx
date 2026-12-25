@@ -16,6 +16,7 @@ import { previewLeft, tileAt } from "./scrubPreview";
 import { usePlaybackChoice } from "@/lib/playbackChoice";
 import { setWindowFullscreen } from "@/lib/fullscreen";
 import { onScaleChange } from "@/lib/scale";
+import { toast } from "@/lib/toast";
 
 /**
  * The player — SPEC.md Phase 8, ADR-0020 (solid chrome through cutouts) and ADR-0021
@@ -467,6 +468,14 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           break;
         case "stats":
           setStats((v) => !v);
+          break;
+        case "screenshot":
+          // Appendix F, I16: the frame to Pictures, named for what plays and the moment.
+          void commands.playerScreenshot(intent.subtitles, heading || "sin-e-phile").then((r) =>
+            r.status === "ok"
+              ? toast(`Saved ${r.data.split(/[\\/]/).pop()} to Pictures`, "neutral")
+              : toast(`The screenshot could not be saved: ${r.error}`, "danger"),
+          );
           break;
         case "pip":
           void togglePip();

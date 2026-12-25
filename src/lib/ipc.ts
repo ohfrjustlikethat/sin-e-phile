@@ -682,6 +682,11 @@ export const commands = {
 	nowPlaying: (title: string, mediaItemId: number | null) => typedError<null, string>(__TAURI_INVOKE("now_playing", { title, mediaItemId })),
 	/**  Whether to start in TV mode (Appendix F, I63): asked with `--tv`, or a controller is connected at launch. */
 	startInTv: () => __TAURI_INVOKE<boolean>("start_in_tv"),
+	/**
+	 *  Appendix F, I16: the frame on screen saved to Pictures\sin-e-phile, with the subtitles or without, named for
+	 *  `title` and the moment; returns where it went.
+	 */
+	playerScreenshot: (subtitles: boolean, title: string) => typedError<string, string>(__TAURI_INVOKE("player_screenshot", { subtitles, title })),
 	voiceStatus: () => typedError<VoiceStatusView, string>(__TAURI_INVOKE("voice_status")),
 	/**
 	 *  Listens on the default microphone once: what is heard so far comes as `voice-heard` events, and the cleaned
