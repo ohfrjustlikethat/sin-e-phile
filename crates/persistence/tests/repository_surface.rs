@@ -3322,6 +3322,10 @@ async fn discovery_repository_surface() {
         .record_viewing(them, f[4], 6_000, true, 6_000)
         .await
         .unwrap();
+    // completed_titles: finished by any profile, never one stopped part-way
+    let done = profiles.completed_titles().await.unwrap();
+    assert!(done.contains(&f[0]) && done.contains(&f[4]), "{done:?}");
+    assert!(!done.contains(&f[1]));
     // dismiss: the latest kept, with the part of the day it was said in
     repo.dismiss(me, f[4], "not_for_me", "late").await.unwrap();
     repo.dismiss(me, f[4], "not_right_now", "late")

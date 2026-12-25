@@ -8,6 +8,7 @@
 //!   Windows, the uninstaller and the tests all run it.
 
 pub mod args;
+pub mod index;
 pub mod reg;
 
 use std::io::Error;
