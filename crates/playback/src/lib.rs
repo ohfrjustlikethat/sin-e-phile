@@ -242,8 +242,21 @@ pub async fn check_listed(
     let due = AvailabilityRepository::new(db)
         .due(&iso_of(now - CHECK_EVERY_SECS), limit)
         .await?;
+    ask_about(db, resolver, &due, now, pause).await
+}
+
+/// Ask the sources about these titles, as a title's page does, one at a time with `pause` between, and record each
+/// answer at `now`. Asking only, never resolving or starting a stream. How many were asked (a title the catalogue
+/// cannot describe is skipped).
+pub async fn ask_about(
+    db: &Db,
+    resolver: &Resolver,
+    ids: &[i64],
+    now: i64,
+    pause: std::time::Duration,
+) -> Result<usize, PlayError> {
     let mut asked = 0;
-    for id in due {
+    for &id in ids {
         let Some(query) = query_for(db, id).await? else {
             continue;
         };

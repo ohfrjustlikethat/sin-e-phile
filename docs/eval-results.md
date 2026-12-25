@@ -4040,7 +4040,7 @@ Newly available (0, as a first answer must give). Leaving soon is not offered: n
 | tuning list (rank 551) | meaning, nearest 2% | 2 in all | 1 | not judgeable: 0 or 1 a mood |
 | tuning list | meaning, nearest 10% | 25 | 12 | 3 of 6 (Slow 4 of 5 off, Tense 3 of 3, Devastating 2 of 5) |
 | tuning list | + genre gates (written after the line above) | 18 | 9 | 2 of 6 |
-| **judged list (rank 1151), once** | **meaning, nearest 10%, genre gates** | **14** | **3** | **4 of 6** |
+| **judged list (rank 1151), once** | **meaning, nearest 10%, genre gates** | **13** | **3** | **4 of 6** |
 
 The judged list: Slow and beautiful: Breaking the Waves, A River Runs Through It, An Inconvenient Truth (off: a lecture),
 Persepolis, The Unbearable Lightness of Being. Tense, under 100 minutes: Secret Window. Funny and kind: Nobody's Fool,
