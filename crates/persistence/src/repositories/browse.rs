@@ -31,43 +31,49 @@ pub struct BrowseRepository<'a> {
     db: &'a Db,
 }
 
-/// Films and shows, not adult, with at least the browse floor of votes: the one predicate all four reads share.
+/// Films and shows, not adult, with at least the browse floor of votes (`BROWSE_VOTES`): the one predicate all four
+/// reads share, written exactly as `idx_media_items_browsable`'s (migration 0045), so SQLite can use that index.
 const BROWSABLE: &str =
-    "+m.kind IN ('film', 'anime_film', 'series', 'anime_series') AND m.is_adult = 0 AND m.rating_votes >= ?";
+    "m.kind IN ('film', 'anime_film', 'series', 'anime_series') AND m.is_adult = 0 AND m.rating_votes >= 100";
+
+/// The browsable titles, read from their own partial covering index (Phase 22). `INDEXED BY` makes a predicate that
+/// no longer matches the index an error, not a silent scan of 3.3 million rows.
+const TITLES: &str = "media_items m INDEXED BY idx_media_items_browsable";
 
 impl<'a> BrowseRepository<'a> {
     pub fn new(db: &'a Db) -> Self {
         Self { db }
     }
 
-    /// Every browsable title with at least `min_votes`, its genres, regions and makers. The four reads run at once,
-    /// each on its own connection (WAL lets readers share): one after another they took 17.6 s on the full catalogue.
-    pub async fn rows(&self, min_votes: i64) -> Result<BrowseRows, DbError> {
+    /// Every browsable title (`BROWSE_VOTES` votes or more), its genres, regions and makers. The four reads run at
+    /// once, each on its own connection (WAL lets readers share), each driven from the browsable titles' index
+    /// (`CROSS JOIN` keeps that order): 5.2 to 10 s before, about 1.1 s now (Phase 22).
+    pub async fn rows(&self) -> Result<BrowseRows, DbError> {
         let pool = self.db.pool();
         let titles_sql = format!(
             "SELECT m.id, m.kind, m.release_year, m.rating_votes, m.rating, m.primary_title
-               FROM media_items m WHERE {BROWSABLE}"
+               FROM {TITLES} WHERE {BROWSABLE}"
         );
         let genres_sql = format!(
-            "SELECT m.id, g.name FROM media_items m
-               JOIN media_genres mg ON mg.media_item_id = m.id JOIN genres g ON g.id = mg.genre_id
+            "SELECT m.id, g.name FROM {TITLES}
+               CROSS JOIN media_genres mg ON mg.media_item_id = m.id JOIN genres g ON g.id = mg.genre_id
               WHERE {BROWSABLE}"
         );
         let regions_sql = format!(
-            "SELECT m.id, r.axis, r.name FROM media_items m JOIN title_regions r ON r.media_item_id = m.id
+            "SELECT m.id, r.axis, r.name FROM {TITLES} CROSS JOIN title_regions r ON r.media_item_id = m.id
               WHERE {BROWSABLE}"
         );
         let makers_sql = format!(
-            "SELECT m.id, p.id, p.name FROM media_items m
-               JOIN credits c ON c.media_item_id = m.id AND c.role IN ('director', 'creator')
+            "SELECT m.id, p.id, p.name FROM {TITLES}
+               CROSS JOIN credits c ON c.media_item_id = m.id AND c.role IN ('director', 'creator')
                JOIN people p ON p.id = c.person_id
               WHERE {BROWSABLE}"
         );
         let (titles, genres, regions, makers) = tokio::try_join!(
-            sqlx::query_as(&titles_sql).bind(min_votes).fetch_all(pool),
-            sqlx::query_as(&genres_sql).bind(min_votes).fetch_all(pool),
-            sqlx::query_as(&regions_sql).bind(min_votes).fetch_all(pool),
-            sqlx::query_as(&makers_sql).bind(min_votes).fetch_all(pool),
+            sqlx::query_as(&titles_sql).fetch_all(pool),
+            sqlx::query_as(&genres_sql).fetch_all(pool),
+            sqlx::query_as(&regions_sql).fetch_all(pool),
+            sqlx::query_as(&makers_sql).fetch_all(pool),
         )?;
         Ok(BrowseRows {
             titles,
@@ -75,5 +81,24 @@ impl<'a> BrowseRepository<'a> {
             regions,
             makers,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_reads_floor_is_browse_votes_and_the_index_says_the_same() {
+        assert!(
+            BROWSABLE.ends_with(&format!(">= {BROWSE_VOTES}")),
+            "{BROWSABLE}"
+        );
+        let index = include_str!("../../migrations/0045_browsable_index.up.sql");
+        let wanted = BROWSABLE.replace("m.", "");
+        assert!(
+            index.contains(&wanted),
+            "the index's WHERE is the reads' own: {wanted}"
+        );
     }
 }

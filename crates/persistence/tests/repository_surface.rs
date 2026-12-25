@@ -3587,7 +3587,7 @@ async fn browse_repository_surface() {
     let show = media.insert(&show).await.unwrap();
     let mut obscure = NewMediaItem::film("A Home Video", 2011);
     obscure.rating_votes = Some(12);
-    media.insert(&obscure).await.unwrap();
+    let obscure = media.insert(&obscure).await.unwrap();
     for (id, genre) in [(known, "Romance"), (known, "Drama"), (show, "Mystery")] {
         sqlx::query("INSERT INTO genres (name) VALUES (?) ON CONFLICT DO NOTHING")
             .bind(genre)
@@ -3636,7 +3636,7 @@ async fn browse_repository_surface() {
         .unwrap();
 
     // rows — the titles at or over the floor, their genres, regions and makers (actors are not makers)
-    let rows = BrowseRepository::new(&db).rows(100).await.expect("rows");
+    let rows = BrowseRepository::new(&db).rows().await.expect("rows");
     let mut titles = rows.titles.clone();
     titles.sort_by_key(|t| t.0);
     assert_eq!(
@@ -3697,12 +3697,10 @@ async fn browse_repository_surface() {
             (show, "David Lynch".to_string())
         ]
     );
-    assert!(BrowseRepository::new(&db)
-        .rows(1_000_000)
-        .await
-        .unwrap()
-        .titles
-        .is_empty());
+    assert!(
+        rows.titles.iter().all(|t| t.0 != obscure),
+        "12 votes: under the floor, as the index's own WHERE says"
+    );
 }
 
 #[tokio::test]

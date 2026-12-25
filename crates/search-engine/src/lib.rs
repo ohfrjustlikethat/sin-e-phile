@@ -29,6 +29,7 @@
 
 pub mod browse;
 pub mod card;
+pub mod holding;
 pub mod query;
 
 use std::collections::HashMap;
