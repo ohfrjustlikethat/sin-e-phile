@@ -1452,12 +1452,16 @@ dependencies = [
  "sinephile-embedding",
  "sinephile-imports",
  "sinephile-library",
+ "sinephile-metadata-api",
  "sinephile-persistence",
+ "sinephile-playback",
  "sinephile-recommend",
  "sinephile-search-engine",
+ "sinephile-sources",
  "sinephile-taste",
  "sinephile-torrent",
  "sinephile-vector-index",
+ "source-protocol",
  "sqlx",
  "subtitle-align",
  "tempfile",
@@ -5435,6 +5439,7 @@ dependencies = [
  "sinephile-selection",
  "sinephile-sources",
  "sinephile-subtitles",
+ "sinephile-sync",
  "sinephile-taste",
  "sinephile-tiers",
  "sinephile-torrent",
@@ -5543,6 +5548,7 @@ dependencies = [
  "quick-xml",
  "serde",
  "serde_json",
+ "sinephile-metadata-api",
  "sinephile-persistence",
  "sqlx",
  "tempfile",
@@ -5694,6 +5700,18 @@ dependencies = [
  "sinephile-persistence",
  "subtitle-align",
  "tempfile",
+ "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
+name = "sinephile-sync"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sinephile-metadata-api",
+ "sinephile-persistence",
  "thiserror 2.0.20",
  "tokio",
 ]

@@ -2899,3 +2899,38 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   first step only, so a carried criterion it was meant to settle stayed open.
 - **Next time**: `npx tsc --noEmit` before each front-end commit; when a criterion is carried to a sign-off, check the
   sign-off's material covers every screen the criterion names before asking.
+
+## 2026-12-25 (later) — Phase 20: the watchlist and sync, built and closed
+
+- **The author**: "E13 signed off, screenshots look good; continue to Phase 20." Phase 19 closed (26578c5, phase-19).
+- **Built** (each with tests seen to fail first, the rules written before their code): **20.1** named lists, order,
+  priority, notes, tags, the pad's pick-up mode (LB/RB first trapped the pad on the tab; X picks up instead). **20.2**
+  smart views from what the sources offered (recorded on every plan and by a daily check), Home's newly available rail;
+  E4 judged on a real watchlist: four views met, Matches your mood 4 of 6 moods within the bar, not met. **20.3** a
+  Letterboxd export whose round trip is the same bytes (E2 met), MyAnimeList's XML out, Netflix, Kodi and Jellyfin in.
+  **20.4** Trakt through each person's own app (ADR-0059): nine rules each a test against a stateful fake (E3, E5 met;
+  E1 measured, the real account is the author's). **20.5** watch stats, files on this PC, share cards. **20.6** private
+  sessions and hiding from history, following a show and Upcoming, backups (the archive had never carried ratings).
+- **Found on the way**: abandoned viewings (completed = 0) counted as watches by the sync, the Letterboxd export and
+  MyAnimeList's counts, fixed in all three; Home's fingerprint missed the watchlist's order and availability; three
+  first-run steps opened part-way down (fixed before Phase 19's merge); imported ratings arriving years faded in the
+  taste model (the regression check, below).
+- **Carried at the close**: E1 and the checks carried in (19 E11, 7 E7, 14 E6) to Phase 21's author batch; E4's mood
+  half to Phase 22 with B19.
+- **Regression check**: every harness against Phase 19's (docs/eval-results.md). `eval taste` had fallen from
+  40.62% to 39.03%: 20.3 dated imported ratings by the day given, against half-lives tuned on fresh ones. Fixed by
+  62255da (migration 0042, `learnt_at`): 40.71%. Everything else the same or within noise.
+- **Decisions**: ADR-0059; lists on the collections tables; Trakt inside Settings, Profile (the author's nine sections
+  stand); a rating alone is not a watch; a rating keeps the day given and the day learnt, the taste model reading the later; Leaving soon not offered (D97); films' ratings only to Trakt (D98). **Spec
+  amendments**: none (Appendix F's Done column for I32, I47, I58 to I61).
+
+### Phase 20 retrospective
+
+- **What worked**: rules first with a named test each, and a stateful fake server, made sync's correctness checkable and
+  found a real bug (local watches read before the pull) before any author saw it; a gate script that commits only after
+  every check, adopted after two commits slipped through chained commands.
+- **What did not**: two commits reached history broken (a truncated file from an edit whose search missed after rustfmt,
+  a formatting diff), both fixed in the next commit; a pad binding chosen without walking the whole flow; the mood
+  view's first cut tuned on the list later used for judging, caught and split into a tuning and a judged list.
+- **Next time**: make edits by anchors that survive rustfmt (or rerun fmt first), commit only through the gate, walk the
+  pad flow before choosing a binding, and fix the judged set before the first run.

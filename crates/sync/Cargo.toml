@@ -1,0 +1,20 @@
+[package]
+name = "sinephile-sync"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Two-way sync with Trakt: sign-in by the device flow, history, ratings, watchlist and collection by docs/specs/sync.md's rules, and scrobbling (SPEC.md Phase 20, ADR-0059)."
+
+# Logic, so it lives here and is tested here (ADR-0022).
+
+[dependencies]
+sinephile-persistence = { path = "../persistence" }
+sinephile-metadata-api = { path = "../metadata-api" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time"] }

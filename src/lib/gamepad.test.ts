@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  adjustValue, BUTTON, FOLLOW_GRACE_MS, noteFocus, rescueFocus, heldDirections, moveFocus, navAction, nearest, nearestBox,
+  adjustValue, moveHeld, BUTTON, FOLLOW_GRACE_MS, noteFocus, rescueFocus, heldDirections, moveFocus, navAction, nearest, nearestBox,
   nearestInRegion, newlyPressed, onScreen, playerIntent, scrollByStick, scrollSpeed, SCROLL_MAX,
   shouldRepeat, startGamepad, tiltFor, TILT_MAX, type Box, type PadFrame,
 } from "./gamepad";
@@ -484,5 +484,30 @@ describe("a slider by pad (Phase 16, ADR-0041)", () => {
     expect(adjustValue("right")).toBeNull();
     byId("t").focus();
     expect(adjustValue("left")).toBeNull();
+  });
+});
+
+describe("a held line by pad (Phase 20, the lists)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("inside a held line Up and Down are sent to it as Alt+Up and Alt+Down; Left and Right go nowhere", () => {
+    document.body.innerHTML = '<ol><li data-held><button id="t">Sunrise</button></li><li><button id="u">Tabu</button></li></ol>';
+    const title = byId("t") as HTMLButtonElement;
+    const keys: string[] = [];
+    title.addEventListener("keydown", (e) => keys.push(`${e.altKey ? "Alt+" : ""}${e.key}`));
+    title.focus();
+    expect(moveHeld("down")).toBe(true);
+    expect(moveHeld("up")).toBe(true);
+    expect(moveHeld("left")).toBe(true);
+    expect(keys).toEqual(["Alt+ArrowDown", "Alt+ArrowUp"]);
+    expect(document.activeElement).toBe(title);
+  });
+
+  it("with no line held, the D-pad is left to move focus", () => {
+    document.body.innerHTML = '<ol><li><button id="t">Sunrise</button></li></ol>';
+    (byId("t") as HTMLButtonElement).focus();
+    expect(moveHeld("down")).toBe(false);
   });
 });

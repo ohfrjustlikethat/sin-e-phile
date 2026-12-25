@@ -141,6 +141,19 @@ impl Db {
         Ok(db)
     }
 
+    /// SQLite's own check of the database's structure (Phase 20, I58), run at launch: an empty list when it is sound,
+    /// otherwise what SQLite found, first hundred.
+    pub async fn quick_check(&self) -> Result<Vec<String>, DbError> {
+        let rows: Vec<String> = sqlx::query_scalar("PRAGMA quick_check(100)")
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(if rows.len() == 1 && rows[0] == "ok" {
+            Vec::new()
+        } else {
+            rows
+        })
+    }
+
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
     }

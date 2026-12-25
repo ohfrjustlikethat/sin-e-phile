@@ -5,6 +5,7 @@
 //! - [`imdb`]: the ratings CSV.
 //! - [`trakt`]: the JSON export (watched, ratings, watchlist; a `.zip` of them too).
 //! - [`mal`]: MyAnimeList's XML, which AniList also exports.
+//! - [`netflix`]: Netflix's viewing activity (Title, Date), and [`kodi`]: Kodi's exported library (Phase 20, I60).
 //!
 //! Each is read into [`Entry`]s; [`import`] matches them to the catalogue (an IMDb or MAL
 //! id where the file gives one, otherwise the exact title and year) and records them for
@@ -13,15 +14,20 @@
 
 pub mod csv;
 pub mod imdb;
+pub mod jellyfin;
+pub mod kodi;
 pub mod letterboxd;
 pub mod mal;
+pub mod netflix;
 pub mod trakt;
 
 use std::collections::HashMap;
 use std::path::Path;
 
 use sinephile_persistence::model::{IdSource, MediaItem, MediaKind};
-use sinephile_persistence::repositories::{MediaRepository, ProfileRepository};
+use sinephile_persistence::repositories::{
+    ListRef, ListRepository, MediaRepository, ProfileRepository,
+};
 use sinephile_persistence::{Db, DbError};
 
 /// What the file says the title is.
@@ -47,6 +53,24 @@ pub struct Entry {
     /// Each watch, as "YYYY-MM-DD" when dated, `None` when the export only says watched.
     pub watches: Vec<Option<String>>,
     pub watchlist: bool,
+    /// The day it was rated, "YYYY-MM-DD", when the file says (Phase 20: the round trip keeps it).
+    pub rated_on: Option<String>,
+    /// The day it was put on the watchlist, "YYYY-MM-DD", when the file says.
+    pub saved_on: Option<String>,
+    /// The person's tags for it.
+    pub tags: Vec<String>,
+    /// The named lists it is on.
+    pub lists: Vec<ListPlace>,
+}
+
+/// A title's place on one of the person's named lists, as an export gives it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListPlace {
+    pub list: String,
+    pub description: Option<String>,
+    /// 1 the first.
+    pub position: i64,
+    pub note: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -66,6 +90,9 @@ pub enum Format {
     Trakt,
     Imdb,
     Mal,
+    Netflix,
+    Kodi,
+    Jellyfin,
 }
 
 impl Format {
@@ -75,6 +102,9 @@ impl Format {
             Self::Trakt => "Trakt",
             Self::Imdb => "IMDb",
             Self::Mal => "MyAnimeList",
+            Self::Netflix => "Netflix",
+            Self::Kodi => "Kodi",
+            Self::Jellyfin => "Jellyfin",
         }
     }
 }
@@ -92,6 +122,9 @@ pub fn read(path: &Path) -> Result<(Format, Vec<Entry>), ImportError> {
     }
     let bytes = std::fs::read(path).map_err(|e| ImportError::Read(name.clone(), e.to_string()))?;
     let text = String::from_utf8_lossy(&bytes);
+    if text.contains("<videodb") {
+        return Ok((Format::Kodi, kodi::read(&text)?));
+    }
     if lower.ends_with(".xml")
         || text.trim_start().starts_with("<?xml")
         || text.contains("<myanimelist>")
@@ -102,6 +135,9 @@ pub fn read(path: &Path) -> Result<(Format, Vec<Entry>), ImportError> {
         return Ok((Format::Trakt, trakt::read(&text, &lower)?));
     }
     let table = csv::Table::parse(&text).ok_or_else(|| ImportError::Unknown(name.clone()))?;
+    if table.has("title") && table.has("date") && !table.has("year") && table.headers_len() == 2 {
+        return Ok((Format::Netflix, netflix::read(&table)));
+    }
     if table.has("const") && table.has("your rating") {
         return Ok((Format::Imdb, imdb::read(&table)));
     }
@@ -277,9 +313,17 @@ pub async fn place(db: &Db, e: &Entry) -> Result<Result<i64, String>, DbError> {
         .filter(|m| kind_fits(e.kind, m))
         .collect();
     let Some(year) = e.year else {
-        // Without a year only an unambiguous name is taken.
-        return Ok(match candidates.as_slice() {
-            [one] => Ok(one.id),
+        // Without a year (Netflix's history gives none): an only title by that name, or one plainly the one meant, a
+        // hundred times the votes of the next, as a year either side is judged. Anything closer is asked about.
+        let mut by_votes: Vec<(i64, i64)> = candidates
+            .iter()
+            .map(|m| (m.id, m.rating_votes.unwrap_or(0)))
+            .collect();
+        by_votes.sort_by_key(|c| std::cmp::Reverse(c.1));
+        by_votes.dedup_by_key(|c| c.0);
+        return Ok(match by_votes.as_slice() {
+            [one] => Ok(one.0),
+            [first, second, ..] if first.1 >= 100 * second.1.max(1) => Ok(first.0),
             [] => Err("no title by that name in the catalogue".into()),
             _ => Err("more than one title by that name, and no year to tell them apart".into()),
         });
@@ -321,6 +365,9 @@ pub async fn import(
         entries: entries.len(),
         ..Default::default()
     };
+    let lists = ListRepository::new(db);
+    // Each named list's titles by position, put in order once every entry is placed.
+    let mut placed: Vec<(i64, i64, i64, Option<String>)> = Vec::new();
     for e in entries {
         let id = match place(db, e).await? {
             Ok(id) => id,
@@ -335,7 +382,14 @@ pub async fn import(
         };
         s.matched += 1;
         if let Some(halves) = e.rating.and_then(halves) {
-            profiles.rate(profile, id, Some(halves)).await?;
+            match &e.rated_on {
+                Some(day) => {
+                    profiles
+                        .rate_at(profile, id, halves, &format!("{day}T00:00:00Z"), now)
+                        .await?
+                }
+                None => profiles.rate(profile, id, Some(halves)).await?,
+            }
             s.ratings += 1;
         }
         if !e.watches.is_empty() {
@@ -359,8 +413,53 @@ pub async fn import(
             }
         }
         if e.watchlist {
-            profiles.add_to_watchlist(profile, id, None).await?;
+            match &e.saved_on {
+                Some(day) => {
+                    profiles
+                        .add_to_watchlist_at(profile, id, &format!("{day} 00:00:00"))
+                        .await?
+                }
+                None => profiles.add_to_watchlist(profile, id, None).await?,
+            }
             s.watchlist += 1;
+        }
+        if !e.tags.is_empty() {
+            let mut tags = lists
+                .tags_of(profile, &[id])
+                .await?
+                .remove(&id)
+                .unwrap_or_default();
+            for t in &e.tags {
+                if !tags.iter().any(|x| x.eq_ignore_ascii_case(t)) {
+                    tags.push(t.clone());
+                }
+            }
+            lists.set_tags(profile, id, &tags).await?;
+        }
+        for l in &e.lists {
+            let list = match lists.list_named(profile, &l.list).await? {
+                Some(list) => list,
+                None => {
+                    lists
+                        .create_list(profile, &l.list, l.description.as_deref())
+                        .await?
+                }
+            };
+            lists.add_to_list(profile, list, id).await?;
+            placed.push((list, l.position, id, l.note.clone()));
+        }
+    }
+    // Each list in the export's order, and each title's note on it.
+    placed.sort_by_key(|(list, position, ..)| (*list, *position));
+    for (place, (list, _, id, note)) in placed.iter().enumerate() {
+        let first = placed.iter().position(|p| p.0 == *list).unwrap_or(0);
+        lists
+            .move_entry(profile, ListRef::Named(*list), *id, place - first)
+            .await?;
+        if note.is_some() {
+            lists
+                .set_entry(profile, ListRef::Named(*list), *id, 0, note.as_deref())
+                .await?;
         }
     }
     Ok(s)

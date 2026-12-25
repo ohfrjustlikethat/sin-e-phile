@@ -569,3 +569,43 @@ async fn a_home_is_shown_again_until_what_it_was_built_from_changes() {
     let continuing = rebuilt.iter().find(|r| r.key == "continue").unwrap();
     assert_eq!(continuing.items, vec![heat]);
 }
+
+#[tokio::test]
+async fn what_became_available_on_a_list_has_its_rail_after_continue_watching() {
+    // Phase 20, 20.2 (docs/specs/smart-views.md): "Now available from your lists".
+    use sinephile_persistence::repositories::AvailabilityRepository;
+    use sinephile_persistence::time::iso_of;
+    let db = Db::in_memory().await.unwrap();
+    let heat = film(&db, "Heat", 1995, 900_000, &["Crime"]).await;
+    let thief = film(&db, "Thief", 1981, 50_000, &["Crime"]).await;
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.ensure_default().await.unwrap();
+    profiles.add_to_watchlist(me, thief, None).await.unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let answers = AvailabilityRepository::new(&db);
+    answers
+        .record(thief, 0, &iso_of(now - 3 * 86_400))
+        .await
+        .unwrap();
+    answers
+        .record(thief, 2, &iso_of(now - 86_400))
+        .await
+        .unwrap();
+    // Found, but on no list: not this rail's.
+    answers
+        .record(heat, 0, &iso_of(now - 3 * 86_400))
+        .await
+        .unwrap();
+    answers
+        .record(heat, 1, &iso_of(now - 86_400))
+        .await
+        .unwrap();
+    let r = rails(&db, None, me, false, None, &Default::default())
+        .await
+        .unwrap();
+    assert_eq!(r[0].key, "newly_available", "{r:?}");
+    assert_eq!(r[0].items, vec![thief]);
+}

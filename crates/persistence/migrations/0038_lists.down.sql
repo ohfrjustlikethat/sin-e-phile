@@ -1,0 +1,11 @@
+DROP INDEX idx_title_tags_tag;
+DROP TABLE title_tags;
+DROP INDEX idx_collection_items_order;
+DROP TRIGGER collection_items_placed;
+ALTER TABLE collection_items DROP COLUMN added_at;
+ALTER TABLE collection_items DROP COLUMN priority;
+DROP INDEX idx_watchlist_order;
+DROP TRIGGER watchlist_items_placed;
+ALTER TABLE watchlist_items DROP COLUMN note;
+ALTER TABLE watchlist_items DROP COLUMN priority;
+ALTER TABLE watchlist_items DROP COLUMN position;

@@ -55,9 +55,12 @@ pub async fn item_detail(
     }
     // A detail page opened (Phase 15). A failure here costs a signal, never the page.
     if let Ok(me) = state.profile().await {
-        let _ = ProfileRepository::new(&db)
-            .record_signal(me, i64::from(id), "detail")
-            .await;
+        // A private session notices nothing (I59).
+        if !crate::commands::profiles::is_private(me) {
+            let _ = ProfileRepository::new(&db)
+                .record_signal(me, i64::from(id), "detail")
+                .await;
+        }
     }
     let Some(item) = media
         .by_id(i64::from(id))
@@ -434,6 +437,10 @@ pub async fn save_position(
     let db = state.db().ok_or("the library is still opening")?;
     let profiles = ProfileRepository::new(&db);
     let profile = state.profile().await?;
+    // A private session keeps no place (I59).
+    if crate::commands::profiles::is_private(profile) {
+        return Ok(());
+    }
     profiles
         .save_position(
             profile,
@@ -468,12 +475,28 @@ pub async fn end_viewing(
         Outcome::Abandoned { .. } => false,
     };
     let me = state.profile().await?;
-    ProfileRepository::new(&db)
+    // A private session keeps no history, and tells Trakt nothing (I59).
+    if crate::commands::profiles::is_private(me) {
+        return Ok(());
+    }
+    let profiles = ProfileRepository::new(&db);
+    let event = profiles
         .record_viewing(me, i64::from(id), played as i64, completed, position as i64)
         .await
         .map_err(|e| e.to_string())?;
     // E5: the model follows the watch within 2 s, off the command's path.
     crate::commands::home::refresh_model(&state, me);
+    // Phase 20 (rule 9): Trakt hears the stop with the exact progress, and which watch the app recorded if it counted
+    // one; off the command's path, as everything Trakt is.
+    let counted = if completed {
+        profiles.watch_started_at(event).await.ok().flatten()
+    } else {
+        None
+    };
+    let progress = duration
+        .filter(|d| *d > 0.0)
+        .map_or(0.0, |d| position / d * 100.0);
+    crate::commands::sync::scrobble_stop(&state, me, i64::from(id), progress, counted);
     Ok(())
 }
 
@@ -491,6 +514,9 @@ pub async fn record_signal(
         return Err("only search signals come from the page".into());
     }
     let me = state.profile().await?;
+    if crate::commands::profiles::is_private(me) {
+        return Ok(());
+    }
     ProfileRepository::new(&db)
         .record_signal(me, i64::from(id), &kind)
         .await

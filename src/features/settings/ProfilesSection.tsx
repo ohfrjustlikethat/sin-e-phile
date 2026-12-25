@@ -8,7 +8,10 @@ import { Button, Input, Toggle } from "@/design-system";
 import { commands, type ProfileView } from "@/lib/ipc";
 import { AVATAR_COLOURS, Avatar, colourOf, type AvatarColour } from "@/features/profiles/Avatar";
 import { PROFILES, useProfiles } from "@/features/profiles/useProfiles";
+import { ExportHistory } from "@/features/profiles/ExportHistory";
 import { ImportHistory } from "@/features/profiles/ImportHistory";
+import { SyncSection } from "./SyncSection";
+import { PrivateToggle } from "@/features/profiles/PrivateSession";
 import { TasteInput } from "@/features/profiles/TasteInput";
 import { useUi } from "@/lib/store";
 import { SETTINGS_HEADING } from "./heading";
@@ -71,8 +74,24 @@ export function ProfilesSection() {
       )}
       {active && (
         <div className="mt-8">
+          <PrivateToggle />
+        </div>
+      )}
+      {active && (
+        <div className="mt-8">
           <h3 className="mb-2 text-[13px] text-ink">Import {active.name}'s history</h3>
           <ImportHistory />
+        </div>
+      )}
+      {active && (
+        <div className="mt-8">
+          <h3 className="mb-2 text-[13px] text-ink">Export {active.name}'s history</h3>
+          <ExportHistory />
+        </div>
+      )}
+      {active && (
+        <div className="mt-10 border-t border-line-subtle pt-8">
+          <SyncSection />
         </div>
       )}
       {active && (
@@ -82,6 +101,9 @@ export function ProfilesSection() {
           <div className="mt-6">
             <Button variant="secondary" size="sm" onClick={() => setTasteOpen(true)}>
               See {active.name}'s taste
+            </Button>
+            <Button variant="secondary" size="sm" className="ml-3" onClick={() => useUi.getState().setStatsOpen(true)}>
+              See {active.name}'s watching
             </Button>
           </div>
         </div>

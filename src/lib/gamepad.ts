@@ -380,6 +380,28 @@ export function adjustValue(direction: Direction): "changed" | "end" | null {
   return "changed";
 }
 
+/**
+ * A line picked up to be moved (Phase 20: a list, where X picks a title up): while focus is inside an element marked
+ * `data-held`, Up and Down move the line rather than focus, sent to it as Alt+Up and Alt+Down, the keyboard's way to
+ * move a line; Left and Right do nothing, so focus cannot wander off with the line held. Returns whether the press was
+ * the held line's.
+ */
+export function moveHeld(direction: Direction): boolean {
+  const el = document.activeElement as HTMLElement | null;
+  if (!el?.closest("[data-held]")) return false;
+  if (direction === "up" || direction === "down") {
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: direction === "up" ? "ArrowUp" : "ArrowDown",
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }
+  return true;
+}
+
 /** Whether `el` scrolls along an axis: it overflows, and its style lets it. */
 function scrolls(el: Element, vertical: boolean): boolean {
   const style = getComputedStyle(el);

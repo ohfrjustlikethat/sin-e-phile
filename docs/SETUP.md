@@ -173,14 +173,19 @@ Settings.
 Free personal key. **Not re-verified in this session** — check current terms before
 Phase 4 uses it.
 
-### Trakt — watch history sync and scrobbling · *Phase 19*
+### Trakt — watch history sync and scrobbling · *Phase 20*
 
-Free API key; OAuth, including a device flow. Documented limits have been around
-**1,000 GET calls per 5 minutes** for authenticated apps, with writes far tighter.
+**Re-verified 2026-12-25** against Trakt's developer guides (developer.trakt.tv: create-an-app,
+authentication-oauth, pkce, rate-limiting, status-codes, user-account-limits). Nothing ships: each person makes
+their own Trakt app and signs in with it (ADR-0059).
 
-**Trakt is actively revising its Free and VIP limits for 2026** and has tightened
-the free tier, including restricting how many applications a free user may connect.
-**Re-verify before Phase 19 and design for a smaller allowance than you expect.**
+- **Your own app**: on Trakt, create an app (it needs a verified GitHub account). It starts as a **Development**
+  app, which its owner and up to 16 invited people can sign in to, with no review. Copy its **client id** into
+  Settings, Sync; no client secret is needed (Trakt gives none by default).
+- **Sign-in**: the device flow. The app shows a code; approve it at Trakt's activation page on any device.
+- **Tokens**: an access token lasts 7 days; each refresh returns a new refresh token and retires the old one.
+- **Limits** (standard apps): writes 1 a second per user, reads 500 per 5 minutes. A 429 says how long to wait
+  (`Retry-After`); a 420 is an account limit (list or item counts), read from `GET /users/settings`.
 
 ---
 

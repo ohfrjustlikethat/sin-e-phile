@@ -453,6 +453,17 @@ design lint for §9.0's banned list in CI (`tools/design-lint`), and Appendix F'
 `tools/uiaudit/home.mjs` (render, cross-fade, Tab order, 1024x640, layout shift) and walked by pad alone in
 `controller.mjs`; reviewed by the author on `tools/shots`'s screenshot set.
 
+
+### The watchlist and sync ✅ `Phase 20`
+
+The Watchlist and named lists in the person's order, with priority, notes and tags (`crates/persistence/src/repositories/
+lists.rs`); smart views over any list, from what the sources offered for each title, recorded on every plan and by a
+daily check (`crates/taste/src/views.rs`, `docs/specs/smart-views.md`); files out and back (a Letterboxd export whose
+round trip is exact, MyAnimeList's XML) and in (Netflix, Kodi, Jellyfin) in `crates/imports`; Trakt both ways through
+the person's own app, under nine written rules (`crates/sync`, `docs/specs/sync.md`, ADR-0059); watch stats and share
+cards (`crates/taste/src/stats.rs`); private sessions, following a show with an Upcoming page, and backups with a
+daily copy and a launch check (`crates/persistence/src/backup.rs`).
+
 ### Ready to watch ✅ `Phase 16`
 
 The phase that made the release build usable. TV folders are read by their nearest naming folder and

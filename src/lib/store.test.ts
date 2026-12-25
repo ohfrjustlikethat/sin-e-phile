@@ -145,3 +145,17 @@ describe("the page survives a restart (ADR-0044, E12)", () => {
     expect(s.settingsOpen).toBe(false);
   });
 });
+
+describe("watch stats as a settings sub-screen (Phase 20)", () => {
+  it("opens over Settings, Back returns to Settings, and going to a tab closes it", () => {
+    useUi.getState().setStatsOpen(true);
+    expect(useUi.getState().statsOpen && useUi.getState().settingsOpen).toBe(true);
+    expect(useUi.getState().tasteOpen).toBe(false);
+    expect(useUi.getState().back()).toBe(true);
+    expect(useUi.getState().statsOpen).toBe(false);
+    expect(useUi.getState().settingsOpen).toBe(true);
+    useUi.getState().setStatsOpen(true);
+    useUi.getState().goTab("films");
+    expect(useUi.getState().statsOpen).toBe(false);
+  });
+});

@@ -34,8 +34,16 @@ export function ImportHistory({ onImported }: { onImported?: (v: ImportView) => 
   const client = useQueryClient();
   const [path, setPath] = useState("");
   const [showMissing, setShowMissing] = useState(false);
+  const [jellyfin, setJellyfin] = useState(false);
+  const [server, setServer] = useState("");
+  const [key, setKey] = useState("");
+  const [user, setUser] = useState("");
   const run = useMutation({
-    mutationFn: (p: string) => ok(commands.importHistory(p)),
+    // A file, or the person's own Jellyfin server (Phase 20, I60): the same summary either way.
+    mutationFn: (a: { path: string } | { server: string; key: string; user: string }) =>
+      "path" in a
+        ? ok(commands.importHistory(a.path))
+        : ok(commands.importJellyfin(a.server.trim(), a.key.trim(), a.user.trim() || null)),
     onSuccess: (v) => {
       setPath("");
       void client.invalidateQueries();
@@ -44,14 +52,14 @@ export function ImportHistory({ onImported }: { onImported?: (v: ImportView) => 
   });
   const pick = async () => {
     const chosen = await ok(commands.pickImportFile());
-    if (chosen) run.mutate(chosen);
+    if (chosen) run.mutate({ path: chosen });
   };
 
   const v = run.data;
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[13px] leading-relaxed text-ink-muted">
-        From Letterboxd (the export .zip), Trakt, IMDb (your ratings) or MyAnimeList and AniList. Your ratings,
+        From Letterboxd (the export .zip), Trakt, IMDb (your ratings), MyAnimeList and AniList, Netflix (your viewing activity), Kodi (its exported library) or your own Jellyfin server. Your ratings,
         what you have watched and when, and your watchlist come across; nothing leaves this PC.
       </p>
       <div className="flex items-end gap-2">
@@ -66,10 +74,39 @@ export function ImportHistory({ onImported }: { onImported?: (v: ImportView) => 
             onChange={(e) => setPath(e.target.value)}
           />
         </div>
-        <Button variant="secondary" onClick={() => run.mutate(path.trim())} disabled={!path.trim() || run.isPending}>
+        <Button variant="secondary" onClick={() => run.mutate({ path: path.trim() })} disabled={!path.trim() || run.isPending}>
           Import
         </Button>
       </div>
+      {!jellyfin ? (
+        <div>
+          <Button size="sm" variant="ghost" onClick={() => setJellyfin(true)}>
+            From your Jellyfin server…
+          </Button>
+        </div>
+      ) : (
+        <form
+          aria-label="From your Jellyfin server"
+          className="flex flex-col gap-2 border-l border-line pl-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run.mutate({ server, key, user });
+          }}
+        >
+          <p className="text-[13px] text-ink-muted">
+            What you played on your own Jellyfin server. Make an API key in its Dashboard, under API Keys; it is used for
+            this import and not kept.
+          </p>
+          <Input label="The server's address" placeholder="http://192.168.1.20:8096" value={server} onChange={(e) => setServer(e.target.value)} />
+          <Input label="API key" value={key} onChange={(e) => setKey(e.target.value)} />
+          <Input label="Your user name there (if it has more than one)" value={user} onChange={(e) => setUser(e.target.value)} />
+          <div>
+            <Button type="submit" size="sm" disabled={!server.trim() || !key.trim() || run.isPending}>
+              Import from Jellyfin
+            </Button>
+          </div>
+        </form>
+      )}
       {run.isError && (
         <p className="text-sm text-danger" role="alert">
           {run.error.message}

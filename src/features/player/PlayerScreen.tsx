@@ -239,6 +239,19 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   useEffect(() => {
     running.current = !!state?.started && !state.paused && !state.ended;
   }, [state]);
+  // Phase 20 (sync rule 9): Trakt hears each start and pause with the progress; the stop goes with endViewing.
+  const scrobbled = useRef<boolean | null>(null);
+  useEffect(() => {
+    scrobbled.current = null;
+  }, [playing]);
+  useEffect(() => {
+    if (!playing || playing.mediaItemId === null || !state?.started || state.ended) return;
+    const on = !state.paused;
+    if (scrobbled.current === on) return;
+    scrobbled.current = on;
+    const progress = state.duration ? ((state.position ?? 0) / state.duration) * 100 : 0;
+    void commands.traktScrobble(playing.mediaItemId, progress, on ? "start" : "pause");
+  }, [state, playing]);
   useEffect(() => {
     played.current = 0;
     const tick = window.setInterval(() => {

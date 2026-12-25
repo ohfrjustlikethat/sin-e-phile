@@ -59,7 +59,7 @@ async fn now_showing(db: &Db, profile: i64) -> Result<Vec<i64>, DbError> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rail {
-    /// "continue" | "new_episodes" | "library" | "new" | "rising" | "taste" | a discovery
+    /// "continue" | "newly_available" | "new_episodes" | "library" | "new" | "rising" | "taste" | a discovery
     /// arm's key ("stretch", "bridge", "blind_spot", "canon", "deep_cut") | "watchlist" |
     /// "loved"
     pub key: &'static str,
@@ -339,6 +339,14 @@ pub async fn rails_at(
         .collect();
     let liked = profiles.liked(profile).await?;
     let saved = profiles.watchlist(profile).await?;
+    // What became available on the profile's lists in the last two weeks (Phase 20, docs/specs/smart-views.md).
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+        - crate::views::NEW_DAYS * 86_400;
+    let newly = sinephile_persistence::repositories::AvailabilityRepository::new(db)
+        .newly_listed(profile, &sinephile_persistence::time::iso_of(since))
+        .await?;
     let today = crate::model::day_of(&now_iso()).unwrap_or(0.0);
     // What the discovery engine has learned of this profile, and what it dismissed: a
     // dismissed title is never recommended, in any rail (Phase 18).
@@ -660,6 +668,12 @@ pub async fn rails_at(
             "Continue watching".into(),
             started,
             Some(&continue_notes),
+        ),
+        (
+            "newly_available",
+            "Now available from your lists".into(),
+            newly,
+            None,
         ),
         (
             "new_episodes",

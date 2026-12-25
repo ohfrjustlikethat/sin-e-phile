@@ -24,5 +24,7 @@ pub use cache::{cache_key, freshness, serveable, Freshness, Resource};
 pub use limiter::{Limit, RateLimiter};
 pub use reqwest_transport::HttpTransport;
 pub use store::{CacheStore, Cached, Store, StoreError};
-pub use transport::{FakeTransport, Request, Response, Transport, TransportError};
+pub use transport::{
+    FakeTransport, Method, Request, Response, ResponseFuture, Transport, TransportError,
+};
 pub use wikipedia::{Extract, Mapping, WikiError, Wikipedia};

@@ -302,6 +302,7 @@ pub async fn followed_series(db: &Db) -> Result<std::collections::HashSet<i64>, 
           WHERE m.kind IN ('series', 'anime_series') AND (
                 m.id IN (SELECT media_item_id FROM local_file_matches)
              OR m.id IN (SELECT media_item_id FROM watchlist_items)
+             OR m.id IN (SELECT series_id FROM followed_shows)
              OR m.id IN (SELECT e.series_id FROM episodes e
                            JOIN local_file_matches l ON l.media_item_id = e.media_item_id)
              OR m.id IN (SELECT e.series_id FROM episodes e

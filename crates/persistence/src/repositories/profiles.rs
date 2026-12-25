@@ -301,6 +301,173 @@ impl<'a> ProfileRepository<'a> {
         Ok(())
     }
 
+    /// A rating given at `rated_at` (an import or a sync: the day it was given elsewhere), in half stars 1 to 10, and
+    /// learnt by this app at `learnt_at` (the import's or the sync's own clock; migration 0042: what the taste model
+    /// reads dates it by the later, and the same rating sent again keeps the day it was first learnt). It replaces a
+    /// rating only if it is not older than the one held, so an old file never overwrites a newer rating.
+    pub async fn rate_at(
+        &self,
+        profile_id: i64,
+        media_item_id: i64,
+        halves: i64,
+        rated_at: &str,
+        learnt_at: &str,
+    ) -> Result<(), DbError> {
+        if !(1..=10).contains(&halves) {
+            return Err(DbError::Invalid(format!(
+                "{halves} is not 1 to 10 half stars"
+            )));
+        }
+        sqlx::query(
+            "INSERT INTO ratings (profile_id, media_item_id, halves, rated_at, learnt_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (profile_id, media_item_id) DO UPDATE
+               SET learnt_at = CASE WHEN excluded.halves = ratings.halves AND excluded.rated_at = ratings.rated_at
+                                    THEN ratings.learnt_at ELSE excluded.learnt_at END,
+                      halves = excluded.halves, rated_at = excluded.rated_at
+               WHERE excluded.rated_at >= ratings.rated_at",
+        )
+        .bind(profile_id)
+        .bind(media_item_id)
+        .bind(halves)
+        .bind(rated_at)
+        .bind(learnt_at)
+        .execute(self.db.pool())
+        .await?;
+        Ok(())
+    }
+
+    /// Every rating with its time exactly as stored: (title, half stars, rated_at), oldest first.
+    pub async fn ratings_stored(
+        &self,
+        profile_id: i64,
+    ) -> Result<Vec<(i64, i64, String)>, DbError> {
+        Ok(sqlx::query_as(
+            "SELECT media_item_id, halves, rated_at FROM ratings WHERE profile_id = ?1
+             ORDER BY rated_at, media_item_id",
+        )
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
+    /// Each anime this profile watched any of (Phase 20: MyAnimeList's export): (the series or film, distinct episodes
+    /// of it watched, the episodes the catalogue knows, whether the title itself was watched whole).
+    pub async fn anime_watched(
+        &self,
+        profile_id: i64,
+    ) -> Result<Vec<(i64, i64, i64, bool)>, DbError> {
+        let rows: Vec<(i64, i64, i64, i64)> = sqlx::query_as(
+            "WITH watched AS (SELECT DISTINCT media_item_id FROM watch_events WHERE profile_id = ?1 AND completed = 1),
+                  eps AS (SELECT e.series_id AS id, COUNT(*) AS n FROM episodes e
+                            JOIN watched w ON w.media_item_id = e.media_item_id GROUP BY e.series_id),
+                  ids AS (SELECT id FROM eps UNION SELECT media_item_id FROM watched)
+             SELECT m.id, COALESCE(eps.n, 0),
+                    (SELECT COUNT(*) FROM episodes e WHERE e.series_id = m.id),
+                    m.id IN (SELECT media_item_id FROM watched)
+             FROM ids JOIN media_items m ON m.id = ids.id
+             LEFT JOIN eps ON eps.id = m.id
+             WHERE m.kind IN ('anime_series', 'anime_film')
+             ORDER BY m.id",
+        )
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, n, total, whole)| (id, n, total, whole != 0))
+            .collect())
+    }
+
+    /// Remove one watch, the one that started at `started_at` (a sync: a watch removed on the other side). Whether
+    /// there was one.
+    pub async fn remove_watch_at(
+        &self,
+        profile_id: i64,
+        media_item_id: i64,
+        started_at: &str,
+    ) -> Result<bool, DbError> {
+        let gone = sqlx::query(
+            "DELETE FROM watch_events WHERE profile_id = ? AND media_item_id = ? AND started_at = ?",
+        )
+        .bind(profile_id)
+        .bind(media_item_id)
+        .bind(started_at)
+        .execute(self.db.pool())
+        .await?
+        .rows_affected();
+        Ok(gone > 0)
+    }
+
+    /// When a watch recorded by [`Self::record_viewing`] started, as stored (what a sync links it by).
+    pub async fn watch_started_at(&self, watch_event_id: i64) -> Result<Option<String>, DbError> {
+        Ok(
+            sqlx::query_scalar("SELECT started_at FROM watch_events WHERE id = ?")
+                .bind(watch_event_id)
+                .fetch_optional(self.db.pool())
+                .await?,
+        )
+    }
+
+    /// Hide a title from this profile's history (Appendix F, I59): its watches, its place, and what was noticed of it
+    /// (detail views, searches), for the title and, for a show, each of its episodes; so it leaves history, Continue
+    /// watching and what recommendations stand on. Its rating and list places stay: those were said, not watched. How
+    /// many watches went.
+    pub async fn hide_from_history(
+        &self,
+        profile_id: i64,
+        media_item_id: i64,
+    ) -> Result<u64, DbError> {
+        let mut tx = self.db.pool().begin().await?;
+        let scope = "(SELECT ?2 UNION SELECT media_item_id FROM episodes WHERE series_id = ?2)";
+        let gone = sqlx::query(&format!(
+            "DELETE FROM watch_events WHERE profile_id = ?1 AND media_item_id IN {scope}"
+        ))
+        .bind(profile_id)
+        .bind(media_item_id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        for table in ["playback_positions", "signals"] {
+            sqlx::query(&format!(
+                "DELETE FROM {table} WHERE profile_id = ?1 AND media_item_id IN {scope}"
+            ))
+            .bind(profile_id)
+            .bind(media_item_id)
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(gone)
+    }
+
+    /// Follow a show, or stop (Appendix F, I47). Whether that changed anything.
+    pub async fn follow(&self, profile_id: i64, series_id: i64, on: bool) -> Result<bool, DbError> {
+        let q = if on {
+            "INSERT INTO followed_shows (profile_id, series_id) VALUES (?, ?) ON CONFLICT DO NOTHING"
+        } else {
+            "DELETE FROM followed_shows WHERE profile_id = ? AND series_id = ?"
+        };
+        let changed = sqlx::query(q)
+            .bind(profile_id)
+            .bind(series_id)
+            .execute(self.db.pool())
+            .await?
+            .rows_affected();
+        Ok(changed == 1)
+    }
+
+    /// Whether this profile follows the show.
+    pub async fn follows(&self, profile_id: i64, series_id: i64) -> Result<bool, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM followed_shows WHERE profile_id = ? AND series_id = ?)",
+        )
+        .bind(profile_id)
+        .bind(series_id)
+        .fetch_one(self.db.pool())
+        .await?)
+    }
+
     /// The title's own rating, in half stars.
     pub async fn rating(
         &self,
@@ -548,7 +715,9 @@ impl<'a> ProfileRepository<'a> {
     /// [`Self::signal_fingerprint`], and what moves Home's rails without moving its taste:
     /// how far into anything it is, what it took off Continue watching, its settings (what it
     /// loves, its statements, Comfort to Adventure), the library's files and matches, the
-    /// catalogue's last refresh, the regions asked, and the airing schedule. A Home built while
+    /// catalogue's last refresh, the regions asked, the airing schedule, and the watchlist's
+    /// order (Phase 20: a title moved changes Home's watchlist rail), and what became available (its rail).
+    /// A Home built while
     /// this was the same can be shown again instead of built again.
     pub async fn home_fingerprint(&self, profile_id: i64) -> Result<String, DbError> {
         let signals = self.signal_fingerprint(profile_id).await?;
@@ -576,7 +745,14 @@ impl<'a> ProfileRepository<'a> {
                  (SELECT COALESCE(group_concat(key || '=' || value, ';'), '') FROM settings
                    WHERE key IN ('catalogue.last_refresh', 'regions.last'))
                  || ':' ||
-                 (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') FROM airing_schedule)",
+                 (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') FROM airing_schedule)
+                 || ':' ||
+                 (SELECT COALESCE(group_concat(media_item_id, ','), '') FROM
+                    (SELECT media_item_id FROM watchlist_items WHERE profile_id = ?1
+                      ORDER BY position, added_at DESC, media_item_id))
+                 || ':' ||
+                 (SELECT COUNT(became_available_at) || '/' || COALESCE(MAX(became_available_at), '')
+                    FROM title_availability)",
         )
         .bind(profile_id)
         .fetch_one(self.db.pool())
@@ -980,6 +1156,26 @@ impl<'a> ProfileRepository<'a> {
         Ok(())
     }
 
+    /// Save a title as saved at `added_at` (an import or a sync). Already saved, it keeps the earlier day.
+    pub async fn add_to_watchlist_at(
+        &self,
+        profile_id: i64,
+        media_item_id: i64,
+        added_at: &str,
+    ) -> Result<(), DbError> {
+        sqlx::query(
+            "INSERT INTO watchlist_items (profile_id, media_item_id, added_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (profile_id, media_item_id) DO UPDATE
+               SET added_at = excluded.added_at WHERE excluded.added_at < watchlist_items.added_at",
+        )
+        .bind(profile_id)
+        .bind(media_item_id)
+        .bind(added_at)
+        .execute(self.db.pool())
+        .await?;
+        Ok(())
+    }
+
     /// Take a title off the watchlist. Returns whether it was on it.
     pub async fn remove_from_watchlist(
         &self,
@@ -1008,8 +1204,9 @@ impl<'a> ProfileRepository<'a> {
 
     pub async fn watchlist(&self, profile_id: i64) -> Result<Vec<i64>, DbError> {
         Ok(sqlx::query_scalar(
+            // The person's order (Phase 20): the newest at the top until they move something.
             "SELECT media_item_id FROM watchlist_items
-             WHERE profile_id = ? ORDER BY added_at DESC",
+             WHERE profile_id = ? ORDER BY position, added_at DESC, media_item_id",
         )
         .bind(profile_id)
         .fetch_all(self.db.pool())

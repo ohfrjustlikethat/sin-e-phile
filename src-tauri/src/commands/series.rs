@@ -332,3 +332,102 @@ pub async fn episode_neighbours(state: State<'_, AppState>, id: i32) -> Result<N
             .map(EpisodeView::from),
     })
 }
+
+/// Follow a show, or stop (Appendix F, I47).
+#[tauri::command]
+#[specta::specta]
+pub async fn follow_show(state: State<'_, AppState>, id: i32, on: bool) -> Result<(), String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    sinephile_persistence::repositories::ProfileRepository::new(&db)
+        .follow(me, i64::from(id), on)
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Whether the profile watching follows a show.
+#[tauri::command]
+#[specta::specta]
+pub async fn show_followed(state: State<'_, AppState>, id: i32) -> Result<bool, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    sinephile_persistence::repositories::ProfileRepository::new(&db)
+        .follows(me, i64::from(id))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// A followed show's next episode, and when it airs.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct UpcomingAiring {
+    pub card: crate::commands::home::HomeCard,
+    pub episode: i32,
+    /// Seconds since 1970, UTC; the page says it in the viewer's own time.
+    pub airs_at: f64,
+}
+
+/// A followed show with an episode new to the catalogue this month.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct NewEpisodeView {
+    pub card: crate::commands::home::HomeCard,
+    /// "S2 E5", or "New episode" when the catalogue does not number it.
+    pub label: String,
+}
+
+/// The Upcoming page (I47): the next airings of followed shows (dated where AniList schedules them), and the episodes
+/// new to the catalogue this month.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct UpcomingView {
+    pub next: Vec<UpcomingAiring>,
+    pub new: Vec<NewEpisodeView>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn upcoming(state: State<'_, AppState>) -> Result<UpcomingView, String> {
+    use sinephile_persistence::repositories::EpisodeRepository;
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let episodes = EpisodeRepository::new(&db);
+    // From a day ago: what aired today still shows, under its time.
+    let airing = episodes
+        .upcoming(me, now - 86_400, 60)
+        .await
+        .map_err(|e| e.to_string())?;
+    let ids: Vec<i64> = airing.iter().map(|a| a.0).collect();
+    let cards = crate::commands::home::home_cards(&db, &ids).await?;
+    let next = airing
+        .into_iter()
+        .filter_map(|(series, episode, at)| {
+            Some(UpcomingAiring {
+                card: cards.iter().find(|c| i64::from(c.id) == series)?.clone(),
+                episode: episode as i32,
+                airs_at: at as f64,
+            })
+        })
+        .collect();
+    let year = sinephile_taste::shelf::this_year();
+    let fresh = episodes
+        .new_episodes(me, 30, year - 1, 60)
+        .await
+        .map_err(|e| e.to_string())?;
+    let ids: Vec<i64> = fresh.iter().map(|f| f.0).collect();
+    let cards = crate::commands::home::home_cards(&db, &ids).await?;
+    let new = fresh
+        .into_iter()
+        .filter_map(|(series, _, season, number)| {
+            Some(NewEpisodeView {
+                card: cards.iter().find(|c| i64::from(c.id) == series)?.clone(),
+                label: match (season, number) {
+                    (Some(s), Some(n)) => format!("S{s} E{n}"),
+                    _ => "New episode".into(),
+                },
+            })
+        })
+        .collect();
+    Ok(UpcomingView { next, new })
+}

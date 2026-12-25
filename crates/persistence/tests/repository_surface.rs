@@ -3677,3 +3677,751 @@ async fn library_extras_surface() {
     repo.replace_extras(folder, &[]).await.unwrap();
     assert!(repo.extras_of(film).await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn list_repository_surface() {
+    // Phase 20, 20.1 (migration 0038): named lists, an order, priority, notes and tags.
+    use sinephile_persistence::repositories::{ListRef, ListRepository};
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let a = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let b = media
+        .insert(&NewMediaItem::film("L'Atalante", 1934))
+        .await
+        .unwrap();
+    let c = media
+        .insert(&NewMediaItem::film("Ordet", 1955))
+        .await
+        .unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.create("Ada", true).await.unwrap();
+    let them = profiles.create("Jon", false).await.unwrap();
+    let repo = ListRepository::new(&db);
+
+    // create_list, lists
+    let list = repo
+        .create_list(me, " Silent ", Some("before 1930"))
+        .await
+        .unwrap();
+    let lists = repo.lists(me).await.unwrap();
+    assert_eq!(
+        (lists[0].id, lists[0].name.as_str(), lists[0].count),
+        (list, "Silent", 0)
+    );
+    assert!(repo.lists(them).await.unwrap().is_empty());
+
+    // add_to_list (twice: ON CONFLICT), and never into another profile's list
+    assert!(repo.add_to_list(me, list, a).await.unwrap());
+    assert!(!repo.add_to_list(me, list, a).await.unwrap());
+    assert!(repo.add_to_list(me, list, b).await.unwrap());
+    assert!(!repo.add_to_list(them, list, c).await.unwrap());
+
+    // entries: a named list appends
+    let ids = |v: Vec<sinephile_persistence::repositories::ListEntry>| {
+        v.into_iter().map(|e| e.media_item_id).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ids(repo.entries(me, ListRef::Named(list)).await.unwrap()),
+        vec![a, b]
+    );
+    assert!(repo
+        .entries(them, ListRef::Named(list))
+        .await
+        .unwrap()
+        .is_empty());
+
+    // the Watchlist: newest at the top (the trigger places what any writer adds)
+    profiles.add_to_watchlist(me, a, None).await.unwrap();
+    profiles.add_to_watchlist(me, b, None).await.unwrap();
+    profiles.add_to_watchlist(me, c, None).await.unwrap();
+    assert_eq!(
+        ids(repo.entries(me, ListRef::Watchlist).await.unwrap()),
+        vec![c, b, a]
+    );
+    assert_eq!(profiles.watchlist(me).await.unwrap(), vec![c, b, a]);
+
+    // move_entry, on both kinds; a moved watchlist title moves Home's fingerprint (its rail's order)
+    let home = profiles.home_fingerprint(me).await.unwrap();
+    assert!(repo.move_entry(me, ListRef::Watchlist, a, 0).await.unwrap());
+    assert_ne!(
+        profiles.home_fingerprint(me).await.unwrap(),
+        home,
+        "a reorder moves Home"
+    );
+    assert_eq!(profiles.watchlist(me).await.unwrap(), vec![a, c, b]);
+    assert!(repo
+        .move_entry(me, ListRef::Named(list), a, 9)
+        .await
+        .unwrap());
+    assert_eq!(
+        ids(repo.entries(me, ListRef::Named(list)).await.unwrap()),
+        vec![b, a]
+    );
+    assert!(!repo
+        .move_entry(me, ListRef::Watchlist, 999, 0)
+        .await
+        .unwrap());
+
+    // set_entry: priority clamped, a blank note is none
+    assert!(repo
+        .set_entry(me, ListRef::Watchlist, a, 7, Some(" with Mia "))
+        .await
+        .unwrap());
+    assert!(repo
+        .set_entry(me, ListRef::Named(list), b, 2, Some("  "))
+        .await
+        .unwrap());
+    assert!(!repo
+        .set_entry(them, ListRef::Named(list), b, 1, None)
+        .await
+        .unwrap());
+    let top = &repo.entries(me, ListRef::Watchlist).await.unwrap()[0];
+    assert_eq!((top.priority, top.note.as_deref()), (3, Some("with Mia")));
+    let first = &repo.entries(me, ListRef::Named(list)).await.unwrap()[0];
+    assert_eq!((first.priority, first.note.as_deref()), (2, None));
+    assert!(first.added_at.is_some());
+
+    // set_tags, tags_of, all_tags: one tag regardless of case, carried onto every list
+    repo.set_tags(
+        me,
+        a,
+        &[
+            "Noir".into(),
+            "noir".into(),
+            " ".into(),
+            "date night".into(),
+        ],
+    )
+    .await
+    .unwrap();
+    repo.set_tags(me, b, &["Noir".into()]).await.unwrap();
+    repo.set_tags(them, b, &["mine".into()]).await.unwrap();
+    assert_eq!(
+        repo.tags_of(me, &[a, b]).await.unwrap().get(&a).cloned(),
+        Some(vec!["date night".to_string(), "Noir".to_string()])
+    );
+    assert_eq!(repo.all_tags(me).await.unwrap()[0], ("Noir".to_string(), 2));
+    assert_eq!(
+        repo.entries(me, ListRef::Named(list)).await.unwrap()[1].tags,
+        vec!["date night".to_string(), "Noir".to_string()]
+    );
+
+    // list_named: by name, any case, only one's own
+    assert_eq!(repo.list_named(me, "silent").await.unwrap(), Some(list));
+    assert_eq!(repo.list_named(them, "Silent").await.unwrap(), None);
+
+    // rate_at and ratings_stored: a dated rating; an older one never replaces a newer
+    profiles
+        .rate_at(me, a, 7, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")
+        .await
+        .unwrap();
+    profiles
+        .rate_at(me, a, 3, "2026-11-01T00:00:00Z", "2026-11-01T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(
+        profiles.ratings_stored(me).await.unwrap(),
+        vec![(a, 7, "2026-12-01T00:00:00Z".to_string())]
+    );
+    profiles
+        .rate_at(me, a, 9, "2026-12-02T00:00:00Z", "2026-12-10T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(profiles.ratings_stored(me).await.unwrap()[0].1, 9);
+    // Migration 0042: what the taste model reads (ratings) dates a rating by the later of the day it was given and
+    // the day this app learnt it; ratings_stored keeps the day it was given. The same rating sent again keeps the day
+    // it was first learnt (a re-import must not make an old rating fresh); a changed one is learnt anew.
+    assert_eq!(
+        profiles.ratings(me).await.unwrap()[0].2,
+        "2026-12-10T00:00:00Z"
+    );
+    assert_eq!(
+        profiles.ratings_stored(me).await.unwrap()[0].2,
+        "2026-12-02T00:00:00Z"
+    );
+    profiles
+        .rate_at(me, a, 9, "2026-12-02T00:00:00Z", "2026-12-20T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(
+        profiles.ratings(me).await.unwrap()[0].2,
+        "2026-12-10T00:00:00Z"
+    );
+    profiles
+        .rate_at(me, a, 8, "2026-12-02T00:00:00Z", "2026-12-20T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(
+        profiles.ratings(me).await.unwrap()[0].2,
+        "2026-12-20T00:00:00Z"
+    );
+    assert!(profiles
+        .rate_at(me, a, 11, "2026-12-03T00:00:00Z", "2026-12-03T00:00:00Z")
+        .await
+        .is_err());
+
+    // add_to_watchlist_at: saved on a day; saved again later keeps the earlier day
+    profiles
+        .add_to_watchlist_at(them, c, "2026-10-05 00:00:00")
+        .await
+        .unwrap();
+    profiles
+        .add_to_watchlist_at(them, c, "2026-11-05 00:00:00")
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.entries(them, ListRef::Watchlist).await.unwrap()[0]
+            .added_at
+            .as_deref(),
+        Some("2026-10-05 00:00:00")
+    );
+
+    // lists_with
+    assert_eq!(repo.lists_with(me, a).await.unwrap(), vec![list]);
+    assert!(repo.lists_with(me, c).await.unwrap().is_empty());
+
+    // remove_from_list
+    assert!(repo.remove_from_list(me, list, a).await.unwrap());
+    assert!(!repo.remove_from_list(them, list, b).await.unwrap());
+
+    // rename_list, delete_list: only one's own
+    assert!(repo.rename_list(me, list, "Silents", None).await.unwrap());
+    assert!(!repo.rename_list(them, list, "Theirs", None).await.unwrap());
+    assert_eq!(repo.lists(me).await.unwrap()[0].name, "Silents");
+    assert!(!repo.delete_list(them, list).await.unwrap());
+    assert!(repo.delete_list(me, list).await.unwrap());
+    assert!(repo.lists(me).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn availability_repository_surface() {
+    // Phase 20, 20.2 (migration 0039): what the sources offered for a title, and when.
+    use sinephile_persistence::repositories::{AvailabilityRepository, ListRepository};
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let a = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let b = media
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let c = media
+        .insert(&NewMediaItem::film("City Girl", 1930))
+        .await
+        .unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.create("Ada", true).await.unwrap();
+    profiles.add_to_watchlist(me, a, None).await.unwrap();
+    let lists = ListRepository::new(&db);
+    let silent = lists.create_list(me, "Silent", None).await.unwrap();
+    lists.add_to_list(me, silent, b).await.unwrap();
+    let repo = AvailabilityRepository::new(&db);
+
+    // due: listed titles never asked first (c is on no list)
+    assert_eq!(
+        repo.due("2026-12-25 00:00:00", 10).await.unwrap(),
+        vec![a, b]
+    );
+
+    // record and of: a first answer is never "newly available"
+    repo.record(a, 3, "2026-12-01 10:00:00").await.unwrap();
+    repo.record(b, 0, "2026-12-20 10:00:00").await.unwrap();
+    let got = repo.of(&[a, b, c]).await.unwrap();
+    assert_eq!(got[&a].streams, 3);
+    assert_eq!(got[&a].became_available_at, None);
+    assert!(!got.contains_key(&c));
+
+    // none, then some: newly available from then; some again keeps it; none clears it
+    repo.record(b, 2, "2026-12-22 10:00:00").await.unwrap();
+    assert_eq!(
+        repo.of(&[b]).await.unwrap()[&b]
+            .became_available_at
+            .as_deref(),
+        Some("2026-12-22 10:00:00")
+    );
+    repo.record(b, 4, "2026-12-24 10:00:00").await.unwrap();
+    assert_eq!(
+        repo.of(&[b]).await.unwrap()[&b]
+            .became_available_at
+            .as_deref(),
+        Some("2026-12-22 10:00:00")
+    );
+    repo.record(b, 0, "2026-12-25 10:00:00").await.unwrap();
+    assert_eq!(repo.of(&[b]).await.unwrap()[&b].became_available_at, None);
+
+    // newly_listed: what became available on this profile's lists since a time, the newest first
+    repo.record(c, 0, "2026-12-20 10:00:00").await.unwrap();
+    repo.record(c, 1, "2026-12-23 10:00:00").await.unwrap(); // on no list
+    let home = profiles.home_fingerprint(me).await.unwrap();
+    repo.record(b, 3, "2026-12-26 10:00:00").await.unwrap(); // on the named list, found after none
+    assert_ne!(
+        profiles.home_fingerprint(me).await.unwrap(),
+        home,
+        "a title found moves Home (its rail)"
+    );
+    assert_eq!(
+        repo.newly_listed(me, "2026-12-21 00:00:00").await.unwrap(),
+        vec![b]
+    );
+    assert!(repo
+        .newly_listed(me, "2026-12-27 00:00:00")
+        .await
+        .unwrap()
+        .is_empty());
+    repo.record(b, 0, "2026-12-25 10:00:00").await.unwrap();
+
+    // due again: only what is older than the cut, the oldest first
+    assert_eq!(repo.due("2026-12-25 00:00:00", 10).await.unwrap(), vec![a]);
+    assert!(repo
+        .due("2026-11-01 00:00:00", 10)
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+#[tokio::test]
+async fn anime_watched_surface() {
+    // Phase 20 (MyAnimeList's export): each anime watched, its episodes seen and known, and whether watched whole.
+    use sinephile_persistence::repositories::EpisodeRepository;
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let kind = |t: &str, k: MediaKind| NewMediaItem {
+        kind: Some(k),
+        ..NewMediaItem::film(t, 1998)
+    };
+    let bebop = media
+        .insert(&kind("Cowboy Bebop", MediaKind::AnimeSeries))
+        .await
+        .unwrap();
+    let akira = media
+        .insert(&kind("Akira", MediaKind::AnimeFilm))
+        .await
+        .unwrap();
+    let heat = media
+        .insert(&NewMediaItem::film("Heat", 1995))
+        .await
+        .unwrap();
+    let episodes = EpisodeRepository::new(&db);
+    episodes.create_series(bebop, true).await.unwrap();
+    let mut eps = Vec::new();
+    for n in 1..=2 {
+        let ep = media
+            .insert(&kind(&format!("Session {n}"), MediaKind::Episode))
+            .await
+            .unwrap();
+        episodes
+            .create_episode(ep, bebop, None, Some(1), Some(n), None)
+            .await
+            .unwrap();
+        eps.push(ep);
+    }
+    let repo = ProfileRepository::new(&db);
+    let me = repo.create("Ada", true).await.unwrap();
+    for (id, at) in [
+        (eps[0], "2024-01-01 20:00:00"),
+        (eps[0], "2024-01-02 20:00:00"),
+        (akira, "2024-02-02 20:00:00"),
+        (heat, "2024-02-03 20:00:00"),
+    ] {
+        repo.record_watch_at(me, id, 1_000, true, at).await.unwrap();
+    }
+    // An abandoned viewing (completed false) is not a watch.
+    repo.record_viewing(me, eps[1], 60, false, 60)
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.anime_watched(me).await.unwrap(),
+        vec![(bebop, 1, 2, false), (akira, 0, 0, true)]
+    );
+    // watch_started_at: a recorded viewing's start, as stored
+    let ev = repo
+        .record_viewing(me, akira, 7_000, true, 7_000)
+        .await
+        .unwrap();
+    assert!(repo
+        .watch_started_at(ev)
+        .await
+        .unwrap()
+        .is_some_and(|t| t.len() >= 19));
+    assert_eq!(repo.watch_started_at(-1).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn sync_repository_surface() {
+    // Phase 20, 20.4 (migration 0040): links, the queue, conflicts, unplaced, state; and remove_watch_at.
+    use sinephile_persistence::repositories::{SyncRepository, SyncState};
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let a = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let b = media
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.create("Ada", true).await.unwrap();
+    let them = profiles.create("Jon", false).await.unwrap();
+    let repo = SyncRepository::new(&db);
+    const T: &str = "trakt";
+
+    // link, links: a second link keeps a remote id learnt earlier when given none
+    repo.link(
+        me,
+        T,
+        "watch",
+        a,
+        "2024-03-01 21:00:00",
+        "991",
+        Some("2024-03-01T21:00:00Z"),
+        "2026-12-25T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    repo.link(
+        me,
+        T,
+        "watch",
+        a,
+        "2024-03-01 21:00:00",
+        "",
+        None,
+        "2026-12-26T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    repo.link(
+        me,
+        T,
+        "rating",
+        b,
+        "",
+        "",
+        Some("2024-01-01T00:00:00Z"),
+        "2026-12-25T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    let watches = repo.links(me, T, "watch").await.unwrap();
+    assert_eq!(watches.len(), 1);
+    assert_eq!(
+        (watches[0].remote_id.as_str(), watches[0].synced_at.as_str()),
+        ("991", "2026-12-26T10:00:00Z")
+    );
+    assert!(repo.links(them, T, "watch").await.unwrap().is_empty());
+    // unlink
+    assert!(repo.unlink(me, T, "rating", b, "").await.unwrap());
+    assert!(!repo.unlink(me, T, "rating", b, "").await.unwrap());
+
+    // enqueue (the same write once), queue, queue_failed, dequeue
+    assert!(repo
+        .enqueue(me, T, "rate", b, "2026-12-25T09:00:00Z", Some(8), None)
+        .await
+        .unwrap());
+    assert!(!repo
+        .enqueue(me, T, "rate", b, "2026-12-25T09:00:00Z", Some(8), None)
+        .await
+        .unwrap());
+    assert!(repo
+        .enqueue(
+            me,
+            T,
+            "remove_watch",
+            a,
+            "2024-03-01 21:00:00",
+            None,
+            Some("991")
+        )
+        .await
+        .unwrap());
+    let q = repo.queue(me, T).await.unwrap();
+    assert_eq!(q.len(), 2);
+    assert_eq!(
+        (q[0].op.as_str(), q[0].value, q[1].remote_id.as_deref()),
+        ("rate", Some(8), Some("991"))
+    );
+    repo.queue_failed(q[0].id, "Trakt answered 503")
+        .await
+        .unwrap();
+    let q2 = repo.queue(me, T).await.unwrap();
+    assert_eq!(
+        (q2[0].attempts, q2[0].last_error.as_deref()),
+        (1, Some("Trakt answered 503"))
+    );
+    repo.dequeue(q[1].id).await.unwrap();
+    assert_eq!(repo.queue(me, T).await.unwrap().len(), 1);
+
+    // add_conflict, conflicts, conflict, resolve_conflict
+    let c = repo
+        .add_conflict(
+            me,
+            T,
+            "rating",
+            b,
+            "8",
+            "6",
+            "2026-12-24T08:00:00Z",
+            "service",
+            "2026-12-25T10:00:00Z",
+        )
+        .await
+        .unwrap();
+    assert_eq!(repo.conflicts(me, T).await.unwrap()[0].other, "6");
+    assert_eq!(
+        repo.conflict(me, c).await.unwrap().unwrap().other_side,
+        "service"
+    );
+    assert!(repo.conflict(them, c).await.unwrap().is_none());
+    assert!(!repo.resolve_conflict(them, c).await.unwrap());
+    assert!(repo.resolve_conflict(me, c).await.unwrap());
+    assert!(repo.conflicts(me, T).await.unwrap().is_empty());
+
+    // put_unplaced (twice: said again), unplaced, drop_unplaced
+    repo.put_unplaced(
+        me,
+        T,
+        "watch",
+        "imdb:tt9999999",
+        "Unknown Film",
+        Some(2030),
+        "{}",
+        "2026-12-25T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    repo.put_unplaced(
+        me,
+        T,
+        "watch",
+        "imdb:tt9999999",
+        "Unknown Film",
+        Some(2030),
+        "{}",
+        "2026-12-26T10:00:00Z",
+    )
+    .await
+    .unwrap();
+    let un = repo.unplaced(me, T).await.unwrap();
+    assert_eq!(
+        (un.len(), un[0].seen_at.as_str()),
+        (1, "2026-12-26T10:00:00Z")
+    );
+    assert!(repo
+        .drop_unplaced(me, T, "watch", "imdb:tt9999999")
+        .await
+        .unwrap());
+
+    // state, set_state: an error keeps what the last good run recorded
+    assert_eq!(repo.state(me, T).await.unwrap(), SyncState::default());
+    let good = SyncState {
+        activities: Some("{}".into()),
+        synced_at: Some("2026-12-25T10:00:00Z".into()),
+        moved: Some("{\"in\":3}".into()),
+        last_error: None,
+    };
+    repo.set_state(me, T, &good).await.unwrap();
+    repo.set_state(
+        me,
+        T,
+        &SyncState {
+            last_error: Some("Trakt answered 503".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let st = repo.state(me, T).await.unwrap();
+    assert_eq!(
+        (st.synced_at, st.last_error.as_deref()),
+        (good.synced_at.clone(), Some("Trakt answered 503"))
+    );
+
+    // forget
+    repo.forget(me, T).await.unwrap();
+    assert!(
+        repo.links(me, T, "watch").await.unwrap().is_empty()
+            && repo.queue(me, T).await.unwrap().is_empty()
+    );
+    assert_eq!(repo.state(me, T).await.unwrap(), SyncState::default());
+
+    // remove_watch_at: one watch, by its start
+    profiles
+        .record_watch_at(me, a, 5_000, true, "2024-03-01 21:00:00")
+        .await
+        .unwrap();
+    profiles
+        .record_watch_at(me, a, 5_000, true, "2025-06-02 20:00:00")
+        .await
+        .unwrap();
+    assert!(profiles
+        .remove_watch_at(me, a, "2024-03-01 21:00:00")
+        .await
+        .unwrap());
+    assert!(!profiles
+        .remove_watch_at(me, a, "2024-03-01 21:00:00")
+        .await
+        .unwrap());
+    assert_eq!(profiles.viewings(me).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn library_file_shapes_surface() {
+    // Phase 20, I32: each present file's height, codec, size and length; missing and ignored files left out.
+    use sinephile_persistence::repositories::library::{NewLocalFile, Probe};
+    use sinephile_persistence::repositories::LibraryRepository;
+    let db = Db::in_memory().await.expect("open");
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder("D:/Films").await.unwrap();
+    let mut ids = Vec::new();
+    for (path, size) in [
+        ("D:/Films/a.mkv", 4_000),
+        ("D:/Films/b.mkv", 3_000),
+        ("D:/Films/c.mkv", 2_000),
+    ] {
+        let up = repo
+            .upsert_file(&NewLocalFile {
+                folder_id: folder,
+                path,
+                size_bytes: size,
+                modified_at: None,
+            })
+            .await
+            .unwrap();
+        ids.push(repo.file_by_path(path).await.unwrap().unwrap().id);
+        let _ = up;
+    }
+    repo.set_probe(
+        ids[0],
+        &Probe {
+            duration_seconds: Some(6_000),
+            video_codec: Some("hevc".into()),
+            audio_codec: None,
+            width: Some(1920),
+            height: Some(1080),
+            audio_languages: vec![],
+            container_title: None,
+        },
+    )
+    .await
+    .unwrap();
+    repo.mark_missing(ids[1]).await.unwrap();
+    repo.set_ignored(ids[2], true).await.unwrap();
+    assert_eq!(
+        repo.file_shapes().await.unwrap(),
+        vec![(Some(1080), Some("hevc".to_string()), 4_000, Some(6_000))]
+    );
+}
+
+#[tokio::test]
+async fn hide_from_history_surface() {
+    // Phase 20, I59: a title's watches, place and signals go (a show's episodes' too); its rating stays.
+    use sinephile_persistence::repositories::profiles::PlaybackPosition;
+    use sinephile_persistence::repositories::EpisodeRepository;
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let film = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let show = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Series),
+            ..NewMediaItem::film("Twin Peaks", 1990)
+        })
+        .await
+        .unwrap();
+    let ep = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Episode),
+            ..NewMediaItem::film("Pilot", 1990)
+        })
+        .await
+        .unwrap();
+    EpisodeRepository::new(&db)
+        .create_series(show, true)
+        .await
+        .unwrap();
+    EpisodeRepository::new(&db)
+        .create_episode(ep, show, None, Some(1), Some(1), None)
+        .await
+        .unwrap();
+    let repo = ProfileRepository::new(&db);
+    let me = repo.create("Ada", true).await.unwrap();
+    repo.record_watch_at(me, film, 5_000, true, "2026-01-01 20:00:00")
+        .await
+        .unwrap();
+    repo.record_watch_at(me, ep, 3_000, true, "2026-01-02 20:00:00")
+        .await
+        .unwrap();
+    repo.save_position(
+        me,
+        &PlaybackPosition {
+            media_item_id: ep,
+            position_seconds: 60,
+            duration_seconds: Some(3_000),
+            audio_language: None,
+            subtitle_language: None,
+        },
+    )
+    .await
+    .unwrap();
+    repo.record_signal(me, film, "detail").await.unwrap();
+    repo.rate(me, film, Some(8)).await.unwrap();
+    assert_eq!(repo.hide_from_history(me, show).await.unwrap(), 1);
+    assert!(repo.position(me, ep).await.unwrap().is_none());
+    assert_eq!(repo.hide_from_history(me, film).await.unwrap(), 1);
+    assert!(repo.viewings(me).await.unwrap().is_empty());
+    assert_eq!(
+        repo.rating(me, film).await.unwrap(),
+        Some(8),
+        "a rating was said, not watched"
+    );
+}
+
+#[tokio::test]
+async fn follows_and_upcoming_surface() {
+    // Phase 20, I47: following a show, and the next airings of what a profile follows, soonest first.
+    use sinephile_persistence::repositories::EpisodeRepository;
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let series = |t: &str| NewMediaItem {
+        kind: Some(MediaKind::AnimeSeries),
+        ..NewMediaItem::film(t, 2024)
+    };
+    let frieren = media.insert(&series("Frieren")).await.unwrap();
+    let dandadan = media.insert(&series("Dandadan")).await.unwrap();
+    let other = media.insert(&series("Not followed")).await.unwrap();
+    let episodes = EpisodeRepository::new(&db);
+    for (id, ep, at) in [
+        (frieren, 12, 2_000),
+        (dandadan, 3, 1_500),
+        (other, 1, 1_200),
+    ] {
+        episodes.set_next_airing(id, ep, at).await.unwrap();
+    }
+    let repo = ProfileRepository::new(&db);
+    let me = repo.create("Ada", true).await.unwrap();
+    // follow, follows
+    assert!(repo.follow(me, frieren, true).await.unwrap());
+    assert!(!repo.follow(me, frieren, true).await.unwrap());
+    assert!(repo.follows(me, frieren).await.unwrap());
+    repo.add_to_watchlist(me, dandadan, None).await.unwrap();
+    // upcoming: the followed and the saved, soonest first; what aired before `since` is past
+    assert_eq!(
+        episodes.upcoming(me, 1_000, 10).await.unwrap(),
+        vec![(dandadan, 3, 1_500), (frieren, 12, 2_000)]
+    );
+    assert_eq!(
+        episodes.upcoming(me, 1_600, 10).await.unwrap(),
+        vec![(frieren, 12, 2_000)]
+    );
+    assert!(repo.follow(me, frieren, false).await.unwrap());
+    assert!(!repo.follows(me, frieren).await.unwrap());
+    assert_eq!(episodes.upcoming(me, 1_600, 10).await.unwrap(), vec![]);
+}

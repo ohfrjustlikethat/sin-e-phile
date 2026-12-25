@@ -4,6 +4,7 @@
 //! `persistence/`." Every statement in the application is in one of these
 //! modules, and `tools/guard` enforces that none appears under `src-tauri/`.
 
+pub mod availability;
 pub mod backfill;
 pub mod browse;
 pub mod catalogue;
@@ -12,6 +13,7 @@ pub mod discovery;
 pub mod downloads;
 pub mod episodes;
 pub mod library;
+pub mod lists;
 pub mod meaning;
 pub mod media;
 pub mod neighbours;
@@ -21,7 +23,9 @@ pub mod regions;
 pub mod search;
 pub mod sources;
 pub mod subtitles;
+pub mod sync;
 
+pub use availability::{Answer, AvailabilityRepository};
 pub use backfill::{BackfillRepository, BackfilledRow};
 pub use browse::{BrowseRepository, BrowseRows, BrowseTitle, BROWSE_VOTES};
 pub use catalogue::{
@@ -36,6 +40,7 @@ pub use library::{
     Candidate, CandidateFacts, FileMatch, LibraryFolder, LibraryRepository, LocalFile, MatchMethod,
     NewLocalFile, Probe, Upserted,
 };
+pub use lists::{ListEntry, ListRef, ListRepository, ListSummary, TOP_PRIORITY};
 pub use meaning::{Awaiting, MeaningCounts, MeaningRepository, Retry};
 pub use media::{
     Appearance, CardFacts, Credit, Facts, MediaRepository, KIDS_EXCLUDED_GENRES, KIDS_GENRES,
@@ -50,3 +55,4 @@ pub use sources::{
     AddonRow, BackendRow, DirectLinkRepository, DirectLinkRow, Sample, SourceRepository,
 };
 pub use subtitles::{CachedSubtitle, QuotaDay, SubtitleRepository};
+pub use sync::{Conflict, Link, Queued, SyncRepository, SyncState, Unplaced};

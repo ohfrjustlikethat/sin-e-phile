@@ -6,12 +6,14 @@
 
 pub mod artwork;
 pub mod assets;
+pub mod backup;
 pub mod browse;
 pub mod catalogue;
 pub mod downloads;
 pub mod home;
 pub mod imports;
 pub mod library;
+pub mod lists;
 pub mod overlay;
 pub mod playback;
 pub mod player;
@@ -21,7 +23,9 @@ pub mod reset;
 pub mod search;
 pub mod series;
 pub mod sources;
+pub mod stats;
 pub mod subtitles;
+pub mod sync;
 pub mod system;
 pub mod taste;
 pub mod thumbs;

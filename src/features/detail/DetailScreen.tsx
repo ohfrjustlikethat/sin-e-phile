@@ -11,6 +11,8 @@ import { SourcePanel } from "./SourcePanel";
 import { SeriesSection, UpNext } from "./SeriesSection";
 import { useSetWatched } from "./Watched";
 import { ICONS, RoundAction } from "./RoundAction";
+import { ListsAction } from "./ListsAction";
+import { FollowAction } from "./FollowAction";
 import { StreamsPanel } from "./StreamsPanel";
 import { DOWNLOADS, useDownloads } from "@/features/downloads/useDownloads";
 import { WATCHLIST } from "@/features/watchlist/WatchlistScreen";
@@ -254,8 +256,10 @@ export function DetailScreen() {
           <div className="mt-3">
             <ContinueRemoval id={d.id} />
           </div>
-          <div className="mt-8 flex">
+          <div className="mt-8 flex gap-6">
             <WatchlistAction id={d.id} />
+            <ListsAction id={d.id} />
+            <FollowAction id={d.id} />
           </div>
           <SeriesSection id={d.id} />
         </>
@@ -490,7 +494,7 @@ function MoreLikeThis({ id }: { id: number }) {
   );
 }
 
-/** Download, Watchlist, Watched and Streams, as big round buttons (Phase 16). */
+/** Download, Watchlist, Lists (Phase 20), Watched and Streams, as big round buttons (Phase 16). */
 function TitleActions({
   id,
   plan,
@@ -539,6 +543,7 @@ function TitleActions({
         disabled={!d && (plan === null || get.isPending)}
       />
       <WatchlistAction id={id} />
+      <ListsAction id={id} />
       <RoundAction
         label={seen ? "Watched" : "Mark watched"}
         icon={ICONS.watched}
@@ -560,6 +565,35 @@ function TitleActions({
           {get.error.message}
         </p>
       )}
+      {seen && <HideFromHistory id={id} onHidden={onWatchedChange} />}
+    </div>
+  );
+}
+
+/**
+ * Hide a title from this profile's history (Appendix F, I59): its watches, its place and what was noticed of it go,
+ * so it leaves Continue watching and what recommendations stand on; its rating and lists stay. Asked once more first.
+ */
+function HideFromHistory({ id, onHidden }: { id: number; onHidden: () => void }) {
+  const client = useQueryClient();
+  const [sure, setSure] = useState(false);
+  const hide = useMutation({
+    mutationFn: () => ok(commands.hideFromHistory(id)),
+    onSuccess: () => {
+      for (const key of [["watched", id], HOME, ["continue"], ["watch-stats"]]) void client.invalidateQueries({ queryKey: key });
+      setSure(false);
+      onHidden();
+    },
+  });
+  return (
+    <div className="basis-full">
+      <button
+        type="button"
+        onClick={() => (sure ? hide.mutate() : setSure(true))}
+        className="text-[13px] text-ink-muted underline hover:text-ink"
+      >
+        {sure ? "Hide it: its watches and place go; its rating and lists stay" : "Hide from your history"}
+      </button>
     </div>
   );
 }

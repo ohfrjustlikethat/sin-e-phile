@@ -29,6 +29,7 @@ mod taste;
 mod tvlayouts;
 mod update;
 mod vector;
+mod views;
 
 #[tokio::main]
 async fn main() {
@@ -237,6 +238,20 @@ async fn main() {
             .await
         }
         "modes" => modes::run(Path::new(&data_dir), args.iter().any(|a| a == "--prove")).await,
+        "views" => {
+            let from = args
+                .iter()
+                .position(|a| a == "--from")
+                .and_then(|i| args.get(i + 1))
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(views::FROM);
+            views::run(
+                Path::new(&data_dir),
+                args.iter().any(|a| a == "--ask"),
+                from,
+            )
+            .await
+        }
         "import" => {
             let from = args
                 .iter()

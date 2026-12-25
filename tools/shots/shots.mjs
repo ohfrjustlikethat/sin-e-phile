@@ -107,6 +107,18 @@ const OVERRIDES = `
       year: f.year, kind: "film", why: "meaning", made_by: f.made_by, runtime_minutes: f.runtime_minutes, excerpt: null })), searchable_titles: 900000,
       catalogue_partial: false, semantic: true, ready: true }),
     watchlist: () => pick(films, 9, 17),
+    // Phase 20: the Watchlist as a ledger, in the person's order, with priorities, notes and tags.
+    list_entries: () => pick(films, 9, 17).map((c, i) => ({ card: c, priority: [3, 0, 2, 0, 1, 0, 0, 2, 0][i] ?? 0,
+      note: i === 0 ? "On the big screen if it comes back" : i === 2 ? "With Mia" : null, added_at: "2026-12-20 20:00:00",
+      tags: i === 0 ? ["silent"] : i === 2 ? ["date night", "noir"] : i === 4 ? ["noir"] : [] })),
+    lists: () => [{ id: 1, name: "Silent", description: null, count: 6 }, { id: 2, name: "Date night", description: null, count: 4 }],
+    title_lists: () => [],
+    list_views: () => { const ids = pick(films, 9, 17).map((c) => c.id); const w = (id, why, extra = {}) => ({ id, why, streams: null, at: null,
+      minutes: null, done_by: null, closeness: null, ...extra });
+      return { available: [w(ids[3], "here"), w(ids[0], "free"), w(ids[5], "sources", { streams: 3, at: "2026-12-23T10:00:00Z" })],
+        hard: [w(ids[4], "none_found", { at: "2026-12-12T10:00:00Z" })], tonight: [w(ids[0], "fits", { minutes: 94, done_by: 1360 })],
+        tonight_unknown: 0, tonight_limit: 120, tonight_ends: 1410, mood: null, newly: [w(ids[5], "found", { at: "2026-12-23T10:00:00Z" })],
+        moods: [{ key: "mood_slow", title: "Slow and beautiful" }, { key: "mood_tense", title: "Tense, under 100 minutes" }] }; },
     library_titles: (a) => (a.shows ? [] : pick(films, 6, 5)),
     artwork_settings: () => ({ posters: window.__art, tmdb: false }),
     poster: (a) => (window.__art ? standIn(a.id, 342, 513) : null),

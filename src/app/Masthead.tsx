@@ -4,6 +4,7 @@ import { inProgress } from "@/features/downloads/format";
 import { useDownloads } from "@/features/downloads/useDownloads";
 import { surpriseMe } from "@/features/home/surprise";
 import { ScanProgress } from "./ScanProgress";
+import { PrivateMark } from "@/features/profiles/PrivateSession";
 import { ProfileAvatar } from "@/features/profiles/ProfileAvatar";
 import { useProfiles } from "@/features/profiles/useProfiles";
 
@@ -197,6 +198,7 @@ export function Masthead() {
           )}
         </button>
 
+        <PrivateMark />
         {active && (
           <button
             type="button"

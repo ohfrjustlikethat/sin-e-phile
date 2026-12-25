@@ -17,6 +17,7 @@ const commands = {
   playerResumeVideo: vi.fn(() => ok(null)),
   savePosition: vi.fn(() => ok(null)),
   endViewing: vi.fn(() => ok(null)),
+  traktScrobble: vi.fn(() => ok(null)),
   subtitleNudge: vi.fn((ms: number) => ok(ms * 3)),
   pauseDetails: vi.fn(() =>
     ok({
@@ -162,6 +163,11 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
       unmount();
       expect(commands.savePosition).toHaveBeenCalledWith(1, 2715.4, 5700);
       expect(commands.endViewing).toHaveBeenCalledWith(1, 3, 2715.4, 5700);
+      // Phase 20 (sync rule 9): Trakt heard the start and the pause, each once, with the progress.
+      expect(commands.traktScrobble.mock.calls).toEqual([
+        [1, (2712.4 / 5700) * 100, "start"],
+        [1, (2715.4 / 5700) * 100, "pause"],
+      ]);
     } finally {
       delete w.__TAURI_INTERNALS__;
     }

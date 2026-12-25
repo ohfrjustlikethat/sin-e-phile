@@ -4019,3 +4019,82 @@ against the cold resume's run at the start of the phase:
 | `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line; 1,808 s |
 
 No regression. E3 stays at 0.3276, carried to Phase 22 (B19).
+
+## Phase 20 — Watchlist and External Sync
+
+### 20.2: smart views on a real watchlist (E4), 2026-12-25
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe views [--ask] --from N` (docs/specs/smart-views.md, section 3): 50 films
+of `eval import`'s Letterboxd export on a watchlist (MovieLens' most-rated, every twelfth from rank N+1), in a profile
+made for it; `--ask` asks this PC's files and the Internet Archive about each first (45 s for 50).
+
+**Every view holds exactly what its definition says**, checked both ways against facts read straight from the database,
+on both lists: Available now (4 of 50 on the judged list: The Seventh Seal 5 copies, In the Heat of the Night 2, The Spy
+Who Loved Me 1, The Spanish Prisoner 1), Hard to find (46), Short enough for tonight (32 at 21:30, up to 120 minutes),
+Newly available (0, as a first answer must give). Leaving soon is not offered: no source says it (D97).
+
+**Matches your mood**, the first five per mood judged by hand (at most one in five may be off):
+
+| Run | Rule | Shown | Off | Moods within the bar |
+|---|---|---|---|---|
+| tuning list (rank 551) | meaning, nearest 2% | 2 in all | 1 | not judgeable: 0 or 1 a mood |
+| tuning list | meaning, nearest 10% | 25 | 12 | 3 of 6 (Slow 4 of 5 off, Tense 3 of 3, Devastating 2 of 5) |
+| tuning list | + genre gates (written after the line above) | 18 | 9 | 2 of 6 |
+| **judged list (rank 1151), once** | **meaning, nearest 10%, genre gates** | **13** | **3** | **4 of 6** |
+
+The judged list: Slow and beautiful: Breaking the Waves, A River Runs Through It, An Inconvenient Truth (off: a lecture),
+Persepolis, The Unbearable Lightness of Being. Tense, under 100 minutes: Secret Window. Funny and kind: Nobody's Fool,
+Short Cuts (fair: a comedy-drama, if not kind). Strange and dreamlike: Secret Window (fair), The Spanish Prisoner (off: a
+con thriller). Big and sweeping: none (The Outlaw Josey Wales is on the list and was not close enough). Quietly
+devastating: The Unbearable Lightness of Being, The Ice Storm, Secret Window (off).
+
+**E4: the four views met; Matches your mood NOT met** (Strange and dreamlike 1 of 2 off, Quietly devastating 1 of 3,
+read as a rate). Popular films' plot-first documents sit at much the same distance from every mood's sentence (cuts
+0.49 to 0.60, the list's titles within 0.1 of them): the cause B19 found for search, whose option (a), documents that say
+what a film is about thematically, is Phase 22's.
+
+### Regression check before merging Phase 20 (rule 13), 2026-12-25
+
+Every harness, release build of 2d9a9c7's tree (20.6 done; the commits after it are documents and state until the fix
+below), the development data's copy, `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe <harness>`, against Phase 19's:
+
+| Harness | Phase 19 | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 22.1 and 20.0 ms quiet, 0.3276 | 43/43, **20.9 and 23.1 ms** quiet (49.0 straight after the compile), 0.3276 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | 80/80, 0/10 |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` read / slowest question | 5.1 s quiet / 2.02 ms | 10.1 s under the run's load / 1.99 ms |
+| `switch` p95, empty / 650 films | 1.3 / 1.4 ms | 1.5 / 1.8 ms |
+| `surprise` slowest press | 2.4 ms | 2.3 ms |
+| `taste` as shipped / popularity | 40.62% / 34.73% | **39.03%** at first, then **40.71%** / 34.73% after the fix below |
+| `update` slowest | 93.2 to 100.5 ms | 92.4 ms |
+| `import` 600 films | 598 right, 0 wrong, 2 asked | the same; 349 ratings, 548 watches, 50 saved in 2.6 s; again: 0 new |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same |
+| `advise` | 9/10 | 9/10 (target 8) |
+| `modes` | E1 met, the same three modes | the same |
+| `recommend` Recall@20 | +74.1% over popularity | +74.1% |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line |
+| `views --from 1150` (new, 20.2) | | Available now 4, Hard to find 46, Short enough 32, Newly 0; the moods 6, 1, 2, 2, 0, 3 of 50 (E4's run) |
+
+**`taste` regressed, and is fixed.** 20.3 (023c704) gave imported ratings the day they were given (a Letterboxd round
+trip and Trakt need it), so a MovieLens history arrived years faded against the half-lives tuned on ratings that start
+fresh at import (Phase 15): 40.62% to 39.03%. Seen by setting the importer back to `rate()` for one run: 40.71%. The fix
+(migration 0042): ratings keep the day given (`rated_at`, what the exports and Trakt read) and record when this app learnt
+them (`learnt_at`, the import's or the sync's own clock); what the taste model reads dates a rating by the later; the
+same rating sent again keeps its first learnt day. Run again: **40.71%**, lift over chance 98x, over popularity 1.17x.
+Not identical to Phase 19's: users 3 and 12 match exactly; in user 72 one fold of five now picks 5 modes by silhouette
+where it picked 3 (modes alone 11.58% against 11.86%). That was not traced to a change; the shipped figure, the one the
+table tracks, is not below Phase 19's, and it no longer depends on the day the harness runs (ratings once took
+SQLite's clock; they now take the import's).
+
+No regression after the fix. E3 stays at 0.3276, carried to Phase 22 (B19).
+
+Home's E1 in the pre-push run (`node tools/uiaudit/home.mjs`, 4x CPU throttle): cold first load **868 ms**, then 730, 781,
+804, 819, 819, 748, 818, 813 (target 800; 582 to 636 ms at 00:16 today, 19.8). phase-19's own build, in a worktree on the
+same machine: **827, 841, 812, 766**: the same code fails the same way. The Chrome the harness drives updated itself to
+159.0.8154.113 at 02:48, between the two. A probe of each load (navigation timing): the first reaches DOMContentLoaded at
+147 to 164 ms against 57 to 65 warm, then paints at 813 to 820 against 214 to 276; the difference is Home's first render
+running without V8's code cache. Twelve screens split off (`React.lazy`, main chunk 635 to 363 KB): 805, 829, 802, so not
+the bundle's size (V8 compiles fully only what runs); reverted. Warm loads unchanged. D99 gives Phase 22 Home's cold
+first render; no Phase 20 regression.

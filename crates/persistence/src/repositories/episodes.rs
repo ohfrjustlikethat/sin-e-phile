@@ -243,6 +243,7 @@ impl<'a> EpisodeRepository<'a> {
                    LEFT JOIN episodes e ON e.media_item_id = l.media_item_id
                   WHERE l.is_confirmed = 1 OR l.confidence >= ?5
                  UNION SELECT media_item_id FROM watchlist_items WHERE profile_id = ?1
+                 UNION SELECT series_id FROM followed_shows WHERE profile_id = ?1
                  UNION SELECT e.series_id FROM watch_events w
                    JOIN episodes e ON e.media_item_id = w.media_item_id WHERE w.profile_id = ?1),
              fresh AS (
@@ -266,6 +267,34 @@ impl<'a> EpisodeRepository<'a> {
         .bind(from_year)
         .bind(limit)
         .bind(crate::MATCH_ACCEPTED_AT)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
+    /// The next airings of the shows this profile follows (Appendix F, I47): (show, episode number, airs at in
+    /// seconds), soonest first, from `since` on. Only shows AniList schedules have a date (the catalogue has none):
+    /// followed by the person, on this PC, on the watchlist, or with an episode watched.
+    pub async fn upcoming(
+        &self,
+        profile_id: i64,
+        since: i64,
+        limit: i64,
+    ) -> Result<Vec<(i64, i64, i64)>, DbError> {
+        Ok(sqlx::query_as(
+            "WITH followed(series_id) AS (
+                 SELECT series_id FROM followed_shows WHERE profile_id = ?1
+                 UNION SELECT media_item_id FROM watchlist_items WHERE profile_id = ?1
+                 UNION SELECT COALESCE(e.series_id, l.media_item_id) FROM local_file_matches l
+                   LEFT JOIN episodes e ON e.media_item_id = l.media_item_id
+                 UNION SELECT e.series_id FROM watch_events w
+                   JOIN episodes e ON e.media_item_id = w.media_item_id WHERE w.profile_id = ?1)
+             SELECT a.series_id, a.episode_number, a.airs_at FROM airing_schedule a
+              WHERE a.series_id IN (SELECT series_id FROM followed) AND a.airs_at >= ?2
+              ORDER BY a.airs_at, a.series_id LIMIT ?3",
+        )
+        .bind(profile_id)
+        .bind(since)
+        .bind(limit)
         .fetch_all(self.db.pool())
         .await?)
     }

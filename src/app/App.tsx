@@ -4,7 +4,7 @@ import { PlayerScreen } from "@/features/player/PlayerScreen";
 import { DetailScreen } from "@/features/detail/DetailScreen";
 import { useDropToPlay } from "@/features/player/useDropToPlay";
 import { sendPlayerIntent } from "@/features/player/intentBus";
-import { adjustValue, moveFocus, startGamepad } from "@/lib/gamepad";
+import { adjustValue, moveFocus, moveHeld, startGamepad } from "@/lib/gamepad";
 import { LiveScreen } from "@/features/live/LiveScreen";
 import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
 import { PadPicker, closePadPicker, openPadPicker } from "@/app/PadPicker";
@@ -12,6 +12,7 @@ import { SettingsScreen } from "@/features/settings/SettingsScreen";
 import { ReviewScreen } from "@/features/library/ReviewScreen";
 import { DownloadsScreen } from "@/features/downloads/DownloadsScreen";
 import { RateScreen } from "@/features/ratings/RateScreen";
+import { StatsScreen } from "@/features/stats/StatsScreen";
 import { TasteProfile } from "@/features/taste/TasteProfile";
 import { DownloadNotices } from "@/features/downloads/DownloadNotices";
 import { ToastStack } from "@/design-system";
@@ -87,6 +88,7 @@ export function App() {
   const playing = useUi((s) => s.playing);
   const reviewOpen = useUi((s) => s.reviewOpen);
   const tasteOpen = useUi((s) => s.tasteOpen);
+  const statsOpen = useUi((s) => s.statsOpen);
   const downloadsOpen = useUi((s) => s.downloadsOpen);
   const rateOpen = useUi((s) => s.rateOpen);
   const railOpen = useUi((s) => s.railOpen !== null);
@@ -152,6 +154,8 @@ export function App() {
       ? "review"
       : s.tasteOpen
         ? "taste"
+        : s.statsOpen
+        ? "stats"
         : s.settingsOpen
           ? `settings|${s.settingsSection}`
           : s.downloadsOpen
@@ -182,6 +186,11 @@ export function App() {
           }
           switch (action.kind) {
             case "move": {
+              // A line picked up on a list moves with Up and Down, not focus (Phase 20).
+              if (moveHeld(action.direction)) {
+                play("move");
+                break;
+              }
               // Left and Right set a focused slider rather than leave it (Phase 16).
               const adjusted = adjustValue(action.direction);
               if (adjusted) play(adjusted === "changed" ? "move" : "edge");
@@ -369,6 +378,8 @@ export function App() {
               <ReviewScreen />
             ) : settingsOpen && tasteOpen ? (
               <TasteProfile />
+            ) : settingsOpen && statsOpen ? (
+              <StatsScreen />
             ) : settingsOpen ? (
               <SettingsScreen />
             ) : downloadsOpen ? (

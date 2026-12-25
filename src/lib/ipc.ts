@@ -431,6 +431,19 @@ export const commands = {
 	pickImportFile: () => typedError<string | null, string>(__TAURI_INVOKE("pick_import_file")),
 	/**  Read an export and record it for the profile watching. */
 	importHistory: (path: string) => typedError<ImportView, string>(__TAURI_INVOKE("import_history", { path })),
+	/**
+	 *  Write this profile's history for another service (Phase 20, 20.3): `format` "letterboxd" (a `.zip` Letterboxd
+	 *  imports) or "myanimelist" (MyAnimeList's XML, which AniList imports too), into a folder Windows' picker asks for.
+	 *  The file written, or `None` when the picker was cancelled.
+	 */
+	exportHistory: (format: string) => typedError<string | null, string>(__TAURI_INVOKE("export_history", { format })),
+	/**
+	 *  Watched state from the person's own Jellyfin server (Phase 20, I60): its address, an API key made in its Dashboard,
+	 *  and whose history (the only user when left empty). The key is used for this import and not kept.
+	 */
+	importJellyfin: (server: string, key: string, user: string | null) => typedError<ImportView, string>(__TAURI_INVOKE("import_jellyfin", { server, key, user })),
+	/**  Show a file the app wrote (an export) in Explorer. */
+	showExport: (path: string) => typedError<null, string>(__TAURI_INVOKE("show_export", { path })),
 	tasteInput: () => typedError<TasteInputView, string>(__TAURI_INVOKE("taste_input")),
 	setTasteInput: (statements: StatementsView, love: string | null) => typedError<null, string>(__TAURI_INVOKE("set_taste_input", { statements, love })),
 	/**
@@ -521,6 +534,97 @@ export const commands = {
 	titleWatchlisted: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("title_watchlisted", { id })),
 	/**  Save a title to the watchlist, or take it off. */
 	setWatchlisted: (id: number, on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_watchlisted", { id, on })),
+	/**  This profile's named lists. */
+	lists: () => typedError<ListView[], string>(__TAURI_INVOKE("lists")),
+	/**  Make a named list; its id. */
+	createList: (name: string, description: string | null) => typedError<number, string>(__TAURI_INVOKE("create_list", { name, description })),
+	/**  Rename a named list, or change what it says it is. */
+	renameList: (id: number, name: string, description: string | null) => typedError<null, string>(__TAURI_INVOKE("rename_list", { id, name, description })),
+	/**  Delete a named list (its titles stay everywhere else). */
+	deleteList: (id: number) => typedError<null, string>(__TAURI_INVOKE("delete_list", { id })),
+	/**  A list's titles in its order, with their priority, note and tags. */
+	listEntries: (list: number | null) => typedError<ListEntryView[], string>(__TAURI_INVOKE("list_entries", { list })),
+	/**  Put a title on a named list (at its end); whether it was added. */
+	addToList: (list: number, id: number) => typedError<boolean, string>(__TAURI_INVOKE("add_to_list", { list, id })),
+	/**  Take a title off a named list; whether it was on it. */
+	removeFromList: (list: number, id: number) => typedError<boolean, string>(__TAURI_INVOKE("remove_from_list", { list, id })),
+	/**  Move a title to place `to` (0 the top) on a list. */
+	moveInList: (list: number | null, id: number, to: number) => typedError<null, string>(__TAURI_INVOKE("move_in_list", { list, id, to })),
+	/**  Set a title's priority (0 to 3) and note on a list. */
+	setListEntry: (list: number | null, id: number, priority: number, note: string | null) => typedError<null, string>(__TAURI_INVOKE("set_list_entry", { list, id, priority, note })),
+	/**  Replace a title's tags for this profile. */
+	setTitleTags: (id: number, tags: string[]) => typedError<null, string>(__TAURI_INVOKE("set_title_tags", { id, tags })),
+	/**  Every tag this profile uses, most used first. */
+	allTags: () => typedError<TagCount[], string>(__TAURI_INVOKE("all_tags")),
+	/**  The named lists a title is on (the title page's and the card menu's "Add to a list"). */
+	titleLists: (id: number) => typedError<number[], string>(__TAURI_INVOKE("title_lists", { id })),
+	/**
+	 *  Every smart view of a list, at `minute_of_day` (the page's own clock, so the viewer's time zone), with
+	 *  "Matches your mood" for `mood` when one is chosen.
+	 */
+	listViews: (list: number | null, mood: string | null, minuteOfDay: number) => typedError<ListViews, string>(__TAURI_INVOKE("list_views", { list, mood, minuteOfDay })),
+	/**  When tonight ends for this profile, minutes past midnight (Short enough for tonight). */
+	setTonightEnds: (minutes: number) => typedError<null, string>(__TAURI_INVOKE("set_tonight_ends", { minutes })),
+	listCheck: () => typedError<ListCheck, string>(__TAURI_INVOKE("list_check")),
+	/**  Turn the daily check of the lists' sources on or off. */
+	setListCheck: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_list_check", { on })),
+	traktStatus: () => typedError<TraktStatus, string>(__TAURI_INVOKE("trakt_status")),
+	/**  The person's own Trakt client id (their Development app's); empty clears it. */
+	setTraktClientId: (clientId: string) => typedError<null, string>(__TAURI_INVOKE("set_trakt_client_id", { clientId })),
+	/**  Start signing in: Trakt's code for the person to approve on its activation page. */
+	traktSignIn: () => typedError<DeviceCodeView, string>(__TAURI_INVOKE("trakt_sign_in")),
+	/**
+	 *  Whether the person has approved the code: "pending", "slow_down", "denied", "expired" or "signed_in". Signed in,
+	 *  the tokens are kept and a first sync starts in the background.
+	 */
+	traktPoll: () => typedError<string, string>(__TAURI_INVOKE("trakt_poll")),
+	/**  Sync the profile watching now, and say what moved (off the app's way: other commands go on meanwhile). */
+	traktSyncNow: () => typedError<TraktStatus, string>(__TAURI_INVOKE("trakt_sync_now")),
+	/**
+	 *  Sign out of Trakt: the token is revoked and forgotten; with `forget`, what this profile synced is forgotten too,
+	 *  so signing in again starts as a first sync.
+	 */
+	traktSignOut: (forget: boolean) => typedError<null, string>(__TAURI_INVOKE("trakt_sign_out", { forget })),
+	/**
+	 *  Use the value not kept in a conflict instead (rule 4): it becomes this profile's rating now, so the next sync
+	 *  sends it to Trakt as the newer.
+	 */
+	traktUseOther: (conflict: number) => typedError<null, string>(__TAURI_INVOKE("trakt_use_other", { conflict })),
+	/**  Keep the value Trakt's sync kept, and stop offering the other. */
+	traktKeep: (conflict: number) => typedError<null, string>(__TAURI_INVOKE("trakt_keep", { conflict })),
+	/**
+	 *  The player's moment for Trakt: "start" (or resumed) or "pause", at `progress` percent. Fire and forget: a
+	 *  failure is logged, never shown, and never waits on the player.
+	 */
+	traktScrobble: (id: number, progress: number | null, moment: string) => typedError<null, string>(__TAURI_INVOKE("trakt_scrobble", { id, progress, moment })),
+	/**  The profile watching's stats, its `year` in film. */
+	watchStats: (year: number) => typedError<StatsView, string>(__TAURI_INVOKE("watch_stats", { year })),
+	/**
+	 *  Save a share card the page drew (a PNG) into a folder Windows' picker asks for (Appendix F, I61). The file written,
+	 *  or `None` when the picker was cancelled. Nothing is sent anywhere: sharing it is the person's to do.
+	 */
+	saveShareCard: (png: number[], name: string) => typedError<string | null, string>(__TAURI_INVOKE("save_share_card", { png, name })),
+	privateSession: () => typedError<boolean, string>(__TAURI_INVOKE("private_session")),
+	/**  Start or end a private session for the profile watching. */
+	setPrivateSession: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_private_session", { on })),
+	/**
+	 *  Hide a title from the profile's history (I59): its watches, place and what was noticed of it; its rating and
+	 *  lists stay. How many watches went.
+	 */
+	hideFromHistory: (id: number) => typedError<number, string>(__TAURI_INVOKE("hide_from_history", { id })),
+	/**  Follow a show, or stop (Appendix F, I47). */
+	followShow: (id: number, on: boolean) => typedError<null, string>(__TAURI_INVOKE("follow_show", { id, on })),
+	/**  Whether the profile watching follows a show. */
+	showFollowed: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("show_followed", { id })),
+	upcoming: () => typedError<UpcomingView, string>(__TAURI_INVOKE("upcoming")),
+	backups: () => typedError<BackupsView, string>(__TAURI_INVOKE("backups")),
+	/**  Write a backup of every profile into a folder Windows' picker asks for. The file, or `None` when cancelled. */
+	backUpNow: () => typedError<string | null, string>(__TAURI_INVOKE("back_up_now")),
+	/**
+	 *  Restore a backup: `path` (a daily copy), or one Windows' picker asks for. Each profile by name, added to what is
+	 *  here; nothing is removed. What each profile received, or an empty list when the picker was cancelled.
+	 */
+	restoreBackup: (path: string | null) => typedError<RestoredView[], string>(__TAURI_INVOKE("restore_backup", { path })),
 	/**
 	 *  The player left a title (Phase 15): seconds actually played, where it stopped, its
 	 *  length. Recorded as a viewing, completed or abandoned at its point; a skim is not.
@@ -646,6 +750,12 @@ export type Backfilled = {
 	year: number,
 	/**  The source's name, for "found by …". */
 	found_by: string,
+};
+
+export type BackupsView = {
+	copies: CopyView[],
+	/**  What the launch's check found: empty when sound; `None` while it has not run. */
+	integrity: string[] | null,
 };
 
 /**  What the page asks the index. */
@@ -796,6 +906,22 @@ export type ChapterView = {
 	title: string | null,
 };
 
+export type ConflictView = {
+	id: number,
+	title: string,
+	kept: string,
+	other: string,
+	other_at: string,
+	/**  "here" or "service": where the value not kept came from. */
+	other_side: string,
+};
+
+export type CopyView = {
+	day: string,
+	bytes: number | null,
+	path: string,
+};
+
 export type CreditView = {
 	/**  For a link to their page (Phase 19, I46). */
 	person_id: number,
@@ -818,6 +944,19 @@ export type CutoutRect = {
 	width: number | null,
 	height: number | null,
 	radius: number | null,
+};
+
+export type DecadeView = {
+	decade: number,
+	titles: number,
+};
+
+/**  What signing in shows: the code to type and where. */
+export type DeviceCodeView = {
+	user_code: string,
+	verification_url: string,
+	expires_in: number,
+	interval: number,
 };
 
 /**  What a viewer says of a recommended card (Phase 18). */
@@ -930,7 +1069,7 @@ export type HomeCard = {
 };
 
 export type ImportView = {
-	/**  "Letterboxd" | "Trakt" | "IMDb" | "MyAnimeList" */
+	/**  "Letterboxd" | "Trakt" | "IMDb" | "MyAnimeList" | "Netflix" | "Kodi" */
 	from: string,
 	entries: number,
 	matched: number,
@@ -987,10 +1126,64 @@ export type LinkInfo = {
 	url: string,
 };
 
+/**  Whether the sources are asked daily about what is on the lists, and when they last were. */
+export type ListCheck = {
+	on: boolean,
+	checked_at: string | null,
+};
+
+/**  One title on a list, in the list's order. */
+export type ListEntryView = {
+	card: HomeCard,
+	/**  0 none to 3 most. */
+	priority: number,
+	note: string | null,
+	added_at: string | null,
+	tags: string[],
+};
+
+/**  A named list, as the lists column shows it. */
+export type ListView = {
+	id: number,
+	name: string,
+	description: string | null,
+	count: number,
+};
+
+/**  Every smart view of one list (docs/specs/smart-views.md). */
+export type ListViews = {
+	available: ShownView[],
+	hard: ShownView[],
+	tonight: ShownView[],
+	/**  Titles on the list with no runtime, which Tonight cannot judge. */
+	tonight_unknown: number,
+	/**  The longest that fits now, in minutes. */
+	tonight_limit: number,
+	/**  When tonight ends for this profile, minutes past midnight. */
+	tonight_ends: number,
+	/**  The mood asked for; `None` when none was, or without a meaning index. */
+	mood: ShownView[] | null,
+	newly: ShownView[],
+	moods: MoodChoice[],
+};
+
+/**  A mood the person can choose for "Matches your mood". */
+export type MoodChoice = {
+	key: string,
+	title: string,
+};
+
 /**  The episodes either side of this one, for the player (Phase 11). */
 export type Neighbours = {
 	previous: EpisodeView | null,
 	next: EpisodeView | null,
+};
+
+/**  A followed show with an episode new to the catalogue this month. */
+export type NewEpisodeView = {
+	card: HomeCard,
+	/**  "S2 E5", or "New episode" when the catalogue does not number it. */
+	label: string,
 };
 
 /**  One optional download, as the consent screen needs it. */
@@ -1115,11 +1308,31 @@ export type RailView = {
 	items: HomeCard[],
 };
 
+export type RatedView = {
+	card: HomeCard,
+	halves: number,
+};
+
 export type RatingView = {
 	source: string,
 	/**  Out of ten. */
 	score: number | null,
 	votes: number | null,
+};
+
+export type RestoredView = {
+	profile: string,
+	watches: number,
+	ratings: number,
+	watchlist: number,
+	lists: number,
+	unmatched: number,
+};
+
+export type ReturnedView = {
+	person_id: number,
+	name: string,
+	films: number,
 };
 
 export type ReviewItemView = {
@@ -1255,6 +1468,14 @@ export type SheetsView = {
 	count: number,
 };
 
+export type ShelfView = {
+	resolution: string,
+	codec: string,
+	files: number,
+	bytes: number | null,
+	hours: number | null,
+};
+
 /**  A file of the show's, placed by its own name rather than by the catalogue. */
 export type ShelvedView = {
 	path: string,
@@ -1282,6 +1503,20 @@ export type ShowRatings = {
 	seasons: SeasonRating[],
 	/**  In half stars, 1 to 10; `None` until a season is rated. */
 	average: number | null,
+};
+
+/**  One title in a smart view (Phase 20, 20.2), with why in parts the page puts into words. */
+export type ShownView = {
+	id: number,
+	/**  "here" | "downloaded" | "free" | "sources" | "none_found" | "fits" | "mood" | "found". */
+	why: string,
+	streams: number | null,
+	/**  When the sources answered, or when the title was found, as stored (`2026-12-25T10:00:00Z`). */
+	at: string | null,
+	minutes: number | null,
+	/**  When a film that fits would end, minutes past midnight. */
+	done_by: number | null,
+	closeness: number | null,
 };
 
 /**  One row of the Sources list. */
@@ -1331,6 +1566,17 @@ export type StatementsView = {
 	subtitles: number | null,
 	runtime: number | null,
 	form: number | null,
+};
+
+export type StatsView = {
+	hours: number | null,
+	films: number,
+	episodes: number,
+	directors: ReturnedView[],
+	decades: DecadeView[],
+	year: YearView,
+	/**  What is on this PC, by resolution and codec. */
+	shelves: ShelfView[],
 };
 
 export type StorageView = {
@@ -1407,6 +1653,12 @@ export type SystemTools = {
 	libmpv: boolean,
 	/**  Free space on the drive the data is on, in bytes. */
 	free_bytes: number | null,
+};
+
+/**  A tag and how many titles carry it. */
+export type TagCount = {
+	tag: string,
+	count: number,
 };
 
 export type TasteInputView = {
@@ -1524,10 +1776,29 @@ export type TrackView = {
 	selected: boolean,
 };
 
+/**  Settings, Sync: everything the person sees of Trakt for the profile watching. */
+export type TraktStatus = {
+	client_id: string | null,
+	signed_in: boolean,
+	synced_at: string | null,
+	/**  The last sync's report, as JSON (what moved in and out). */
+	moved: string | null,
+	queued: number,
+	conflicts: ConflictView[],
+	unplaced: UnplacedView[],
+	last_error: string | null,
+};
+
 export type UnmatchedView = {
 	title: string,
 	year: number | null,
 	why: string,
+};
+
+export type UnplacedView = {
+	title: string,
+	year: number | null,
+	kind: string,
 };
 
 /**  The episode a show's page offers to resume (`sinephile_taste::continuing`). */
@@ -1539,6 +1810,23 @@ export type UpNextView = {
 	line: string,
 	/**  How far into it, 0 to 1; `None` when it starts from the beginning. */
 	progress: number | null,
+};
+
+/**  A followed show's next episode, and when it airs. */
+export type UpcomingAiring = {
+	card: HomeCard,
+	episode: number,
+	/**  Seconds since 1970, UTC; the page says it in the viewer's own time. */
+	airs_at: number | null,
+};
+
+/**
+ *  The Upcoming page (I47): the next airings of followed shows (dated where AniList schedules them), and the episodes
+ *  new to the catalogue this month.
+ */
+export type UpcomingView = {
+	next: UpcomingAiring[],
+	new: NewEpisodeView[],
 };
 
 /**  What a mark as watched covers, from the page that asked (Appendix F, I21). */
@@ -1571,6 +1859,20 @@ export type Why =
 "directed" | 
 /**  The query named a person, who wrote it. */
 "written";
+
+export type YearView = {
+	year: number,
+	hours: number | null,
+	films: number,
+	episodes: number,
+	first_time: number,
+	/**  Films watched each month, January first. */
+	by_month: number[],
+	top_genre: string | null,
+	top_country: string | null,
+	best: RatedView[],
+	oldest: HomeCard | null,
+};
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

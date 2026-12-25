@@ -715,6 +715,17 @@ try {
   check((await calls("set_watchlisted")).at(-1).on === true &&
     (await evalJs(`document.activeElement.getAttribute("aria-pressed")`)) === "true",
     "A saves the film to the watchlist, and the button says it is on");
+  // Phase 20, 20.1: Lists opens the person's lists by A, focus inside it; B closes it, not the page, focus back on it.
+  await press(B.RIGHT);
+  check((await active())?.text === "Lists", `Right reaches Lists (${(await active())?.text})`);
+  await press(B.A);
+  await waitFor(() => evalJs(`!!document.querySelector('[role="dialog"][aria-label="Your lists"]')?.contains(document.activeElement)`), "focus inside the lists", 25);
+  check(true, "A opens the lists, focus inside them");
+  await press(B.B);
+  await waitFor(async () => (await active())?.text === "Lists", "focus back on Lists", 25);
+  check(!(await evalJs(`!!document.querySelector('[role="dialog"][aria-label="Your lists"]')`)) &&
+    (await evalJs(`(document.querySelector('main article h1')?.textContent ?? "").includes("Sunrise")`)),
+    "B closes the lists, not the film's page, and focus is back on Lists");
   // Appendix F, I21: the film is marked watched by hand, and back.
   await press(B.RIGHT);
   check((await active())?.text === "Mark watched", `Right reaches "Mark watched" (${(await active())?.text})`);
@@ -982,10 +993,22 @@ try {
   check(await evalJs(`document.querySelector('section[aria-label="Watchlist"]').textContent.includes("Sunrise")`),
     "the film saved from its page is on it");
   // The first press lands in the masthead (nothing had focus after the tab changed).
-  for (let i = 0; i < 3 && !((await active())?.text ?? "").includes("Sunrise"); i++) await press(B.DOWN);
+  for (let i = 0; i < 5 && !((await active())?.text ?? "").includes("Sunrise"); i++) await press(B.DOWN);
   check(((await active())?.text ?? "").includes("Sunrise"), `the D-pad reaches the saved film (${(await active())?.text})`);
   await shoot("07e-watchlist");
   await layoutAtSizes("Watchlist");
+  // Phase 20, 20.1: X picks the line up, the D-pad moves it (not focus), A puts it down without opening the film.
+  await press(B.X);
+  await waitFor(async () => ((await active())?.text ?? "").includes("picked up"), "the line picked up", 25);
+  check(true, "X picks the saved film's line up");
+  await press(B.DOWN);
+  await waitFor(async () => (await calls("move_in_list")).length === 1, "the line to move", 25);
+  check((await calls("move_in_list"))[0].id === 7 && (await calls("move_in_list"))[0].to === 1 &&
+    ((await active())?.text ?? "").includes("Sunrise"), "the D-pad moves the line down one, focus going with it");
+  await press(B.A);
+  await waitFor(async () => !((await active())?.text ?? "").includes("picked up"), "the line put down", 25);
+  check(!(await evalJs(`(document.querySelector('main article h1')?.textContent ?? "").includes("Sunrise")`)) &&
+    ((await active())?.text ?? "").includes("2 of 2"), "A puts it down, second now, without opening the film");
 
   // Phase 16 (the author): each tab keeps its page, and the way back says where it goes.
   const titleShown = () => evalJs(`(document.querySelector('main article h1')?.textContent ?? "").includes("Sunrise")`);

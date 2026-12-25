@@ -20,7 +20,9 @@ pub mod rate;
 pub mod rounds;
 pub mod shelf;
 pub mod signals;
+pub mod stats;
 pub mod surprise;
+pub mod views;
 
 use std::collections::HashSet;
 
