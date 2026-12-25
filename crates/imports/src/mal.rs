@@ -113,45 +113,6 @@ pub fn read(xml: &str) -> Result<Vec<Entry>, ImportError> {
     Ok(out)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const XML: &str = r#"<?xml version="1.0" encoding="UTF-8" ?>
-<myanimelist>
-  <myinfo><user_name>someone</user_name></myinfo>
-  <anime>
-    <series_animedb_id>19</series_animedb_id>
-    <series_title><![CDATA[Monster]]></series_title>
-    <series_type>TV</series_type>
-    <my_finish_date>2021-06-30</my_finish_date>
-    <my_score>10</my_score>
-    <my_status>Completed</my_status>
-  </anime>
-  <anime>
-    <series_animedb_id>164</series_animedb_id>
-    <series_title>Mononoke Hime &amp; friends</series_title>
-    <series_type>Movie</series_type>
-    <my_finish_date>0000-00-00</my_finish_date>
-    <my_score>0</my_score>
-    <my_status>Plan to Watch</my_status>
-  </anime>
-</myanimelist>"#;
-
-    #[test]
-    fn completed_is_a_dated_watch_and_plan_to_watch_the_watchlist() {
-        let e = read(XML).unwrap();
-        assert_eq!(e.len(), 2);
-        assert_eq!((e[0].mal, e[0].title.as_str()), (Some(19), "Monster"));
-        assert_eq!(e[0].rating, Some(10.0));
-        assert_eq!(e[0].watches, vec![Some("2021-06-30".to_string())]);
-        assert!(!e[0].watchlist);
-        assert_eq!(e[1].title, "Mononoke Hime & friends");
-        assert_eq!((e[1].rating, e[1].watchlist), (None, true));
-        assert!(e[1].watches.is_empty());
-    }
-}
-
 /// Text for XML: the five characters XML reserves, escaped.
 fn xml(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -232,4 +193,43 @@ pub async fn export(
     }
     out.push_str("</myanimelist>\n");
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const XML: &str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<myanimelist>
+  <myinfo><user_name>someone</user_name></myinfo>
+  <anime>
+    <series_animedb_id>19</series_animedb_id>
+    <series_title><![CDATA[Monster]]></series_title>
+    <series_type>TV</series_type>
+    <my_finish_date>2021-06-30</my_finish_date>
+    <my_score>10</my_score>
+    <my_status>Completed</my_status>
+  </anime>
+  <anime>
+    <series_animedb_id>164</series_animedb_id>
+    <series_title>Mononoke Hime &amp; friends</series_title>
+    <series_type>Movie</series_type>
+    <my_finish_date>0000-00-00</my_finish_date>
+    <my_score>0</my_score>
+    <my_status>Plan to Watch</my_status>
+  </anime>
+</myanimelist>"#;
+
+    #[test]
+    fn completed_is_a_dated_watch_and_plan_to_watch_the_watchlist() {
+        let e = read(XML).unwrap();
+        assert_eq!(e.len(), 2);
+        assert_eq!((e[0].mal, e[0].title.as_str()), (Some(19), "Monster"));
+        assert_eq!(e[0].rating, Some(10.0));
+        assert_eq!(e[0].watches, vec![Some("2021-06-30".to_string())]);
+        assert!(!e[0].watchlist);
+        assert_eq!(e[1].title, "Mononoke Hime & friends");
+        assert_eq!((e[1].rating, e[1].watchlist), (None, true));
+        assert!(e[1].watches.is_empty());
+    }
 }
