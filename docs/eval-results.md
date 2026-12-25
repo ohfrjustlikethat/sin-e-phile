@@ -4279,3 +4279,20 @@ more) are read in **2,843 to 2,921 ms**, once, by the warm-up after launch. Miss
 "Walle" (in 76) are real words, so they are not respelt. Keyword only, "Atack" (in 71) falls to the trigram tier too,
 which is what the 401.7 ms p95 is: three of 26 queries. D31's own example, "kurosowa", now gives A.K. (Marker's
 documentary about Kurosawa) and four Kurosawa titles, where it gave 'Margazhi Raagam'.
+
+### 22.6: I52, faster torrent starts, 2026-12-26
+
+**The DHT saved every 10 s, not librqbit's 60.** `cargo run --release -p sinephile-torrent --example dht_warm --
+<folder> 15 <every>`: DHT on, no torrent, a 15 s session, then a second start on the same folder:
+
+| saved every | after a 15 s session | next start begins | nodes at 0.5 / 1 / 2 / 5 s (second start) |
+|---|---|---|---|
+| 60 s (before) | nothing saved | cold | 40 / 193 / 200 / 200 |
+| 10 s (now) | `dht.json` written | warm (from the file) | 59 / 95 / 137 / 142 |
+
+What this shows: a session shorter than a minute now keeps its routing table. On this network the table fills from
+librqbit's bootstrap within about a second either way (95 to 200 nodes), so the time to a swarm's first peer (D61's 2 to
+55 s) is not shown to change by it; that needs a real swarm, by hand. **An abandoned swarm is paused** (D69): tested
+(`a_torrent_given_up_on_stops_fetching`). **The best copy pre-started**: the film page already starts it (D61's lever,
+Phase 8); pre-starting from search results is declined, since it would join swarms for titles nobody opened (ADR-0057:
+fetch only what is watched).

@@ -481,6 +481,45 @@ async fn prepare_turns_a_torrent_into_a_playable_address() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stream_the_fallback_gives_up_on_is_paused_and_taken_down() {
+    // Appendix F, I52 (D69). Slowed, so it is still fetching when abandoned.
+    let s = swarm(LAYOUT, Some(512 * 1024)).await;
+    let dir = temp();
+    let engine = Arc::new(
+        sinephile_torrent::Engine::start(offline_config(dir.path()))
+            .await
+            .unwrap(),
+    );
+    let server = StreamServer::start().await.unwrap();
+    let prepared = sinephile_torrent::play::prepare(
+        &engine,
+        &server,
+        sinephile_torrent::Source::File(s.torrent.clone()),
+        None,
+        Wanted::default(),
+        sinephile_torrent::AddOptions {
+            initial_peers: vec![s.peer],
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(engine.is_stream(&prepared.id));
+    assert!(
+        !sinephile_torrent::play::abandon(&engine, &server, "http://127.0.0.1:9/elsewhere/x").await,
+        "an address this server never published is left alone"
+    );
+    assert!(sinephile_torrent::play::abandon(&engine, &server, &prepared.url).await);
+    assert_eq!(engine.status(&prepared.id).unwrap().state, State::Paused);
+    let (status, _, _) = get(&prepared.url, None).await;
+    assert_eq!(status, 404, "its address is taken down");
+    assert!(
+        !sinephile_torrent::play::abandon(&engine, &server, &prepared.url).await,
+        "once"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_resolved_torrent_the_engine_holds_plays_without_being_added_again() {
     use sinephile_torrent::play::{target, Target};
     use source_protocol::PlayableStream;

@@ -99,6 +99,8 @@ pub struct EngineConfig {
     pub dead_swarm_after: Duration,
     /// The most streamed torrents may hold on disk (ADR-0057; `cache`).
     pub stream_cache_bytes: u64,
+    /// How often the DHT's routing table is saved ([`DHT_SAVED_EVERY`]).
+    pub dht_saved_every: Duration,
 }
 
 impl EngineConfig {
@@ -117,6 +119,7 @@ impl EngineConfig {
             bind_interface: None,
             dead_swarm_after: Duration::from_secs(30),
             stream_cache_bytes: crate::cache::DEFAULT_CAP_BYTES,
+            dht_saved_every: DHT_SAVED_EVERY,
         }
     }
 
@@ -207,6 +210,10 @@ pub enum State {
     Error,
 }
 
+/// Appendix F, I52 (D61, D63): how often the DHT's routing table is saved. librqbit's own 60 s meant a session shorter
+/// than a minute saved nothing, and the next start found peers from a cold table (2 to 55 s here).
+pub const DHT_SAVED_EVERY: std::time::Duration = std::time::Duration::from_secs(10);
+
 pub struct Engine {
     session: Arc<Session>,
     config: EngineConfig,
@@ -242,7 +249,7 @@ impl Engine {
                     bootstrap_addrs: None,
                     port: None,
                     persistence: Some(DhtPersistenceConfig {
-                        dump_interval: None,
+                        dump_interval: Some(config.dht_saved_every),
                         config_filename: Some(state.join("dht.json")),
                     }),
                 })

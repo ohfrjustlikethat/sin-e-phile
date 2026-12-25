@@ -134,6 +134,14 @@ impl StreamServer {
         self.routes.lock().expect("routes").remove(id);
     }
 
+    /// The route of an address this server published, `None` for any other address (Appendix F, I52).
+    pub fn route_of(&self, url: &str) -> Option<String> {
+        let base = format!("http://{}/{}/", self.addr, self.token);
+        url.strip_prefix(&base)
+            .filter(|r| !r.is_empty() && !r.contains('/'))
+            .map(str::to_string)
+    }
+
     pub fn addr(&self) -> SocketAddr {
         self.addr
     }

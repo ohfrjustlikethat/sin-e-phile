@@ -186,6 +186,95 @@ async fn a_failing_first_choice_falls_through_to_the_next() {
     );
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_torrent_given_up_on_stops_fetching() {
+    // Appendix F, I52 (D69): a swarm the fallback moved past was left fetching for a copy nobody watched.
+    use librqbit::spawn_utils::BlockingSpawner;
+    use librqbit::{create_torrent, CreateTorrentOptions};
+    use sinephile_torrent::{
+        AddOptions, Engine, EngineConfig, SeedingPolicy, Source, State, StreamServer,
+    };
+    let offline = |dir: &std::path::Path| {
+        let mut c = EngineConfig::new(dir);
+        (c.dht, c.trackers, c.lsd, c.loopback_only) = (false, false, false, true);
+        c.seeding = SeedingPolicy::KeepSeeding;
+        c
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let content = dir.path().join("content");
+    std::fs::create_dir_all(&content).unwrap();
+    std::fs::write(content.join("Film.1922.mkv"), vec![7u8; 4 * 1024 * 1024]).unwrap();
+    let torrent = create_torrent(
+        &content,
+        CreateTorrentOptions {
+            name: Some("Film.1922"),
+            trackers: vec![],
+            piece_length: Some(256 * 1024),
+        },
+        &BlockingSpawner::new(2),
+    )
+    .await
+    .unwrap()
+    .as_bytes()
+    .unwrap()
+    .to_vec();
+    let mut seeding = offline(&dir.path().join("seeder"));
+    seeding.upload_limit = Some(256 * 1024);
+    let seeder = Engine::start(seeding).await.unwrap();
+    seeder
+        .add(
+            Source::File(torrent.clone()),
+            AddOptions {
+                output_folder: Some(content.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let peer = std::net::SocketAddr::from(([127, 0, 0, 1], seeder.listen_addr().unwrap().port()));
+    let engine = Arc::new(
+        Engine::start(offline(&dir.path().join("leecher")))
+            .await
+            .unwrap(),
+    );
+    let server = StreamServer::start().await.unwrap();
+    let stream = sinephile_torrent::play::prepare(
+        &engine,
+        &server,
+        Source::File(torrent),
+        None,
+        Default::default(),
+        AddOptions {
+            initial_peers: vec![peer],
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+
+    let screen = fake(&[
+        (stream.url.as_str(), Act::Fail),
+        ("http://a.example/2", Act::FrameAfter(Duration::ZERO)),
+    ]);
+    let started = start(
+        screen,
+        first(&stream.url),
+        vec![candidate("http://a.example/2")],
+        &resolver(),
+        Some((&engine, &server)),
+        None,
+        QUICK,
+    )
+    .await
+    .unwrap();
+    assert_eq!(started.open, "http://a.example/2");
+    assert_eq!(
+        engine.status(&stream.id).unwrap().state,
+        State::Paused,
+        "the swarm given up on"
+    );
+}
+
 #[tokio::test]
 async fn slow_is_not_broken() {
     // Loaded, bytes arriving, the frame comes after longer than the load patience.

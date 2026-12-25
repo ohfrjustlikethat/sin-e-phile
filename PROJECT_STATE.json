@@ -3515,7 +3515,7 @@
     {
       "id": "D61",
       "phase_raised": 7,
-      "text": "Phase 7 E1 is carried to Phase 8: first-peer discovery takes 2-55 s on this network. Levers for Phase 8: start the torrent when the detail page opens, and persist DHT state sooner than librqbit's 60 s dump so a warm routing table survives short sessions."
+      "text": "NARROWED 2026-12-26 by I52 (Phase 22): the DHT is saved every 10 s (DHT_SAVED_EVERY), so a session shorter than a minute keeps a warm table (measured: docs/eval-results.md 22.6 I52); the film page already pre-starts its best copy; pre-starting from search results is declined (ADR-0057). The time to a real swarm's first peer is not shown to change and is measured by hand (docs/MANUAL_TESTS.md). Was: Phase 7 E1 is carried to Phase 8: first-peer discovery takes 2-55 s on this network. Levers for Phase 8: start the torrent when the detail page opens, and persist DHT state sooner than librqbit's 60 s dump so a warm routing table survives short sessions."
     },
     {
       "id": "D62",
@@ -3525,7 +3525,7 @@
     {
       "id": "D63",
       "phase_raised": 8,
-      "text": "Pressing Play the instant a film page opens still waits on torrent peer discovery (2-55 s on this network). Persist DHT state sooner than librqbit's 60 s dump, and consider prestarting the top P2P candidate from search results."
+      "text": "NARROWED 2026-12-26 by I52 (Phase 22): the DHT is saved every 10 s (DHT_SAVED_EVERY), so a session shorter than a minute keeps a warm table (measured: docs/eval-results.md 22.6 I52); the film page already pre-starts its best copy; pre-starting from search results is declined (ADR-0057). The time to a real swarm's first peer is not shown to change and is measured by hand (docs/MANUAL_TESTS.md). Was: Pressing Play the instant a film page opens still waits on torrent peer discovery (2-55 s on this network). Persist DHT state sooner than librqbit's 60 s dump, and consider prestarting the top P2P candidate from search results."
     },
     {
       "id": "D64",
@@ -3554,7 +3554,7 @@
     },
     {
       "id": "D69",
-      "text": "A swarm abandoned by fallback (9.4) stays in the torrent engine; remove or pause it when fallback moves past a torrent candidate (crates/playback/src/fallback.rs, sinephile_torrent::Engine).",
+      "text": "RESOLVED 2026-12-26 by I52 (Phase 22): the fallback pauses a torrent stream it gives up on and takes its address down (sinephile_torrent::play::abandon; crates/playback/tests/fallback.rs a_torrent_given_up_on_stops_fetching). Was: A swarm abandoned by fallback (9.4) stays in the torrent engine; remove or pause it when fallback moves past a torrent candidate (crates/playback/src/fallback.rs, sinephile_torrent::Engine).",
       "phase_raised": 9
     },
     {
