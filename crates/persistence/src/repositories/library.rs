@@ -125,6 +125,8 @@ pub struct FileMatch {
 pub struct AcceptedFile {
     pub file: LocalFile,
     pub media_item_id: i64,
+    /// The matched title's kind: "film", "series", "episode"... A series means the file's episode was not found.
+    pub kind: String,
     pub covers: i64,
     pub series_id: Option<i64>,
     pub season: Option<i64>,
@@ -728,10 +730,11 @@ impl<'a> LibraryRepository<'a> {
             .collect::<Vec<_>>()
             .join(", ");
         let rows = sqlx::query(&format!(
-            "SELECT {columns}, m.media_item_id AS matched, m.covers AS covers,
+            "SELECT {columns}, m.media_item_id AS matched, m.covers AS covers, mi.kind AS kind,
                     e.series_id AS series_id, e.season_number AS season, e.episode_number AS episode
                FROM local_files l
                JOIN local_file_matches m ON m.local_file_id = l.id
+               JOIN media_items mi ON mi.id = m.media_item_id
                LEFT JOIN episodes e ON e.media_item_id = m.media_item_id
               WHERE l.missing_since IS NULL AND l.ignored_at IS NULL
                 AND (m.is_confirmed = 1 OR m.confidence >= ?1)
@@ -745,6 +748,7 @@ impl<'a> LibraryRepository<'a> {
                 Ok(AcceptedFile {
                     file: file(r)?,
                     media_item_id: r.try_get("matched")?,
+                    kind: r.try_get("kind")?,
                     covers: r.try_get("covers")?,
                     series_id: r.try_get("series_id")?,
                     season: r.try_get("season")?,

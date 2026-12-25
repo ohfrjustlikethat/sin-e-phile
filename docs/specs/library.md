@@ -155,3 +155,17 @@ the file's name.
 - **Files that will not play**: probed, with no length or no picture. A file never probed is not judged; "Check every
   file" probes those (`probe_all`), recording a file FFprobe cannot read as probed with nothing found. It is refused
   when FFprobe is absent, which would otherwise make every file read as broken.
+
+## A season IMDb splits off (Appendix F, I30; D85)
+
+IMDb files Twin Peaks' 2017 run as a series of its own, its 18 parts that series' season 1; TMDB, and people's file
+names, call them season 3 of Twin Peaks. A file `Twin.Peaks.S03E01` is identified as the 1990 series with no episode.
+With the watching profile's own TMDB key (ADR-0027), after each scan `crates/library/src/split.rs` takes the files
+placed on a series with no episode, by the season their names claim, and for each season the catalogue does not hold
+for that series asks TMDB for it as TMDB numbers it (`Tmdb::find` by the series' IMDb id, then
+`Tmdb::season_imdb_ids`: one request for the season and one per episode). Each TMDB episode's IMDb id finds the
+catalogue's episode, wherever IMDb filed it, and the numbering is recorded under the series the files are on
+(`episode_numbering.series_id`, migration 0044). Identification then tries TMDB's numbering when IMDb's has no such
+episode (`find_episode`), and the files are identified again; a confirmed match is never overwritten. A season the
+catalogue holds is never asked about (a missing file there is a gap), and a season mapped once is not asked again.
+Without a key nothing changes: the files keep their series, unresolved, which is honest.

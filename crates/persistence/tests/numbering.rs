@@ -83,6 +83,7 @@ async fn long_running_series() -> Fixture {
                     season_number: Some(season_number),
                     episode_number: Some(episode_number),
                     absolute_number: None,
+                    series_id: None,
                 })
                 .await
                 .expect("tvdb");
@@ -95,6 +96,7 @@ async fn long_running_series() -> Fixture {
                     season_number: None,
                     episode_number: None,
                     absolute_number: Some(absolute),
+                    series_id: None,
                 })
                 .await
                 .expect("anilist");
@@ -107,6 +109,7 @@ async fn long_running_series() -> Fixture {
                     season_number: Some(1),
                     episode_number: Some(episode_number),
                     absolute_number: None,
+                    series_id: None,
                 })
                 .await
                 .expect("mal");
@@ -275,4 +278,93 @@ async fn every_numbering_is_recoverable_for_explanation() {
     assert!(numberings.iter().any(|n| n.source == IdSource::Tvdb
         && n.season_number == Some(3)
         && n.episode_number == Some(5)));
+}
+
+/// Appendix F, I30 (D85): TMDB numbers Twin Peaks' 2017 run as season 3 of the 1990 series, where IMDb makes it a
+/// series of its own. A numbering recorded under the 1990 series resolves there, and only there.
+#[tokio::test]
+async fn a_numbering_under_another_series_resolves_there() {
+    let db = Db::in_memory().await.unwrap();
+    let media = MediaRepository::new(&db);
+    let episodes = EpisodeRepository::new(&db);
+    let series = |title: &'static str| {
+        let media = &media;
+        async move {
+            media
+                .insert(&NewMediaItem {
+                    kind: Some(MediaKind::Series),
+                    primary_title: title.into(),
+                    ..Default::default()
+                })
+                .await
+                .unwrap()
+        }
+    };
+    let old = series("Twin Peaks").await;
+    let new = series("Twin Peaks (2017)").await;
+    episodes.create_series(old, false).await.unwrap();
+    episodes.create_series(new, false).await.unwrap();
+    let s1 = episodes.create_season(new, 1, None).await.unwrap();
+    let part1 = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Episode),
+            primary_title: "Part 1".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    episodes
+        .create_episode(part1, new, Some(s1), Some(1), Some(1), None)
+        .await
+        .unwrap();
+    episodes
+        .set_numbering(&EpisodeNumbering {
+            episode_id: part1,
+            source: IdSource::Tmdb,
+            season_number: Some(3),
+            episode_number: Some(1),
+            absolute_number: None,
+            series_id: Some(old),
+        })
+        .await
+        .unwrap();
+
+    let found = episodes
+        .resolve_seasonal(old, IdSource::Tmdb, 3, 1)
+        .await
+        .unwrap()
+        .expect("TMDB's S03E01");
+    assert_eq!(
+        (found.episode_id, found.matched_by),
+        (part1, NumberingMatch::SourceExact)
+    );
+    assert!(
+        episodes
+            .resolve_seasonal(old, IdSource::Imdb, 3, 1)
+            .await
+            .unwrap()
+            .is_none(),
+        "IMDb has no season 3"
+    );
+    assert!(
+        episodes
+            .resolve_seasonal(new, IdSource::Tmdb, 3, 1)
+            .await
+            .unwrap()
+            .is_none(),
+        "not under its own series"
+    );
+    assert_eq!(
+        episodes
+            .resolve_seasonal(new, IdSource::Imdb, 1, 1)
+            .await
+            .unwrap()
+            .map(|r| r.episode_id),
+        Some(part1),
+        "its own numbering still holds"
+    );
+    assert_eq!(
+        episodes.numberings_for(part1).await.unwrap()[0].series_id,
+        Some(old)
+    );
 }

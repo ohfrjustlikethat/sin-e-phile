@@ -213,6 +213,40 @@ impl Tmdb {
             .filter(|o| !o.is_empty()))
     }
 
+    /// One season of a TMDB series as TMDB numbers it (Appendix F, I30): each episode's number and the IMDb id TMDB
+    /// holds for it. A show IMDb splits where TMDB does not (Twin Peaks' 2017 run, IMDb's own series, TMDB's season
+    /// 3) is mapped through these ids. One request for the season, then one for each episode's ids.
+    pub async fn season_imdb_ids(
+        &self,
+        tv_id: i64,
+        season: i64,
+    ) -> Result<Vec<(i64, Option<String>)>, TmdbError> {
+        #[derive(serde::Deserialize)]
+        struct Season {
+            #[serde(default)]
+            episodes: Vec<SeasonEpisode>,
+        }
+        #[derive(serde::Deserialize)]
+        struct SeasonEpisode {
+            episode_number: Option<i64>,
+        }
+        let body = self.get(&format!("/tv/{tv_id}/season/{season}")).await?;
+        let s: Season = serde_json::from_str(&body)
+            .map_err(|e| TmdbError::Unavailable(format!("season: {e}")))?;
+        let mut out = Vec::new();
+        for n in s.episodes.into_iter().filter_map(|e| e.episode_number) {
+            let body = self
+                .get(&format!(
+                    "/tv/{tv_id}/season/{season}/episode/{n}/external_ids"
+                ))
+                .await?;
+            let e: External = serde_json::from_str(&body)
+                .map_err(|e| TmdbError::Unavailable(format!("episode ids: {e}")))?;
+            out.push((n, e.imdb_id.filter(|i| is_imdb_id(i))));
+        }
+        Ok(out)
+    }
+
     /// A title's own TMDB id by its IMDb id, and whether TMDB files it as a film or a series
     /// (their ids are separate spaces).
     pub async fn find(&self, imdb_id: &str) -> Result<Option<(Now, i64)>, TmdbError> {
@@ -297,6 +331,33 @@ mod tests {
 
     fn client(fake: &Arc<FakeTransport>) -> Tmdb {
         Tmdb::new(fake.clone() as Arc<dyn Transport>, KEY)
+    }
+
+    #[tokio::test]
+    async fn a_season_comes_back_as_numbers_and_imdb_ids() {
+        let fake = Arc::new(FakeTransport::new());
+        // Last pushed, first answered: the season, then each episode's ids in turn.
+        fake.push(Response::new(200, r#"{"imdb_id":"not an id"}"#));
+        fake.push(Response::new(200, r#"{"imdb_id":null}"#));
+        fake.push(Response::new(200, r#"{"imdb_id":"tt0000101"}"#));
+        fake.push(Response::new(
+            200,
+            r#"{"episodes":[{"episode_number":1},{"episode_number":2},{"episode_number":3}]}"#,
+        ));
+        let got = client(&fake).season_imdb_ids(1920, 3).await.unwrap();
+        assert_eq!(
+            got,
+            vec![(1, Some("tt0000101".into())), (2, None), (3, None)]
+        );
+        let asked: Vec<String> = fake
+            .requests
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|r| r.url.clone())
+            .collect();
+        assert!(asked[0].starts_with("https://api.themoviedb.org/3/tv/1920/season/3?"));
+        assert!(asked[3].contains("/tv/1920/season/3/episode/3/external_ids"));
     }
 
     #[tokio::test]

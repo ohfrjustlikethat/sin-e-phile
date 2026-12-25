@@ -270,6 +270,8 @@ pub fn start_scan(app: AppHandle, id: i64, root: PathBuf) {
                 tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(
                     app.clone(),
                 ));
+                // Appendix F, I30: a season IMDb split off, placed by TMDB's numbering when there is a key.
+                tauri::async_runtime::spawn(place_split(app.clone()));
             }
             Err(error) => {
                 tracing::error!(folder = id, %error, "library scan failed");
@@ -281,6 +283,40 @@ pub fn start_scan(app: AppHandle, id: i64, root: PathBuf) {
             }
         }
     });
+}
+
+/// Appendix F, I30 (D85): with the watching profile's own TMDB key (ADR-0027), place the files of a season IMDb files
+/// as a series of its own (`sinephile_library::split`). Without a key, nothing: those files keep their series.
+async fn place_split(app: AppHandle) {
+    use sinephile_metadata_api::tmdb::{Now, Tmdb};
+    use sinephile_persistence::repositories::{CredentialRepository, TmdbAccess};
+    let state = app.state::<AppState>();
+    let Some(db) = state.db() else { return };
+    let Ok(profile) = state.profile().await else {
+        return;
+    };
+    let Ok(TmdbAccess::Configured(key)) = CredentialRepository::new(&db).tmdb_access(profile).await
+    else {
+        return;
+    };
+    let tmdb = Tmdb::new(state.http.clone(), key);
+    let season_ids = |imdb: String, season: i64| {
+        let tmdb = &tmdb;
+        async move {
+            let Some((Now::Series, tv)) = tmdb.find(&imdb).await.ok().flatten() else {
+                return None;
+            };
+            tmdb.season_imdb_ids(tv, season).await.ok()
+        }
+    };
+    match sinephile_library::split::place(&db, ffprobe, season_ids).await {
+        Ok(0) => {}
+        Ok(n) => {
+            tracing::info!(placed = n, "split seasons placed by TMDB's numbering");
+            let _ = app.emit("library-changed", 0);
+        }
+        Err(error) => tracing::warn!(%error, "split seasons not placed"),
+    }
 }
 
 fn ensure_watched(id: i64, root: &Path) {

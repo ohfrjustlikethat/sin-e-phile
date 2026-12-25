@@ -302,6 +302,7 @@ async fn episode_repository_surface() {
         season_number: Some(1),
         episode_number: Some(3),
         absolute_number: None,
+        series_id: None,
     };
     repo.set_numbering(&numbering).await.expect("set_numbering");
     repo.set_numbering(&numbering)
@@ -4625,5 +4626,9 @@ async fn accepted_files_are_what_the_library_holds() {
         (Some(series), Some(2), Some(4), 1)
     );
     let f = held.iter().find(|a| a.file.id == tabu).unwrap();
-    assert_eq!((f.media_item_id, f.series_id), (film, None));
+    assert_eq!(
+        (f.media_item_id, f.series_id, f.kind.as_str()),
+        (film, None, "film")
+    );
+    assert_eq!(e.kind, "episode");
 }

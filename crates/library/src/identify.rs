@@ -582,9 +582,17 @@ async fn find_episode(
     place: bool,
 ) -> Result<Option<Option<i64>>, DbError> {
     if let (Some(s), Some(e)) = (season, episodes.first()) {
-        let hit = repo
-            .resolve_seasonal(series_id, IdSource::Imdb, i64::from(s), i64::from(*e))
+        let (s, e) = (i64::from(s), i64::from(*e));
+        let mut hit = repo
+            .resolve_seasonal(series_id, IdSource::Imdb, s, e)
             .await?;
+        if hit.is_none() {
+            // Appendix F, I30 (D85): a season IMDb files as a series of its own, as TMDB numbers it under this one
+            // (`crate::split`).
+            hit = repo
+                .resolve_seasonal(series_id, IdSource::Tmdb, s, e)
+                .await?;
+        }
         return Ok(Some(hit.map(|h| h.episode_id)));
     }
     if let Some(n) = parsed.absolute_episodes.first() {

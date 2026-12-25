@@ -250,6 +250,7 @@ mod tests {
         AcceptedFile {
             file: f,
             media_item_id: item,
+            kind: if place.is_some() { "episode" } else { "film" }.into(),
             covers: place.map_or(1, |p| p.3),
             series_id: place.map(|p| p.0),
             season: place.map(|p| p.1),

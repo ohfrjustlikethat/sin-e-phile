@@ -3561,11 +3561,6 @@
       "phase_raised": 15
     },
     {
-      "id": "D85",
-      "phase_raised": 16,
-      "text": "A show IMDb splits where other sources do not: Twin Peaks' 2017 season is a separate IMDb series (tt-level), its 18 parts that series' season 1, so the author's files named S03E01..S03E18 under 'Twin Peaks (1990)' are placed on the 1990 series without an episode row. Mapping needs a source that publishes cross-numbering (TVDB/TMDB with a key); until then identification places the series and leaves the episode unresolved, which is honest."
-    },
-    {
       "id": "D86",
       "phase_raised": 16,
       "text": "The Rust toolchain is pinned to 1.98.0 (rust-toolchain.toml) because Rust 1.100 changed cargo's build-dir layout and ort-sys 2.0.0-rc.13's copy-dylibs finds the target folder by counting up from OUT_DIR, so on 1.100 it copies ONNX Runtime's DLLs into target/debug/build and panics (CI run 43739589636). Before moving past 1.98: an ort release that handles the new layout, checked with a cold `cargo clippy --all-targets --all-features` (ORT_CACHE_DIR and CARGO_TARGET_DIR fresh)."
