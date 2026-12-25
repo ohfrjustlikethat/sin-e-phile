@@ -44,14 +44,14 @@
       },
       {
         "id": "21.5",
-        "text": "High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author.",
-        "status": "in_progress",
-        "commit": null
+        "text": "High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author. DONE 2026-12-25 (9bd4c2f, adbcde5): per-monitor v2 confirmed (tao); edge rounding for the video window at fractional scales; the page re-places it when only the scale changes; shots.mjs --dpi at 100, 150, 200 %. The real window at each scale and on two monitors is the author's (E5's batch).",
+        "status": "complete",
+        "commit": "adbcde5"
       },
       {
         "id": "21.6",
         "text": "The library and downloads, Appendix F for Phase 21: watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -90,7 +90,7 @@
         "id": "E5",
         "text": "Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.",
         "met": false,
-        "evidence": null
+        "evidence": "Measured, not yet met: the process is per-monitor DPI aware (v2, set by tao at start); the video window's placement rounds each edge (crates/player host::tests::at_every_scale_edges_meet_with_no_seam at 100, 125, 150, 175 and 200 %, the old rounding seen to fail; 9bd4c2f); the page places it again when the scale changes with no resize (src/lib/scale.test.ts, onScaleChange); the main surfaces laid out as Windows does a 1920x1080 screen at 100, 150 and 200 % (`node tools/shots/shots.mjs --dpi`: 33 screenshots in docs/design/review/phase-21/dpi, nothing off the side, every masthead button on the screen; seen to fail at 640x360; adbcde5). Not yet: the real window at each scale and across two monitors of different scale, which needs the author's displays (Phase 21's batch)."
       }
     ]
   },
@@ -2425,7 +2425,7 @@
           "id": "E5",
           "text": "Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.",
           "met": false,
-          "evidence": null
+          "evidence": "Measured, not yet met: the process is per-monitor DPI aware (v2, set by tao at start); the video window's placement rounds each edge (crates/player host::tests::at_every_scale_edges_meet_with_no_seam at 100, 125, 150, 175 and 200 %, the old rounding seen to fail; 9bd4c2f); the page places it again when the scale changes with no resize (src/lib/scale.test.ts, onScaleChange); the main surfaces laid out as Windows does a 1920x1080 screen at 100, 150 and 200 % (`node tools/shots/shots.mjs --dpi`: 33 screenshots in docs/design/review/phase-21/dpi, nothing off the side, every masthead button on the screen; seen to fail at 640x360; adbcde5). Not yet: the real window at each scale and across two monitors of different scale, which needs the author's displays (Phase 21's batch)."
         }
       ],
       "subtasks": [
@@ -2461,14 +2461,14 @@
         },
         {
           "id": "21.5",
-          "text": "High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author.",
-          "status": "in_progress",
-          "commit": null
+          "text": "High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author. DONE 2026-12-25 (9bd4c2f, adbcde5): per-monitor v2 confirmed (tao); edge rounding for the video window at fractional scales; the page re-places it when only the scale changes; shots.mjs --dpi at 100, 150, 200 %. The real window at each scale and on two monitors is the author's (E5's batch).",
+          "status": "complete",
+          "commit": "adbcde5"
         },
         {
           "id": "21.6",
           "text": "The library and downloads, Appendix F for Phase 21: watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2786,7 +2786,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.5: high DPI and two monitors (E5). Read how the native player window (crates/player, the mpv child window) is placed and sized against the WebView (src-tauri/src/commands/player.rs player_layout) and whether the process is per-monitor-v2 DPI aware (Tauri's manifest); test placement math in a crate at 100, 150, 200% and across monitors of different scale (pure functions from the page's CSS rect and the window's scale factor to physical pixels), and handle WM_DPICHANGED / Tauri's ScaleFactorChanged so the player follows a move between monitors. The real-window look at each scale is the author's batch. Then 21.6 (Appendix F), 21.3's Whisper (D100).",
+  "next_action": "Phase 21, 21.6, Appendix F for Phase 21, one at a time with tests, Done column filled as each lands: watched folders surfaced in Settings (crates/library/src/watch.rs exists: show each folder's watching state and last change); I16 a screenshot key (mpv screenshot-to-file into Pictures, with or without subtitles); I17 audio output device and passthrough (mpv audio-device, audio-spdif); I26 .nfo ids; I27 library health; I28 drive not connected; I29 two-episode files; I30 TMDB numbering for split shows; I48 a storage rule; I49 seeding rules. Read each item's row in SPEC.md Appendix F first. Then 21.3's Whisper (D100), then 21.7.",
   "blockers": [
     {
       "id": "B19",
