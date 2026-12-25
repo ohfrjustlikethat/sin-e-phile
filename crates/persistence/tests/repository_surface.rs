@@ -3809,6 +3809,49 @@ async fn list_repository_surface() {
         vec!["date night".to_string(), "Noir".to_string()]
     );
 
+    // list_named: by name, any case, only one's own
+    assert_eq!(repo.list_named(me, "silent").await.unwrap(), Some(list));
+    assert_eq!(repo.list_named(them, "Silent").await.unwrap(), None);
+
+    // rate_at and ratings_stored: a dated rating; an older one never replaces a newer
+    profiles
+        .rate_at(me, a, 7, "2026-12-01T00:00:00Z")
+        .await
+        .unwrap();
+    profiles
+        .rate_at(me, a, 3, "2026-11-01T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(
+        profiles.ratings_stored(me).await.unwrap(),
+        vec![(a, 7, "2026-12-01T00:00:00Z".to_string())]
+    );
+    profiles
+        .rate_at(me, a, 9, "2026-12-02T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(profiles.ratings_stored(me).await.unwrap()[0].1, 9);
+    assert!(profiles
+        .rate_at(me, a, 11, "2026-12-03T00:00:00Z")
+        .await
+        .is_err());
+
+    // add_to_watchlist_at: saved on a day; saved again later keeps the earlier day
+    profiles
+        .add_to_watchlist_at(them, c, "2026-10-05 00:00:00")
+        .await
+        .unwrap();
+    profiles
+        .add_to_watchlist_at(them, c, "2026-11-05 00:00:00")
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.entries(them, ListRef::Watchlist).await.unwrap()[0]
+            .added_at
+            .as_deref(),
+        Some("2026-10-05 00:00:00")
+    );
+
     // lists_with
     assert_eq!(repo.lists_with(me, a).await.unwrap(), vec![list]);
     assert!(repo.lists_with(me, c).await.unwrap().is_empty());

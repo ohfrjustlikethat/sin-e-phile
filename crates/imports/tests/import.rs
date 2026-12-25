@@ -227,3 +227,172 @@ async fn one_of_two_same_named_titles_is_taken_only_when_it_is_plainly_the_one()
         "more than one title by that name from 1979"
     );
 }
+
+#[tokio::test]
+async fn a_letterboxd_export_imported_and_exported_again_is_the_same_files() {
+    // Phase 20 E2 (docs/specs/sync.md, section 5): export -> import into a fresh profile -> export.
+    use sinephile_imports::letterboxd::{export, write_zip};
+    use sinephile_persistence::model::MediaKind;
+    use sinephile_persistence::repositories::{ListRef, ListRepository};
+
+    let db = Db::in_memory().await.unwrap();
+    let media = MediaRepository::new(&db);
+    let sunrise = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let tabu = media
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let lock = media
+        .insert(&NewMediaItem::film(
+            "Lock, Stock and \"Two\" Smoking Barrels",
+            1998,
+        ))
+        .await
+        .unwrap();
+    let ordet = media
+        .insert(&NewMediaItem::film("Ordet", 1955))
+        .await
+        .unwrap();
+    let close = media
+        .insert(&NewMediaItem::film("Close-Up", 1990))
+        .await
+        .unwrap();
+    let show = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Series),
+            ..NewMediaItem::film("Twin Peaks", 1990)
+        })
+        .await
+        .unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let lists = ListRepository::new(&db);
+    let a = profiles
+        .create_with(&NewProfile {
+            name: "A",
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    // Watches: a rewatch, two in one day, and a show (Letterboxd keeps films only).
+    for (id, at) in [
+        (sunrise, "2024-03-01 21:00:00"),
+        (sunrise, "2025-06-02 20:00:00"),
+        (tabu, "2024-05-05 19:00:00"),
+        (tabu, "2024-05-05 23:00:00"),
+        (lock, "2023-01-10 22:00:00"),
+        (show, "2024-01-01 20:00:00"),
+    ] {
+        profiles
+            .record_watch_at(a, id, 5_000, true, at)
+            .await
+            .unwrap();
+    }
+    // Ratings on their days, one for a film never watched here.
+    profiles
+        .rate_at(a, sunrise, 9, "2024-03-02T10:00:00Z")
+        .await
+        .unwrap();
+    profiles
+        .rate_at(a, lock, 6, "2023-01-11T09:00:00Z")
+        .await
+        .unwrap();
+    profiles
+        .rate_at(a, ordet, 10, "2024-08-08T08:00:00Z")
+        .await
+        .unwrap();
+    // The Watchlist with its days; tags; a named list in its own order with notes.
+    profiles
+        .add_to_watchlist_at(a, ordet, "2024-07-01 12:00:00")
+        .await
+        .unwrap();
+    profiles
+        .add_to_watchlist_at(a, close, "2024-09-09 12:00:00")
+        .await
+        .unwrap();
+    lists
+        .set_tags(a, sunrise, &["silent".into(), "Murnau".into()])
+        .await
+        .unwrap();
+    let silent = lists
+        .create_list(a, "Silent, and great", Some("before sound, \"mostly\""))
+        .await
+        .unwrap();
+    for id in [tabu, sunrise, close] {
+        lists.add_to_list(a, silent, id).await.unwrap();
+    }
+    lists
+        .move_entry(a, ListRef::Named(silent), close, 0)
+        .await
+        .unwrap();
+    lists
+        .set_entry(
+            a,
+            ListRef::Named(silent),
+            sunrise,
+            2,
+            Some("the lake, at night"),
+        )
+        .await
+        .unwrap();
+
+    let first = export(&db, a).await.unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let zip = dir.path().join("letterboxd.zip");
+    write_zip(&zip, &first).unwrap();
+    let (format, entries) = read(&zip).unwrap();
+    assert_eq!(format, Format::Letterboxd);
+    let b = profiles
+        .create_with(&NewProfile {
+            name: "B",
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let summary = import(&db, b, &entries, "2026-12-25 12:00:00")
+        .await
+        .unwrap();
+    assert!(summary.unmatched.is_empty(), "{:?}", summary.unmatched);
+    let second = export(&db, b).await.unwrap();
+    for ((name, text), (name2, text2)) in first.iter().zip(&second) {
+        assert_eq!(name, name2);
+        assert_eq!(text, text2, "{name} differs after the round trip");
+    }
+    assert_eq!(first.len(), second.len());
+
+    // And the files say what the spec says they hold.
+    let file = |n: &str| {
+        first
+            .iter()
+            .find(|(name, _)| name == n)
+            .map(|(_, t)| t.clone())
+            .unwrap()
+    };
+    assert_eq!(
+        file("diary.csv"),
+        "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n\
+         2023-01-10,\"Lock, Stock and \"\"Two\"\" Smoking Barrels\",1998,,,,,2023-01-10\n\
+         2024-03-01,Sunrise,1927,,,,\"Murnau, silent\",2024-03-01\n\
+         2024-05-05,Tabu,1931,,,,,2024-05-05\n\
+         2025-06-02,Sunrise,1927,,,Yes,\"Murnau, silent\",2025-06-02\n"
+    );
+    assert!(file("ratings.csv").contains("2024-08-08,Ordet,1955,,5\n"));
+    assert!(file("ratings.csv")
+        .contains("2023-01-11,\"Lock, Stock and \"\"Two\"\" Smoking Barrels\",1998,,3\n"));
+    assert!(
+        !file("watched.csv").contains("Ordet"),
+        "a rating alone is not a watch"
+    );
+    assert!(!file("watched.csv").contains("Twin Peaks"), "films only");
+    assert_eq!(
+        file("watchlist.csv"),
+        "Date,Name,Year,Letterboxd URI\n2024-07-01,Ordet,1955,\n2024-09-09,Close-Up,1990,\n"
+    );
+    assert_eq!(
+        file("lists/silent-and-great.csv"),
+        "Letterboxd list export v7\nDate,Name,Tags,URL,Description\n,\"Silent, and great\",,,\"before sound, \"\"mostly\"\"\"\n\n\
+         Position,Name,Year,URL,Description\n1,Close-Up,1990,,\n2,Tabu,1931,,\n3,Sunrise,1927,,\"the lake, at night\"\n"
+    );
+}

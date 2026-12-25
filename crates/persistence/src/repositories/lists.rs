@@ -73,6 +73,18 @@ impl<'a> ListRepository<'a> {
             .collect())
     }
 
+    /// This profile's named list called `name` (any case), if it has one.
+    pub async fn list_named(&self, profile_id: i64, name: &str) -> Result<Option<i64>, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT id FROM collections WHERE profile_id = ? AND is_curated = 0 AND name = ? COLLATE NOCASE
+             ORDER BY id LIMIT 1",
+        )
+        .bind(profile_id)
+        .bind(name.trim())
+        .fetch_optional(self.db.pool())
+        .await?)
+    }
+
     /// Make a named list; its id.
     pub async fn create_list(
         &self,

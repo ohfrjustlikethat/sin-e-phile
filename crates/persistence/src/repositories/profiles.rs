@@ -301,6 +301,49 @@ impl<'a> ProfileRepository<'a> {
         Ok(())
     }
 
+    /// A rating given at `rated_at` (an import or a sync: the day it was given elsewhere), in half stars 1 to 10.
+    /// It replaces a rating only if it is not older than the one held, so an old file never overwrites a newer rating.
+    pub async fn rate_at(
+        &self,
+        profile_id: i64,
+        media_item_id: i64,
+        halves: i64,
+        rated_at: &str,
+    ) -> Result<(), DbError> {
+        if !(1..=10).contains(&halves) {
+            return Err(DbError::Invalid(format!(
+                "{halves} is not 1 to 10 half stars"
+            )));
+        }
+        sqlx::query(
+            "INSERT INTO ratings (profile_id, media_item_id, halves, rated_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (profile_id, media_item_id) DO UPDATE
+               SET halves = excluded.halves, rated_at = excluded.rated_at
+               WHERE excluded.rated_at >= ratings.rated_at",
+        )
+        .bind(profile_id)
+        .bind(media_item_id)
+        .bind(halves)
+        .bind(rated_at)
+        .execute(self.db.pool())
+        .await?;
+        Ok(())
+    }
+
+    /// Every rating with its time exactly as stored: (title, half stars, rated_at), oldest first.
+    pub async fn ratings_stored(
+        &self,
+        profile_id: i64,
+    ) -> Result<Vec<(i64, i64, String)>, DbError> {
+        Ok(sqlx::query_as(
+            "SELECT media_item_id, halves, rated_at FROM ratings WHERE profile_id = ?1
+             ORDER BY rated_at, media_item_id",
+        )
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
     /// The title's own rating, in half stars.
     pub async fn rating(
         &self,
@@ -984,6 +1027,26 @@ impl<'a> ProfileRepository<'a> {
         .bind(profile_id)
         .bind(media_item_id)
         .bind(reason)
+        .execute(self.db.pool())
+        .await?;
+        Ok(())
+    }
+
+    /// Save a title as saved at `added_at` (an import or a sync). Already saved, it keeps the earlier day.
+    pub async fn add_to_watchlist_at(
+        &self,
+        profile_id: i64,
+        media_item_id: i64,
+        added_at: &str,
+    ) -> Result<(), DbError> {
+        sqlx::query(
+            "INSERT INTO watchlist_items (profile_id, media_item_id, added_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (profile_id, media_item_id) DO UPDATE
+               SET added_at = excluded.added_at WHERE excluded.added_at < watchlist_items.added_at",
+        )
+        .bind(profile_id)
+        .bind(media_item_id)
+        .bind(added_at)
         .execute(self.db.pool())
         .await?;
         Ok(())

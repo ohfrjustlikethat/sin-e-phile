@@ -21,7 +21,9 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use sinephile_persistence::model::{IdSource, MediaItem, MediaKind};
-use sinephile_persistence::repositories::{MediaRepository, ProfileRepository};
+use sinephile_persistence::repositories::{
+    ListRef, ListRepository, MediaRepository, ProfileRepository,
+};
 use sinephile_persistence::{Db, DbError};
 
 /// What the file says the title is.
@@ -47,6 +49,24 @@ pub struct Entry {
     /// Each watch, as "YYYY-MM-DD" when dated, `None` when the export only says watched.
     pub watches: Vec<Option<String>>,
     pub watchlist: bool,
+    /// The day it was rated, "YYYY-MM-DD", when the file says (Phase 20: the round trip keeps it).
+    pub rated_on: Option<String>,
+    /// The day it was put on the watchlist, "YYYY-MM-DD", when the file says.
+    pub saved_on: Option<String>,
+    /// The person's tags for it.
+    pub tags: Vec<String>,
+    /// The named lists it is on.
+    pub lists: Vec<ListPlace>,
+}
+
+/// A title's place on one of the person's named lists, as an export gives it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListPlace {
+    pub list: String,
+    pub description: Option<String>,
+    /// 1 the first.
+    pub position: i64,
+    pub note: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -321,6 +341,9 @@ pub async fn import(
         entries: entries.len(),
         ..Default::default()
     };
+    let lists = ListRepository::new(db);
+    // Each named list's titles by position, put in order once every entry is placed.
+    let mut placed: Vec<(i64, i64, i64, Option<String>)> = Vec::new();
     for e in entries {
         let id = match place(db, e).await? {
             Ok(id) => id,
@@ -335,7 +358,14 @@ pub async fn import(
         };
         s.matched += 1;
         if let Some(halves) = e.rating.and_then(halves) {
-            profiles.rate(profile, id, Some(halves)).await?;
+            match &e.rated_on {
+                Some(day) => {
+                    profiles
+                        .rate_at(profile, id, halves, &format!("{day}T00:00:00Z"))
+                        .await?
+                }
+                None => profiles.rate(profile, id, Some(halves)).await?,
+            }
             s.ratings += 1;
         }
         if !e.watches.is_empty() {
@@ -359,8 +389,53 @@ pub async fn import(
             }
         }
         if e.watchlist {
-            profiles.add_to_watchlist(profile, id, None).await?;
+            match &e.saved_on {
+                Some(day) => {
+                    profiles
+                        .add_to_watchlist_at(profile, id, &format!("{day} 00:00:00"))
+                        .await?
+                }
+                None => profiles.add_to_watchlist(profile, id, None).await?,
+            }
             s.watchlist += 1;
+        }
+        if !e.tags.is_empty() {
+            let mut tags = lists
+                .tags_of(profile, &[id])
+                .await?
+                .remove(&id)
+                .unwrap_or_default();
+            for t in &e.tags {
+                if !tags.iter().any(|x| x.eq_ignore_ascii_case(t)) {
+                    tags.push(t.clone());
+                }
+            }
+            lists.set_tags(profile, id, &tags).await?;
+        }
+        for l in &e.lists {
+            let list = match lists.list_named(profile, &l.list).await? {
+                Some(list) => list,
+                None => {
+                    lists
+                        .create_list(profile, &l.list, l.description.as_deref())
+                        .await?
+                }
+            };
+            lists.add_to_list(profile, list, id).await?;
+            placed.push((list, l.position, id, l.note.clone()));
+        }
+    }
+    // Each list in the export's order, and each title's note on it.
+    placed.sort_by_key(|(list, position, ..)| (*list, *position));
+    for (place, (list, _, id, note)) in placed.iter().enumerate() {
+        let first = placed.iter().position(|p| p.0 == *list).unwrap_or(0);
+        lists
+            .move_entry(profile, ListRef::Named(*list), *id, place - first)
+            .await?;
+        if note.is_some() {
+            lists
+                .set_entry(profile, ListRef::Named(*list), *id, 0, note.as_deref())
+                .await?;
         }
     }
     Ok(s)
