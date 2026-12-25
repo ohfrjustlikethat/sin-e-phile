@@ -9,8 +9,8 @@ whose install this would replace and remove):
 4. uninstall silently (the NSIS pre-uninstall hook runs `sin-e-phile.exe --unregister-shell`);
 5. snapshot again: anything new that names the app is an orphan, and fails the run.
 
-Windows' own records of programs that ran (the MUI cache, the compatibility assistant, UserAssist, BAM) are not the
-app's and are not counted: Windows writes them for any program.
+Windows' own records of programs that ran (the MUI cache, the compatibility assistant, UserAssist, BAM, Windows
+Search's jump list usage) are not the app's and are not counted: Windows writes them for any program.
 
     python tools/shell/installer_roundtrip.py [path\\to\\setup.exe]
 """
@@ -31,6 +31,8 @@ WINDOWS_OWN = (
     r"\Explorer\UserAssist",
     r"\Explorer\FeatureUsage",
     r"\Services\bam",
+    # Windows Search's record of when a Start menu shortcut's jump list was last used, keyed by its AppUserModelID.
+    r"\CurrentVersion\Search\JumplistData",
 )
 INSTALL_DIR = os.path.join(os.environ.get("LOCALAPPDATA", ""), "sin-e-phile")
 
