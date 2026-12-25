@@ -55,3 +55,29 @@ under 500 per 5 minutes and writes at one a second.
 Settings, Sync: signed in as whom, the last sync and what it moved (watches, ratings, watchlist, each in and out), the
 queue's length, conflicts with their choice, the not-matched list, and the last error in words. A sync never shows a
 dialog on its own.
+
+## 5. Files out and back (Phase 20, 20.3; E2)
+
+Written before the code. **E2: a Letterboxd export, imported into a fresh profile and exported again, gives the same
+files.** "All data" is everything Letterboxd's format can hold of what the app keeps; what it cannot hold is listed, and
+the export's summary says so in words, never silently.
+
+| File | Rows | Kept |
+|---|---|---|
+| `watched.csv` | one per watched title | Date: the first watch's day; Name; Year |
+| `diary.csv` | one per watch | Date and Watched Date: its day; Rewatch: `Yes` from the second; Tags: the title's tags, comma-parted (Letterboxd keeps tags on diary entries) |
+| `ratings.csv` | one per rated title | Date: when rated; Rating: 0.5 to 5 (half stars, one to one) |
+| `watchlist.csv` | one per title on the Watchlist | Date: when it was saved |
+| `lists/<name>.csv` | one per named list, Letterboxd's list format | the list's name and description; each title's Position and its note as Description |
+
+Rows sort by date, then name, then year, so two exports of the same history are the same bytes. The Letterboxd URI is
+left empty (the app has none to give, and the reader matches by name and year).
+
+**What Letterboxd's format cannot hold**, and so does not travel: the Watchlist's own order, priority and notes; a
+named list entry's priority; tags on a title never watched; a show's season ratings (Letterboxd rates films); the time
+of day of a watch or rating (Letterboxd keeps the day). Importing reads back everything in the table above: the dated
+watches, ratings with their day, the Watchlist with its day, tags, and named lists in their order with their notes.
+
+**MyAnimeList's XML** goes out the same way for anime, with each status mapped: watched to *Completed*, on the
+Watchlist to *Plan to Watch*, part watched to *Watching*; the score is the rating out of ten (half stars doubled), and
+AniList imports the same file.
