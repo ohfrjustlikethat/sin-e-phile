@@ -10,6 +10,11 @@
  * other people's work and do not belong in a public repository; the review is of the layout with pictures in it.
  *
  * Usage:  node tools/shots/shots.mjs [--out docs/design/review/phase-19]
+ *         node tools/shots/shots.mjs --dpi [--out docs/design/review/phase-21/dpi]
+ *
+ * --dpi (Phase 21, E5): a 1920x1080 screen as Windows lays it out at 100, 150 and 200 %: the page gets 1920x1080,
+ * 1280x720 and 960x540 CSS pixels at a device scale of 1, 1.5 and 2. Each surface is captured and measured: nothing
+ * runs off the side (no horizontal overflow), and every masthead button is on the screen. Any miss fails the run.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
@@ -21,7 +26,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { FAKE } from "../uiaudit/fake.mjs";
 
 const ARGS = process.argv.slice(2);
-const OUT = resolve(ARGS.includes("--out") ? ARGS[ARGS.indexOf("--out") + 1] : "docs/design/review/phase-19");
+const DPI = ARGS.includes("--dpi");
+const OUT = resolve(
+  ARGS.includes("--out") ? ARGS[ARGS.indexOf("--out") + 1] : DPI ? "docs/design/review/phase-21/dpi" : "docs/design/review/phase-19",
+);
 const DIST = resolve("dist");
 const SIZES = [
   [1280, 800],
@@ -220,6 +228,46 @@ const SURFACES = [
 ];
 
 mkdirSync(OUT, { recursive: true });
+if (DPI) {
+  const SCALES = [
+    [1, 1920, 1080],
+    [1.5, 1280, 720],
+    [2, 960, 540],
+  ];
+  const measure = () =>
+    evalJs(`(() => {
+      const offscreen = [...document.querySelectorAll("header button")].filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1);
+      }).map((b) => b.getAttribute("aria-label") || b.textContent.trim());
+      return { overflow: document.documentElement.scrollWidth - innerWidth, offscreen };
+    })()`);
+  const results = [];
+  for (const [scale, w, h] of SCALES) {
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: scale, mobile: false });
+    await home("");
+    for (const [name, go] of SURFACES) {
+      await go();
+      await sleep(900);
+      const m = await measure();
+      const file = `${name}-${Math.round(scale * 100)}.jpg`;
+      writeFileSync(resolve(OUT, file), Buffer.from((await send("Page.captureScreenshot", { format: "jpeg", quality: 80 })).data, "base64"));
+      results.push({ file, name, scale, css: `${w}x${h}`, ...m });
+    }
+  }
+  writeFileSync(resolve(OUT, "dpi.json"), JSON.stringify(results, null, 2));
+  const misses = results.filter((r) => r.overflow > 1 || r.offscreen.length > 0);
+  for (const [scale] of SCALES) {
+    const at = results.filter((r) => r.scale === scale);
+    console.log(`  ${Math.round(scale * 100)} % (${at[0].css} CSS px): ${at.length} surfaces, ${at.filter((r) => r.overflow > 1 || r.offscreen.length).length} with something off the side`);
+  }
+  for (const m of misses) console.log(`    ${m.file}: overflow ${m.overflow} px, off the screen: ${m.offscreen.join(", ") || "nothing"}`);
+  console.log(misses.length ? "dpi: FAILED" : `dpi: ${results.length} screenshots in ${OUT}; nothing off the side at any scale`);
+  ws.close();
+  browser.kill();
+  server.close();
+  process.exit(misses.length ? 1 : 0);
+}
 const taken = [];
 for (const art of [false, true]) {
   for (const [w, h] of SIZES) {
