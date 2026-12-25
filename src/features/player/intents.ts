@@ -4,6 +4,8 @@
  * The keyboard (SPEC.md Phase 8) and the Xbox controller (ADR-0041) both map onto these,
  * so the two can never drift into offering different things.
  */
+import { remappedKey, useControls } from "@/lib/controls";
+
 export type Intent =
   | { kind: "toggle_pause" }
   | { kind: "seek"; seconds: number }
@@ -51,6 +53,9 @@ export function keyIntent(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" 
         return null;
     }
   }
+  // Appendix F, I62: a letter key given to another action, or a default key whose action moved.
+  const remapped = remappedKey(useControls.getState().controls, e);
+  if (remapped !== undefined) return remapped;
   switch (e.key) {
     case " ":
     case "k":

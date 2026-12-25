@@ -14,6 +14,7 @@
  * `startGamepad` is the thin loop that reads the hardware.
  */
 import type { Intent } from "@/features/player/intents";
+import { remappedButton, useControls } from "@/lib/controls";
 
 /** W3C standard gamepad layout. */
 export const BUTTON = {
@@ -121,6 +122,9 @@ export function newlyPressed(prev: PadFrame | null, now: PadFrame): number[] {
 
 /** The player's mapping (ADR-0041's table). */
 export function playerIntent(button: number): Intent | null {
+  // Appendix F, I62: the six function buttons may trade what they do (Settings, Controller).
+  const remapped = remappedButton(useControls.getState().controls, button);
+  if (remapped) return remapped;
   switch (button) {
     case BUTTON.A:
       return { kind: "toggle_pause" };
