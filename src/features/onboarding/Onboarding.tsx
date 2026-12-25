@@ -88,10 +88,21 @@ export function Onboarding({ onDone, onLeave }: { onDone: () => void; onLeave?: 
   // "N of 7" and heading out of view; focusing without scrolling, then scrolling only as far as
   // the control needs, keeps the heading in view whenever the control fits below it.
   useEffect(() => {
-    dialog.current?.scrollTo?.({ top: 0 });
+    const box = dialog.current;
+    box?.scrollTo?.({ top: 0 });
     const control = first.current?.querySelector<HTMLElement>("input, button, textarea");
     control?.focus({ preventScroll: true });
-    control?.scrollIntoView?.({ block: "nearest" });
+    // Scroll to the control only as far as keeps the step's "N of 7" in view: a control far down (a section
+    // that loaded before the one above it) is reached by the pad's first move, which scrolls to it, rather than
+    // opening the step part-way down (Phase 21: found when the Network form grew).
+    const label = box?.querySelector('[aria-label^="Step "]');
+    if (box && control && label) {
+      const need = control.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 16;
+      const room = label.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      // Only when the whole control then fits: a step scrolled at all is moved again by the browser's scroll
+      // anchoring as the sections above it load, which is what pushed the heading out.
+      if (need > 0 && need <= room) box.scrollBy?.({ top: need });
+    }
   }, [step, way]);
 
   useEffect(() => {
