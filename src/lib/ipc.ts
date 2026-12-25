@@ -568,6 +568,35 @@ export const commands = {
 	listCheck: () => typedError<ListCheck, string>(__TAURI_INVOKE("list_check")),
 	/**  Turn the daily check of the lists' sources on or off. */
 	setListCheck: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_list_check", { on })),
+	traktStatus: () => typedError<TraktStatus, string>(__TAURI_INVOKE("trakt_status")),
+	/**  The person's own Trakt client id (their Development app's); empty clears it. */
+	setTraktClientId: (clientId: string) => typedError<null, string>(__TAURI_INVOKE("set_trakt_client_id", { clientId })),
+	/**  Start signing in: Trakt's code for the person to approve on its activation page. */
+	traktSignIn: () => typedError<DeviceCodeView, string>(__TAURI_INVOKE("trakt_sign_in")),
+	/**
+	 *  Whether the person has approved the code: "pending", "slow_down", "denied", "expired" or "signed_in". Signed in,
+	 *  the tokens are kept and a first sync starts in the background.
+	 */
+	traktPoll: () => typedError<string, string>(__TAURI_INVOKE("trakt_poll")),
+	/**  Sync the profile watching now, and say what moved (off the app's way: other commands go on meanwhile). */
+	traktSyncNow: () => typedError<TraktStatus, string>(__TAURI_INVOKE("trakt_sync_now")),
+	/**
+	 *  Sign out of Trakt: the token is revoked and forgotten; with `forget`, what this profile synced is forgotten too,
+	 *  so signing in again starts as a first sync.
+	 */
+	traktSignOut: (forget: boolean) => typedError<null, string>(__TAURI_INVOKE("trakt_sign_out", { forget })),
+	/**
+	 *  Use the value not kept in a conflict instead (rule 4): it becomes this profile's rating now, so the next sync
+	 *  sends it to Trakt as the newer.
+	 */
+	traktUseOther: (conflict: number) => typedError<null, string>(__TAURI_INVOKE("trakt_use_other", { conflict })),
+	/**  Keep the value Trakt's sync kept, and stop offering the other. */
+	traktKeep: (conflict: number) => typedError<null, string>(__TAURI_INVOKE("trakt_keep", { conflict })),
+	/**
+	 *  The player's moment for Trakt: "start" (or resumed) or "pause", at `progress` percent. Fire and forget: a
+	 *  failure is logged, never shown, and never waits on the player.
+	 */
+	traktScrobble: (id: number, progress: number | null, moment: string) => typedError<null, string>(__TAURI_INVOKE("trakt_scrobble", { id, progress, moment })),
 	/**
 	 *  The player left a title (Phase 15): seconds actually played, where it stopped, its
 	 *  length. Recorded as a viewing, completed or abandoned at its point; a skim is not.
@@ -843,6 +872,16 @@ export type ChapterView = {
 	title: string | null,
 };
 
+export type ConflictView = {
+	id: number,
+	title: string,
+	kept: string,
+	other: string,
+	other_at: string,
+	/**  "here" or "service": where the value not kept came from. */
+	other_side: string,
+};
+
 export type CreditView = {
 	/**  For a link to their page (Phase 19, I46). */
 	person_id: number,
@@ -865,6 +904,14 @@ export type CutoutRect = {
 	width: number | null,
 	height: number | null,
 	radius: number | null,
+};
+
+/**  What signing in shows: the code to type and where. */
+export type DeviceCodeView = {
+	user_code: string,
+	verification_url: string,
+	expires_in: number,
+	interval: number,
 };
 
 /**  What a viewer says of a recommended card (Phase 18). */
@@ -1638,10 +1685,29 @@ export type TrackView = {
 	selected: boolean,
 };
 
+/**  Settings, Sync: everything the person sees of Trakt for the profile watching. */
+export type TraktStatus = {
+	client_id: string | null,
+	signed_in: boolean,
+	synced_at: string | null,
+	/**  The last sync's report, as JSON (what moved in and out). */
+	moved: string | null,
+	queued: number,
+	conflicts: ConflictView[],
+	unplaced: UnplacedView[],
+	last_error: string | null,
+};
+
 export type UnmatchedView = {
 	title: string,
 	year: number | null,
 	why: string,
+};
+
+export type UnplacedView = {
+	title: string,
+	year: number | null,
+	kind: string,
 };
 
 /**  The episode a show's page offers to resume (`sinephile_taste::continuing`). */

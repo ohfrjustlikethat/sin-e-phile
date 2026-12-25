@@ -468,12 +468,24 @@ pub async fn end_viewing(
         Outcome::Abandoned { .. } => false,
     };
     let me = state.profile().await?;
-    ProfileRepository::new(&db)
+    let profiles = ProfileRepository::new(&db);
+    let event = profiles
         .record_viewing(me, i64::from(id), played as i64, completed, position as i64)
         .await
         .map_err(|e| e.to_string())?;
     // E5: the model follows the watch within 2 s, off the command's path.
     crate::commands::home::refresh_model(&state, me);
+    // Phase 20 (rule 9): Trakt hears the stop with the exact progress, and which watch the app recorded if it counted
+    // one; off the command's path, as everything Trakt is.
+    let counted = if completed {
+        profiles.watch_started_at(event).await.ok().flatten()
+    } else {
+        None
+    };
+    let progress = duration
+        .filter(|d| *d > 0.0)
+        .map_or(0.0, |d| position / d * 100.0);
+    crate::commands::sync::scrobble_stop(&state, me, i64::from(id), progress, counted);
     Ok(())
 }
 

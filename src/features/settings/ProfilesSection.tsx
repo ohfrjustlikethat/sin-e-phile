@@ -10,6 +10,7 @@ import { AVATAR_COLOURS, Avatar, colourOf, type AvatarColour } from "@/features/
 import { PROFILES, useProfiles } from "@/features/profiles/useProfiles";
 import { ExportHistory } from "@/features/profiles/ExportHistory";
 import { ImportHistory } from "@/features/profiles/ImportHistory";
+import { SyncSection } from "./SyncSection";
 import { TasteInput } from "@/features/profiles/TasteInput";
 import { useUi } from "@/lib/store";
 import { SETTINGS_HEADING } from "./heading";
@@ -80,6 +81,11 @@ export function ProfilesSection() {
         <div className="mt-8">
           <h3 className="mb-2 text-[13px] text-ink">Export {active.name}'s history</h3>
           <ExportHistory />
+        </div>
+      )}
+      {active && (
+        <div className="mt-10 border-t border-line-subtle pt-8">
+          <SyncSection />
         </div>
       )}
       {active && (

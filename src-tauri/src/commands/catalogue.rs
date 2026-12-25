@@ -226,6 +226,8 @@ pub async fn keep_current(app: AppHandle) {
         regions(&app).await;
         playable(&app).await;
         listed(&app).await;
+        // Phase 20: every signed-in profile's Trakt sync, hourly, in the background like the rest of this loop.
+        crate::commands::sync::sync_signed_in(&state).await;
         if last_airing.is_none_or(|t| t.elapsed() >= AIRING_EVERY) {
             last_airing = Some(std::time::Instant::now());
             airing(&app).await;

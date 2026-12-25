@@ -23,6 +23,7 @@ pub mod search;
 pub mod series;
 pub mod sources;
 pub mod subtitles;
+pub mod sync;
 pub mod system;
 pub mod taste;
 pub mod thumbs;

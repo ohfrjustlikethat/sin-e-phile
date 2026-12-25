@@ -42,6 +42,9 @@ export const FAKE = `(() => {
       return null;
     },
     lists: () => [],
+    // Phase 20, 20.4: Trakt not set up; the player's scrobbles go nowhere.
+    trakt_status: () => ({ client_id: null, signed_in: false, synced_at: null, moved: null, queued: 0, conflicts: [], unplaced: [], last_error: null }),
+    trakt_scrobble: () => null,
     list_views: () => ({ available: [], hard: [], tonight: [], tonight_unknown: 0, tonight_limit: 120, tonight_ends: 1410,
       mood: null, newly: [], moods: [{ key: "mood_slow", title: "Slow and beautiful" }] }),
     title_lists: () => [],

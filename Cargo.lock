@@ -5439,6 +5439,7 @@ dependencies = [
  "sinephile-selection",
  "sinephile-sources",
  "sinephile-subtitles",
+ "sinephile-sync",
  "sinephile-taste",
  "sinephile-tiers",
  "sinephile-torrent",
