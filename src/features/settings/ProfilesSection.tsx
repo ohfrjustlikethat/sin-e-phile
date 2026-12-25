@@ -8,6 +8,7 @@ import { Button, Input, Toggle } from "@/design-system";
 import { commands, type ProfileView } from "@/lib/ipc";
 import { AVATAR_COLOURS, Avatar, colourOf, type AvatarColour } from "@/features/profiles/Avatar";
 import { PROFILES, useProfiles } from "@/features/profiles/useProfiles";
+import { ExportHistory } from "@/features/profiles/ExportHistory";
 import { ImportHistory } from "@/features/profiles/ImportHistory";
 import { TasteInput } from "@/features/profiles/TasteInput";
 import { useUi } from "@/lib/store";
@@ -73,6 +74,12 @@ export function ProfilesSection() {
         <div className="mt-8">
           <h3 className="mb-2 text-[13px] text-ink">Import {active.name}'s history</h3>
           <ImportHistory />
+        </div>
+      )}
+      {active && (
+        <div className="mt-8">
+          <h3 className="mb-2 text-[13px] text-ink">Export {active.name}'s history</h3>
+          <ExportHistory />
         </div>
       )}
       {active && (

@@ -91,3 +91,60 @@ pub async fn import_history(
             .collect(),
     })
 }
+
+/// Write this profile's history for another service (Phase 20, 20.3): `format` "letterboxd" (a `.zip` Letterboxd
+/// imports) or "myanimelist" (MyAnimeList's XML, which AniList imports too), into a folder Windows' picker asks for.
+/// The file written, or `None` when the picker was cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_history(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    format: String,
+) -> Result<Option<String>, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let profile = state.profile().await?;
+    let owner = app
+        .get_webview_window("main")
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| h.0 as isize);
+    let Some(folder) = tauri::async_runtime::spawn_blocking(move || {
+        std::thread::spawn(move || crate::commands::library::picker::folder(owner))
+            .join()
+            .unwrap_or(None)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    else {
+        return Ok(None);
+    };
+    let day = sinephile_downloads::now_iso().chars().take(10).collect::<String>();
+    let folder = std::path::PathBuf::from(folder);
+    let path = match format.as_str() {
+        "letterboxd" => {
+            let files = sinephile_imports::letterboxd::export(&db, profile)
+                .await
+                .map_err(|e| e.to_string())?;
+            let path = folder.join(format!("sin-e-phile-letterboxd-{day}.zip"));
+            sinephile_imports::letterboxd::write_zip(&path, &files).map_err(|e| e.to_string())?;
+            path
+        }
+        "myanimelist" => {
+            let xml = sinephile_imports::mal::export(&db, profile)
+                .await
+                .map_err(|e| e.to_string())?;
+            let path = folder.join(format!("sin-e-phile-myanimelist-{day}.xml"));
+            std::fs::write(&path, xml).map_err(|e| e.to_string())?;
+            path
+        }
+        other => return Err(format!("{other} is not an export the app writes")),
+    };
+    Ok(Some(path.display().to_string()))
+}
+
+/// Show a file the app wrote (an export) in Explorer.
+#[tauri::command]
+#[specta::specta]
+pub async fn show_export(path: String) -> Result<(), String> {
+    crate::shell::show_in_explorer(std::path::Path::new(&path))
+}

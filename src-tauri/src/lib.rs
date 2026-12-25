@@ -161,6 +161,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::profiles::set_profile_pin,
             commands::imports::pick_import_file,
             commands::imports::import_history,
+            commands::imports::export_history,
+            commands::imports::show_export,
             commands::taste::taste_input,
             commands::taste::set_taste_input,
             commands::taste::taste_preview,

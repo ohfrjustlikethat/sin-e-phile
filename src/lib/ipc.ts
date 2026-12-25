@@ -431,6 +431,14 @@ export const commands = {
 	pickImportFile: () => typedError<string | null, string>(__TAURI_INVOKE("pick_import_file")),
 	/**  Read an export and record it for the profile watching. */
 	importHistory: (path: string) => typedError<ImportView, string>(__TAURI_INVOKE("import_history", { path })),
+	/**
+	 *  Write this profile's history for another service (Phase 20, 20.3): `format` "letterboxd" (a `.zip` Letterboxd
+	 *  imports) or "myanimelist" (MyAnimeList's XML, which AniList imports too), into a folder Windows' picker asks for.
+	 *  The file written, or `None` when the picker was cancelled.
+	 */
+	exportHistory: (format: string) => typedError<string | null, string>(__TAURI_INVOKE("export_history", { format })),
+	/**  Show a file the app wrote (an export) in Explorer. */
+	showExport: (path: string) => typedError<null, string>(__TAURI_INVOKE("show_export", { path })),
 	tasteInput: () => typedError<TasteInputView, string>(__TAURI_INVOKE("taste_input")),
 	setTasteInput: (statements: StatementsView, love: string | null) => typedError<null, string>(__TAURI_INVOKE("set_taste_input", { statements, love })),
 	/**

@@ -15,6 +15,8 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "profile", label: "Kids profile", says: "Only titles suitable for children, and no way into Settings." },
   { section: "profile", label: "PIN (optional, four digits)", says: "A PIN to open this profile." },
   { section: "profile", label: "Import", says: "Bring ratings and history in from Letterboxd, Trakt or IMDb." },
+  { section: "profile", label: "Export for Letterboxd", says: "Your films, ratings, watchlist, tags and lists, as Letterboxd imports them." },
+  { section: "profile", label: "Export for MyAnimeList or AniList", says: "Your anime with each status, as MyAnimeList and AniList import them." },
   { section: "profile", label: "Home", says: "Rails hidden from Home, shown again; Home's own order back." },
   { section: "profile", label: "Run the first run again", says: "The setup from the first launch, step by step." },
   { section: "library", label: "Library", says: "The folders of films and shows on this PC, scanned and kept current." },
