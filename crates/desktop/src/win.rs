@@ -537,3 +537,38 @@ pub fn pictures_dir() -> Option<std::path::PathBuf> {
         path
     }
 }
+
+/// The sound outputs Windows has active now, as (endpoint id, the name Windows shows), Appendix F, I17.
+pub fn audio_outputs() -> Result<Vec<(String, String)>> {
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+    use windows::Win32::Media::Audio::{
+        eRender, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+    };
+    use windows::Win32::System::Com::StructuredStorage::PropVariantClear;
+    use windows::Win32::System::Com::{
+        CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
+    };
+    // SAFETY: COM objects created and released on this thread; strings are copied out and freed.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let all = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        let mut out = Vec::new();
+        for i in 0..all.GetCount()? {
+            let device = all.Item(i)?;
+            let id = device.GetId()?;
+            let id_text = id.to_string().unwrap_or_default();
+            CoTaskMemFree(Some(id.0 as *const _));
+            let store = device.OpenPropertyStore(STGM_READ)?;
+            let mut name = store.GetValue(&PKEY_Device_FriendlyName)?;
+            let text = (*name.Anonymous.Anonymous)
+                .Anonymous
+                .pwszVal
+                .to_string()
+                .unwrap_or_default();
+            let _ = PropVariantClear(&mut name);
+            out.push((id_text, text));
+        }
+        Ok(out)
+    }
+}

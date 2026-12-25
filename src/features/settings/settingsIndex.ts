@@ -61,6 +61,8 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "controller", label: "Rumble", says: "A light rumble when you select something." },
   { section: "controller", label: "Full screen when the controller is picked up", says: "TV mode fills the screen." },
   { section: "controller", label: "Always show button hints", says: "The hints stay instead of fading once learnt." },
+  { section: "playback", label: "Sound", says: "Which output films play through: speakers, headphones, a TV." },
+  { section: "playback", label: "Pass surround sound to a receiver", says: "Dolby and DTS to an AV receiver, untouched." },
   { section: "about", label: "Back up now…", says: "Every profile's history, ratings, watchlist, lists and settings in one file." },
   { section: "about", label: "Restore from a file…", says: "Add a backup back to each profile by its name; nothing is removed." },
   { section: "about", label: "Play in sin-e-phile and Add to library", says: "On video files in Explorer." },

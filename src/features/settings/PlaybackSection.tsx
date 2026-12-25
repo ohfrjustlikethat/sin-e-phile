@@ -2,6 +2,7 @@ import { Toggle } from "@/design-system";
 import { qualityLabel, usePlaybackChoice } from "@/lib/playbackChoice";
 import { ChoiceRow } from "@/features/detail/ChoiceRow";
 import { SETTINGS_HEADING } from "./heading";
+import { SoundOutput } from "./SoundOutput";
 
 /**
  * Settings → Playback (SPEC.md Phase 9): the expert panel's switch. Ctrl+Shift+S on a
@@ -44,6 +45,8 @@ export function PlaybackSection() {
         label="Play the next episode automatically"
         description="A ten-second countdown at the end of an episode; any button stops it."
       />
+      {/* Appendix F, I17: the sound output and passthrough. */}
+      <SoundOutput />
     </section>
   );
 }

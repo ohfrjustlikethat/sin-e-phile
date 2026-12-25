@@ -687,6 +687,8 @@ export const commands = {
 	 *  `title` and the moment; returns where it went.
 	 */
 	playerScreenshot: (subtitles: boolean, title: string) => typedError<string, string>(__TAURI_INVOKE("player_screenshot", { subtitles, title })),
+	audioSettings: () => typedError<AudioSettingsView, string>(__TAURI_INVOKE("audio_settings")),
+	setAudioSettings: (device: string | null, passthrough: boolean) => typedError<null, string>(__TAURI_INVOKE("set_audio_settings", { device, passthrough })),
 	voiceStatus: () => typedError<VoiceStatusView, string>(__TAURI_INVOKE("voice_status")),
 	/**
 	 *  Listens on the default microphone once: what is heard so far comes as `voice-heard` events, and the cleaned
@@ -777,6 +779,19 @@ export type AssetProgress = {
 	phase: string,
 	done_bytes: number,
 	total_bytes: number,
+};
+
+/**  One sound output Windows has, for Settings, Playback. */
+export type AudioOutputView = {
+	id: string,
+	name: string,
+};
+
+/**  What Settings shows: the outputs, the one chosen (None: Windows' default), and passthrough. */
+export type AudioSettingsView = {
+	outputs: AudioOutputView[],
+	device: string | null,
+	passthrough: boolean,
 };
 
 /**  A film a source found for a search the catalogue missed, now in the catalogue. */
