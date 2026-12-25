@@ -9,6 +9,7 @@ const SOURCES = {
   ...import.meta.glob("../downloads/DownloadsScreen.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../search/MeaningDownload.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../home/RailArrange.tsx", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob("../watchlist/ListCheck.tsx", { query: "?raw", import: "default", eager: true }),
 } as Record<string, string>;
 
 describe("Settings' index (Appendix F, I55)", () => {

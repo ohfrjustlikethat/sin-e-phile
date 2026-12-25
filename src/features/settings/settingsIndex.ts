@@ -25,6 +25,7 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "library", label: "TMDB API key", says: "Your own key: posters, cast photos, and what is on this week." },
   { section: "addons", label: "Add a source", says: "Paste an add-on's address; the app suggests none." },
   { section: "addons", label: "Sources, in the order they are asked", says: "Each source on or off, and its order." },
+  { section: "addons", label: "Check my lists for new sources daily", says: "Ask the sources each day what on your lists has become available." },
   { section: "addons", label: "Your links", says: "Your own addresses for films, with a title and year." },
   { section: "playback", label: "Preferred quality", says: "The quality chosen first when a film has several." },
   { section: "playback", label: "Show source details on film pages", says: "The technical facts of each source." },

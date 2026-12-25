@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, IconButton, Input, Toggle } from "@/design-system";
+import { ListCheck } from "@/features/watchlist/ListCheck";
 import { commands, type AddonPreview, type CatalogueView, type SourceInfo } from "@/lib/ipc";
 import { SETTINGS_HEADING } from "./heading";
 import { toast } from "@/lib/toast";
@@ -123,6 +124,7 @@ export function SourcesSection() {
         }}
       />
       <YourLinks />
+      <ListCheck />
     </>
   );
 }
