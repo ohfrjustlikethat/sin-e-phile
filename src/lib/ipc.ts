@@ -192,6 +192,11 @@ export const commands = {
 	/**  Open something to play: an `http(s)` address or a file path. `start` resumes. */
 	playerOpen: (target: string, start: number | null) => typedError<null, string>(__TAURI_INVOKE("player_open", { target, start })),
 	/**
+	 *  Appendix F, I20: the sound device asked again, after the person closed what held it ("Try sound again"). True if
+	 *  the film has its sound back.
+	 */
+	playerSoundRetry: () => typedError<boolean, string>(__TAURI_INVOKE("player_sound_retry")),
+	/**
 	 *  Hide or show the pointer over the picture, with the player's bars (Phase 16: they hide
 	 *  after three seconds without movement, in a window and in full screen).
 	 * 

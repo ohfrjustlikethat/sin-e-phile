@@ -244,6 +244,26 @@ fn thumbnail_sheets_are_made_from_a_file() {
 }
 
 #[test]
+fn sound_off_before_a_film_loads_it_without_audio_and_on_brings_it_back() {
+    // Appendix F, I20: what the app does when another app holds the sound device.
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.set_sound(false).unwrap();
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_loaded(Duration::from_secs(10)).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    let playing_audio = |p: &Player| p.tracks().iter().any(|t| t.kind == "audio" && t.selected);
+    assert!(!playing_audio(&p), "{:?}", p.tracks());
+    assert_eq!(
+        p.tracks().iter().filter(|t| t.kind == "audio").count(),
+        2,
+        "the tracks are still there"
+    );
+    p.set_sound(true).unwrap();
+    wait_until("the film's audio to be picked again", || playing_audio(&p));
+}
+
+#[test]
 fn audio_delay_picture_and_stats_are_set_and_reported() {
     let dir = tempfile::tempdir().unwrap();
     let p = player();

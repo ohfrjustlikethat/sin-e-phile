@@ -253,6 +253,13 @@ impl Player {
         self.prop("audio-spdif", crate::audio_out::mpv_spdif(passthrough))
     }
 
+    /// Appendix F, I20 (D64): sound on, or off for a device another app holds for itself, which mpv would retry for
+    /// about 1.3 s before the first frame and then play silently anyway. Set before a film loads it holds for that film;
+    /// set during one, on picks its audio again.
+    pub fn set_sound(&self, on: bool) -> Result<(), PlayerError> {
+        self.prop("aid", if on { "auto" } else { "no" })
+    }
+
     /// Appendix F, I16: the frame on screen to a PNG at `path`, at the film's own resolution, with the subtitles
     /// drawn in or not (the pause overlay's still is [`Player::screenshot`], at window resolution).
     pub fn save_screenshot(

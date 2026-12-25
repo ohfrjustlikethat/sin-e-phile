@@ -573,6 +573,45 @@ pub fn audio_outputs() -> Result<Vec<(String, String)>> {
     }
 }
 
+/// Appendix F, I20 (D64): whether another app holds a sound output for itself (exclusive mode). mpv would retry such a
+/// device for about 1.3 s before the first frame, then play silently anyway. `endpoint` is a Windows endpoint id, or
+/// None for Windows' default output. Asked by opening the device as mpv would, in shared mode, and letting it go: a few
+/// milliseconds. `None` when there is no such device to ask (no sound output at all, as on a CI runner).
+pub fn audio_busy(endpoint: Option<&str>) -> Option<bool> {
+    use windows::Win32::Media::Audio::{
+        eConsole, eRender, IAudioClient, IMMDeviceEnumerator, MMDeviceEnumerator,
+        AUDCLNT_E_DEVICE_IN_USE, AUDCLNT_SHAREMODE_SHARED,
+    };
+    use windows::Win32::System::Com::{
+        CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED,
+    };
+    let busy = |e: &windows::core::Error| e.code() == AUDCLNT_E_DEVICE_IN_USE;
+    // SAFETY: COM objects made and released on this thread; the mix format Windows allocates is freed after use.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let devices: IMMDeviceEnumerator =
+            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+        let device = match endpoint.map(str::trim).filter(|e| !e.is_empty()) {
+            Some(id) => devices.GetDevice(&HSTRING::from(id)).ok()?,
+            None => devices.GetDefaultAudioEndpoint(eRender, eConsole).ok()?,
+        };
+        let client: IAudioClient = device.Activate(CLSCTX_ALL, None).ok()?;
+        let format = match client.GetMixFormat() {
+            Ok(f) => f,
+            Err(e) if busy(&e) => return Some(true),
+            Err(_) => return None,
+        };
+        // 100 ms, never started: released when `client` drops.
+        let opened = client.Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 1_000_000, 0, format, None);
+        CoTaskMemFree(Some(format as *const _));
+        match opened {
+            Ok(()) => Some(false),
+            Err(e) if busy(&e) => Some(true),
+            Err(_) => None,
+        }
+    }
+}
+
 /// Appendix F, I27: a file the user chose to delete goes to the Recycle Bin, with no dialog, so it can be restored.
 /// Where a drive has no Recycle Bin (a network share), Windows asks before deleting for good rather than doing it
 /// quietly (`FOF_WANTNUKEWARNING`).
