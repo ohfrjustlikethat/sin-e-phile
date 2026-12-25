@@ -3,7 +3,9 @@
 //!
 //! `cargo run -p sinephile-shell --example register -- "<path to sin-e-phile.exe>"`
 
-use sinephile_shell::{register, user_manifest, Choices, Root};
+use sinephile_shell::{
+    current_thumbnailer, register, thumbnail_manifest, user_manifest, Choices, Root, VIDEO_TYPES,
+};
 
 fn main() {
     let Some(exe) = std::env::args().nth(1) else {
@@ -15,8 +17,29 @@ fn main() {
         open_with: true,
         links: true,
         start_with_windows: true,
+        thumbnails: true,
     };
-    let report = register(&Root::user(), &user_manifest(&exe, all), &exe).expect("register");
+    // The extension beside the installed exe, its index in the install's data folder, and the providers there now.
+    let dir = std::path::Path::new(&exe)
+        .parent()
+        .expect("the exe's folder");
+    let dll = dir
+        .join("sinephile_shell_ext.dll")
+        .to_string_lossy()
+        .into_owned();
+    let index = dir
+        .join("data")
+        .join("shell")
+        .join("thumbnails.tsv")
+        .to_string_lossy()
+        .into_owned();
+    let chain: Vec<(String, String)> = VIDEO_TYPES
+        .iter()
+        .filter_map(|ext| current_thumbnailer(ext).map(|c| (ext.to_string(), c)))
+        .collect();
+    let mut manifest = user_manifest(&exe, all);
+    manifest.extend(thumbnail_manifest(&dll, &index, &chain));
+    let report = register(&Root::user(), &manifest, &exe).expect("register");
     println!(
         "registered for {exe}: {} values written, kept {:?}",
         report.written, report.kept

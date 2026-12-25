@@ -9,7 +9,7 @@ async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "error"; e
 }
 
 const KEY = ["shell-status"];
-const OFF: ShellChoices = { menu: false, open_with: false, links: false, start_with_windows: false };
+const OFF: ShellChoices = { menu: false, open_with: false, links: false, start_with_windows: false, thumbnails: false };
 
 const ROWS: Array<{ key: keyof ShellChoices; label: string; description: string }> = [
   {
@@ -27,6 +27,12 @@ const ROWS: Array<{ key: keyof ShellChoices; label: string; description: string 
     key: "links",
     label: "Offer sin-e-phile for magnet links",
     description: "A link clicked in a browser opens here and starts playing, fetching only the film you watch.",
+  },
+  {
+    key: "thumbnails",
+    label: "Posters as Explorer thumbnails",
+    description:
+      "Library films show their poster in Explorer, with a mark once watched; every other video keeps Windows' own picture.",
   },
   { key: "start_with_windows", label: "Start with Windows", description: "Opens on the taskbar, not in the way." },
 ];

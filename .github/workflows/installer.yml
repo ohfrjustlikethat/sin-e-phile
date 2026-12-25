@@ -9,6 +9,8 @@ on:
       - "crates/shell/**"
       - "src-tauri/windows/**"
       - "src-tauri/tauri.conf.json"
+      - "src-tauri/tauri.extension.conf.json"
+      - "crates/shell-ext/**"
       - "src-tauri/src/commands/shell.rs"
       - "tools/shell/**"
       - ".github/workflows/installer.yml"
@@ -32,8 +34,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Build the installer
-        run: npm run tauri build
+      - name: Build the installer, with the Explorer extension beside the exe
+        run: npx tauri build --config src-tauri/tauri.extension.conf.json
 
       - name: Install, register, uninstall, compare
         run: python tools/shell/installer_roundtrip.py

@@ -64,9 +64,9 @@ impl Root {
     }
 
     /// Whether some app holds `p`: here, or machine-wide when this root looks there.
-    fn held(&self, p: &str) -> Result<bool, Error> {
+    fn held(&self, p: &str, machine_too: bool) -> Result<bool, Error> {
         Ok(reg::exists(self.hive, &self.path(p))?
-            || (self.check_machine && reg::exists(Hive::LocalMachine, p)?))
+            || (machine_too && self.check_machine && reg::exists(Hive::LocalMachine, p)?))
     }
 }
 
@@ -81,6 +81,8 @@ pub struct Choices {
     pub links: bool,
     /// Start with Windows.
     pub start_with_windows: bool,
+    /// Posters as Explorer thumbnails (crates/shell-ext; added by [`thumbnail_manifest`]).
+    pub thumbnails: bool,
 }
 
 /// One value the app may write: `name` ("" for the key's default) at `key`, with `value`.
@@ -89,8 +91,18 @@ pub struct Entry {
     pub key: String,
     pub name: String,
     pub value: String,
-    /// Written only if no app already holds this key (a URL scheme's class key).
-    pub unless_held: Option<&'static str>,
+    /// A DWORD (`value` is its number) rather than a string.
+    pub dword: bool,
+    /// Written only if no app already holds this key.
+    pub unless_held: Option<Held>,
+}
+
+/// A key another app may hold: a URL scheme's class (here or machine-wide), or a per-user thumbnail provider.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    pub key: String,
+    /// Held machine-wide counts too (HKCR merges HKLM under HKCU).
+    pub machine_too: bool,
 }
 
 fn entry(key: impl Into<String>, name: &str, value: impl Into<String>) -> Entry {
@@ -98,8 +110,66 @@ fn entry(key: impl Into<String>, name: &str, value: impl Into<String>) -> Entry 
         key: key.into(),
         name: name.to_string(),
         value: value.into(),
+        dword: false,
         unless_held: None,
     }
+}
+
+fn dword(key: impl Into<String>, name: &str, value: u32) -> Entry {
+    let mut e = entry(key, name, value.to_string());
+    e.dword = true;
+    e
+}
+
+/// The thumbnail provider's class (crates/shell-ext's CLSID).
+pub const THUMBNAILER: &str = "{3D48F63F-D5BD-4C28-B6AF-E2D07B51D7A9}";
+/// The shell's key for a file type's thumbnail provider.
+pub const THUMBNAIL_HANDLER: &str = "{E357FCCD-A995-4576-B01F-234630154E96}";
+
+/// The thumbnail provider a video type has now for this user (theirs, else the machine's), unless it is this app's:
+/// recorded at registration as where the extension hands files it does not know (docs/specs/shell-extension.md).
+pub fn current_thumbnailer(ext: &str) -> Option<String> {
+    let key = format!(r"Software\Classes\{ext}\ShellEx\{THUMBNAIL_HANDLER}");
+    // This user's first, then the machine's; this app's own (an earlier registration) is passed over, not stopped at.
+    [Hive::CurrentUser, Hive::LocalMachine]
+        .into_iter()
+        .filter_map(|hive| reg::read(hive, &key, "").ok().flatten())
+        .find(|clsid| !clsid.eq_ignore_ascii_case(THUMBNAILER))
+}
+
+/// The values for posters as Explorer thumbnails: the extension at `dll` (its class, out of process isolation,
+/// because Windows' own video provider takes only a shell item), each video type's thumbnail key (unless this user
+/// already has one), and where the index is and which provider each type had before (`chain`: ".mkv" to a CLSID).
+pub fn thumbnail_manifest(dll: &str, index: &str, chain: &[(String, String)]) -> Vec<Entry> {
+    let class = format!(r"Software\Classes\CLSID\{THUMBNAILER}");
+    let mut out = vec![
+        entry(&class, "", "sin-e-phile posters"),
+        entry(format!(r"{class}\InProcServer32"), "", dll),
+        entry(
+            format!(r"{class}\InProcServer32"),
+            "ThreadingModel",
+            "Apartment",
+        ),
+        dword(&class, "DisableProcessIsolation", 1),
+    ];
+    for ext in VIDEO_TYPES {
+        let key = format!(r"Software\Classes\{ext}\ShellEx\{THUMBNAIL_HANDLER}");
+        let mut e = entry(&key, "", THUMBNAILER);
+        e.unless_held = Some(Held {
+            key: key.clone(),
+            machine_too: false,
+        });
+        out.push(e);
+    }
+    let settings = format!(r"{APP_KEY}\Shell\Thumbnails");
+    out.push(entry(&settings, "Index", index));
+    let chain = chain
+        .iter()
+        .map(|(e, c)| format!("{e}={c}"))
+        .collect::<Vec<_>>()
+        .join(";");
+    out.push(entry(&settings, "Chain", chain));
+    out
 }
 
 /// Every value the app writes for `choices`, the app being at `exe`.
@@ -203,7 +273,10 @@ pub fn user_manifest(exe: &str, choices: Choices) -> Vec<Entry> {
             ),
         ] {
             let mut e = entry(key, name, value);
-            e.unless_held = Some(LINK_CLASS);
+            e.unless_held = Some(Held {
+                key: LINK_CLASS.to_string(),
+                machine_too: true,
+            });
             out.push(e);
         }
     }
@@ -258,9 +331,9 @@ fn write_all(root: &Root, manifest: &[Entry], exe: &str) -> Result<Report, Error
     }
     let mut ours: Vec<String> = Vec::new();
     for e in manifest {
-        if let Some(class) = e.unless_held {
-            let claimed_by_us = ours.iter().any(|k| k == class);
-            if !claimed_by_us && root.held(class)? {
+        if let Some(held) = &e.unless_held {
+            let claimed_by_us = ours.contains(&held.key);
+            if !claimed_by_us && root.held(&held.key, held.machine_too)? {
                 report.kept.push(format!(r"{}\{}", e.key, e.name));
                 continue;
             }
@@ -280,7 +353,16 @@ fn write_all(root: &Root, manifest: &[Entry], exe: &str) -> Result<Report, Error
             report.kept.push(format!(r"{}\{}", e.key, e.name));
             continue;
         }
-        reg::write(root.hive, &root.path(&e.key), &e.name, &e.value)?;
+        if e.dword {
+            reg::write_dword(
+                root.hive,
+                &root.path(&e.key),
+                &e.name,
+                e.value.parse().unwrap_or(0),
+            )?;
+        } else {
+            reg::write(root.hive, &root.path(&e.key), &e.name, &e.value)?;
+        }
         if !in_our_tree {
             record.push(format!("V\t{}\t{}", e.key, e.name));
         }
@@ -369,6 +451,10 @@ pub fn status(root: &Root, exe: &str) -> Result<Status, Error> {
         start_with_windows: record
             .iter()
             .any(|l| l == &format!("V\t{RUN_KEY}\tsin-e-phile")),
+        thumbnails: {
+            let class = format!(r"Software\Classes\CLSID\{THUMBNAILER}\InProcServer32");
+            record.iter().any(|l| *l == format!("V\t{class}\t"))
+        },
     };
     let recorded = reg::read(root.hive, &root.path(RECORD_KEY), "Exe")?;
     let other_copy = recorded.filter(|r| !r.eq_ignore_ascii_case(exe));

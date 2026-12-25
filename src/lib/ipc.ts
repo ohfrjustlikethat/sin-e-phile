@@ -1524,6 +1524,8 @@ export type ShellChoices = {
 	open_with: boolean,
 	links: boolean,
 	start_with_windows: boolean,
+	/**  Posters as Explorer thumbnails (docs/specs/shell-extension.md). */
+	thumbnails: boolean,
 };
 
 /**  What is registered, read back from Windows. */

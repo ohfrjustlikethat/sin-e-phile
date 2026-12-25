@@ -5,7 +5,10 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use sinephile_shell::args::{parse, Launch};
-use sinephile_shell::{register, status, unregister, user_manifest, Choices, Root};
+use sinephile_shell::{
+    current_thumbnailer, register, status, thumbnail_manifest, unregister, user_manifest, Choices,
+    Root, VIDEO_TYPES,
+};
 use specta::Type;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -102,6 +105,8 @@ pub struct ShellChoices {
     pub open_with: bool,
     pub links: bool,
     pub start_with_windows: bool,
+    /// Posters as Explorer thumbnails (docs/specs/shell-extension.md).
+    pub thumbnails: bool,
 }
 
 /// What is registered, read back from Windows.
@@ -122,6 +127,7 @@ fn status_view() -> Result<ShellStatusView, String> {
             open_with: s.choices.open_with,
             links: s.choices.links,
             start_with_windows: s.choices.start_with_windows,
+            thumbnails: s.choices.thumbnails,
         },
         other_copy: s.other_copy,
         links_held_elsewhere: s.links_held_elsewhere,
@@ -134,26 +140,80 @@ pub fn shell_status() -> Result<ShellStatusView, String> {
     status_view()
 }
 
+/// The Explorer extension beside the exe, if it is there.
+fn extension_beside() -> Option<String> {
+    let dll = std::env::current_exe()
+        .ok()?
+        .parent()?
+        .join("sinephile_shell_ext.dll");
+    dll.is_file().then(|| dll.to_string_lossy().into_owned())
+}
+
+/// Where the thumbnail index lives: the data folder's `shell/thumbnails.tsv`.
+fn index_path(state: &AppState) -> Option<std::path::PathBuf> {
+    state
+        .data_dir()
+        .map(|d| d.join("shell").join("thumbnails.tsv"))
+}
+
+/// Rewrites the thumbnail index from the library, when posters as thumbnails is on: at launch, after a scan, after a
+/// viewing ends, and when the switch is turned on.
+pub async fn refresh_thumbnail_index(app: AppHandle) {
+    let on = status(&Root::user(), &exe()).is_ok_and(|s| s.choices.thumbnails);
+    if !on {
+        return;
+    }
+    let state = app.state::<AppState>();
+    let (Some(db), Some(path)) = (state.db(), index_path(&state)) else {
+        return;
+    };
+    match sinephile_library::shell_index::entries(&db).await {
+        Ok(entries) => match sinephile_shell::index::write(&path, &entries) {
+            Ok(()) => tracing::info!(files = entries.len(), "thumbnail index written"),
+            Err(error) => tracing::warn!(%error, "thumbnail index"),
+        },
+        Err(error) => tracing::warn!(%error, "thumbnail index"),
+    }
+}
+
 /// Registers exactly `choices` (taking back anything else); all off is Remove from Windows.
 #[tauri::command]
 #[specta::specta]
-pub fn set_shell(choices: ShellChoices) -> Result<ShellStatusView, String> {
+pub async fn set_shell(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    choices: ShellChoices,
+) -> Result<ShellStatusView, String> {
     let choices = Choices {
         menu: choices.menu,
         open_with: choices.open_with,
         links: choices.links,
         start_with_windows: choices.start_with_windows,
+        thumbnails: choices.thumbnails,
     };
     let root = Root::user();
     if choices == Choices::default() {
         unregister(&root).map_err(|e| e.to_string())?;
     } else {
         let exe = exe();
-        let report =
-            register(&root, &user_manifest(&exe, choices), &exe).map_err(|e| e.to_string())?;
+        let mut manifest = user_manifest(&exe, choices);
+        if choices.thumbnails {
+            let dll = extension_beside()
+                .ok_or("the Explorer extension (sinephile_shell_ext.dll) is not beside the app")?;
+            let index = index_path(&state).ok_or("the library is still opening")?;
+            let chain: Vec<(String, String)> = VIDEO_TYPES
+                .iter()
+                .filter_map(|ext| current_thumbnailer(ext).map(|clsid| (ext.to_string(), clsid)))
+                .collect();
+            manifest.extend(thumbnail_manifest(&dll, &index.to_string_lossy(), &chain));
+        }
+        let report = register(&root, &manifest, &exe).map_err(|e| e.to_string())?;
         tracing::info!(written = report.written, kept = ?report.kept, "registered with Windows");
     }
     sinephile_shell::notify_explorer();
+    if choices.thumbnails {
+        refresh_thumbnail_index(app).await;
+    }
     status_view()
 }
 

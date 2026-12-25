@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
-const OFF = { menu: false, open_with: false, links: false, start_with_windows: false };
+const OFF = { menu: false, open_with: false, links: false, start_with_windows: false, thumbnails: false };
 let current = { choices: OFF, other_copy: null as string | null, links_held_elsewhere: false };
 const commands = {
   shellStatus: vi.fn(() => ok(current)),

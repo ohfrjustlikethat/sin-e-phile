@@ -5,7 +5,8 @@
 //! `cargo run -p sinephile-shell --example roundtrip`
 
 use sinephile_shell::{
-    reg, register, unregister, user_manifest, Choices, Hive, Root, RECORD_KEY, VIDEO_TYPES,
+    reg, register, thumbnail_manifest, unregister, user_manifest, Choices, Hive, Root, RECORD_KEY,
+    VIDEO_TYPES,
 };
 
 fn snapshot() -> Vec<String> {
@@ -17,6 +18,7 @@ fn snapshot() -> Vec<String> {
         r"Software\Microsoft\Windows\CurrentVersion\Run".into(),
         r"Software\sin-e-phile".into(),
         r"Software\Classes\SystemFileAssociations".into(),
+        r"Software\Classes\CLSID\{3D48F63F-D5BD-4C28-B6AF-E2D07B51D7A9}".into(),
     ];
     for ext in VIDEO_TYPES {
         paths.push(format!(r"Software\Classes\{ext}"));
@@ -43,9 +45,16 @@ fn main() {
         open_with: true,
         links: true,
         start_with_windows: true,
+        thumbnails: true,
     };
     let before = snapshot();
-    let report = register(&Root::user(), &user_manifest(exe, all), exe).expect("register");
+    let mut manifest = user_manifest(exe, all);
+    manifest.extend(thumbnail_manifest(
+        r"C:\sin-e-phile-roundtrip\sinephile_shell_ext.dll",
+        r"C:\sin-e-phile-roundtrip\data\shell\thumbnails.tsv",
+        &[],
+    ));
+    let report = register(&Root::user(), &manifest, exe).expect("register");
     let during = snapshot();
     let added = during.iter().filter(|l| !before.contains(l)).count();
     let removed = unregister(&Root::user()).expect("unregister");

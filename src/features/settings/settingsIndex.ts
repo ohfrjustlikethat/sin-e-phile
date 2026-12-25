@@ -66,6 +66,7 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "about", label: "Play in sin-e-phile and Add to library", says: "On video files in Explorer." },
   { section: "about", label: "Offer sin-e-phile for video files", says: "Open with, and Windows' default apps." },
   { section: "about", label: "Offer sin-e-phile for magnet links", says: "A link clicked in a browser opens here." },
+  { section: "about", label: "Posters as Explorer thumbnails", says: "Library films show their poster in Explorer." },
   { section: "about", label: "Start with Windows", says: "Opens on the taskbar when you sign in." },
   { section: "about", label: "Remove from Windows", says: "Takes back everything the app registered, exactly." },
   { section: "about", label: "System status", says: "FFmpeg, the player, keys, add-ons, the disk: each with its fix." },

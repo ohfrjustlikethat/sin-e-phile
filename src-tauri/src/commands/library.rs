@@ -243,6 +243,10 @@ pub fn start_scan(app: AppHandle, id: i64, root: PathBuf) {
                     },
                 );
                 ensure_watched(id, &root);
+                // Phase 21: the Explorer extension's index follows the library.
+                tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(
+                    app.clone(),
+                ));
             }
             Err(error) => {
                 tracing::error!(folder = id, %error, "library scan failed");

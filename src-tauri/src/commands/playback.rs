@@ -499,7 +499,9 @@ pub async fn end_viewing(
         .map_or(0.0, |d| position / d * 100.0);
     crate::commands::sync::scrobble_stop(&state, me, i64::from(id), progress, counted);
     // Phase 21: Continue watching changed, and the jump list follows it.
-    tauri::async_runtime::spawn(crate::commands::desktop::refresh_jump_list(app));
+    tauri::async_runtime::spawn(crate::commands::desktop::refresh_jump_list(app.clone()));
+    // And the Explorer extension's watched marks.
+    tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(app));
     Ok(())
 }
 

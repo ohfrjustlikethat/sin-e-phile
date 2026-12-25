@@ -51,7 +51,7 @@ export const FAKE = `(() => {
     launch_request: () => null,
     now_playing: () => null,
     voice_status: () => ({ available: false, engine: null }),
-    shell_status: () => ({ choices: { menu: false, open_with: false, links: false, start_with_windows: false }, other_copy: null, links_held_elsewhere: false }),
+    shell_status: () => ({ choices: { menu: false, open_with: false, links: false, start_with_windows: false, thumbnails: false }, other_copy: null, links_held_elsewhere: false }),
     // Appendix F, I58: one daily copy, the database sound.
     backups: () => ({ copies: [{ day: "2026-12-25", bytes: 48000, path: "D:/data/backups/sinephile-backup-2026-12-25.json" }], integrity: [] }),
     list_views: () => ({ available: [], hard: [], tonight: [], tonight_unknown: 0, tonight_limit: 120, tonight_ends: 1410,

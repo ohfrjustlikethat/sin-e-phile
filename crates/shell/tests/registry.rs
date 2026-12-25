@@ -1,7 +1,9 @@
 //! ADR-0060 against a scratch subtree of HKCU: what registration writes, that removing it leaves the registry exactly
 //! as it was, and that a key or value another app holds is never touched (Phase 21 E1).
 
-use sinephile_shell::{reg, register, status, unregister, user_manifest, Choices, Hive, Root};
+use sinephile_shell::{
+    reg, register, status, thumbnail_manifest, unregister, user_manifest, Choices, Hive, Root,
+};
 
 const EXE: &str = r"D:\Apps\sin-e-phile\sin-e-phile.exe";
 const ALL: Choices = Choices {
@@ -9,7 +11,24 @@ const ALL: Choices = Choices {
     open_with: true,
     links: true,
     start_with_windows: true,
+    thumbnails: true,
 };
+const DLL: &str = r"D:\Apps\sin-e-phile\sinephile_shell_ext.dll";
+const INDEX: &str = r"D:\Apps\sin-e-phile\data\shell\thumbnails.tsv";
+
+/// Every switch on: the user manifest and the thumbnail provider's.
+fn everything() -> Vec<sinephile_shell::Entry> {
+    let mut m = user_manifest(EXE, ALL);
+    m.extend(thumbnail_manifest(
+        DLL,
+        INDEX,
+        &[(
+            ".mkv".into(),
+            "{9DBD2C50-62AD-11D0-B806-00C04FD706EC}".into(),
+        )],
+    ));
+    m
+}
 
 /// A scratch root, deleted (with everything under it) when the test ends, pass or fail.
 struct Scratch(Root);
@@ -69,8 +88,36 @@ fn registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was() 
     a_typical_pc(&s);
     let before = s.snapshot();
 
-    let report = register(&s.0, &user_manifest(EXE, ALL), EXE).unwrap();
+    let report = register(&s.0, &everything(), EXE).unwrap();
     assert!(report.kept.is_empty(), "{:?}", report.kept);
+    // The thumbnail provider: its class, out of process isolation, each video type pointing at it, and its settings.
+    let class = r"Software\Classes\CLSID\{3D48F63F-D5BD-4C28-B6AF-E2D07B51D7A9}";
+    assert_eq!(
+        s.get(&format!(r"{class}\InProcServer32"), "").as_deref(),
+        Some(DLL)
+    );
+    assert_eq!(
+        s.get(&format!(r"{class}\InProcServer32"), "ThreadingModel")
+            .as_deref(),
+        Some("Apartment")
+    );
+    assert_eq!(
+        reg::read_dword(Hive::CurrentUser, &s.at(class), "DisableProcessIsolation").unwrap(),
+        Some(1)
+    );
+    assert_eq!(
+        s.get(
+            r"Software\Classes\.mov\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}",
+            ""
+        )
+        .as_deref(),
+        Some("{3D48F63F-D5BD-4C28-B6AF-E2D07B51D7A9}")
+    );
+    assert_eq!(
+        s.get(r"Software\sin-e-phile\Shell\Thumbnails", "Chain")
+            .as_deref(),
+        Some(".mkv={9DBD2C50-62AD-11D0-B806-00C04FD706EC}")
+    );
     let play = r"Software\Classes\SystemFileAssociations\.webm\shell\sin-e-phile.play";
     assert_eq!(s.get(play, "").as_deref(), Some("Play in sin-e-phile"));
     assert_eq!(
@@ -141,10 +188,25 @@ fn a_key_or_value_another_app_holds_is_never_taken() {
         "sin-e-phile",
         r"C:\Elsewhere\old.exe",
     );
+    // Another app gave this user its own thumbnail provider for .avi.
+    s.put(
+        r"Software\Classes\.avi\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}",
+        "",
+        "{11111111-2222-3333-4444-555555555555}",
+    );
     let before = s.snapshot();
 
-    let report = register(&s.0, &user_manifest(EXE, ALL), EXE).unwrap();
-    assert_eq!(report.kept.len(), 4, "{:?}", report.kept);
+    let report = register(&s.0, &everything(), EXE).unwrap();
+    assert_eq!(report.kept.len(), 5, "{:?}", report.kept);
+    assert_eq!(
+        s.get(
+            r"Software\Classes\.avi\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}",
+            ""
+        )
+        .as_deref(),
+        Some("{11111111-2222-3333-4444-555555555555}"),
+        "another app's thumbnail provider is kept"
+    );
     assert_eq!(
         s.get(r"Software\Classes\magnet\shell\open\command", "")
             .as_deref(),
@@ -177,7 +239,7 @@ fn a_key_or_value_another_app_holds_is_never_taken() {
 fn what_another_app_adds_inside_a_shared_key_after_registering_stays() {
     let s = Scratch::new("shared");
     let before_any = s.snapshot();
-    register(&s.0, &user_manifest(EXE, ALL), EXE).unwrap();
+    register(&s.0, &everything(), EXE).unwrap();
     // The app created .avi's OpenWithProgids; another player adds itself there afterwards.
     s.put(r"Software\Classes\.avi\OpenWithProgids", "Other.avi", "");
     unregister(&s.0).unwrap();
@@ -217,9 +279,9 @@ fn registering_twice_is_registering_once_and_fewer_choices_take_the_rest_back() 
     let s = Scratch::new("again");
     a_typical_pc(&s);
     let before = s.snapshot();
-    register(&s.0, &user_manifest(EXE, ALL), EXE).unwrap();
+    register(&s.0, &everything(), EXE).unwrap();
     let once = s.snapshot();
-    register(&s.0, &user_manifest(EXE, ALL), EXE).unwrap();
+    register(&s.0, &everything(), EXE).unwrap();
     assert_eq!(s.snapshot(), once);
 
     let menu_only = Choices {
@@ -254,6 +316,7 @@ fn a_registration_that_fails_part_way_takes_back_what_it_wrote() {
             key: format!(r"Software\sin-e-phile\{}", "x".repeat(300)),
             name: String::new(),
             value: "never".into(),
+            dword: false,
             unless_held: None,
         },
     );
@@ -282,7 +345,7 @@ fn looking_at_a_machine_key_asks_only_to_read() {
 #[test]
 fn a_moved_copy_is_noticed() {
     let s = Scratch::new("moved");
-    register(&s.0, &user_manifest(EXE, ALL), EXE).unwrap();
+    register(&s.0, &everything(), EXE).unwrap();
     let st = status(&s.0, r"E:\Portable\sin-e-phile\sin-e-phile.exe").unwrap();
     assert_eq!(st.other_copy.as_deref(), Some(EXE));
     unregister(&s.0).unwrap();

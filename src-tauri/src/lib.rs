@@ -371,6 +371,10 @@ pub fn run() {
                 tauri::async_runtime::spawn(crate::commands::desktop::refresh_jump_list(
                     db_handle.clone(),
                 ));
+                // Phase 21: the Explorer extension's thumbnail index, when that switch is on.
+                tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(
+                    db_handle.clone(),
+                ));
             });
 
             // The window stays hidden (tauri.conf.json `visible: false`) until the

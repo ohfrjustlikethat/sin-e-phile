@@ -8,7 +8,8 @@ use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, 
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW,
     RegEnumValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-    HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_CREATED_NEW_KEY, REG_OPTION_NON_VOLATILE, REG_SZ,
+    HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_CREATED_NEW_KEY, REG_DWORD,
+    REG_OPTION_NON_VOLATILE, REG_SZ,
 };
 
 /// Which hive a path lives in.
@@ -163,6 +164,41 @@ pub fn write(hive: Hive, path: &str, name: &str, value: &str) -> Result<(), Erro
             (v.len() * 2) as u32,
         )
     })
+}
+
+/// The DWORD value `name` at `path`, if the key and a DWORD of that name exist.
+pub fn read_dword(hive: Hive, path: &str, name: &str) -> Result<Option<u32>, Error> {
+    let Some(key) = open(hive, path, Access::Look)? else {
+        return Ok(None);
+    };
+    let n = wide(name);
+    let (mut kind, mut value, mut len) = (0u32, 0u32, 4u32);
+    // SAFETY: `value` holds four bytes, as `len` says.
+    let code = unsafe {
+        RegQueryValueExW(
+            key.0,
+            n.as_ptr(),
+            null(),
+            &mut kind,
+            (&mut value as *mut u32).cast(),
+            &mut len,
+        )
+    };
+    if code == ERROR_FILE_NOT_FOUND || kind != REG_DWORD {
+        return Ok(None);
+    }
+    check(code)?;
+    Ok(Some(value))
+}
+
+/// Sets the DWORD value `name` at the existing key `path`.
+pub fn write_dword(hive: Hive, path: &str, name: &str, value: u32) -> Result<(), Error> {
+    let key = open(hive, path, Access::Change)?
+        .ok_or_else(|| Error::from_raw_os_error(ERROR_FILE_NOT_FOUND as i32))?;
+    let n = wide(name);
+    let bytes = value.to_le_bytes();
+    // SAFETY: four bytes, REG_DWORD's size.
+    check(unsafe { RegSetValueExW(key.0, n.as_ptr(), 0, REG_DWORD, bytes.as_ptr(), 4) })
 }
 
 /// Deletes the value `name` at `path`; nothing to do when either is gone.
