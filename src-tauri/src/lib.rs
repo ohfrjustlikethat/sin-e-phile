@@ -139,6 +139,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::closing::quit_choice,
             commands::closing::set_on_close,
             commands::closing::on_close,
+            commands::voice::voice_get_whisper,
             commands::library::pick_library_folder,
             commands::library::library_review,
             commands::library::resolve_review,
@@ -271,6 +272,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::player::PlayerStateView>()
         .typ::<commands::library::LibraryScanEvent>()
         .typ::<commands::library_health::HealthProgress>()
+        .typ::<commands::voice::VoiceModelProgress>()
 }
 
 pub fn run() {

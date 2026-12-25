@@ -367,6 +367,11 @@ export const commands = {
 	setOnClose: (choice: string) => typedError<null, string>(__TAURI_INVOKE("set_on_close", { choice })),
 	/**  What closing does now, for Settings, Downloads. */
 	onClose: () => typedError<string, string>(__TAURI_INVOKE("on_close")),
+	/**
+	 *  Fetch Whisper's files (Settings, Controller's button, which says their size first): `voice-model` events as they
+	 *  come, each file checked against its pinned hash and deleted if it fails.
+	 */
+	voiceGetWhisper: () => typedError<null, string>(__TAURI_INVOKE("voice_get_whisper")),
 	/**  Windows' own folder picker. `None` when cancelled. */
 	pickLibraryFolder: () => typedError<string | null, string>(__TAURI_INVOKE("pick_library_folder")),
 	libraryReview: (limit: number) => typedError<ReviewItemView[], string>(__TAURI_INVOKE("library_review", { limit })),
@@ -1987,16 +1992,33 @@ export type UpcomingView = {
 	new: NewEpisodeView[],
 };
 
+/**  Progress of fetching Whisper's files, as the `voice-model` event. */
+export type VoiceModelProgress = {
+	done: number | null,
+	of: number | null,
+};
+
 /**  Whether the voice key is shown, and which engine hears. */
 export type VoiceStatusView = {
 	available: boolean,
 	engine: string | null,
+	/**  D100: Whisper hears instead on Tier 2, once its files are here. */
+	whisper: WhisperView,
 };
 
 /**  What a mark as watched covers, from the page that asked (Appendix F, I21). */
 export type WatchedScope = 
 /**  A film or one episode. */
 { kind: "title"; id: number } | { kind: "season"; series: number; season: number | null } | { kind: "series"; id: number };
+
+export type WhisperView = {
+	/**  This PC's tier runs it (Tier 2, `Capability::LocalTranscription`). */
+	allowed: boolean,
+	/**  Its files are here. */
+	ready: boolean,
+	/**  What fetching them takes, for the button. */
+	bytes: number | null,
+};
 
 /**
  *  The engine's [`MatchReason`], in the words a person would use.

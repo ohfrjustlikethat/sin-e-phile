@@ -65,6 +65,7 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "controller", label: "Always show button hints", says: "The hints stay instead of fading once learnt." },
   { section: "controller", label: "Keys in the player", says: "Change the player's keys." },
   { section: "controller", label: "Buttons in the player", says: "Swap what X, Y, the bumpers and triggers do." },
+  { section: "controller", label: "Voice search", says: "What hears the voice key; Whisper on a fast PC." },
   { section: "playback", label: "Sound", says: "Which output films play through: speakers, headphones, a TV." },
   { section: "playback", label: "Pass surround sound to a receiver", says: "Dolby and DTS to an AV receiver, untouched." },
   { section: "about", label: "Back up now…", says: "Every profile's history, ratings, watchlist, lists and settings in one file." },

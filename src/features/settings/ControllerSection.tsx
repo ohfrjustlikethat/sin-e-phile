@@ -3,6 +3,7 @@ import { play } from "@/design-system/focus/feedback";
 import { useControllerSettings } from "@/lib/controllerSettings";
 import { SETTINGS_HEADING } from "./heading";
 import { Remap } from "./Remap";
+import { VoiceSearch } from "./VoiceSearch";
 
 /**
  * Settings → Controller — ADR-0042.
@@ -59,6 +60,7 @@ export function ControllerSection() {
         />
       </div>
       <Remap />
+      <VoiceSearch />
     </section>
   );
 }

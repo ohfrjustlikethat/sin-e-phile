@@ -39,3 +39,22 @@ person's voice is the author's check.
 No recogniser for any language: the voice key is not shown, and Settings, Controller says how to add a speech language
 in Windows. The microphone blocked for desktop apps (Settings, Privacy, Microphone): the listen fails, and the keyboard
 says where to allow it.
+
+## Whisper on Tier 2 (D100)
+
+On a Tier 2 PC (`Capability::LocalTranscription`) the voice key is heard by Whisper instead of Windows' speech, once
+its files are fetched: Settings, Controller, Voice search, a button that says their size first (79 MB, ADR-0014),
+each file checked against its pinned SHA-256 and deleted if it fails (`sinephile_catalogue::assets::speech_assets`).
+
+- **The engine**, `crates/whisper`: Whisper base.en, quantised, on ONNX Runtime. The log-mel spectrogram exactly as
+  Whisper's feature extractor makes it; the encoder once; the plain decoder per token over the sequence so far (a
+  spoken title is a dozen tokens), greedy, with the model's suppress lists and everything above the end of text
+  masked; a phrase said three times over cut to once (a greedy loop). No Windows API: tested anywhere the model is.
+- **The microphone**, `crates/voice/src/mic.rs`: WASAPI in shared mode, asking for 16 kHz mono floats, which Windows
+  converts to itself. The search ends after speech and 0.8 s of quiet (`speech_end`: the room's level from the first
+  0.3 s, three times it, never below a floor); nothing heard gives nothing, rather than Whisper's invented words for
+  silence. Whisper is loaded at the first listen that needs it, and kept.
+- **Measured** (`eval voice --whisper`, docs/eval-results.md): titles found first 33/43 = 76.7% against 26/43 for
+  Windows' own speech; word accuracy 72.9% against 58.5%; slowest clip 324 ms on the Tier 2 dev machine.
+
+Live capture is not tested automatically: a test must not open the author's microphone. It is in docs/MANUAL_TESTS.md.

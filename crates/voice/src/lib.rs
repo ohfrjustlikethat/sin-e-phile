@@ -3,4 +3,7 @@
 
 pub mod clean;
 #[cfg(windows)]
+pub mod mic;
+#[cfg(windows)]
 pub mod sapi;
+pub mod speech_end;

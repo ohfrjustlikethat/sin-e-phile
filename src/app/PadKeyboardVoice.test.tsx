@@ -7,7 +7,13 @@ let available = true;
 let finish: (text: string | null) => void = () => {};
 const commands = {
   search: vi.fn(() => ok({ hits: [] })),
-  voiceStatus: vi.fn(() => ok({ available, engine: available ? "Microsoft Speech Recognizer 8.0" : null })),
+  voiceStatus: vi.fn(() =>
+    ok({
+      available,
+      engine: available ? "Microsoft Speech Recognizer 8.0" : null,
+      whisper: { allowed: false, ready: false, bytes: 78_638_715 },
+    }),
+  ),
   voiceListen: vi.fn(
     () => new Promise<{ status: "ok"; data: string | null }>((done) => (finish = (t) => done({ status: "ok", data: t }))),
   ),

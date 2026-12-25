@@ -84,6 +84,7 @@ sinephile-sync = { path = "../crates/sync" }
 sinephile-shell = { path = "../crates/shell" }
 sinephile-desktop = { path = "../crates/desktop" }
 sinephile-voice = { path = "../crates/voice" }
+sinephile-whisper = { path = "../crates/whisper" }
 sinephile-taste = { path = "../crates/taste" }
 notify = { version = "=8.2.0", default-features = false }
 

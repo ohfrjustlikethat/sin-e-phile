@@ -3633,7 +3633,7 @@
     {
       "id": "D100",
       "phase_raised": 21,
-      "text": "Found in Phase 21: SPEC.md section 7's subtitle order ends with \"Tier 2 only: locally generated via Whisper\" (Phase 10's pipeline), which was never built and never recorded; no Whisper engine exists in the code. Phase 21's voice search needs the same engine on Tier 2 (21.3, after 21.6): one shared crate (ONNX Runtime, already required), then subtitles generated from it as the pipeline's last step, in the same build or the phase after."
+      "text": "Found in Phase 21: SPEC.md section 7's subtitle order ends with \"Tier 2 only: locally generated via Whisper\" (Phase 10's pipeline), never built. The engine now exists (crates/whisper, 61badb6) and hears the voice key on Tier 2 (21.3). Left: subtitles made from it, carried to Phase 23 (Vision Layer, Tier 2: the on-device model phase) because a whole film needs what a spoken title does not: the cached decoder (past key values), 30 s windows with timestamps stitched into cues, and hours of CPU per film run in the background with progress; a feature of its own, measured against a film's published subtitles."
     },
     {
       "id": "D101",
