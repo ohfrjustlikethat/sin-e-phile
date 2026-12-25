@@ -50,6 +50,7 @@ export const FAKE = `(() => {
     // Phase 21, ADR-0060: nothing registered, no launch request.
     launch_request: () => null,
     now_playing: () => null,
+    start_in_tv: () => false,
     voice_status: () => ({ available: false, engine: null }),
     shell_status: () => ({ choices: { menu: false, open_with: false, links: false, start_with_windows: false, thumbnails: false }, other_copy: null, links_held_elsewhere: false }),
     // Appendix F, I58: one daily copy, the database sound.

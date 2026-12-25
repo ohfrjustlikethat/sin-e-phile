@@ -246,6 +246,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::shell::open_default_apps,
             commands::shell::open_link,
             commands::desktop::now_playing,
+            commands::desktop::start_in_tv,
             commands::voice::voice_status,
             commands::voice::voice_listen,
             commands::voice::voice_cancel,

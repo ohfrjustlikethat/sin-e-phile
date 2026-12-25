@@ -251,3 +251,11 @@ pub fn notify_if_away(app: &AppHandle, xml: String) {
         }
     });
 }
+
+/// Whether to start in TV mode (Appendix F, I63): asked with `--tv`, or a controller is connected at launch.
+#[tauri::command]
+#[specta::specta]
+pub fn start_in_tv() -> bool {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    sinephile_shell::args::wants_tv(&args) || win::controller_connected()
+}

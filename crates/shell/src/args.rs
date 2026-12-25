@@ -28,6 +28,11 @@ pub enum Launch {
     Normal,
 }
 
+/// Whether the launch asks to start in TV mode (`--tv`, Appendix F, I63), whatever else it asks.
+pub fn wants_tv(args: &[String]) -> bool {
+    args.iter().any(|a| a == "--tv")
+}
+
 fn is_video(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     VIDEO_TYPES.iter().any(|ext| lower.ends_with(ext))
@@ -122,6 +127,19 @@ mod tests {
             Launch::Play(r"D:\Films\Vampyr.WEBM".into())
         );
         assert_eq!(p(&[]), Launch::Normal);
+    }
+
+    #[test]
+    fn tv_mode_is_asked_for_beside_anything_else() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(wants_tv(&a(&["--tv"])));
+        assert!(wants_tv(&a(&["--minimized", "--tv"])));
+        assert!(!wants_tv(&a(&["--play", "D:/tv.mkv"])));
+        assert_eq!(
+            parse(&a(&["--tv"])),
+            Launch::Normal,
+            "TV mode is not a request for the window to act on"
+        );
     }
 
     #[test]

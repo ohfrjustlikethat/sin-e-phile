@@ -513,3 +513,14 @@ pub fn set_jump_list(
         list.CommitList()
     }
 }
+
+/// Whether an Xbox controller (any XInput pad) is connected now (Appendix F, I63: start in TV mode). Asked here
+/// rather than in the page, which sees a pad only after one of its buttons is pressed.
+pub fn controller_connected() -> bool {
+    use windows::Win32::UI::Input::XboxController::{XInputGetState, XINPUT_STATE};
+    (0..4).any(|slot| {
+        let mut state = XINPUT_STATE::default();
+        // SAFETY: `state` is a valid out-parameter; ERROR_SUCCESS (0) means a pad is in this slot.
+        unsafe { XInputGetState(slot, &mut state) == 0 }
+    })
+}

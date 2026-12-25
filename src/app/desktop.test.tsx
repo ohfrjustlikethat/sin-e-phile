@@ -12,6 +12,8 @@ vi.mock("@/lib/events", () => ({
   },
 }));
 vi.mock("@/features/player/intentBus", () => ({ sendPlayerIntent: (i: unknown) => sent.push(i) }));
+const fullscreen = vi.fn((_on: boolean) => Promise.resolve(true));
+vi.mock("@/lib/fullscreen", () => ({ setWindowFullscreen: (on: boolean) => fullscreen(on) }));
 const { useDesktop } = await import("./desktop");
 
 beforeEach(() => {
@@ -39,5 +41,26 @@ describe("the desktop around the player (Phase 21, 21.2)", () => {
     renderHook(() => useDesktop(null));
     handler?.({ kind: "toggle_pause" });
     expect(sent).toEqual([{ kind: "toggle_pause" }]);
+  });
+});
+
+describe("starting in TV mode (Appendix F, I63)", () => {
+  it("a controller at launch, or --tv, starts in the ten-foot mode", async () => {
+    const { useTvStart } = await import("./desktop");
+    (commands as unknown as { startInTv: () => Promise<boolean> }).startInTv = vi.fn(() => Promise.resolve(true));
+    delete document.documentElement.dataset["input"];
+    renderHook(() => useTvStart());
+    await vi.waitFor(() => expect(document.documentElement.dataset["input"]).toBe("pad"));
+    expect(fullscreen).toHaveBeenCalledWith(true);
+    delete document.documentElement.dataset["input"];
+  });
+
+  it("neither: the window opens as it always did", async () => {
+    const { useTvStart } = await import("./desktop");
+    (commands as unknown as { startInTv: () => Promise<boolean> }).startInTv = vi.fn(() => Promise.resolve(false));
+    delete document.documentElement.dataset["input"];
+    renderHook(() => useTvStart());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.documentElement.dataset["input"]).toBeUndefined();
   });
 });
