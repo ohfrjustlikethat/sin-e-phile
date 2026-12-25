@@ -103,4 +103,24 @@ The author, on the installed release (or `npm run tauri dev`), with a real libra
 - [ ] Settings, About: System status says FFmpeg, the player, the keys and the disk truly for this PC.
 - [ ] A film with an `Extras` folder beside it shows them under Extras on its page, and one plays.
 
-**Not yet run.** Asked of the author with Phase 18's discovery check above, in one batch.
+**E13 signed off by the author on 2026-12-25** ("screenshots look good"). E11 and the rest are carried to Phase 20's
+batch below.
+
+## The watchlist and sync (Phase 20), with the checks carried in
+
+The author, on the installed release with their own data.
+
+- [ ] **E1, Trakt on your own app:** in Settings, Profile, Trakt, follow the three steps (make a Development app on
+      trakt.tv, paste its client id, approve the code). Then play a film past its credits and stop: it should be on
+      your Trakt history within a minute, once. Play another and stop at about half: Trakt should keep the place, not
+      the watch. Say what Trakt showed; that is E1's evidence.
+- [ ] **Sync both ways:** rate a film here and another on trakt.tv, then Sync now: each side has both, and Settings says
+      what moved.
+- [ ] **E4, the smart views on your own Watchlist:** Watchlist, then each view (Available now, Short enough for tonight,
+      Matches your mood with two moods, Hard to find). Say whether each holds what its name says.
+- [ ] **Phase 19 E11, leaving the player:** as above, in the real window, with animation effects on and off.
+- [ ] **Phase 7 E7, the VPN:** with downloads bound to the VPN's adapter (Settings, Network), start a download and drop
+      the VPN: the download stops rather than going on over the ordinary connection.
+- [ ] **Phase 14 E6, every first-run screen:** the seven first-run shots in `docs/design/review/phase-19/` (The first
+      run, 1 to 7): is each one beautiful? Say which are not.
+- [ ] A backup: Settings, About, Back up now, then Restore that file: the summary counts what each profile received.

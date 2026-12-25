@@ -4,8 +4,8 @@
 local film library behind one semantic search engine and a discovery-first
 recommender.**
 
-> **Status: Phases 0–19 of 29 closed — Tier A complete; of Tier B, Phases 22 and 28 remain; Phase 20 (watchlist
-> and sync, Tier C) is under way.** The
+> **Status: Phases 0–20 of 29 closed — Tier A complete; of Tier B, Phases 22 and 28 remain; of Tier C, Phases 21
+> and 24.** The
 > catalogue is real: 2.7 million titles ingested offline from public datasets, with no
 > API key of any kind, searchable by title, person, filter and meaning. And now it plays:
 > search, open a film, press Play, and it streams — from the Internet Archive's
@@ -231,10 +231,10 @@ off means the pause overlay shows the full cast list, beautifully.
 
 ## What actually works today
 
-**Phases 0–19 — the shell, the design system, the catalogue, search, sources, torrents,
+**Phases 0–20 — the shell, the design system, the catalogue, search, sources, torrents,
 the player, choosing a source, subtitles, the player experience, the local library,
 downloads, profiles, the taste model, making it ready to watch, the recommender,
-discovery, and the browsing surfaces.**
+discovery, the browsing surfaces, and the watchlist and sync.**
 Honestly:
 
 - ✅ Posture guard, secret scanner, and prerequisite doctor — all three verified by
@@ -376,6 +376,12 @@ Honestly:
   list in CI; every surface is measured in the built app and walked by a simulated pad. The author signed off the
   screenshot set ([`docs/design/review/phase-19/`](docs/design/review/phase-19/index.html)) against the MUBI/Criterion test.
   ![Home without artwork: the feature band over numbered rails.](docs/design/review/phase-19/01-home-1920.jpg)
+- ✅ **The watchlist and sync** (Phase 20): named lists in your own order, with priority, notes and tags, moved by
+  mouse, keyboard or pad; smart views (available now, hard to find, short enough for tonight, by mood, newly available)
+  from what your sources offer, checked daily; a Letterboxd export that reads back byte for byte, MyAnimeList's XML,
+  and Netflix, Kodi and Jellyfin histories in; Trakt both ways through your own Trakt app, under nine written rules that
+  never lose a change, with scrobbling as you watch; watch stats and a year in film; private sessions, following a show
+  with an Upcoming page, and backups kept daily.
 - ⬜ Everything else described above this section
 
 ---
