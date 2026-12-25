@@ -4105,3 +4105,21 @@ CI green on the branch before the merge.
 CI on main for the merge (7ddbc7a, a tree identical to c4f2f7f's, which passed on the branch): the controller flow's
 "the shrink runs at 60 fps" saw one 33 ms frame (25 allowed) on the shared runner, the first failure of that check in
 the last 40 runs; the failed job re-run once: worst frame 17 ms, every job green.
+
+## Phase 21 — Windows Platform Integration
+
+### 21.3: voice search on Windows' own speech, 2026-12-25
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe voice [--phrases N]` (docs/specs/voice-search.md section 4): the
+search set's 53 queries (43 exact titles, 10 meaning queries) spoken by Windows' desktop voice (Microsoft David) into
+16 kHz WAVs and heard by Microsoft Speech Recognizer 8.0 for Windows (English - US), SAPI 5 in-process dictation,
+offline. **Synthetic speech**: clear, but an English voice reading Japanese titles and "Face/Off" as "Face slash Off".
+
+| Phrases beside dictation | Word accuracy | Exactly right | Titles found first | In the first five | Slowest |
+|---|---|---|---|---|---|
+| none | 53.4% | 23/53 | 24/43 = 55.8% | 27/43 = 62.8% | 198 ms |
+| the 5,000 most-voted titles (4,823 sayable), as shipped | 58.5% | 26/53 | **26/43 = 60.5%** | 28/43 = 65.1% | 327 ms |
+
+What still misses: one-word titles heard as everyday words or with "The" in front (Stalker, Alien, Akira, Heat),
+romanised Japanese, and titles read with their punctuation. The title grammar rarely wins over dictation (a grammar
+first pass, and the recogniser's alternatives matched against the catalogue, are D101). Whisper on Tier 2 is 21.3b.

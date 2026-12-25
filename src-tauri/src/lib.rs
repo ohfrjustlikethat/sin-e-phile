@@ -246,6 +246,9 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::shell::open_default_apps,
             commands::shell::open_link,
             commands::desktop::now_playing,
+            commands::voice::voice_status,
+            commands::voice::voice_listen,
+            commands::voice::voice_cancel,
         ])
         // `AssetProgress` travels as an EVENT payload, so no command signature mentions it
         // and specta would not export it. Registered explicitly rather than hand-written in

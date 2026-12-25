@@ -33,3 +33,4 @@ pub mod taste;
 pub mod thumbs;
 pub mod title;
 pub mod torrent;
+pub mod voice;

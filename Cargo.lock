@@ -1630,6 +1630,7 @@ dependencies = [
  "sinephile-taste",
  "sinephile-torrent",
  "sinephile-vector-index",
+ "sinephile-voice",
  "source-protocol",
  "sqlx",
  "subtitle-align",
@@ -5679,6 +5680,7 @@ dependencies = [
  "sinephile-tiers",
  "sinephile-torrent",
  "sinephile-vector-index",
+ "sinephile-voice",
  "source-protocol",
  "specta",
  "specta-typescript",
@@ -6017,6 +6019,13 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.20",
  "usearch",
+]
+
+[[package]]
+name = "sinephile-voice"
+version = "0.1.0"
+dependencies = [
+ "windows 0.61.3",
 ]
 
 [[package]]

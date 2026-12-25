@@ -30,6 +30,7 @@ mod tvlayouts;
 mod update;
 mod vector;
 mod views;
+mod voice;
 
 #[tokio::main]
 async fn main() {
@@ -130,6 +131,14 @@ async fn main() {
         "switch" => switching::run(Path::new(&data_dir)).await,
         "update" => update::run(Path::new(&data_dir)).await,
         "surprise" => surprise::run(Path::new(&data_dir)).await,
+        "voice" => {
+            let at = args.iter().position(|a| a == "--phrases").map(|i| i + 1);
+            let n = at
+                .and_then(|i| args.get(i))
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(5_000);
+            voice::run(Path::new(&data_dir), n).await
+        }
         "browse" => browse::run(Path::new(&data_dir)).await,
         "tvlayouts" if args.iter().any(|a| a == "--folder") => {
             let at = args.iter().position(|a| a == "--folder").unwrap_or(0) + 1;

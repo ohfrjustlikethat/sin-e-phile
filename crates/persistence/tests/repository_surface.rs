@@ -72,6 +72,11 @@ async fn media_repository_surface() {
     assert_eq!(found.primary_title, "Seven Samurai");
     assert!(repo.by_id(999_999).await.expect("by_id miss").is_none());
 
+    // most_voted_titles: films and series by votes, never an episode
+    let titles = repo.most_voted_titles(10).await.expect("most_voted_titles");
+    assert!(titles.contains(&"Seven Samurai".to_string()), "{titles:?}");
+    assert!(repo.most_voted_titles(0).await.unwrap().is_empty());
+
     // by_external_id
     assert!(repo
         .by_external_id(IdSource::Imdb, "tt0047478")

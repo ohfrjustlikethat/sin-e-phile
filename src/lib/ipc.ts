@@ -661,7 +661,7 @@ export const commands = {
 } | null, string>(__TAURI_INVOKE("surprise_me", { hour })),
 	/**  The first launch's request, once. */
 	launchRequest: () => __TAURI_INVOKE<{
-	/**  "play", "add" or "link". */
+	/**  "play", "add", "link", or from the jump list "resume" (a title id), "search", "surprise", "downloads". */
 	kind: string,
 	target: string,
 } | null>("launch_request"),
@@ -680,6 +680,14 @@ export const commands = {
 	 *  poster when it is a catalogue title.
 	 */
 	nowPlaying: (title: string, mediaItemId: number | null) => typedError<null, string>(__TAURI_INVOKE("now_playing", { title, mediaItemId })),
+	voiceStatus: () => typedError<VoiceStatusView, string>(__TAURI_INVOKE("voice_status")),
+	/**
+	 *  Listens on the default microphone once: what is heard so far comes as `voice-heard` events, and the cleaned
+	 *  phrase is returned (None if nothing was heard, or it was cancelled).
+	 */
+	voiceListen: () => typedError<string | null, string>(__TAURI_INVOKE("voice_listen")),
+	/**  Stops a listen (B on the keyboard). */
+	voiceCancel: () => __TAURI_INVOKE<void>("voice_cancel"),
 };
 
 /* Types */
@@ -1120,7 +1128,7 @@ export type ItemDetail = {
 
 /**  What a launch asks the window to do. */
 export type LaunchView = {
-	/**  "play", "add" or "link". */
+	/**  "play", "add", "link", or from the jump list "resume" (a title id), "search", "surprise", "downloads". */
 	kind: string,
 	target: string,
 };
@@ -1878,6 +1886,12 @@ export type UpcomingAiring = {
 export type UpcomingView = {
 	next: UpcomingAiring[],
 	new: NewEpisodeView[],
+};
+
+/**  Whether the voice key is shown, and which engine hears. */
+export type VoiceStatusView = {
+	available: boolean,
+	engine: string | null,
 };
 
 /**  What a mark as watched covers, from the page that asked (Appendix F, I21). */

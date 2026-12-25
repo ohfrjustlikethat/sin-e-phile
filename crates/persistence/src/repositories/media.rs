@@ -143,6 +143,18 @@ impl<'a> MediaRepository<'a> {
         Ok(id)
     }
 
+    /// The `limit` most-voted titles that are not episodes, most voted first: the phrases offered to the voice key's
+    /// recogniser beside dictation (Phase 21, docs/specs/voice-search.md).
+    pub async fn most_voted_titles(&self, limit: i64) -> Result<Vec<String>, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT primary_title FROM media_items WHERE kind != 'episode'
+             ORDER BY COALESCE(rating_votes, 0) DESC, id LIMIT ?",
+        )
+        .bind(limit)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
     pub async fn by_id(&self, id: i64) -> Result<Option<MediaItem>, DbError> {
         let row = sqlx::query(
             "SELECT id, kind, primary_title, sort_title, release_year, release_date,
