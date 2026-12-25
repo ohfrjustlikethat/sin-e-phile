@@ -1715,7 +1715,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I33 | Result rows: the number and the match label padded inside the focus ring | 16 | S | 7776473 |
 | I34 | Filter chips under the search field: films, series, in my library, playable now, decade | 19 | M | 1e25582, 8e869a0 |
 | I35 | Example searches in the empty search state | 19 | S | 1e25582 |
-| I36 | Typo tolerance that works: a weak keyword hit no longer blocks a good fuzzy one (D31), within the budget (D30) | 22 | M | |
+| I36 | Typo tolerance that works: a weak keyword hit no longer blocks a good fuzzy one (D31), within the budget (D30) | 22 | M | 4800e27 |
 | I37 | Exact-title searches skip the embedding (D35); the indices warmed after launch (D34, D82) | 22 | S | 08ec9ac |
 
 **Home and browsing**

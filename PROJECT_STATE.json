@@ -50,7 +50,7 @@
       },
       {
         "id": "22.6",
-        "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak). Left: I19, I20, I36, I51, I52, I84; Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92.",
+        "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak), I36 misspelt titles respelt from the index's words (4800e27: typo set 24/26 first from 13, p95 39.6 ms from 690; D31 resolved, D30 narrowed; docs/specs/spelling.md). Left: I19, I20, I51, I52, I84; Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92.",
         "status": "in_progress",
         "commit": null
       },
@@ -2565,7 +2565,7 @@
         },
         {
           "id": "22.6",
-          "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak). Left: I19, I20, I36, I51, I52, I84; Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92.",
+          "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak), I36 misspelt titles respelt from the index's words (4800e27: typo set 24/26 first from 13, p95 39.6 ms from 690; D31 resolved, D30 narrowed; docs/specs/spelling.md). Left: I19, I20, I51, I52, I84; Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92.",
           "status": "in_progress",
           "commit": null
         },
@@ -2843,7 +2843,7 @@
       ]
     }
   ],
-  "next_action": "Phase 22: when the soak finishes (about 04:30; C:/Users/hashi/AppData/Local/Temp/claude/cb57a0ecc3f43c1b/5d68e3cc-bfed-4db3-ab40-5481fcfd5f6f/scratchpad/soak-4h-tier0.out), record E2 from tools/perf/soak.py's slope; then verify I85 and the search warm-up in a release launch (src-tauri/src/logging.rs, src-tauri/src/commands/search.rs), and continue 22.6 with I20 (a busy sound device must not delay the picture) in crates/player/src/player.rs.",
+  "next_action": "Phase 22: when the soak finishes (about 04:30; C:/Users/hashi/AppData/Local/Temp/claude/cb57a0ecc3f43c1b/5d68e3cc-bfed-4db3-ab40-5481fcfd5f6f/scratchpad/soak-4h-tier0.out), record E2 from tools/perf/soak.py's slope; then verify I85, the search warm-up and the spelling words in a release launch (src-tauri/src/logging.rs, src-tauri/src/commands/search.rs: 'search warmed' logs spelling_words and memory_mb), and continue 22.6 with I20 (a busy sound device must not delay the picture) in crates/player/src/player.rs.",
   "blockers": [
     {
       "id": "B19",
