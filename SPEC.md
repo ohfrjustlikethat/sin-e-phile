@@ -1688,7 +1688,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I16 | A screenshot key, saved to Pictures, with or without subtitles | 21 | S | 4f674a3 |
 | I17 | A choice of audio output device, and passthrough to a receiver | 21 | M | d2a5d2d |
 | I18 | The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests` | 21 | S | 01516ce |
-| I19 | HDR handled deliberately: passed through on an HDR display, tone-mapped on SDR; the display and decoder probed (D67) | 22 | M | |
+| I19 | HDR handled deliberately: passed through on an HDR display, tone-mapped on SDR; the display and decoder probed (D67) | 22 | M | 1bccc0b |
 | I20 | A busy sound device does not delay the picture, and the player says the device is in use (D64) | 22 | S | |
 
 **The library**
@@ -1789,7 +1789,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I82 | TMDB's poster address cached per title on disk (one `find` call per title per session today) | 22 | S | 0a34542 |
 | I83 | HEIC and AVIF profile pictures, through Windows' own decoder | 22 | S | 0c9f78e |
 | I84 | Two episodes of one season pack downloading at once (D87) | 22 | M | 77536ca |
-| I85 | Logs and Downloads follow the data folder the app opened (D88) | 22 | S | |
+| I85 | Logs and Downloads follow the data folder the app opened (D88) | 22 | S | b97b94d |
 | I86 | The keyless poster switch and the TMDB key as one "Artwork" choice in the first run, after Phase 19's mockups | 19 | S | dcf775f |
 
 ---
