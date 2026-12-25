@@ -344,6 +344,34 @@ impl<'a> ProfileRepository<'a> {
         .await?)
     }
 
+    /// Each anime this profile watched any of (Phase 20: MyAnimeList's export): (the series or film, distinct episodes
+    /// of it watched, the episodes the catalogue knows, whether the title itself was watched whole).
+    pub async fn anime_watched(
+        &self,
+        profile_id: i64,
+    ) -> Result<Vec<(i64, i64, i64, bool)>, DbError> {
+        let rows: Vec<(i64, i64, i64, i64)> = sqlx::query_as(
+            "WITH watched AS (SELECT DISTINCT media_item_id FROM watch_events WHERE profile_id = ?1),
+                  eps AS (SELECT e.series_id AS id, COUNT(*) AS n FROM episodes e
+                            JOIN watched w ON w.media_item_id = e.media_item_id GROUP BY e.series_id),
+                  ids AS (SELECT id FROM eps UNION SELECT media_item_id FROM watched)
+             SELECT m.id, COALESCE(eps.n, 0),
+                    (SELECT COUNT(*) FROM episodes e WHERE e.series_id = m.id),
+                    m.id IN (SELECT media_item_id FROM watched)
+             FROM ids JOIN media_items m ON m.id = ids.id
+             LEFT JOIN eps ON eps.id = m.id
+             WHERE m.kind IN ('anime_series', 'anime_film')
+             ORDER BY m.id",
+        )
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, n, total, whole)| (id, n, total, whole != 0))
+            .collect())
+    }
+
     /// The title's own rating, in half stars.
     pub async fn rating(
         &self,

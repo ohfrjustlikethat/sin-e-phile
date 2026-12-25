@@ -151,3 +151,85 @@ mod tests {
         assert!(e[1].watches.is_empty());
     }
 }
+
+/// Text for XML: the five characters XML reserves, escaped.
+fn xml(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+/// A profile's anime as MyAnimeList's XML (docs/specs/sync.md, section 5), which MyAnimeList and AniList both import:
+/// each anime with a MAL id that was watched, rated or saved. Watched whole (or every episode the catalogue knows) is
+/// *Completed*, some episodes *Watching*, on the Watchlist and not begun *Plan to Watch*; rated and nothing else is
+/// *Completed* (MyAnimeList has no status for a score alone, and a score means it was seen). The score is the rating in
+/// half stars, 1 to 10, which is already out of ten.
+pub async fn export(
+    db: &sinephile_persistence::Db,
+    profile: i64,
+) -> Result<String, sinephile_persistence::DbError> {
+    use sinephile_persistence::model::IdSource;
+    use sinephile_persistence::repositories::{
+        ListRef, ListRepository, MediaRepository, ProfileRepository,
+    };
+    use std::collections::{BTreeMap, HashMap};
+
+    let profiles = ProfileRepository::new(db);
+    let media = MediaRepository::new(db);
+    // (episodes watched, episodes known, watched whole), by title.
+    let mut seen: BTreeMap<i64, (i64, i64, bool)> = profiles
+        .anime_watched(profile)
+        .await?
+        .into_iter()
+        .map(|(id, n, total, whole)| (id, (n, total, whole)))
+        .collect();
+    let rated: HashMap<i64, i64> = profiles
+        .ratings_stored(profile)
+        .await?
+        .into_iter()
+        .map(|(id, h, _)| (id, h))
+        .collect();
+    let saved: Vec<i64> = ListRepository::new(db)
+        .entries(profile, ListRef::Watchlist)
+        .await?
+        .into_iter()
+        .map(|e| e.media_item_id)
+        .collect();
+    let mut ids: Vec<i64> = seen.keys().copied().collect();
+    ids.extend(rated.keys().copied());
+    ids.extend(saved.iter().copied());
+    ids.sort_unstable();
+    ids.dedup();
+    let mal = media.external_ids_of(IdSource::Mal, &ids).await?;
+    let mut out = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<myanimelist>\n  <myinfo>\n    <user_export_type>1</user_export_type>\n  </myinfo>\n",
+    );
+    for id in ids {
+        let Some(mal_id) = mal.get(&id) else { continue };
+        let Some(item) = media.by_id(id).await? else {
+            continue;
+        };
+        let (watched, total, whole) = seen.remove(&id).unwrap_or((0, 0, false));
+        let score = rated.get(&id).copied().unwrap_or(0);
+        let (status, episodes) = if whole || (total > 0 && watched >= total) {
+            ("Completed", total.max(watched))
+        } else if watched > 0 {
+            ("Watching", watched)
+        } else if saved.contains(&id) {
+            ("Plan to Watch", 0)
+        } else if score > 0 {
+            ("Completed", total)
+        } else {
+            continue;
+        };
+        out.push_str(&format!(
+            "  <anime>\n    <series_animedb_id>{}</series_animedb_id>\n    <series_title>{}</series_title>\n    <my_watched_episodes>{episodes}</my_watched_episodes>\n    <my_score>{score}</my_score>\n    <my_status>{status}</my_status>\n    <update_on_import>1</update_on_import>\n  </anime>\n",
+            xml(mal_id),
+            xml(&item.primary_title)
+        ));
+    }
+    out.push_str("</myanimelist>\n");
+    Ok(out)
+}

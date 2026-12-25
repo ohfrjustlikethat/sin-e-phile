@@ -3956,3 +3956,55 @@ async fn availability_repository_surface() {
         .unwrap()
         .is_empty());
 }
+
+#[tokio::test]
+async fn anime_watched_surface() {
+    // Phase 20 (MyAnimeList's export): each anime watched, its episodes seen and known, and whether watched whole.
+    use sinephile_persistence::repositories::EpisodeRepository;
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let kind = |t: &str, k: MediaKind| NewMediaItem {
+        kind: Some(k),
+        ..NewMediaItem::film(t, 1998)
+    };
+    let bebop = media
+        .insert(&kind("Cowboy Bebop", MediaKind::AnimeSeries))
+        .await
+        .unwrap();
+    let akira = media
+        .insert(&kind("Akira", MediaKind::AnimeFilm))
+        .await
+        .unwrap();
+    let heat = media
+        .insert(&NewMediaItem::film("Heat", 1995))
+        .await
+        .unwrap();
+    let episodes = EpisodeRepository::new(&db);
+    episodes.create_series(bebop, true).await.unwrap();
+    let mut eps = Vec::new();
+    for n in 1..=2 {
+        let ep = media
+            .insert(&kind(&format!("Session {n}"), MediaKind::Episode))
+            .await
+            .unwrap();
+        episodes
+            .create_episode(ep, bebop, None, Some(1), Some(n), None)
+            .await
+            .unwrap();
+        eps.push(ep);
+    }
+    let repo = ProfileRepository::new(&db);
+    let me = repo.create("Ada", true).await.unwrap();
+    for (id, at) in [
+        (eps[0], "2024-01-01 20:00:00"),
+        (eps[0], "2024-01-02 20:00:00"),
+        (akira, "2024-02-02 20:00:00"),
+        (heat, "2024-02-03 20:00:00"),
+    ] {
+        repo.record_watch_at(me, id, 1_000, true, at).await.unwrap();
+    }
+    assert_eq!(
+        repo.anime_watched(me).await.unwrap(),
+        vec![(bebop, 1, 2, false), (akira, 0, 0, true)]
+    );
+}

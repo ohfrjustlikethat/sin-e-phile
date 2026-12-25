@@ -396,3 +396,145 @@ async fn a_letterboxd_export_imported_and_exported_again_is_the_same_files() {
          Position,Name,Year,URL,Description\n1,Close-Up,1990,,\n2,Tabu,1931,,\n3,Sunrise,1927,,\"the lake, at night\"\n"
     );
 }
+
+#[tokio::test]
+async fn a_myanimelist_export_maps_each_status_and_reads_back() {
+    // Phase 20 (docs/specs/sync.md, section 5): MyAnimeList's XML out, which MAL and AniList import.
+    use sinephile_imports::mal;
+    use sinephile_persistence::model::MediaKind;
+    use sinephile_persistence::repositories::EpisodeRepository;
+
+    let db = Db::in_memory().await.unwrap();
+    let media = MediaRepository::new(&db);
+    let anime = |t: &str, kind: MediaKind| NewMediaItem {
+        kind: Some(kind),
+        ..NewMediaItem::film(t, 2009)
+    };
+    let fma = media
+        .insert(&anime(
+            "Fullmetal Alchemist: Brotherhood",
+            MediaKind::AnimeSeries,
+        ))
+        .await
+        .unwrap();
+    let bebop = media
+        .insert(&anime("Cowboy Bebop", MediaKind::AnimeSeries))
+        .await
+        .unwrap();
+    let akira = media
+        .insert(&anime("Akira & <friends>", MediaKind::AnimeFilm))
+        .await
+        .unwrap();
+    let mononoke = media
+        .insert(&anime("Princess Mononoke", MediaKind::AnimeFilm))
+        .await
+        .unwrap();
+    let no_id = media
+        .insert(&anime("Unlisted", MediaKind::AnimeFilm))
+        .await
+        .unwrap();
+    let heat = media
+        .insert(&NewMediaItem::film("Heat", 1995))
+        .await
+        .unwrap();
+    for (id, mal_id) in [
+        (fma, "5114"),
+        (bebop, "1"),
+        (akira, "47"),
+        (mononoke, "164"),
+    ] {
+        media
+            .add_external_id(id, IdSource::Mal, mal_id, 1.0)
+            .await
+            .unwrap();
+    }
+    let episodes = EpisodeRepository::new(&db);
+    let mut eps = Vec::new();
+    for (series, n) in [(fma, 2), (bebop, 3)] {
+        episodes.create_series(series, true).await.unwrap();
+        for e in 1..=n {
+            let ep = media
+                .insert(&NewMediaItem {
+                    kind: Some(MediaKind::Episode),
+                    ..NewMediaItem::film(format!("Episode {e}"), 2009)
+                })
+                .await
+                .unwrap();
+            episodes
+                .create_episode(ep, series, None, Some(1), Some(e), None)
+                .await
+                .unwrap();
+            eps.push((series, ep));
+        }
+    }
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles
+        .create_with(&NewProfile {
+            name: "A",
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    // Every episode of FMA; one of Bebop's three; Akira watched; Mononoke saved; Unlisted watched; Heat not anime.
+    for (series, ep) in &eps {
+        if *series == fma || *ep == eps.iter().find(|(s, _)| *s == bebop).unwrap().1 {
+            profiles
+                .record_watch_at(me, *ep, 1_400, true, "2024-01-01 20:00:00")
+                .await
+                .unwrap();
+        }
+    }
+    for id in [akira, no_id, heat] {
+        profiles
+            .record_watch_at(me, id, 7_000, true, "2024-02-02 20:00:00")
+            .await
+            .unwrap();
+    }
+    profiles
+        .rate_at(me, fma, 10, "2024-01-02T00:00:00Z")
+        .await
+        .unwrap();
+    profiles
+        .rate_at(me, akira, 7, "2024-02-03T00:00:00Z")
+        .await
+        .unwrap();
+    profiles.add_to_watchlist(me, mononoke, None).await.unwrap();
+
+    let xml = mal::export(&db, me).await.unwrap();
+    assert!(
+        xml.contains("<series_title>Akira &amp; &lt;friends&gt;</series_title>"),
+        "{xml}"
+    );
+    assert!(
+        !xml.contains("Unlisted") && !xml.contains("Heat"),
+        "only anime with a MAL id"
+    );
+    let block = |mal_id: &str| {
+        let at = xml.find(&format!("<series_animedb_id>{mal_id}<")).unwrap();
+        xml[at..xml[at..].find("</anime>").unwrap() + at].to_string()
+    };
+    assert!(
+        block("5114").contains("<my_status>Completed</my_status>")
+            && block("5114").contains("<my_watched_episodes>2<")
+    );
+    assert!(block("5114").contains("<my_score>10<"));
+    assert!(
+        block("1").contains("<my_status>Watching</my_status>")
+            && block("1").contains("<my_watched_episodes>1<")
+    );
+    assert!(
+        block("47").contains("<my_status>Completed</my_status>")
+            && block("47").contains("<my_score>7<")
+    );
+    assert!(block("164").contains("<my_status>Plan to Watch</my_status>"));
+    // And the reader takes it back: MAL ids, completed as a watch, plan to watch as the watchlist, scores.
+    let back = mal::read(&xml).unwrap();
+    let get = |id: i64| back.iter().find(|e| e.mal == Some(id)).unwrap();
+    assert_eq!(get(5114).rating, Some(10.0));
+    assert!(!get(5114).watches.is_empty());
+    assert!(get(164).watchlist);
+    assert!(
+        get(1).watches.is_empty(),
+        "watching is not a finished watch"
+    );
+}
