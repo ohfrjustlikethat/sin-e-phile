@@ -38,14 +38,14 @@
       },
       {
         "id": "20.4",
-        "text": "Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player (start, pause, stop with progress); tested against a fake Trakt on 127.0.0.1, every sync.md rule its test; Settings, Sync: status, conflicts, not matched, queue, last error.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player; tested against a fake Trakt; Settings, Sync. DONE 2026-12-25: crates/sync (cb082a4): auth (device flow, one DPAPI secret for both tokens), engine (the nine rules, links, queue, conflicts, unplaced), scrobble; migration 0040 and SyncRepository in the surface test; abandoned viewings never travel (49cf840, also fixed in the Letterboxd and MAL exports); in the app (c0bdfb5): Settings, Profile's Trakt (kept inside Profile: the author's nine sections stand), hourly sync from the launch loop, scrobbles from the player and end_viewing. Films' ratings only: a show's season ratings (ADR-0056) are not sent to Trakt yet (D98).",
+        "status": "complete",
+        "commit": "c0bdfb5"
       },
       {
         "id": "20.5",
         "text": "Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics (hours, size by resolution and codec); I61 a share card saved as an image.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -66,7 +66,7 @@
         "id": "E1",
         "text": "Trakt scrobbling correctly marks items watched at the right threshold.",
         "met": false,
-        "evidence": null
+        "evidence": "MEASURED 2026-12-25 (cb082a4, c0bdfb5): `cargo test -p sinephile-sync --test rules a_stop_past_the_threshold_is_a_watch_and_one_before_it_is_a_place`, against a fake Trakt applying the 80% scrobble threshold: a stop at 95% counted by both is linked to the app's watch and never sent again; at 85% Trakt counts it, the app (credits or 90%) does not, it is said and does not become a watch here; at 50% Trakt keeps the place; seen to fail with the link not written. The app sends the exact progress and records Trakt's answer rather than assuming the threshold. NOT MET until checked on a real Trakt account (the author's own app): asked in Phase 20's author batch."
       },
       {
         "id": "E2",
@@ -77,8 +77,8 @@
       {
         "id": "E3",
         "text": "Sync conflicts are detected and resolved per the documented rules, never silently losing data.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-25 (cb082a4, 49cf840): `cargo test -p sinephile-sync --test rules`: each of docs/specs/sync.md's nine rules is a test against a stateful fake Trakt (first sync a union; one sitting within 10 minutes; a removal loses to a newer change; both rated, the newer wins and the older is kept as a conflict with 'use this instead'; unmatched waits and is placed after a catalogue refresh; a sync run twice sends nothing; a failed push stays queued; the app answers while Trakt hangs; scrobbles reported, Trakt decides), each seen to fail by breaking the code its rule protects (rules 1, 2 and 6 by a real bug, local watches read before the pull; rules 3, 4, 5, 7, 8 and 9 by mutation)."
       },
       {
         "id": "E4",
@@ -89,8 +89,8 @@
       {
         "id": "E5",
         "text": "Sync failures degrade gracefully and never block the app.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-25 (cb082a4, c0bdfb5): `cargo test -p sinephile-sync --test rules a_failed_push_stays_queued_and_goes_later the_app_answers_while_trakt_hangs`: a 503 leaves the write queued with its attempt and reason, a 420 says Trakt's account limit, and Trakt back sends it; while every request hangs the app rates, saves and reads the watchlist within 2 s, and every request carries a 20 s limit (seen to fail without it). Every sync runs off the command's path (background from the launch loop, sign-in and Sync now), and Settings says the last error in words, never a dialog."
       }
     ]
   },
@@ -2305,7 +2305,7 @@
           "id": "E1",
           "text": "Trakt scrobbling correctly marks items watched at the right threshold.",
           "met": false,
-          "evidence": null
+          "evidence": "MEASURED 2026-12-25 (cb082a4, c0bdfb5): `cargo test -p sinephile-sync --test rules a_stop_past_the_threshold_is_a_watch_and_one_before_it_is_a_place`, against a fake Trakt applying the 80% scrobble threshold: a stop at 95% counted by both is linked to the app's watch and never sent again; at 85% Trakt counts it, the app (credits or 90%) does not, it is said and does not become a watch here; at 50% Trakt keeps the place; seen to fail with the link not written. The app sends the exact progress and records Trakt's answer rather than assuming the threshold. NOT MET until checked on a real Trakt account (the author's own app): asked in Phase 20's author batch."
         },
         {
           "id": "E2",
@@ -2316,8 +2316,8 @@
         {
           "id": "E3",
           "text": "Sync conflicts are detected and resolved per the documented rules, never silently losing data.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-25 (cb082a4, 49cf840): `cargo test -p sinephile-sync --test rules`: each of docs/specs/sync.md's nine rules is a test against a stateful fake Trakt (first sync a union; one sitting within 10 minutes; a removal loses to a newer change; both rated, the newer wins and the older is kept as a conflict with 'use this instead'; unmatched waits and is placed after a catalogue refresh; a sync run twice sends nothing; a failed push stays queued; the app answers while Trakt hangs; scrobbles reported, Trakt decides), each seen to fail by breaking the code its rule protects (rules 1, 2 and 6 by a real bug, local watches read before the pull; rules 3, 4, 5, 7, 8 and 9 by mutation)."
         },
         {
           "id": "E4",
@@ -2328,8 +2328,8 @@
         {
           "id": "E5",
           "text": "Sync failures degrade gracefully and never block the app.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-25 (cb082a4, c0bdfb5): `cargo test -p sinephile-sync --test rules a_failed_push_stays_queued_and_goes_later the_app_answers_while_trakt_hangs`: a 503 leaves the write queued with its attempt and reason, a 420 says Trakt's account limit, and Trakt back sends it; while every request hangs the app rates, saves and reads the watchlist within 2 s, and every request carries a 20 s limit (seen to fail without it). Every sync runs off the command's path (background from the launch loop, sign-in and Sync now), and Settings says the last error in words, never a dialog."
         }
       ],
       "subtasks": [
@@ -2359,14 +2359,14 @@
         },
         {
           "id": "20.4",
-          "text": "Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player (start, pause, stop with progress); tested against a fake Trakt on 127.0.0.1, every sync.md rule its test; Settings, Sync: status, conflicts, not matched, queue, last error.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player; tested against a fake Trakt; Settings, Sync. DONE 2026-12-25: crates/sync (cb082a4): auth (device flow, one DPAPI secret for both tokens), engine (the nine rules, links, queue, conflicts, unplaced), scrobble; migration 0040 and SyncRepository in the surface test; abandoned viewings never travel (49cf840, also fixed in the Letterboxd and MAL exports); in the app (c0bdfb5): Settings, Profile's Trakt (kept inside Profile: the author's nine sections stand), hourly sync from the launch loop, scrobbles from the player and end_viewing. Films' ratings only: a show's season ratings (ADR-0056) are not sent to Trakt yet (D98).",
+          "status": "complete",
+          "commit": "c0bdfb5"
         },
         {
           "id": "20.5",
           "text": "Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics (hours, size by resolution and codec); I61 a share card saved as an image.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2731,7 +2731,7 @@
       ]
     }
   ],
-  "next_action": "Phase 20, 20.4: Trakt (E1, E3, E5). Build crates/trakt (or crates/sync/src/trakt.rs): the device-flow sign-in with the person's own client id (ADR-0059), tokens kept per profile in CredentialRepository with the single-use refresh token written atomically, the sync of history, ratings and watchlist by /sync/last_activities obeying docs/specs/sync.md's nine rules (each rule's named test first, against FakeTransport), a write queue table (migration 0040), 429/420/5xx handling, and scrobbling (start/pause/stop) from the player; then IPC and Settings, Sync.",
+  "next_action": "Phase 20, 20.5: watch stats (ADR-0043): a private page of hours watched, the directors and decades returned to, and the year in film, from watch_events (completed only) in a crate (crates/taste/src/stats.rs), its IPC and src/features/stats/; I32 library statistics (hours, size by resolution and codec, from local_files' probes); I61 a share card saved as an image (a canvas-drawn PNG of a film with its rating, or the year in film). Then 20.6 (I47, I58 with the archive carrying lists and tags, I59).",
   "blockers": [
     {
       "id": "B19",
@@ -3574,6 +3574,11 @@
       "id": "D97",
       "phase_raised": 20,
       "text": "Leaving soon (Phase 20's smart views, 'where determinable') is not offered: no source the app speaks says when a title leaves it. The stream cache could say it of a streamed title (its next evictions, ADR-0057), which needs each streamed torrent mapped to its title when it is opened (the cache keys streams by info hash only). Small; worth it only if streamed-and-paused films are common. Revisit in Phase 22, where the stream cache's working is measured."
+    },
+    {
+      "id": "D98",
+      "phase_raised": 20,
+      "text": "Trakt sync sends and receives films' ratings only. A show is rated by season here (ADR-0056); Trakt holds season ratings at /sync/ratings/seasons (show ids and the season number). Mapping them both ways, with the same rules as films' ratings, is the follow-up; until then a show's season ratings stay here and are not overwritten by Trakt."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."
