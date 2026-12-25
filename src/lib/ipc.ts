@@ -356,6 +356,11 @@ export const commands = {
 	 *  leaves the library. Refused for any file that is not such a copy, so the only copy of anything is never removed.
 	 */
 	libraryRemoveCopy: (id: number) => typedError<null, string>(__TAURI_INVOKE("library_remove_copy", { id })),
+	/**
+	 *  Appendix F, I64: the pad's system menu. `exit` closes the app; `sleep` puts the PC to sleep; `shutdown` shuts it
+	 *  down, after the menu's own confirmation.
+	 */
+	systemPower: (action: string) => typedError<null, string>(__TAURI_INVOKE("system_power", { action })),
 	/**  Windows' own folder picker. `None` when cancelled. */
 	pickLibraryFolder: () => typedError<string | null, string>(__TAURI_INVOKE("pick_library_folder")),
 	libraryReview: (limit: number) => typedError<ReviewItemView[], string>(__TAURI_INVOKE("library_review", { limit })),

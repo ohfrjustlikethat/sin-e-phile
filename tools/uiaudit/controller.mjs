@@ -1172,6 +1172,27 @@ try {
   check(Math.abs(again - after) < 4, `Settings opens again where it was left (${Math.round(after)} -> ${Math.round(again)})`);
   await press(B.B);
 
+  // Appendix F, I64: Menu held opens the system menu, focus on its first choice, and not Settings; B closes it and
+  // focus goes back where it was.
+  const beforeMenu = await active();
+  await evalJs(`__padSet(${B.MENU}, true)`);
+  await sleep(1000);
+  await evalJs(`__padSet(${B.MENU}, false)`);
+  await sleep(160);
+  check(
+    (await evalJs(`!!document.querySelector('[role="dialog"][aria-label="System"]')`)) &&
+      (await evalJs(`document.querySelector('[role="dialog"][aria-label="System"]').contains(document.activeElement)`)) &&
+      !(await settingsOpen()),
+    "Menu held opens the system menu, focus inside it, and not Settings",
+  );
+  check((await active())?.text === "Switch profile", "its first choice is Switch profile, with two profiles");
+  await press(B.B);
+  check(
+    !(await evalJs(`!!document.querySelector('[role="dialog"][aria-label="System"]')`)) &&
+      (await active())?.text === beforeMenu?.text,
+    "B closes the system menu, focus back where it was",
+  );
+
   // Round 10 (the author): Who's watching?, opened from the avatar, has a way back that says where it goes,
   // reached by the D-pad; it keeps whoever is watching and puts focus back on the avatar.
   const switches = (await calls("switch_profile")).length;

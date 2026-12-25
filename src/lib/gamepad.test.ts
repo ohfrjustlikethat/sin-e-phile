@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  adjustValue, moveHeld, BUTTON, FOLLOW_GRACE_MS, noteFocus, rescueFocus, heldDirections, moveFocus, navAction, nearest, nearestBox,
+  adjustValue, moveHeld, BUTTON, FOLLOW_GRACE_MS, HOLD_MS, holdStep, type Hold, noteFocus, rescueFocus, heldDirections, moveFocus, navAction, nearest, nearestBox,
   nearestInRegion, newlyPressed, onScreen, playerIntent, scrollByStick, scrollSpeed, SCROLL_MAX,
   shouldRepeat, startGamepad, tiltFor, TILT_MAX, type Box, type PadFrame,
 } from "./gamepad";
@@ -108,6 +108,25 @@ describe("stick tilt (ADR-0042)", () => {
   });
 });
 
+describe("Menu held: the system menu (Appendix F, I64)", () => {
+  it("a press is a tap on release; a hold fires once, and its release is nothing", () => {
+    let h: Hold = { since: null, fired: false };
+    const at = (down: boolean, now: number) => {
+      const r = holdStep(h, down, now);
+      h = r.hold;
+      return r.fire;
+    };
+    expect(at(true, 0)).toBeNull();
+    expect(at(true, HOLD_MS - 1)).toBeNull();
+    expect(at(false, HOLD_MS)).toBe("tap");
+    expect(at(true, 1000)).toBeNull();
+    expect(at(true, 1000 + HOLD_MS)).toBe("hold");
+    expect(at(true, 3000)).toBeNull();
+    expect(at(false, 3100)).toBeNull();
+    expect(at(false, 3200)).toBeNull();
+  });
+});
+
 describe("startGamepad, with a simulated pad", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -137,6 +156,37 @@ describe("startGamepad, with a simulated pad", () => {
     expect(nav).toHaveBeenCalledWith({ kind: "tab", next: true });
     stop();
     expect(document.documentElement.dataset.input).toBeUndefined();
+  });
+
+  it("Menu opens Settings on release, and held, the system menu instead (Appendix F, I64)", () => {
+    let pad = { connected: true, buttons: Array(17).fill({ pressed: false, value: 0 }), axes: [0, 0] };
+    vi.stubGlobal("navigator", { getGamepads: () => [pad] });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const nav = vi.fn();
+    const stop = startGamepad({ player: () => false, nav });
+    const menu = (down: boolean) => {
+      const buttons = Array(17).fill({ pressed: false, value: 0 });
+      if (down) buttons[BUTTON.MENU] = { pressed: true, value: 1 };
+      pad = { ...pad, buttons };
+    };
+    menu(true);
+    frames.shift()?.(16);
+    expect(nav).not.toHaveBeenCalled();
+    menu(false);
+    frames.shift()?.(116);
+    expect(nav).toHaveBeenCalledWith({ kind: "settings" });
+
+    nav.mockClear();
+    menu(true);
+    frames.shift()?.(1000);
+    frames.shift()?.(1000 + HOLD_MS);
+    expect(nav).toHaveBeenCalledWith({ kind: "system" });
+    menu(false);
+    frames.shift()?.(2000);
+    expect(nav).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it("View goes to the player's full screen while it plays, the window's otherwise, never both", () => {

@@ -613,3 +613,74 @@ pub fn recycle(path: &std::path::Path) -> Result<()> {
     }
     Ok(())
 }
+
+/// Appendix F, I64: switch on this process's shutdown privilege, which every Windows account holds and a process must
+/// enable before asking Windows to sleep or shut down. An error when the account does not hold it.
+pub fn enable_privilege(name: windows::core::PCWSTR) -> Result<()> {
+    use windows::Win32::Foundation::{GetLastError, ERROR_NOT_ALL_ASSIGNED, E_ACCESSDENIED, LUID};
+    use windows::Win32::Security::{
+        AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED,
+        TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
+    };
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    // SAFETY: the token is this process's own, opened and closed here; the structures live across the calls.
+    unsafe {
+        let mut token = HANDLE::default();
+        OpenProcessToken(
+            GetCurrentProcess(),
+            TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
+            &mut token,
+        )?;
+        let mut luid = LUID::default();
+        let adjusted = LookupPrivilegeValueW(None, name, &mut luid).and_then(|()| {
+            let wanted = TOKEN_PRIVILEGES {
+                PrivilegeCount: 1,
+                Privileges: [LUID_AND_ATTRIBUTES {
+                    Luid: luid,
+                    Attributes: SE_PRIVILEGE_ENABLED,
+                }],
+            };
+            AdjustTokenPrivileges(token, false, Some(&wanted), 0, None, None)
+        });
+        // AdjustTokenPrivileges succeeds even when it enabled nothing; the last error says so.
+        let not_held = GetLastError() == ERROR_NOT_ALL_ASSIGNED;
+        let _ = CloseHandle(token);
+        adjusted?;
+        if not_held {
+            return Err(windows::core::Error::new(
+                E_ACCESSDENIED,
+                "this Windows account may not do that",
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Appendix F, I64: put the PC to sleep (not hibernate), as the pad's system menu asks.
+pub fn sleep() -> Result<()> {
+    enable_privilege(windows::Win32::Security::SE_SHUTDOWN_NAME)?;
+    // SAFETY: no arguments but flags; Windows suspends, and this returns when the PC wakes.
+    let slept = unsafe { windows::Win32::System::Power::SetSuspendState(false, false, false) };
+    if slept {
+        Ok(())
+    } else {
+        Err(windows::core::Error::from_win32())
+    }
+}
+
+/// Appendix F, I64: shut the PC down and power it off, as the pad's system menu asks after a confirmation. Other
+/// programs are asked to close as for any shutdown.
+pub fn shut_down() -> Result<()> {
+    use windows::Win32::System::Shutdown::{
+        ExitWindowsEx, EWX_POWEROFF, EWX_SHUTDOWN, SHTDN_REASON_FLAG_PLANNED,
+        SHTDN_REASON_MAJOR_OTHER,
+    };
+    enable_privilege(windows::Win32::Security::SE_SHUTDOWN_NAME)?;
+    // SAFETY: flags only.
+    unsafe {
+        ExitWindowsEx(
+            EWX_SHUTDOWN | EWX_POWEROFF,
+            SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED,
+        )
+    }
+}

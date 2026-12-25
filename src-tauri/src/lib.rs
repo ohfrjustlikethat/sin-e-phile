@@ -135,6 +135,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::library_health::library_health,
             commands::library_health::library_check_files,
             commands::library_health::library_remove_copy,
+            commands::system::system_power,
             commands::library::pick_library_folder,
             commands::library::library_review,
             commands::library::resolve_review,

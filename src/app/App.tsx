@@ -10,6 +10,7 @@ import { adjustValue, moveFocus, moveHeld, startGamepad } from "@/lib/gamepad";
 import { LiveScreen } from "@/features/live/LiveScreen";
 import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
 import { PadPicker, closePadPicker, openPadPicker } from "@/app/PadPicker";
+import { SystemMenu, closeSystemMenu, openSystemMenu } from "@/app/SystemMenu";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
 import { ReviewScreen } from "@/features/library/ReviewScreen";
 import { DownloadsScreen } from "@/features/downloads/DownloadsScreen";
@@ -215,6 +216,7 @@ export function App() {
               break;
             }
             case "back":
+              if (closeSystemMenu()) break;
               if (closePadPicker()) break;
               if (closePadKeyboard()) break;
               // Cancelable, as a real key's is: a screen that handles B marks it so, and the app's
@@ -241,6 +243,10 @@ export function App() {
               break;
             case "settings":
               useUi.getState().setSettingsOpen(true);
+              break;
+            case "system":
+              play("select");
+              openSystemMenu();
               break;
             case "surprise":
               // Inside a long grid RT is the next page, as LT is the one before (I45).
@@ -420,6 +426,7 @@ export function App() {
           />
           <PadKeyboard />
           <PadPicker />
+          <SystemMenu profiles={profiles.length} />
           <FocusLayer />
         </div>
       )}
