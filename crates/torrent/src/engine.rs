@@ -461,6 +461,48 @@ impl Engine {
         self.session.listen_addr()
     }
 
+    /// Appendix F, I51: the connection's health now ([`crate::health`]). Peers that connected in are counted from each
+    /// live torrent's peers (librqbit keeps no session-wide count of them).
+    pub fn health(&self) -> crate::health::Health {
+        let dht_nodes = self.session.get_dht().map(|d| {
+            let s = d.stats();
+            s.routing_table_size + s.routing_table_size_v6
+        });
+        // `with_torrents` takes a closure that may not change what it captures, so the counts come back as its value.
+        let (peers, peers_in) = self.session.with_torrents(|all| {
+            let (mut peers, mut peers_in) = (0u32, 0u32);
+            for (_, h) in all {
+                if let Some(live) = h.live() {
+                    for p in live
+                        .per_peer_stats_snapshot(Default::default())
+                        .peers
+                        .values()
+                    {
+                        peers += 1;
+                        if p.counters.incoming_connections > 0 {
+                            peers_in += 1;
+                        }
+                    }
+                }
+            }
+            (peers, peers_in)
+        });
+        let adapter = self.config.bind_interface.clone();
+        let adapter_up = adapter.as_ref().is_some_and(|name| {
+            crate::settings::adapters()
+                .iter()
+                .any(|a| &a.name == name && a.connected)
+        });
+        crate::health::Health {
+            port: self.listen_addr().map(|a| a.port()),
+            dht_nodes,
+            peers,
+            peers_in,
+            adapter,
+            adapter_up,
+        }
+    }
+
     /// Add a torrent and wait until it is live. A magnet whose metadata does not arrive
     /// within `dead_swarm_after` is a dead swarm, said plainly.
     pub async fn add(&self, source: Source, opts: AddOptions) -> Result<String, TorrentError> {

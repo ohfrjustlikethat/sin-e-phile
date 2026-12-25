@@ -184,6 +184,17 @@ export const commands = {
 	found_by: string,
 } | null, string>(__TAURI_INVOKE("search_backfill", { query })),
 	torrentSettings: () => typedError<TorrentSettingsView, string>(__TAURI_INVOKE("torrent_settings")),
+	/**
+	 *  The torrent engine's connection, if it is running; `None` before anything has started it (asking does not start
+	 *  it).
+	 */
+	connectionHealth: () => typedError<{
+	port: string,
+	peers: string,
+	adapter: string,
+	/**  Something to say first: not listening, or bound to an adapter that is down. */
+	trouble: boolean,
+} | null, string>(__TAURI_INVOKE("connection_health")),
 	setTorrentSettings: (downloadLimitKib: number | null, uploadLimitKib: number | null, peerLimit: number, keepSeeding: boolean, seedRatioTenths: number | null, seedHours: number | null, bindInterface: string | null) => typedError<null, string>(__TAURI_INVOKE("set_torrent_settings", { downloadLimitKib, uploadLimitKib, peerLimit, keepSeeding, seedRatioTenths, seedHours, bindInterface })),
 	torrents: () => typedError<TorrentView[], string>(__TAURI_INVOKE("torrents")),
 	torrentPause: (id: string) => typedError<null, string>(__TAURI_INVOKE("torrent_pause", { id })),
@@ -1015,6 +1026,18 @@ export type ConflictView = {
 	other_side: string,
 };
 
+/**
+ *  The stream cache (ADR-0057): the most streamed films keep on disk, and what they hold.
+ *  Appendix F, I51: the connection's health in words, for Downloads (`sinephile_torrent::health`).
+ */
+export type ConnectionHealthView = {
+	port: string,
+	peers: string,
+	adapter: string,
+	/**  Something to say first: not listening, or bound to an adapter that is down. */
+	trouble: boolean,
+};
+
 export type CopyView = {
 	day: string,
 	bytes: number | null,
@@ -1770,7 +1793,6 @@ export type StoredView = {
 	watched: boolean,
 };
 
-/**  The stream cache (ADR-0057): the most streamed films keep on disk, and what they hold. */
 export type StreamCacheView = {
 	gib: number,
 	/**  What streams hold now; `None` while the torrent engine has not started. */

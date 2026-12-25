@@ -93,6 +93,8 @@ export function DownloadsScreen() {
         )}
       </section>
 
+      <Connection />
+
       {storage.data && storage.data.items.length > 0 && (
         <Kept
           items={storage.data.items}
@@ -103,6 +105,30 @@ export function DownloadsScreen() {
 
       <Settings />
     </article>
+  );
+}
+
+/**
+ * Appendix F, I51: the connection's health, in words: the port and DHT, who connected in (the only sign on this PC that
+ * the port is reachable), and the adapter. Nothing until the torrent engine runs; asking never starts it.
+ */
+function Connection() {
+  const health = useQuery({
+    queryKey: ["connection-health"],
+    queryFn: () => ok(commands.connectionHealth()),
+    refetchInterval: 5000,
+  });
+  const h = health.data;
+  if (!h) return null;
+  return (
+    <section aria-label="Connection" className="mt-16 max-w-2xl">
+      <h2 className="label mb-3 border-t border-line-strong pt-3">Connection</h2>
+      <ul className={`flex flex-col gap-1.5 text-[14px] ${h.trouble ? "text-ink" : "text-ink-muted"}`}>
+        <li>{h.port}</li>
+        <li>{h.peers}</li>
+        <li>{h.adapter}</li>
+      </ul>
+    </section>
   );
 }
 

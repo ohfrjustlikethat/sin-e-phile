@@ -77,6 +77,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::sources::links_remove,
             commands::sources::search_backfill,
             commands::torrent::torrent_settings,
+            commands::torrent::connection_health,
             commands::torrent::set_torrent_settings,
             commands::torrent::torrents,
             commands::torrent::torrent_pause,
