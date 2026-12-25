@@ -4170,3 +4170,43 @@ against Phase 20's:
 | `voice --whisper` (new, 21.3) | | Whisper base.en: titles first 33/43, word accuracy 72.9%, slowest 321 ms |
 
 No regression. E3 stays at 0.3276, carried to Phase 22 (B19).
+
+## Phase 22 — Performance Engineering and the Low-End Path
+
+### 22.1: the baseline, before any change, 2026-12-25 (aa15dc5 plus the measuring tools)
+
+The release build (`npx tauri build --no-bundle`), the development data's scratch copy (238,421 titles; a library of
+one folder), measured twice: **unconstrained** (this Tier 2 machine) and **inside the constrained test configuration**
+(ADR-0061: `python tools/tier0/launch.py --`, a Job Object with 4 GB for the whole tree, 2 CPUs, hardware decode off;
+the app classes itself Tier 0, "hardware detected tier=Modest memory_mb=4096 physical_cores=2 hardware_decode=false").
+
+| §2.3 budget | Unconstrained | Tier 0 configuration | Budget | Command |
+|---|---|---|---|---|
+| Cold start, first painted frame | median 559 ms, worst 806 (5 launches) | median 712, worst 775 | | `python tools/perf/launches.py --exe target/release/sin-e-phile.exe --data <copy> --runs 5 --settle 45 [--tier0]` |
+| **Cold start to interactive Home** (rails on screen with titles, `home_interactive_ms`, new) | median **1992 ms**, worst 2163 (909 and 573 in the first two) | median **891**, worst 924 | < 2.0 s Tier 2, < 4.0 s Tier 0 | the same |
+| **Idle memory, whole process tree** (private working set, WebView2 included; ADR-0044) | median **398 MB**, worst 413 | median **311 MB**, worst 312 | < 200 MB Tier 2, **< 250 MB** Tier 0 | the same, `tools/perf/tree_memory.py` |
+| Search keystroke to results (backend, query embedding included) | p95 19.8 and 21.4 ms (21.3's regression run) | p95 19.3 and 18.9 ms; `--slow 50` 23.4 ms | < 80 ms | `SINEPHILE_DATA_DIR=<copy> [python tools/tier0/launch.py [--slow 50] --] target/release/eval.exe search` |
+| **Play to first frame, local 1080p H.264** (first play of the run, `first_frame_ms`) | 1460, 879, 764 ms | 981, 833, 792 ms (software decode) | **< 500 ms** | `SINEPHILE_AUTOPLAY=<clip> target/debug/sin-e-phile.exe` (debug only; the time is libmpv's), scratch data |
+| Scan 10,000 files | 37.4 s (3.7 ms a file) | 87.8 s (8.8 ms a file); page queries p95 25.3 ms idle, 63.6 ms during | < 180 s | `SINEPHILE_DATA_DIR=<copy> [python tools/tier0/launch.py --] target/release/eval.exe scan` |
+| Home render, 20 rails (headless Chrome, 4x CPU throttle) | 617 to 680 ms cold (21's pre-push runs) | | < 800 ms | `node tools/uiaudit/home.mjs` |
+| Home scroll | worst frame 17 ms (E9, 60 fps) | | 60 fps | `node tools/uiaudit/home.mjs`, `npm run audit:ui` |
+| **Installed size** | exe 77.6 MB + libmpv-2.dll 115.5 MB + DirectML.dll 17.7 MB = **210.8 MB** (no installer ships libmpv yet, D65) | | **< 120 MB** | file sizes of the release build |
+
+**Not met: interactive Home on Tier 2 (about 2.0 s), idle memory (both), local first frame (both), installed size.**
+
+Where the time and memory go, from the release build's log and a 2-second memory trace of one launch:
+
+- **Idle memory**: the app's own process 218 MB private of the tree's 326; WebView2's six processes about 105 MB,
+  steady from the first second. The app process is 121 MB two seconds in (database open, search loaded), about 180 MB
+  once the **browse index** is built (238,421 titles with their genres, regions and makers, held in memory), about
+  225 MB after the launch work builds it again. Inside the job the tree settles at 311 MB.
+- **The browse index is built at launch and rebuilt on every catalogue refresh**: 5.4 to 8.2 s of queries each time,
+  three times in the first 80 seconds of a launch (the launch work refreshes the catalogue more than once), whether or
+  not Films or TV is opened.
+- **The launch integrity check** (`PRAGMA quick_check(100)`, Phase 20's I58) reads the whole 3.9 GB database **on every
+  launch: 26.3 to 28.1 s** each time. I65 asks for it weekly.
+- **Interactive Home at 2.0 s on Tier 2** is Home's command running while the browse index and the integrity check
+  hold the database; on Tier 0, with less launch work, it is 0.9 s.
+- **Local first frame**: the player is created on the first play (included), and D64's audio device wait is I20.
+- **Installed size**: libmpv alone is near the budget; the exe is built with the default release profile (no LTO, not
+  stripped); DirectML.dll comes with ONNX Runtime's downloaded binaries.

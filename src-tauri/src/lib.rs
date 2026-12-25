@@ -52,6 +52,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::system::log_ui_error,
             commands::system::debug_trigger_panic,
             commands::system::frontend_ready,
+            commands::system::home_ready,
             commands::search::search,
             commands::assets::optional_assets,
             commands::assets::download_optional_assets,

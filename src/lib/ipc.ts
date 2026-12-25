@@ -88,6 +88,12 @@ export const commands = {
 	 */
 	frontendReady: () => __TAURI_INVOKE<number>("frontend_ready"),
 	/**
+	 *  Phase 22: Home's rails have painted with their titles, the first time this run: §2.3's "cold start to interactive
+	 *  home screen", logged as `home_interactive_ms` beside `cold_start_ms` (the first painted frame). The page calls it
+	 *  once; later calls log nothing.
+	 */
+	homeReady: () => __TAURI_INVOKE<void>("home_ready"),
+	/**
 	 *  Search the catalogue.
 	 * 
 	 *  `limit` is `i32` rather than `i64`: it is clamped to 1..=100, and a function

@@ -14,9 +14,9 @@
     "subtasks": [
       {
         "id": "22.0",
-        "text": "Plan and decisions: the constrained test configuration (Windows 11 Home has no Hyper-V: a Job Object capping memory at 4 GB and the CPU at 2 cores, hardware decode off, on this machine, unless the author has real Tier 0 hardware; recorded in an ADR); what each budget in SPEC.md section 2.3 is measured by; the phase's order; Phase 21's author batch re-asked.",
-        "status": "not_started",
-        "commit": null
+        "text": "Plan and decisions: the constrained test configuration (Windows 11 Home has no Hyper-V: a Job Object capping memory at 4 GB and the CPU at 2 cores, hardware decode off, on this machine, unless the author has real Tier 0 hardware; recorded in an ADR); what each budget in SPEC.md section 2.3 is measured by; the phase's order; Phase 21's author batch re-asked. DONE 2026-12-25 (aa15dc5): ADR-0061; tools/tier0/launch.py (4 GB, 2 CPUs, decode off, --slow); tiers::detect honours the job and affinity (inside it: 4096 MB, 2 cores, no decoder, Tier 0); the player's hwdec follows the profile.",
+        "status": "complete",
+        "commit": "aa15dc5"
       },
       {
         "id": "22.1",
@@ -2529,9 +2529,9 @@
       "subtasks": [
         {
           "id": "22.0",
-          "text": "Plan and decisions: the constrained test configuration (Windows 11 Home has no Hyper-V: a Job Object capping memory at 4 GB and the CPU at 2 cores, hardware decode off, on this machine, unless the author has real Tier 0 hardware; recorded in an ADR); what each budget in SPEC.md section 2.3 is measured by; the phase's order; Phase 21's author batch re-asked.",
-          "status": "not_started",
-          "commit": null
+          "text": "Plan and decisions: the constrained test configuration (Windows 11 Home has no Hyper-V: a Job Object capping memory at 4 GB and the CPU at 2 cores, hardware decode off, on this machine, unless the author has real Tier 0 hardware; recorded in an ADR); what each budget in SPEC.md section 2.3 is measured by; the phase's order; Phase 21's author batch re-asked. DONE 2026-12-25 (aa15dc5): ADR-0061; tools/tier0/launch.py (4 GB, 2 CPUs, decode off, --slow); tiers::detect honours the job and affinity (inside it: 4096 MB, 2 cores, no decoder, Tier 0); the player's hwdec follows the profile.",
+          "status": "complete",
+          "commit": "aa15dc5"
         },
         {
           "id": "22.1",
@@ -2843,7 +2843,7 @@
       ]
     }
   ],
-  "next_action": "Phase 22, 22.0: write docs/adr/0061-constrained-test-configuration.md (Windows 11 Home has no Hyper-V: a Job Object capping the release build at 4 GB and 2 cores with hardware decode off, unless the author has real Tier 0 hardware; what measures each SPEC.md section 2.3 budget), then 22.1: profile every hot path before changing anything, each number and its command recorded in docs/PERFORMANCE.md and docs/eval-results.md.",
+  "next_action": "Phase 22, 22.1: measure every hot path before changing anything, unconstrained and inside `python tools/tier0/launch.py --`: cold start to interactive Home (the app's own timing, src-tauri/src/lib.rs frontend_ready), search (eval search), play to first frame (local), idle RAM over the whole process tree (a new tools/perf/tree_memory.py), Home's render and scroll, a library scan, the recommender's ranking; each number and its command into docs/PERFORMANCE.md and docs/eval-results.md.",
   "blockers": [
     {
       "id": "B19",
