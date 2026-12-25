@@ -50,7 +50,7 @@
       },
       {
         "id": "21.6",
-        "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 start in TV mode with --tv or a controller at launch (b299c83, XInput asked by the backend), I16 S / Shift+S save the frame to Pictures (4f674a3), I17 the sound output and passthrough (d2a5d2d). Left: watched folders in Settings, I26, I27, I28, I29, I30, I48, I49, I50, I62, I64.",
+        "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 a drive not connected keeps its films and missing files wait 30 quiet days (6fb7470, D74 paid), I29 a two-episode file offered for both (691ce89, D73 paid). Left: watched folders in Settings, I26, I27, I30, I48, I49, I50, I62, I64.",
         "status": "in_progress",
         "commit": null
       },
@@ -2467,7 +2467,7 @@
         },
         {
           "id": "21.6",
-          "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 start in TV mode with --tv or a controller at launch (b299c83, XInput asked by the backend), I16 S / Shift+S save the frame to Pictures (4f674a3), I17 the sound output and passthrough (d2a5d2d). Left: watched folders in Settings, I26, I27, I28, I29, I30, I48, I49, I50, I62, I64.",
+          "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). PROGRESS 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 a drive not connected keeps its films and missing files wait 30 quiet days (6fb7470, D74 paid), I29 a two-episode file offered for both (691ce89, D73 paid). Left: watched folders in Settings, I26, I27, I30, I48, I49, I50, I62, I64.",
           "status": "in_progress",
           "commit": null
         },
@@ -2786,7 +2786,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.6, I28 next: in crates/library/src/scan.rs make a scan whose folder root is not there do nothing and report it unreachable (today it marks every file missing and purges them in the same scan, D74), and in crates/persistence/src/repositories/library.rs give purge_missing a quiet period (30 days), with a line in crates/persistence/tests/repository_surface.rs; then I29 in files_for_item (a match covering two episodes counts for the next one in the season). The rest of 21.6 is listed in docs/phases/phase-21-windows-platform-integration.md: I26, I27, I30, I48, I49, I50, I62, I64, watched folders in Settings; then 21.3's Whisper (D100), then 21.7.",
+  "next_action": "Phase 21, 21.6, I49 next: seeding rules by ratio or time, a default and per download. In crates/torrent/src/engine.rs extend SeedingPolicy (keep StopAtCompletion and KeepSeeding, add Until { ratio, minutes }) with a pure, tested `seeding_done(policy, uploaded, size, seeded_secs)`, a per-torrent override map, and watch_completion applying it; the default in Settings, Downloads (src-tauri/src/commands/torrent.rs TorrentSettingsView), the per-download rule on the downloads row. Then I48, I64, I26, I27, I30, I50, I62, watched folders (docs/phases/phase-21-windows-platform-integration.md).",
   "blockers": [
     {
       "id": "B19",
@@ -3509,16 +3509,6 @@
       "id": "D72",
       "phase_raised": 10,
       "text": "The subtitle corpus is synthetic speech (Windows' synthesiser) over synthetic beds. Add a handful of real public-domain film clips with hand-timed subtitles we write ourselves, to measure the VAD on a real mix (SPEC.md R6)."
-    },
-    {
-      "id": "D73",
-      "text": "A multi-episode file (S01E01E02) is matched to its first episode with covers = 2, but LocalFileBackend only finds files matched to the exact episode asked for, so episode 2 does not offer it. Look up files whose match covers the asked episode (crates/sources/src/backends/local.rs item_for, LibraryRepository::files_for_item).",
-      "phase_raised": 12
-    },
-    {
-      "id": "D74",
-      "text": "A file removed while the app runs is marked missing by the watcher but only purged at the next scan (launch or Rescan). Missing files are already hidden from every view; purge them after a quiet period in library_loop if the rows ever matter.",
-      "phase_raised": 12
     },
     {
       "id": "D75",
