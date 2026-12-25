@@ -24,6 +24,25 @@ export const FAKE = `(() => {
     set_watchlisted: (a) => { window.__saved = a.on; return null; },
     watchlist: () => (window.__saved === true
       ? [{ id: 7, title: "Sunrise", year: 1927, made_by: "F. W. Murnau", runtime_minutes: 94, note: null, progress: null, is_show: false, kind: "film" }] : []),
+    // Phase 20, 20.1: the Watchlist page reads its list as entries, in an order the pad can change; named lists
+    // start empty.
+    list_entries: (a) => {
+      if (a.list != null || window.__saved !== true) return [];
+      const cards = {
+        7: { id: 7, title: "Sunrise", year: 1927, made_by: "F. W. Murnau", runtime_minutes: 94 },
+        8: { id: 8, title: "Nosferatu", year: 1922, made_by: "F. W. Murnau", runtime_minutes: 94 },
+      };
+      return (window.__listOrder ?? [7, 8]).map((id) => ({ card: { ...cards[id], note: null, progress: null, is_show: false, kind: "film" },
+        priority: 0, note: null, added_at: "2026-12-25 10:00:00", tags: [] }));
+    },
+    move_in_list: (a) => {
+      const order = (window.__listOrder ?? [7, 8]).filter((id) => id !== a.id);
+      order.splice(a.to, 0, a.id);
+      window.__listOrder = order;
+      return null;
+    },
+    lists: () => [],
+    title_lists: () => [],
     title_watched: () => window.__watched === true,
     set_watched: (a) => { window.__watched = a.watched; return 1; },
     item_detail: () => ({ id: 7, title: "Sunrise", year: 1927, kind: "film", runtime_minutes: 94,

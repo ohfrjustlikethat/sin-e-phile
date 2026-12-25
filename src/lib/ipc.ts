@@ -521,6 +521,30 @@ export const commands = {
 	titleWatchlisted: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("title_watchlisted", { id })),
 	/**  Save a title to the watchlist, or take it off. */
 	setWatchlisted: (id: number, on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_watchlisted", { id, on })),
+	/**  This profile's named lists. */
+	lists: () => typedError<ListView[], string>(__TAURI_INVOKE("lists")),
+	/**  Make a named list; its id. */
+	createList: (name: string, description: string | null) => typedError<number, string>(__TAURI_INVOKE("create_list", { name, description })),
+	/**  Rename a named list, or change what it says it is. */
+	renameList: (id: number, name: string, description: string | null) => typedError<null, string>(__TAURI_INVOKE("rename_list", { id, name, description })),
+	/**  Delete a named list (its titles stay everywhere else). */
+	deleteList: (id: number) => typedError<null, string>(__TAURI_INVOKE("delete_list", { id })),
+	/**  A list's titles in its order, with their priority, note and tags. */
+	listEntries: (list: number | null) => typedError<ListEntryView[], string>(__TAURI_INVOKE("list_entries", { list })),
+	/**  Put a title on a named list (at its end); whether it was added. */
+	addToList: (list: number, id: number) => typedError<boolean, string>(__TAURI_INVOKE("add_to_list", { list, id })),
+	/**  Take a title off a named list; whether it was on it. */
+	removeFromList: (list: number, id: number) => typedError<boolean, string>(__TAURI_INVOKE("remove_from_list", { list, id })),
+	/**  Move a title to place `to` (0 the top) on a list. */
+	moveInList: (list: number | null, id: number, to: number) => typedError<null, string>(__TAURI_INVOKE("move_in_list", { list, id, to })),
+	/**  Set a title's priority (0 to 3) and note on a list. */
+	setListEntry: (list: number | null, id: number, priority: number, note: string | null) => typedError<null, string>(__TAURI_INVOKE("set_list_entry", { list, id, priority, note })),
+	/**  Replace a title's tags for this profile. */
+	setTitleTags: (id: number, tags: string[]) => typedError<null, string>(__TAURI_INVOKE("set_title_tags", { id, tags })),
+	/**  Every tag this profile uses, most used first. */
+	allTags: () => typedError<TagCount[], string>(__TAURI_INVOKE("all_tags")),
+	/**  The named lists a title is on (the title page's and the card menu's "Add to a list"). */
+	titleLists: (id: number) => typedError<number[], string>(__TAURI_INVOKE("title_lists", { id })),
 	/**
 	 *  The player left a title (Phase 15): seconds actually played, where it stopped, its
 	 *  length. Recorded as a viewing, completed or abandoned at its point; a skim is not.
@@ -987,6 +1011,24 @@ export type LinkInfo = {
 	url: string,
 };
 
+/**  One title on a list, in the list's order. */
+export type ListEntryView = {
+	card: HomeCard,
+	/**  0 none to 3 most. */
+	priority: number,
+	note: string | null,
+	added_at: string | null,
+	tags: string[],
+};
+
+/**  A named list, as the lists column shows it. */
+export type ListView = {
+	id: number,
+	name: string,
+	description: string | null,
+	count: number,
+};
+
 /**  The episodes either side of this one, for the player (Phase 11). */
 export type Neighbours = {
 	previous: EpisodeView | null,
@@ -1407,6 +1449,12 @@ export type SystemTools = {
 	libmpv: boolean,
 	/**  Free space on the drive the data is on, in bytes. */
 	free_bytes: number | null,
+};
+
+/**  A tag and how many titles carry it. */
+export type TagCount = {
+	tag: string,
+	count: number,
 };
 
 export type TasteInputView = {

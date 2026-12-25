@@ -4,7 +4,7 @@ import { PlayerScreen } from "@/features/player/PlayerScreen";
 import { DetailScreen } from "@/features/detail/DetailScreen";
 import { useDropToPlay } from "@/features/player/useDropToPlay";
 import { sendPlayerIntent } from "@/features/player/intentBus";
-import { adjustValue, moveFocus, startGamepad } from "@/lib/gamepad";
+import { adjustValue, moveFocus, moveHeld, startGamepad } from "@/lib/gamepad";
 import { LiveScreen } from "@/features/live/LiveScreen";
 import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
 import { PadPicker, closePadPicker, openPadPicker } from "@/app/PadPicker";
@@ -182,6 +182,11 @@ export function App() {
           }
           switch (action.kind) {
             case "move": {
+              // A line picked up on a list moves with Up and Down, not focus (Phase 20).
+              if (moveHeld(action.direction)) {
+                play("move");
+                break;
+              }
               // Left and Right set a focused slider rather than leave it (Phase 16).
               const adjusted = adjustValue(action.direction);
               if (adjusted) play(adjusted === "changed" ? "move" : "edge");

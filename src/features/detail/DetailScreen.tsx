@@ -11,6 +11,7 @@ import { SourcePanel } from "./SourcePanel";
 import { SeriesSection, UpNext } from "./SeriesSection";
 import { useSetWatched } from "./Watched";
 import { ICONS, RoundAction } from "./RoundAction";
+import { ListsAction } from "./ListsAction";
 import { StreamsPanel } from "./StreamsPanel";
 import { DOWNLOADS, useDownloads } from "@/features/downloads/useDownloads";
 import { WATCHLIST } from "@/features/watchlist/WatchlistScreen";
@@ -254,8 +255,9 @@ export function DetailScreen() {
           <div className="mt-3">
             <ContinueRemoval id={d.id} />
           </div>
-          <div className="mt-8 flex">
+          <div className="mt-8 flex gap-6">
             <WatchlistAction id={d.id} />
+            <ListsAction id={d.id} />
           </div>
           <SeriesSection id={d.id} />
         </>
@@ -490,7 +492,7 @@ function MoreLikeThis({ id }: { id: number }) {
   );
 }
 
-/** Download, Watchlist, Watched and Streams, as big round buttons (Phase 16). */
+/** Download, Watchlist, Lists (Phase 20), Watched and Streams, as big round buttons (Phase 16). */
 function TitleActions({
   id,
   plan,
@@ -539,6 +541,7 @@ function TitleActions({
         disabled={!d && (plan === null || get.isPending)}
       />
       <WatchlistAction id={id} />
+      <ListsAction id={id} />
       <RoundAction
         label={seen ? "Watched" : "Mark watched"}
         icon={ICONS.watched}
