@@ -44,14 +44,14 @@
       },
       {
         "id": "20.5",
-        "text": "Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics (hours, size by resolution and codec); I61 a share card saved as an image.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics; I61 a share card saved as an image. DONE 2026-12-25 (8d3cea1): sinephile_taste::stats (pure, each number a test; abandoned viewings count their time, never as a film, seen to fail), LibraryRepository::file_shapes in the surface test, watch_stats and save_share_card, src/features/stats/ (opened from Settings, Profile, 'See <name>'s watching', Back to Settings), the card drawn flat on a canvas.",
+        "status": "complete",
+        "commit": "8d3cea1"
       },
       {
         "id": "20.6",
         "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history. The archive and the backup carry 20.1's lists, order, priority, notes and tags.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -2365,14 +2365,14 @@
         },
         {
           "id": "20.5",
-          "text": "Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics (hours, size by resolution and codec); I61 a share card saved as an image.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics; I61 a share card saved as an image. DONE 2026-12-25 (8d3cea1): sinephile_taste::stats (pure, each number a test; abandoned viewings count their time, never as a film, seen to fail), LibraryRepository::file_shapes in the surface test, watch_stats and save_share_card, src/features/stats/ (opened from Settings, Profile, 'See <name>'s watching', Back to Settings), the card drawn flat on a canvas.",
+          "status": "complete",
+          "commit": "8d3cea1"
         },
         {
           "id": "20.6",
           "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history. The archive and the backup carry 20.1's lists, order, priority, notes and tags.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2731,7 +2731,7 @@
       ]
     }
   ],
-  "next_action": "Phase 20, 20.5: watch stats (ADR-0043): a private page of hours watched, the directors and decades returned to, and the year in film, from watch_events (completed only) in a crate (crates/taste/src/stats.rs), its IPC and src/features/stats/; I32 library statistics (hours, size by resolution and codec, from local_files' probes); I61 a share card saved as an image (a canvas-drawn PNG of a film with its rating, or the year in film). Then 20.6 (I47, I58 with the archive carrying lists and tags, I59).",
+  "next_action": "Phase 20, 20.6: I59 a private session (no history, no taste change; a profile flag the player and signals honour) and hiding a title from history; I47 follow a show and an Upcoming page from the airing schedule and new episodes; I58 back up and restore (crates/persistence/src/archive.rs gains lists, order, priority, notes, tags and the Trakt client id; a daily backup kept seven days in data/backups; an integrity check at launch with PRAGMA quick_check). Then 20.7: notes, docs, regression, the author batch, close.",
   "blockers": [
     {
       "id": "B19",

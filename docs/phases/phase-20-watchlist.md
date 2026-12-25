@@ -28,7 +28,7 @@ The watchlist becomes a tool a cinephile actually uses, connected to the service
 - [x] **20.2** Smart views and availability (E4): available now, hard to find, short enough for tonight, leaving soon where determinable, matches your mood; newly available tracked and surfaced on Home and the list; judged on a real watchlist by rules written before the run. DONE 2026-12-25: rules first (docs/specs/smart-views.md, a7f896b; the moods' genre gates 02ff07a before their code); migration 0039 and the sources' answers recorded on every plan and by a daily check of listed titles (302fa63, b41dc24; Settings, Sources switch f797251); sinephile_taste::views, each rule a test (seen to fail); the page's view row and Home's 'Now available from your lists' (48a808d); eval views (a7b01e0). Leaving soon not offered (no source says it; D97). E4: four views met; Matches your mood 4 of 6 moods within the bar on the judged list, so NOT met (docs/eval-results.md, Phase 20).
 - [x] **20.3** Files out and round trips (E2): Letterboxd CSV export whose export -> import -> export is the same; MAL XML export with anime status mapping; I60 Netflix viewing-activity CSV, Kodi and Jellyfin watched state. DONE 2026-12-25: the round-trip rule first (docs/specs/sync.md section 5, ab36e96); letterboxd::export and the reader's dates, tags and lists (023c704, 93665dc after a truncated edit); MAL export (175678c, 5c25c09); Settings, Profiles export buttons (b407ae9); Netflix and Kodi (dbe4d76); Jellyfin by its API (15f2488). A rating alone is no longer a watch (Letterboxd's own export lists rated films as watched); eval import unchanged (598 right, 0 wrong, 349 ratings, 548 watches). A title with no year is placed only when plainly one (100x the votes of the next).
 - [x] **20.4** Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refresh token written atomically, two-way history, ratings and watchlist by /sync/last_activities, collection out, a write queue in the database, 429/420/5xx handled, live scrobbling from the player; tested against a fake Trakt; Settings, Sync. DONE 2026-12-25: crates/sync (cb082a4): auth (device flow, one DPAPI secret for both tokens), engine (the nine rules, links, queue, conflicts, unplaced), scrobble; migration 0040 and SyncRepository in the surface test; abandoned viewings never travel (49cf840, also fixed in the Letterboxd and MAL exports); in the app (c0bdfb5): Settings, Profile's Trakt (kept inside Profile: the author's nine sections stand), hourly sync from the launch loop, scrobbles from the player and end_viewing. Films' ratings only: a show's season ratings (ADR-0056) are not sent to Trakt yet (D98).
-- [ ] **20.5** Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics (hours, size by resolution and codec); I61 a share card saved as an image.
+- [x] **20.5** Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film, private; I32 library statistics; I61 a share card saved as an image. DONE 2026-12-25 (8d3cea1): sinephile_taste::stats (pure, each number a test; abandoned viewings count their time, never as a film, seen to fail), LibraryRepository::file_shapes in the surface test, watch_stats and save_share_card, src/features/stats/ (opened from Settings, Profile, 'See <name>'s watching', Back to Settings), the card drawn flat on a canvas.
 - [ ] **20.6** Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history. The archive and the backup carry 20.1's lists, order, priority, notes and tags.
 - [ ] **20.7** Close: learning note (OAuth device flow, two-way sync and conflicts, idempotency), HOW_IT_WORKS, README, the author batch (Trakt on their own account, Phase 19 E11, Phase 7 E7, Phase 14 E6), regression check, merge and tag phase-20.
 
@@ -36,12 +36,12 @@ The watchlist becomes a tool a cinephile actually uses, connected to the service
 
 Deliverables, not exit criteria: each is done or carried by name at close (ADR-0046).
 
-- [ ] **I32** (S) Library statistics: hours, size by resolution and codec
+- [x] **I32** (S) Library statistics: hours, size by resolution and codec · `8d3cea1`
 - [ ] **I47** (M) Follow a show, and an Upcoming page: new episodes of followed shows by date
 - [ ] **I58** (M) Back up and restore: one file of profiles, history, ratings, watchlist and settings (never the catalogue); a daily backup kept seven days; an integrity check at launch
 - [ ] **I59** (S) Private session: watch without recording history or changing taste; hide a title from history
 - [x] **I60** (M) Import a Netflix viewing-activity CSV, and watched state from Kodi and Jellyfin · `dbe4d76, 15f2488`
-- [ ] **I61** (S) A share card: a film with your rating, or your year in film, saved as an image
+- [x] **I61** (S) A share card: a film with your rating, or your year in film, saved as an image · `8d3cea1`
 
 ## Risks named by this phase
 
@@ -61,3 +61,4 @@ OAuth device flow; two-way sync and conflict resolution; why sync is harder than
 - **20.2** Smart views and availability (E4): available now, hard to find, short enough for tonight, leavin · `a7b01e0`
 - **20.3** Files out and round trips (E2): Letterboxd CSV export whose export -> import -> export is the sa · `15f2488`
 - **20.4** Trakt (E1, E3, E5): device-flow sign-in per profile, tokens refreshed with the single-use refres · `c0bdfb5`
+- **20.5** Watch stats (ADR-0043): hours watched, the directors and decades returned to, the year in film,  · `8d3cea1`

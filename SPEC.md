@@ -1706,7 +1706,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I29 | A file holding two episodes is offered for both (D73) | 21 | S | |
 | I30 | A show IMDb splits where others do not (D85), mapped with TMDB's numbering when a key is present | 21 | M | |
 | I31 | Optional rename-and-organise: off by default, a preview first, an undo log | 21 | L | |
-| I32 | Library statistics: hours, size by resolution and codec | 20 | S | |
+| I32 | Library statistics: hours, size by resolution and codec | 20 | S | 8d3cea1 |
 
 **Search**
 
@@ -1755,7 +1755,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I58 | Back up and restore: one file of profiles, history, ratings, watchlist and settings (never the catalogue); a daily backup kept seven days; an integrity check at launch | 20 | M | |
 | I59 | Private session: watch without recording history or changing taste; hide a title from history | 20 | S | |
 | I60 | Import a Netflix viewing-activity CSV, and watched state from Kodi and Jellyfin | 20 | M | dbe4d76, 15f2488 |
-| I61 | A share card: a film with your rating, or your year in film, saved as an image | 20 | S | |
+| I61 | A share card: a film with your rating, or your year in film, saved as an image | 20 | S | 8d3cea1 |
 | I62 | Remap keys and pad buttons | 21 | M | |
 | I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | |
 | I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | |
