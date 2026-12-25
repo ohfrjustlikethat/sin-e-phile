@@ -125,3 +125,17 @@ Shows reached Home one episode at a time, as films ("Afro Samurai Champloo", "En
   file are marked "On this PC".
 - **Films and TV Shows** list what is on this PC, by title, a show once (`library_titles`), until
   Phase 19 adds the catalogue around them.
+
+## A `.nfo` beside the file (Appendix F, I26)
+
+Media managers leave a `.nfo` beside a film (`<name>.nfo`, `movie.nfo`) and at the top of a show (`tvshow.nfo`),
+holding an IMDb or TMDB id; some are plain text with only a link. `crates/library/src/nfo.rs` reads the nearest one
+(`<name>.nfo` and `movie.nfo` beside the file, then `tvshow.nfo` in each folder up to the library root; at most
+256 KB). IMDb's id is used first; TMDB's only when the file says whether it is a film or a show (TMDB numbers them
+separately, and the catalogue stores `movie/<n>` or `tv/<n>`). An episode's own `.nfo` (`<episodedetails>`) is
+skipped: its ids name the episode, not the show.
+
+An id the catalogue holds, as a film or a series, is put first at full confidence (`Identification::named`): it
+names the title, where a file name only suggests one. Only the user's own earlier decision outranks it. An id the
+catalogue does not hold is no evidence, and the name's signals decide as before. A show's episode still comes from
+the file's name.

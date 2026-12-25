@@ -11,6 +11,7 @@
 pub mod extras;
 pub mod folders;
 pub mod identify;
+pub mod nfo;
 pub mod probe;
 pub mod review;
 pub mod scan;

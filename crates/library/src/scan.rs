@@ -293,6 +293,7 @@ pub async fn identify_file(
             .unwrap_or_default(),
         folders: folders_between(root, &path),
         duration_minutes: file.duration_seconds.map(|s| s as f64 / 60.0),
+        ids: crate::nfo::find(root, &path),
     };
     let mut id = identify_with(db, &evidence, Some(cache)).await?;
     let mut probed = false;
