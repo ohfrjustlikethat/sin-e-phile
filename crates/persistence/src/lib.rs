@@ -14,6 +14,7 @@ pub mod model;
 pub mod paths;
 pub mod repositories;
 pub mod secrets;
+pub mod time;
 
 /// At or above this confidence a file's match is accepted without asking; below it the
 /// match is the best guess the review queue shows, and the library, Home and a title's

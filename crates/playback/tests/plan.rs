@@ -462,3 +462,46 @@ async fn the_daily_check_asks_only_listed_titles_not_asked_lately() {
         1
     );
 }
+
+#[tokio::test]
+async fn the_daily_check_runs_once_a_day_and_not_at_all_when_turned_off() {
+    use sinephile_playback::{daily_check, CHECK_SETTING};
+    let db = Db::in_memory().await.unwrap();
+    let id = film(&db).await;
+    let me = ProfileRepository::new(&db).ensure_default().await.unwrap();
+    ProfileRepository::new(&db)
+        .add_to_watchlist(me, id, None)
+        .await
+        .unwrap();
+    let one = resolver(vec![Fake {
+        id: "a",
+        resolves: true,
+        url: "https://a.example/s.mp4",
+        minutes: None,
+        audio: &[],
+        res: Resolution::FullHd,
+    }]);
+    let now = 1_800_000_000;
+    let pause = std::time::Duration::from_millis(1);
+    assert_eq!(daily_check(&db, &one, now, pause).await.unwrap(), Some(1));
+    // An hour later the launch loop asks again: not yet.
+    assert_eq!(
+        daily_check(&db, &one, now + 3_600, pause).await.unwrap(),
+        None
+    );
+    // A day later it runs (nothing is due within the week, so it asks none).
+    assert_eq!(
+        daily_check(&db, &one, now + 86_400, pause).await.unwrap(),
+        Some(0)
+    );
+    ProfileRepository::new(&db)
+        .set_setting(CHECK_SETTING, "off")
+        .await
+        .unwrap();
+    assert_eq!(
+        daily_check(&db, &one, now + 9 * 86_400, pause)
+            .await
+            .unwrap(),
+        None
+    );
+}

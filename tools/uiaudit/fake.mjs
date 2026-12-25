@@ -42,6 +42,8 @@ export const FAKE = `(() => {
       return null;
     },
     lists: () => [],
+    list_views: () => ({ available: [], hard: [], tonight: [], tonight_unknown: 0, tonight_limit: 120, tonight_ends: 1410,
+      mood: null, newly: [], moods: [{ key: "mood_slow", title: "Slow and beautiful" }] }),
     title_lists: () => [],
     title_watched: () => window.__watched === true,
     set_watched: (a) => { window.__watched = a.watched; return 1; },

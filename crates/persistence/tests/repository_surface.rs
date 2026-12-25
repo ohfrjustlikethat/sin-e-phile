@@ -3884,6 +3884,27 @@ async fn availability_repository_surface() {
     repo.record(b, 0, "2026-12-25 10:00:00").await.unwrap();
     assert_eq!(repo.of(&[b]).await.unwrap()[&b].became_available_at, None);
 
+    // newly_listed: what became available on this profile's lists since a time, the newest first
+    repo.record(c, 0, "2026-12-20 10:00:00").await.unwrap();
+    repo.record(c, 1, "2026-12-23 10:00:00").await.unwrap(); // on no list
+    let home = profiles.home_fingerprint(me).await.unwrap();
+    repo.record(b, 3, "2026-12-26 10:00:00").await.unwrap(); // on the named list, found after none
+    assert_ne!(
+        profiles.home_fingerprint(me).await.unwrap(),
+        home,
+        "a title found moves Home (its rail)"
+    );
+    assert_eq!(
+        repo.newly_listed(me, "2026-12-21 00:00:00").await.unwrap(),
+        vec![b]
+    );
+    assert!(repo
+        .newly_listed(me, "2026-12-27 00:00:00")
+        .await
+        .unwrap()
+        .is_empty());
+    repo.record(b, 0, "2026-12-25 10:00:00").await.unwrap();
+
     // due again: only what is older than the cut, the oldest first
     assert_eq!(repo.due("2026-12-25 00:00:00", 10).await.unwrap(), vec![a]);
     assert!(repo

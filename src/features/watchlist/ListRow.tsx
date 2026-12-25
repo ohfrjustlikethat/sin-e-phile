@@ -23,6 +23,7 @@ export function ListRow({
   onDropHere,
   held,
   onHold,
+  why,
 }: {
   entry: ListEntryView;
   place: number;
@@ -37,6 +38,8 @@ export function ListRow({
   /** Picked up to move, by pad or the context-menu key. */
   held: boolean;
   onHold: (on: boolean) => void;
+  /** Why it is in the view shown, when one is. */
+  why?: string | undefined;
 }) {
   const { card } = entry;
   const [editing, setEditing] = useState(false);
@@ -99,6 +102,7 @@ export function ListRow({
           {card.title}
         </button>
         <p className="mt-1 truncate text-[13px] text-ink-muted">{facts}</p>
+        {why && <p className="mt-1 truncate text-[13px] text-ink">{why}</p>}
         {!editing && (entry.note || entry.tags.length > 0) && (
           <p className="mt-1.5 truncate text-[13px] text-ink-muted">
             {entry.note && <span className="text-ink">{entry.note}</span>}

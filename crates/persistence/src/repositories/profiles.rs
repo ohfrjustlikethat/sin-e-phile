@@ -549,7 +549,8 @@ impl<'a> ProfileRepository<'a> {
     /// how far into anything it is, what it took off Continue watching, its settings (what it
     /// loves, its statements, Comfort to Adventure), the library's files and matches, the
     /// catalogue's last refresh, the regions asked, the airing schedule, and the watchlist's
-    /// order (Phase 20: a title moved changes Home's watchlist rail). A Home built while
+    /// order (Phase 20: a title moved changes Home's watchlist rail), and what became available (its rail).
+    /// A Home built while
     /// this was the same can be shown again instead of built again.
     pub async fn home_fingerprint(&self, profile_id: i64) -> Result<String, DbError> {
         let signals = self.signal_fingerprint(profile_id).await?;
@@ -581,7 +582,10 @@ impl<'a> ProfileRepository<'a> {
                  || ':' ||
                  (SELECT COALESCE(group_concat(media_item_id, ','), '') FROM
                     (SELECT media_item_id FROM watchlist_items WHERE profile_id = ?1
-                      ORDER BY position, added_at DESC, media_item_id))",
+                      ORDER BY position, added_at DESC, media_item_id))
+                 || ':' ||
+                 (SELECT COUNT(became_available_at) || '/' || COALESCE(MAX(became_available_at), '')
+                    FROM title_availability)",
         )
         .bind(profile_id)
         .fetch_one(self.db.pool())

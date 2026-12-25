@@ -237,3 +237,81 @@ fn newly_available_is_found_lately_the_newest_first() {
     assert_eq!(ids(&v), vec![3, 1]);
     assert_eq!(v[0].why, Why::Found { at: NOW - DAY });
 }
+
+#[tokio::test]
+async fn gather_reads_a_lists_titles_with_what_the_views_need() {
+    use sinephile_persistence::repositories::{
+        AvailabilityRepository, DownloadRepository, DownloadState, ListRef, ListRepository,
+        MediaRepository, NewDownload, PlayableRepository, ProfileRepository,
+    };
+    use sinephile_persistence::{Db, NewMediaItem};
+    use sinephile_taste::views::gather;
+    use std::collections::HashMap;
+
+    let db = Db::in_memory().await.unwrap();
+    let media = MediaRepository::new(&db);
+    let film = |t: &str, y: i64, m: Option<i64>| NewMediaItem {
+        runtime_minutes: m,
+        ..NewMediaItem::film(t, y)
+    };
+    let a = media
+        .insert(&film("Sunrise", 1927, Some(94)))
+        .await
+        .unwrap();
+    let b = media.insert(&film("Tabu", 1931, Some(86))).await.unwrap();
+    let c = media.insert(&film("City Girl", 1930, None)).await.unwrap();
+    let me = ProfileRepository::new(&db).ensure_default().await.unwrap();
+    for id in [a, b, c] {
+        ProfileRepository::new(&db)
+            .add_to_watchlist(me, id, None)
+            .await
+            .unwrap();
+    }
+    // Newest at the top: c, b, a. Then a is given top priority.
+    ListRepository::new(&db)
+        .set_entry(me, ListRef::Watchlist, a, 3, None)
+        .await
+        .unwrap();
+    PlayableRepository::new(&db)
+        .replace(&[b], "2026-12-25T10:00:00Z")
+        .await
+        .unwrap();
+    let downloads = DownloadRepository::new(&db);
+    let d = downloads
+        .add(&NewDownload {
+            media_item_id: Some(c),
+            title: "City Girl",
+            source: "a test download",
+            torrent: None,
+            backend: "librqbit",
+            priority: 0,
+            limit_kib: None,
+            not_before: None,
+            reason: None,
+            file_index: None,
+        })
+        .await
+        .unwrap();
+    downloads.finish(d, "D:/Films/City Girl.mkv").await.unwrap();
+    assert_eq!(
+        downloads.get(d).await.unwrap().unwrap().state,
+        DownloadState::Done
+    );
+    let answers = AvailabilityRepository::new(&db);
+    answers.record(a, 0, "2026-12-20T10:00:00Z").await.unwrap();
+    answers.record(a, 2, "2026-12-24T10:00:00Z").await.unwrap();
+
+    let facts = gather(&db, me, ListRef::Watchlist, &HashMap::from([(a, 0.7_f32)]))
+        .await
+        .unwrap();
+    let ids: Vec<i64> = facts.iter().map(|f| f.id).collect();
+    assert_eq!(ids, vec![c, b, a]);
+    let (fc, fb, fa) = (&facts[0], &facts[1], &facts[2]);
+    assert!(fc.downloaded && !fc.playable_now && fc.runtime_minutes.is_none());
+    assert!(fb.playable_now && fb.runtime_minutes == Some(86) && fb.availability.is_none());
+    assert_eq!((fa.place, fa.priority, fa.closeness), (2, 3, Some(0.7)));
+    let got = fa.availability.unwrap();
+    assert_eq!(got.streams, 2);
+    assert_eq!(got.became_at, Some(1_798_106_400)); // 2026-12-24T10:00:00Z, found after none
+    assert_eq!(got.checked_at, 1_798_106_400);
+}

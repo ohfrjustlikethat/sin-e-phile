@@ -5,7 +5,14 @@
 //! The choosing is pure: [`Facts`] in, [`Shown`] out, so every rule in the spec is a unit test. What the facts are
 //! made of (files on this PC, downloads, Playable now, the sources' last answers, meaning) is gathered by the caller.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+use sinephile_persistence::repositories::{
+    AvailabilityRepository, DownloadRepository, DownloadState, LibraryRepository, ListRef,
+    ListRepository, MediaRepository, PlayableRepository,
+};
+use sinephile_persistence::time::secs_of;
+use sinephile_persistence::{Db, DbError};
 
 use crate::hybrid::Meaning;
 
@@ -238,4 +245,69 @@ pub fn mood_cut(semantic: &dyn Meaning, mood: &[f32], indexed: usize) -> Option<
     let near = semantic.nearest(&unit(mood), k, &HashSet::new());
     let last = *near.last()?;
     Some(cosine(mood, &semantic.vector(last)?))
+}
+
+/// Each title's cosine to a mood's sentence, for the titles with a meaning.
+pub fn closeness_to(semantic: &dyn Meaning, mood: &[f32], ids: &[i64]) -> HashMap<i64, f32> {
+    ids.iter()
+        .filter_map(|&id| Some((id, cosine(mood, &semantic.vector(id)?))))
+        .collect()
+}
+
+/// What the views need about each title on one of a profile's lists, in the list's order
+/// (`docs/specs/smart-views.md`, section 1). `closeness` is each title's cosine to the chosen mood, when there is one.
+pub async fn gather(
+    db: &Db,
+    profile: i64,
+    list: ListRef,
+    closeness: &HashMap<i64, f32>,
+) -> Result<Vec<Facts>, DbError> {
+    let entries = ListRepository::new(db).entries(profile, list).await?;
+    let ids: Vec<i64> = entries.iter().map(|e| e.media_item_id).collect();
+    let runtimes: HashMap<i64, Option<i64>> = MediaRepository::new(db)
+        .facts(&ids)
+        .await?
+        .into_iter()
+        .map(|f| (f.id, f.runtime_minutes))
+        .collect();
+    let library = LibraryRepository::new(db);
+    let mut here: HashSet<i64> = library.library_titles(false).await?.into_iter().collect();
+    here.extend(library.library_titles(true).await?);
+    let downloaded: HashSet<i64> = DownloadRepository::new(db)
+        .all()
+        .await?
+        .into_iter()
+        .filter(|d| d.state == DownloadState::Done)
+        .filter_map(|d| d.media_item_id)
+        .collect();
+    let playable: HashSet<i64> = PlayableRepository::new(db)
+        .list(10_000)
+        .await?
+        .into_iter()
+        .collect();
+    let answers = AvailabilityRepository::new(db).of(&ids).await?;
+    Ok(entries
+        .into_iter()
+        .enumerate()
+        .map(|(place, e)| {
+            let id = e.media_item_id;
+            Facts {
+                id,
+                place,
+                priority: e.priority,
+                runtime_minutes: runtimes.get(&id).copied().flatten(),
+                on_this_pc: here.contains(&id),
+                downloaded: downloaded.contains(&id),
+                playable_now: playable.contains(&id),
+                availability: answers.get(&id).and_then(|a| {
+                    Some(Availability {
+                        streams: a.streams,
+                        checked_at: secs_of(&a.checked_at)?,
+                        became_at: a.became_available_at.as_deref().and_then(secs_of),
+                    })
+                }),
+                closeness: closeness.get(&id).copied(),
+            }
+        })
+        .collect())
 }

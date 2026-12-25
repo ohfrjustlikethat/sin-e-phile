@@ -223,7 +223,7 @@ fn now_secs() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-use sinephile_sources::playable::iso_of;
+use sinephile_persistence::time::iso_of;
 
 /// Titles the daily check asks about at one launch, and how long an answer stays current (docs/specs/smart-views.md).
 pub const CHECK_PER_LAUNCH: i64 = 12;
@@ -258,6 +258,39 @@ pub async fn check_listed(
         asked += 1;
     }
     Ok(asked)
+}
+
+/// The app setting that turns the daily check off ("off"), and the one that records when it last ran.
+pub const CHECK_SETTING: &str = "lists.check_sources";
+pub const CHECKED_SETTING: &str = "lists.sources_checked_at";
+/// The daily check runs at most this often; the launch loop asks hourly.
+pub const CHECK_GAP_SECS: i64 = 20 * 3_600;
+
+/// The daily check, once a day: [`check_listed`] for [`CHECK_PER_LAUNCH`] titles, unless the person turned it off or it
+/// ran within [`CHECK_GAP_SECS`]. When it runs, the time is recorded first, so a failure is not retried every hour.
+/// How many were asked, or `None` when it did not run.
+pub async fn daily_check(
+    db: &Db,
+    resolver: &Resolver,
+    now: i64,
+    pause: std::time::Duration,
+) -> Result<Option<usize>, PlayError> {
+    let settings = ProfileRepository::new(db);
+    if settings.setting(CHECK_SETTING).await?.as_deref() == Some("off") {
+        return Ok(None);
+    }
+    let last = settings
+        .setting(CHECKED_SETTING)
+        .await?
+        .as_deref()
+        .and_then(sinephile_persistence::time::secs_of);
+    if last.is_some_and(|t| now - t < CHECK_GAP_SECS) {
+        return Ok(None);
+    }
+    settings.set_setting(CHECKED_SETTING, &iso_of(now)).await?;
+    check_listed(db, resolver, now, CHECK_PER_LAUNCH, pause)
+        .await
+        .map(Some)
 }
 
 /// [`plan_with`] on a Tier 0 machine with nothing chosen.

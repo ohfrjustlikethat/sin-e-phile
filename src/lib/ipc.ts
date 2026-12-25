@@ -546,6 +546,16 @@ export const commands = {
 	/**  The named lists a title is on (the title page's and the card menu's "Add to a list"). */
 	titleLists: (id: number) => typedError<number[], string>(__TAURI_INVOKE("title_lists", { id })),
 	/**
+	 *  Every smart view of a list, at `minute_of_day` (the page's own clock, so the viewer's time zone), with
+	 *  "Matches your mood" for `mood` when one is chosen.
+	 */
+	listViews: (list: number | null, mood: string | null, minuteOfDay: number) => typedError<ListViews, string>(__TAURI_INVOKE("list_views", { list, mood, minuteOfDay })),
+	/**  When tonight ends for this profile, minutes past midnight (Short enough for tonight). */
+	setTonightEnds: (minutes: number) => typedError<null, string>(__TAURI_INVOKE("set_tonight_ends", { minutes })),
+	listCheck: () => typedError<ListCheck, string>(__TAURI_INVOKE("list_check")),
+	/**  Turn the daily check of the lists' sources on or off. */
+	setListCheck: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_list_check", { on })),
+	/**
 	 *  The player left a title (Phase 15): seconds actually played, where it stopped, its
 	 *  length. Recorded as a viewing, completed or abandoned at its point; a skim is not.
 	 */
@@ -1011,6 +1021,12 @@ export type LinkInfo = {
 	url: string,
 };
 
+/**  Whether the sources are asked daily about what is on the lists, and when they last were. */
+export type ListCheck = {
+	on: boolean,
+	checked_at: string | null,
+};
+
 /**  One title on a list, in the list's order. */
 export type ListEntryView = {
 	card: HomeCard,
@@ -1027,6 +1043,29 @@ export type ListView = {
 	name: string,
 	description: string | null,
 	count: number,
+};
+
+/**  Every smart view of one list (docs/specs/smart-views.md). */
+export type ListViews = {
+	available: ShownView[],
+	hard: ShownView[],
+	tonight: ShownView[],
+	/**  Titles on the list with no runtime, which Tonight cannot judge. */
+	tonight_unknown: number,
+	/**  The longest that fits now, in minutes. */
+	tonight_limit: number,
+	/**  When tonight ends for this profile, minutes past midnight. */
+	tonight_ends: number,
+	/**  The mood asked for; `None` when none was, or without a meaning index. */
+	mood: ShownView[] | null,
+	newly: ShownView[],
+	moods: MoodChoice[],
+};
+
+/**  A mood the person can choose for "Matches your mood". */
+export type MoodChoice = {
+	key: string,
+	title: string,
 };
 
 /**  The episodes either side of this one, for the player (Phase 11). */
@@ -1324,6 +1363,20 @@ export type ShowRatings = {
 	seasons: SeasonRating[],
 	/**  In half stars, 1 to 10; `None` until a season is rated. */
 	average: number | null,
+};
+
+/**  One title in a smart view (Phase 20, 20.2), with why in parts the page puts into words. */
+export type ShownView = {
+	id: number,
+	/**  "here" | "downloaded" | "free" | "sources" | "none_found" | "fits" | "mood" | "found". */
+	why: string,
+	streams: number | null,
+	/**  When the sources answered, or when the title was found, as stored (`2026-12-25T10:00:00Z`). */
+	at: string | null,
+	minutes: number | null,
+	/**  When a film that fits would end, minutes past midnight. */
+	done_by: number | null,
+	closeness: number | null,
 };
 
 /**  One row of the Sources list. */

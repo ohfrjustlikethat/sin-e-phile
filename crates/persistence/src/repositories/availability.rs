@@ -101,4 +101,22 @@ impl<'a> AvailabilityRepository<'a> {
         .await?;
         Ok(rows.into_iter().map(|r| r.get("id")).collect())
     }
+
+    /// Titles on this profile's lists (the Watchlist and its named lists) that became available at or after `since`,
+    /// the newest first: Home's "Now available from your lists".
+    pub async fn newly_listed(&self, profile_id: i64, since: &str) -> Result<Vec<i64>, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT a.media_item_id FROM title_availability a
+             WHERE a.became_available_at >= ?2
+               AND (a.media_item_id IN (SELECT media_item_id FROM watchlist_items WHERE profile_id = ?1)
+                 OR a.media_item_id IN (SELECT i.media_item_id FROM collection_items i
+                                          JOIN collections c ON c.id = i.collection_id
+                                         WHERE c.profile_id = ?1 AND c.is_curated = 0))
+             ORDER BY a.became_available_at DESC, a.media_item_id",
+        )
+        .bind(profile_id)
+        .bind(since)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
 }

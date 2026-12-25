@@ -33,6 +33,24 @@ const commands = {
   createList: vi.fn(() => ok(5)),
   renameList: vi.fn(() => ok(null)),
   deleteList: vi.fn(() => ok(null)),
+  // Phase 20, 20.2: the smart views, as the backend chooses them.
+  listViews: vi.fn((_list: number | null, mood: string | null) =>
+    ok({
+      available: [
+        { id: 9, why: "here", streams: null, at: null, minutes: null, done_by: null, closeness: null },
+        { id: 7, why: "sources", streams: 3, at: "2026-12-23T10:00:00Z", minutes: null, done_by: null, closeness: null },
+      ],
+      hard: [{ id: 8, why: "none_found", streams: null, at: "2026-12-12T10:00:00Z", minutes: null, done_by: null, closeness: null }],
+      tonight: [{ id: 7, why: "fits", streams: null, at: null, minutes: 94, done_by: 22 * 60 + 40, closeness: null }],
+      tonight_unknown: 1,
+      tonight_limit: 120,
+      tonight_ends: 23 * 60 + 30,
+      mood: mood === "mood_tense" ? [{ id: 8, why: "mood", streams: null, at: null, minutes: null, done_by: null, closeness: 0.61 }] : null,
+      newly: [],
+      moods: [{ key: "mood_slow", title: "Slow and beautiful" }, { key: "mood_tense", title: "Tense, under 100 minutes" }],
+    }),
+  ),
+  setTonightEnds: vi.fn(() => ok(null)),
   poster: vi.fn(() => ok(null)),
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
   libraryTitles: vi.fn(() => ok([])),
@@ -177,5 +195,48 @@ describe("WatchlistScreen (Appendix F, I39; Phase 20, 20.1)", () => {
     fireEvent.change(screen.getByLabelText("A name for the list"), { target: { value: "Date night" } });
     fireEvent.click(screen.getByRole("button", { name: "Make it" }));
     await waitFor(() => expect(commands.createList).toHaveBeenCalledWith("Date night", null));
+  });
+});
+
+describe("smart views (Phase 20, 20.2)", () => {
+  it("each view says how many it holds; one shows its titles in its order, each with why, and moving waits", async () => {
+    renderIt();
+    const views = await screen.findByRole("group", { name: "Views" });
+    const available = await within(views).findByRole("button", { name: "Available now, 2" });
+    expect(within(views).getByRole("button", { name: "Hard to find, 1" })).toBeInTheDocument();
+    expect(within(views).getByRole("button", { name: "Newly available, 0" })).toBeInTheDocument();
+    fireEvent.click(available);
+    expect(order()).toEqual(["Tabu", "Sunrise"]);
+    expect(screen.getByText("On this PC")).toBeInTheDocument();
+    expect(screen.getByText(/^3 copies found, /)).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Tabu, 1931, 3 of 3" }), { key: "ArrowDown", altKey: true });
+    expect(commands.moveInList).not.toHaveBeenCalled();
+    expect(screen.getByText(/choose “Your order” to move lines/)).toBeInTheDocument();
+  });
+
+  it("Short enough for tonight says the limit, what it leaves out, and when tonight ends, which can be changed", async () => {
+    renderIt();
+    fireEvent.click(await screen.findByRole("button", { name: /^Short enough for tonight/ }));
+    expect(order()).toEqual(["Sunrise"]);
+    expect(screen.getByText("94 min · done by 22:40")).toBeInTheDocument();
+    expect(screen.getByText(/Up to 120 minutes now · 1 without a runtime is left out/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Tonight ends at"), { target: { value: String(24 * 60 - 60) } });
+    await waitFor(() => expect(commands.setTonightEnds).toHaveBeenCalledWith(23 * 60));
+  });
+
+  it("Matches your mood asks for the mood chosen, and says so when nothing is chosen yet", async () => {
+    renderIt();
+    fireEvent.click(await screen.findByRole("button", { name: "Matches your mood" }));
+    expect(screen.getByText("Choose a mood above.")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Tense, under 100 minutes" }));
+    await waitFor(() => expect(commands.listViews).toHaveBeenLastCalledWith(null, "mood_tense", expect.any(Number)));
+    expect(await screen.findByText("Close to “Tense, under 100 minutes”")).toBeInTheDocument();
+    expect(order()).toEqual(["Nosferatu"]);
+  });
+
+  it("an empty view says why rather than showing nothing", async () => {
+    renderIt();
+    fireEvent.click(await screen.findByRole("button", { name: /^Newly available/ }));
+    expect(screen.getByText("Nothing on this list has become available in the last two weeks.")).toBeInTheDocument();
   });
 });

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, EmptyState, Input, Skeleton } from "@/design-system";
+import { Button, EmptyState, Input, Select, Skeleton } from "@/design-system";
 import { commands } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import { ListRow } from "./ListRow";
 import { LISTS, ok, useEdit, useEntries, useLists, useMove, useRemove, type ListId } from "./lists";
+import { clock, emptyLine, inView, useTonightEnds, useViews, VIEW_NAMES, whyLine, type ViewKey } from "./views";
 
 /**
  * The Watchlist page (Appendix F, I39), grown into lists (Phase 20, 20.1): the Watchlist and the person's named lists
@@ -14,6 +15,9 @@ import { LISTS, ok, useEdit, useEntries, useLists, useMove, useRemove, type List
  */
 
 export const WATCHLIST = ["watchlist"];
+
+/** When tonight may end: 21:00 to 01:30, every half hour. */
+const TONIGHT_ENDS = Array.from({ length: 10 }, (_, i) => (21 * 60 + i * 30) % (24 * 60));
 
 export function WatchlistScreen() {
   const [list, setList] = useState<ListId>(null);
@@ -109,6 +113,11 @@ function ListBody({ list, name, description }: { list: ListId; name: string; des
   const [tag, setTag] = useState<string | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   const [held, setHeld] = useState<number | null>(null);
+  // Smart views (Phase 20, 20.2): a filter and an order over the list, never a copy of it.
+  const [view, setView] = useState<ViewKey>("order");
+  const [mood, setMood] = useState<string | null>(null);
+  const views = useViews(list, mood);
+  const tonightEnds = useTonightEnds();
   const rows = useRef<HTMLOListElement>(null);
   // A line held is the first step of the app's one Back (Escape, Backspace, B): it is put down, the page stays.
   useEffect(() => {
@@ -121,9 +130,13 @@ function ListBody({ list, name, description }: { list: ListId; name: string; des
 
   const all = entries.data ?? [];
   const tags = useMemo(() => [...new Set(all.flatMap((e) => e.tags))].sort((a, b) => a.localeCompare(b)), [all]);
-  const shown = tag ? all.filter((e) => e.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) : all;
-  // With a tag chosen, the order shown is a part of the list: a move then would land somewhere unseen, so it waits.
-  const canMove = tag === null;
+  // A view's titles in its order, each with why; then a tag narrows whatever is shown.
+  const picked = inView(views.data, view);
+  const why = new Map((picked ?? []).map((v) => [v.id, whyLine(v, views.data?.moods ?? [], mood)]));
+  const base = picked ? picked.flatMap((v) => all.filter((e) => e.card.id === v.id)) : all;
+  const shown = tag ? base.filter((e) => e.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) : base;
+  // With a view or a tag chosen, the order shown is not the list's: a move then would land somewhere unseen, so it waits.
+  const canMove = tag === null && view === "order";
 
   // Move by place in the whole list, keeping focus on the title that moved.
   const moveTo = (id: number, to: number) => {
@@ -173,6 +186,62 @@ function ListBody({ list, name, description }: { list: ListId; name: string; des
         )
       ) : (
         <>
+          <div role="group" aria-label="Views" className="mb-4 flex flex-wrap gap-x-5 gap-y-2">
+            {(Object.keys(VIEW_NAMES) as ViewKey[]).map((k) => {
+              const count = k === "order" || k === "mood" ? null : (inView(views.data, k)?.length ?? null);
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={view === k}
+                  aria-label={count === null ? VIEW_NAMES[k] : `${VIEW_NAMES[k]}, ${count}`}
+                  onClick={() => setView(k)}
+                  className={[
+                    "border-b-2 pb-0.5 text-[13px]",
+                    view === k ? "border-oxblood-bright text-ink" : "border-transparent text-ink-muted hover:text-ink",
+                  ].join(" ")}
+                >
+                  {VIEW_NAMES[k]}
+                  {count !== null && <span className="ml-1.5 font-mono tabular-nums text-ink-faint">{count}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {view === "mood" && (
+            <div role="group" aria-label="Moods" className="mb-4 flex flex-wrap gap-2">
+              {(views.data?.moods ?? []).map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  aria-pressed={mood === m.key}
+                  onClick={() => setMood(m.key)}
+                  className={[
+                    "rounded-sm border px-3 py-1 text-[12px]",
+                    mood === m.key ? "border-ink text-ink" : "border-line text-ink-muted hover:text-ink",
+                  ].join(" ")}
+                >
+                  {m.title}
+                </button>
+              ))}
+            </div>
+          )}
+          {view === "tonight" && views.data && (
+            <div className="mb-4 flex flex-wrap items-end gap-4">
+              <div className="w-40">
+                <Select
+                  label="Tonight ends at"
+                  value={String(views.data.tonight_ends)}
+                  onChange={(e) => tonightEnds.mutate(Number(e.target.value))}
+                  options={TONIGHT_ENDS.map((m) => ({ value: String(m), label: clock(m) }))}
+                />
+              </div>
+              <p className="pb-2 text-[13px] text-ink-muted">
+                Up to {views.data.tonight_limit} minutes now
+                {views.data.tonight_unknown > 0 &&
+                  ` · ${views.data.tonight_unknown} without a runtime ${views.data.tonight_unknown === 1 ? "is" : "are"} left out`}
+              </p>
+            </div>
+          )}
           {tags.length > 0 && (
             <div role="group" aria-label="Show only a tag" className="mb-4 flex flex-wrap gap-2">
               {[null, ...tags].map((t) => (
@@ -194,8 +263,11 @@ function ListBody({ list, name, description }: { list: ListId; name: string; des
           <p className="mb-2 text-[12px] text-ink-faint">
             {canMove
               ? "Drag a line to move it · Alt+Up or Down · on a pad, X picks a line up, the D-pad moves it, A puts it down"
-              : "Showing one tag: choose “Every title” to move lines"}
+              : `Showing ${view === "order" ? "one tag" : `“${VIEW_NAMES[view]}”`}: choose ${view === "order" ? "“Every title”" : "“Your order”"} to move lines`}
           </p>
+          {shown.length === 0 && view !== "order" && (
+            <p className="mb-6 max-w-[60ch] text-[15px] text-ink-muted">{emptyLine(view, views.data, mood)}</p>
+          )}
           <ol ref={rows} aria-label={`${name}, in order`} className="border-t border-line-subtle">
             {shown.map((e) => {
               const place = all.indexOf(e);
@@ -215,6 +287,7 @@ function ListBody({ list, name, description }: { list: ListId; name: string; des
                     if (dragged !== null && dragged !== e.card.id) moveTo(dragged, place);
                     setDragged(null);
                   }}
+                  why={why.get(e.card.id)}
                   held={held === e.card.id}
                   onHold={(on) => setHeld(on && canMove ? e.card.id : null)}
                 />

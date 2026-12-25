@@ -225,6 +225,7 @@ pub async fn keep_current(app: AppHandle) {
         live_neighbours(&app).await;
         regions(&app).await;
         playable(&app).await;
+        listed(&app).await;
         if last_airing.is_none_or(|t| t.elapsed() >= AIRING_EVERY) {
             last_airing = Some(std::time::Instant::now());
             airing(&app).await;
@@ -302,6 +303,24 @@ async fn playable(app: &AppHandle) {
             }
         }
         Err(error) => tracing::warn!(%error, "playable now stopped; the next check resumes"),
+    }
+}
+
+/// The daily check of listed titles (Phase 20, 20.2, `sinephile_playback::daily_check`): the sources asked about what
+/// is on any list, for Available now, Hard to find and Newly available. Off in Settings, Sources.
+async fn listed(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let Some(db) = state.db() else { return };
+    let Ok((resolver, _)) = crate::commands::playback::resolver(&state).await else {
+        return;
+    };
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    match sinephile_playback::daily_check(&db, &resolver, secs, Duration::from_secs(1)).await {
+        Ok(Some(asked)) => tracing::info!(asked, "the lists' sources checked"),
+        Ok(None) => {}
+        Err(error) => tracing::warn!(%error, "the lists' check stopped; tomorrow's resumes"),
     }
 }
 
