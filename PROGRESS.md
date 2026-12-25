@@ -43,7 +43,7 @@
 
 ## What's next
 
-Phase 21, 21.6: the rest of Appendix F for Phase 21, each with tests and its Done column: I64 a pad system menu (hold Menu: switch profile, Settings, exit, sleep or shut down the PC), I49 seeding rules (crates/torrent SeedingPolicy exists: ratio or time, a default and per download), I48 a storage rule (keep downloads under N GB, delete watched first), I28 drive not connected (crates/library watch.rs and scan.rs mark_missing/purge_missing; D74), I29 two-episode files offered for both (D73; identify.rs covers), I26 .nfo ids, I27 library health, I30 TMDB numbering for split shows (D85), I50 ask before quitting mid-download and keep downloading in the tray, I62 remap keys and pad buttons, watched folders surfaced in Settings. Then 21.3's Whisper (D100), then 21.7.
+Phase 21, 21.6, I28 next: in crates/library/src/scan.rs make a scan whose folder root is not there do nothing and report it unreachable (today it marks every file missing and purges them in the same scan, D74), and in crates/persistence/src/repositories/library.rs give purge_missing a quiet period (30 days), with a line in crates/persistence/tests/repository_surface.rs; then I29 in files_for_item (a match covering two episodes counts for the next one in the season). The rest of 21.6 is listed in docs/phases/phase-21-windows-platform-integration.md: I26, I27, I30, I48, I49, I50, I62, I64, watched folders in Settings; then 21.3's Whisper (D100), then 21.7.
 
 ---
 
