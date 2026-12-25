@@ -15,10 +15,10 @@ The watchlist becomes a tool a cinephile actually uses, connected to the service
 
 ## Exit criteria
 
-- [ ] **E1** Trakt scrobbling correctly marks items watched at the right threshold.
+- [ ] **E1** Trakt scrobbling correctly marks items watched at the right threshold. — *carried to Phase 21*
 - [x] **E2** A round-trip Letterboxd export → import → export preserves all data.
 - [x] **E3** Sync conflicts are detected and resolved per the documented rules, never silently losing data.
-- [ ] **E4** Smart views return sensible results on a real watchlist.
+- [ ] **E4** Smart views return sensible results on a real watchlist. — *carried to Phase 22*
 - [x] **E5** Sync failures degrade gracefully and never block the app.
 
 ## Subtasks
