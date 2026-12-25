@@ -9,6 +9,7 @@
 //! forward *and* backward. Putting the data layer here is what makes that possible.
 
 pub mod archive;
+pub mod backup;
 pub mod db;
 pub mod model;
 pub mod paths;

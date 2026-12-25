@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { commands, type Capability, type HardwareProfile, type Tier } from "@/lib/ipc";
 import { SETTINGS_SECTIONS, useUi, type SettingsSection } from "@/lib/store";
+import { Backups } from "./Backups";
 import { Settings as DownloadsSettings } from "@/features/downloads/DownloadsScreen";
 import { NetworkSection } from "./NetworkSection";
 import { ControllerSection } from "./ControllerSection";
@@ -137,6 +138,8 @@ function AboutSection() {
     <div>
       {/* Appendix F, I54: what the app depends on, first. */}
       <SystemStatus />
+      {/* Appendix F, I58: the database's check, the daily copies, back up and restore. */}
+      <Backups />
       {profile.isPending && <Skeleton />}
       {profile.isError && (
         <p className="text-sm text-danger">

@@ -6,6 +6,7 @@
 
 pub mod artwork;
 pub mod assets;
+pub mod backup;
 pub mod browse;
 pub mod catalogue;
 pub mod downloads;

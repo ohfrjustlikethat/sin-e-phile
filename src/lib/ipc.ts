@@ -617,6 +617,14 @@ export const commands = {
 	/**  Whether the profile watching follows a show. */
 	showFollowed: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("show_followed", { id })),
 	upcoming: () => typedError<UpcomingView, string>(__TAURI_INVOKE("upcoming")),
+	backups: () => typedError<BackupsView, string>(__TAURI_INVOKE("backups")),
+	/**  Write a backup of every profile into a folder Windows' picker asks for. The file, or `None` when cancelled. */
+	backUpNow: () => typedError<string | null, string>(__TAURI_INVOKE("back_up_now")),
+	/**
+	 *  Restore a backup: `path` (a daily copy), or one Windows' picker asks for. Each profile by name, added to what is
+	 *  here; nothing is removed. What each profile received, or an empty list when the picker was cancelled.
+	 */
+	restoreBackup: (path: string | null) => typedError<RestoredView[], string>(__TAURI_INVOKE("restore_backup", { path })),
 	/**
 	 *  The player left a title (Phase 15): seconds actually played, where it stopped, its
 	 *  length. Recorded as a viewing, completed or abandoned at its point; a skim is not.
@@ -742,6 +750,12 @@ export type Backfilled = {
 	year: number,
 	/**  The source's name, for "found by …". */
 	found_by: string,
+};
+
+export type BackupsView = {
+	copies: CopyView[],
+	/**  What the launch's check found: empty when sound; `None` while it has not run. */
+	integrity: string[] | null,
 };
 
 /**  What the page asks the index. */
@@ -900,6 +914,12 @@ export type ConflictView = {
 	other_at: string,
 	/**  "here" or "service": where the value not kept came from. */
 	other_side: string,
+};
+
+export type CopyView = {
+	day: string,
+	bytes: number | null,
+	path: string,
 };
 
 export type CreditView = {
@@ -1298,6 +1318,15 @@ export type RatingView = {
 	/**  Out of ten. */
 	score: number | null,
 	votes: number | null,
+};
+
+export type RestoredView = {
+	profile: string,
+	watches: number,
+	ratings: number,
+	watchlist: number,
+	lists: number,
+	unmatched: number,
 };
 
 export type ReturnedView = {

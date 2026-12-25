@@ -28,7 +28,7 @@ use crate::model::IdSource;
 
 /// Bumped when the shape changes. An importer refusing an unknown version is
 /// better than one silently dropping fields it does not recognise.
-pub const ARCHIVE_VERSION: u32 = 1;
+pub const ARCHIVE_VERSION: u32 = 2;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ArchiveError {
@@ -78,6 +78,55 @@ pub struct WatchlistRecord {
     pub item: ItemRef,
     pub reason: Option<String>,
     pub added_at: String,
+    /// Version 2 (Phase 20): the person's order, priority and note.
+    #[serde(default)]
+    pub position: Option<i64>,
+    #[serde(default)]
+    pub priority: i64,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// A rating in half stars, with when it was given (version 2: ADR-0056's ratings postdate version 1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RatingRecord {
+    pub item: ItemRef,
+    pub halves: i64,
+    pub rated_at: String,
+}
+
+/// A show's season rated (ADR-0056).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SeasonRatingRecord {
+    pub item: ItemRef,
+    pub season: i64,
+    pub halves: i64,
+    pub rated_at: String,
+}
+
+/// One title on a named list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ListEntryRecord {
+    pub item: ItemRef,
+    pub position: Option<i64>,
+    pub priority: i64,
+    pub note: Option<String>,
+    pub added_at: Option<String>,
+}
+
+/// A named list (Phase 20), by its name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ListRecord {
+    pub name: String,
+    pub description: Option<String>,
+    pub entries: Vec<ListEntryRecord>,
+}
+
+/// A tag on a title.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TagRecord {
+    pub item: ItemRef,
+    pub tag: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -89,6 +138,18 @@ pub struct ProfileArchive {
     pub positions: Vec<PositionRecord>,
     pub watchlist: Vec<WatchlistRecord>,
     pub settings: Vec<(String, String)>,
+    /// Version 2 (Phase 20, I58): ratings, season ratings, named lists, tags, and the profile's own settings (never a
+    /// secret: keys and PINs are wrapped for this machine alone).
+    #[serde(default)]
+    pub ratings: Vec<RatingRecord>,
+    #[serde(default)]
+    pub season_ratings: Vec<SeasonRatingRecord>,
+    #[serde(default)]
+    pub lists: Vec<ListRecord>,
+    #[serde(default)]
+    pub tags: Vec<TagRecord>,
+    #[serde(default)]
+    pub profile_settings: Vec<(String, String)>,
     /// Items in the source installation that carried no external id at all, and so
     /// could not be referenced portably. Reported rather than dropped in silence —
     /// the user is entitled to know their archive is incomplete and by how much.
@@ -102,6 +163,9 @@ pub struct ImportSummary {
     pub positions: usize,
     pub watchlist: usize,
     pub settings: usize,
+    pub ratings: usize,
+    pub lists: usize,
+    pub tags: usize,
     /// Referenced items this installation's catalogue does not contain. Expected
     /// and harmless — a smaller catalogue, or one ingested at a different date.
     pub unmatched: Vec<ItemRef>,
@@ -197,7 +261,8 @@ impl<'a> Archiver<'a> {
         .collect::<Result<Vec<_>, ArchiveError>>()?;
 
         let watchlist = sqlx::query(&format!(
-            "SELECT e.source, e.external_id, m.primary_title, w.reason, w.added_at
+            "SELECT e.source, e.external_id, m.primary_title, w.reason, w.added_at,
+                    w.position, w.priority, w.note
              FROM watchlist_items w
              JOIN media_items m ON m.id = w.media_item_id
              JOIN external_ids e ON e.media_item_id = m.id
@@ -213,6 +278,9 @@ impl<'a> Archiver<'a> {
                 item: item_ref(&row)?,
                 reason: row.try_get("reason")?,
                 added_at: row.try_get("added_at")?,
+                position: row.try_get("position")?,
+                priority: row.try_get("priority")?,
+                note: row.try_get("note")?,
             })
         })
         .collect::<Result<Vec<_>, ArchiveError>>()?;
@@ -221,6 +289,107 @@ impl<'a> Archiver<'a> {
             sqlx::query_as("SELECT key, value FROM settings ORDER BY key")
                 .fetch_all(self.db.pool())
                 .await?;
+
+        let ratings = sqlx::query(&format!(
+            "SELECT e.source, e.external_id, m.primary_title, r.halves, r.rated_at
+             FROM ratings r JOIN media_items m ON m.id = r.media_item_id
+             JOIN external_ids e ON e.media_item_id = m.id
+             WHERE r.profile_id = ? AND {best} ORDER BY r.rated_at"
+        ))
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?
+        .into_iter()
+        .map(|row| {
+            Ok(RatingRecord {
+                item: item_ref(&row)?,
+                halves: row.try_get("halves")?,
+                rated_at: row.try_get("rated_at")?,
+            })
+        })
+        .collect::<Result<Vec<_>, ArchiveError>>()?;
+
+        let season_ratings = sqlx::query(&format!(
+            "SELECT e.source, e.external_id, m.primary_title, r.season, r.halves, r.rated_at
+             FROM season_ratings r JOIN media_items m ON m.id = r.series_id
+             JOIN external_ids e ON e.media_item_id = m.id
+             WHERE r.profile_id = ? AND {best} ORDER BY r.rated_at"
+        ))
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?
+        .into_iter()
+        .map(|row| {
+            Ok(SeasonRatingRecord {
+                item: item_ref(&row)?,
+                season: row.try_get("season")?,
+                halves: row.try_get("halves")?,
+                rated_at: row.try_get("rated_at")?,
+            })
+        })
+        .collect::<Result<Vec<_>, ArchiveError>>()?;
+
+        let mut lists = Vec::new();
+        let named: Vec<(i64, String, Option<String>)> = sqlx::query_as(
+            "SELECT id, name, description FROM collections
+             WHERE profile_id = ? AND is_curated = 0 ORDER BY created_at, id",
+        )
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?;
+        for (list_id, name, description) in named {
+            let entries = sqlx::query(&format!(
+                "SELECT e.source, e.external_id, m.primary_title, i.position, i.priority, i.note, i.added_at
+                 FROM collection_items i JOIN media_items m ON m.id = i.media_item_id
+                 JOIN external_ids e ON e.media_item_id = m.id
+                 WHERE i.collection_id = ? AND {best} ORDER BY i.position, i.added_at"
+            ))
+            .bind(list_id)
+            .fetch_all(self.db.pool())
+            .await?
+            .into_iter()
+            .map(|row| {
+                Ok(ListEntryRecord {
+                    item: item_ref(&row)?,
+                    position: row.try_get("position")?,
+                    priority: row.try_get("priority")?,
+                    note: row.try_get("note")?,
+                    added_at: row.try_get("added_at")?,
+                })
+            })
+            .collect::<Result<Vec<_>, ArchiveError>>()?;
+            lists.push(ListRecord {
+                name,
+                description,
+                entries,
+            });
+        }
+
+        let tags = sqlx::query(&format!(
+            "SELECT e.source, e.external_id, m.primary_title, t.tag
+             FROM title_tags t JOIN media_items m ON m.id = t.media_item_id
+             JOIN external_ids e ON e.media_item_id = m.id
+             WHERE t.profile_id = ? AND {best} ORDER BY t.tag"
+        ))
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?
+        .into_iter()
+        .map(|row| {
+            Ok(TagRecord {
+                item: item_ref(&row)?,
+                tag: row.try_get("tag")?,
+            })
+        })
+        .collect::<Result<Vec<_>, ArchiveError>>()?;
+
+        let profile_settings: Vec<(String, String)> = sqlx::query_as(
+            "SELECT key, CAST(value AS TEXT) FROM profile_settings
+             WHERE profile_id = ? AND is_secret = 0 ORDER BY key",
+        )
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?;
 
         // Anything the user cared about that cannot be carried. Honest reporting
         // rather than a silently short file.
@@ -249,6 +418,11 @@ impl<'a> Archiver<'a> {
             positions,
             watchlist,
             settings,
+            ratings,
+            season_ratings,
+            lists,
+            tags,
+            profile_settings,
             unreferenceable_items,
         })
     }
@@ -350,13 +524,16 @@ impl<'a> Archiver<'a> {
                 continue;
             };
             sqlx::query(
-                "INSERT INTO watchlist_items (profile_id, media_item_id, reason, added_at)
-                 VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                "INSERT INTO watchlist_items (profile_id, media_item_id, reason, added_at, position, priority, note)
+                 VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
             )
             .bind(profile_id)
             .bind(id)
             .bind(&record.reason)
             .bind(&record.added_at)
+            .bind(record.position)
+            .bind(record.priority.clamp(0, 3))
+            .bind(&record.note)
             .execute(&mut *tx)
             .await?;
             summary.watchlist += 1;
@@ -372,6 +549,112 @@ impl<'a> Archiver<'a> {
             .execute(&mut *tx)
             .await?;
             summary.settings += 1;
+        }
+
+        // Version 2: ratings (the newer of two kept), season ratings, named lists by name, tags, profile settings
+        // (what the profile already has is kept: a restore adds, it never overwrites a choice made since).
+        for record in &archive.ratings {
+            let Some(id) = resolve(&mut tx, &record.item).await? else {
+                summary.unmatched.push(record.item.clone());
+                continue;
+            };
+            sqlx::query(
+                "INSERT INTO ratings (profile_id, media_item_id, halves, rated_at) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (profile_id, media_item_id) DO UPDATE
+                   SET halves = excluded.halves, rated_at = excluded.rated_at
+                   WHERE excluded.rated_at > ratings.rated_at",
+            )
+            .bind(profile_id)
+            .bind(id)
+            .bind(record.halves.clamp(1, 10))
+            .bind(&record.rated_at)
+            .execute(&mut *tx)
+            .await?;
+            summary.ratings += 1;
+        }
+        for record in &archive.season_ratings {
+            let Some(id) = resolve(&mut tx, &record.item).await? else {
+                summary.unmatched.push(record.item.clone());
+                continue;
+            };
+            sqlx::query(
+                "INSERT INTO season_ratings (profile_id, series_id, season, halves, rated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (profile_id, series_id, season) DO UPDATE
+                   SET halves = excluded.halves, rated_at = excluded.rated_at
+                   WHERE excluded.rated_at > season_ratings.rated_at",
+            )
+            .bind(profile_id)
+            .bind(id)
+            .bind(record.season)
+            .bind(record.halves.clamp(1, 10))
+            .bind(&record.rated_at)
+            .execute(&mut *tx)
+            .await?;
+            summary.ratings += 1;
+        }
+        for list in &archive.lists {
+            let existing: Option<i64> = sqlx::query_scalar(
+                "SELECT id FROM collections WHERE profile_id = ? AND is_curated = 0 AND name = ? COLLATE NOCASE LIMIT 1",
+            )
+            .bind(profile_id)
+            .bind(&list.name)
+            .fetch_optional(&mut *tx)
+            .await?;
+            let list_id = match existing {
+                Some(id) => id,
+                None => sqlx::query(
+                    "INSERT INTO collections (profile_id, name, description, is_curated) VALUES (?, ?, ?, 0)",
+                )
+                .bind(profile_id)
+                .bind(&list.name)
+                .bind(&list.description)
+                .execute(&mut *tx)
+                .await?
+                .last_insert_rowid(),
+            };
+            for entry in &list.entries {
+                let Some(id) = resolve(&mut tx, &entry.item).await? else {
+                    summary.unmatched.push(entry.item.clone());
+                    continue;
+                };
+                sqlx::query(
+                    "INSERT INTO collection_items (collection_id, media_item_id, position, priority, note, added_at)
+                     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                )
+                .bind(list_id)
+                .bind(id)
+                .bind(entry.position)
+                .bind(entry.priority.clamp(0, 3))
+                .bind(&entry.note)
+                .bind(&entry.added_at)
+                .execute(&mut *tx)
+                .await?;
+            }
+            summary.lists += 1;
+        }
+        for record in &archive.tags {
+            let Some(id) = resolve(&mut tx, &record.item).await? else {
+                summary.unmatched.push(record.item.clone());
+                continue;
+            };
+            sqlx::query("INSERT INTO title_tags (profile_id, media_item_id, tag) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+                .bind(profile_id)
+                .bind(id)
+                .bind(&record.tag)
+                .execute(&mut *tx)
+                .await?;
+            summary.tags += 1;
+        }
+        for (key, value) in &archive.profile_settings {
+            sqlx::query(
+                "INSERT INTO profile_settings (profile_id, key, value, is_secret, updated_at)
+                 VALUES (?, ?, ?, 0, datetime('now')) ON CONFLICT (profile_id, key) DO NOTHING",
+            )
+            .bind(profile_id)
+            .bind(key)
+            .bind(value)
+            .execute(&mut *tx)
+            .await?;
         }
 
         tx.commit().await?;

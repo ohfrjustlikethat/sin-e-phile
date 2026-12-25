@@ -218,6 +218,8 @@ pub async fn keep_current(app: AppHandle) {
     while state.db().is_none() || state.data_dir().is_none() {
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
+    // Phase 20 (I58): the database's own check, once a launch, for System status.
+    crate::commands::backup::check_at_launch(&state).await;
     let mut last_airing: Option<std::time::Instant> = None;
     loop {
         start(app.clone(), false);
@@ -228,6 +230,8 @@ pub async fn keep_current(app: AppHandle) {
         listed(&app).await;
         // Phase 20: every signed-in profile's Trakt sync, hourly, in the background like the rest of this loop.
         crate::commands::sync::sync_signed_in(&state).await;
+        // A copy of every profile a day, the newest seven kept (I58).
+        crate::commands::backup::daily(&state).await;
         if last_airing.is_none_or(|t| t.elapsed() >= AIRING_EVERY) {
             last_airing = Some(std::time::Instant::now());
             airing(&app).await;
