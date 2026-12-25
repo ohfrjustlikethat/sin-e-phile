@@ -26,9 +26,9 @@
       },
       {
         "id": "22.2",
-        "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). E2 MET (four hours, growth -20.1 MB, slope +0.81 MB/h). Left: every cache's budget.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). E2 MET (four hours, growth -20.1 MB, slope +0.81 MB/h). Every cache's budget DONE (3d764f6): each named with its bound in docs/PERFORMANCE.md; scrub thumbnails (200 MB, least recently played out) and logs (30 days) bounded, the two that had none.",
+        "status": "complete",
+        "commit": "3d764f6"
       },
       {
         "id": "22.3",
@@ -2541,9 +2541,9 @@
         },
         {
           "id": "22.2",
-          "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). E2 MET (four hours, growth -20.1 MB, slope +0.81 MB/h). Left: every cache's budget.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). E2 MET (four hours, growth -20.1 MB, slope +0.81 MB/h). Every cache's budget DONE (3d764f6): each named with its bound in docs/PERFORMANCE.md; scrub thumbnails (200 MB, least recently played out) and logs (30 days) bounded, the two that had none.",
+          "status": "complete",
+          "commit": "3d764f6"
         },
         {
           "id": "22.3",
