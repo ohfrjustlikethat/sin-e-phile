@@ -25,6 +25,9 @@ pub fn data_dir() -> PathBuf {
         })
 }
 
+/// Days of logs kept (22.2).
+const LOG_DAYS: usize = 30;
+
 pub fn init() -> Option<tracing_appender::non_blocking::WorkerGuard> {
     let log_dir = data_dir().join("logs");
     if let Err(e) = std::fs::create_dir_all(&log_dir) {
@@ -32,7 +35,20 @@ pub fn init() -> Option<tracing_appender::non_blocking::WorkerGuard> {
         return None;
     }
 
-    let appender = tracing_appender::rolling::daily(&log_dir, "sin-e-phile.log");
+    // A file a day, the last 30 kept (22.2: every day's file was kept for ever). Named as before:
+    // `sin-e-phile.log.<date>`.
+    let appender = match tracing_appender::rolling::RollingFileAppender::builder()
+        .rotation(tracing_appender::rolling::Rotation::DAILY)
+        .filename_prefix("sin-e-phile.log")
+        .max_log_files(LOG_DAYS)
+        .build(&log_dir)
+    {
+        Ok(appender) => appender,
+        Err(e) => {
+            eprintln!("could not open the log in {}: {e}", log_dir.display());
+            return None;
+        }
+    };
     let (writer, guard) = tracing_appender::non_blocking(appender);
 
     let filter = EnvFilter::try_from_env("SINEPHILE_LOG")

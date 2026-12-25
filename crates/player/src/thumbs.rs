@@ -32,6 +32,56 @@ pub struct Sheets {
     pub count: u32,
 }
 
+/// The most every film's sheets may hold on disk together (22.2; ADR-0057, the disk is the person's): a two-hour film's
+/// are about 2 MB, so about a hundred films' fit. The least recently played go first ([`trim`]).
+pub const BUDGET_BYTES: u64 = 200 * 1024 * 1024;
+
+/// Mark a film's sheets as used now, for [`trim`]'s "least recently played".
+pub fn touch(dir: &Path) {
+    if let Ok(f) = std::fs::File::options()
+        .write(true)
+        .open(dir.join("sheets.json"))
+    {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
+}
+
+/// Keep every film's sheets under `root` within `budget` bytes: the least recently used sets go first, never `keep` (the
+/// film playing). Says how many bytes it freed.
+pub fn trim(root: &Path, budget: u64, keep: &Path) -> std::io::Result<u64> {
+    let mut sets = Vec::new();
+    for entry in std::fs::read_dir(root)? {
+        let dir = entry?.path();
+        if !dir.is_dir() {
+            continue;
+        }
+        let mut bytes = 0;
+        for file in std::fs::read_dir(&dir)?.flatten() {
+            bytes += file.metadata().map(|m| m.len()).unwrap_or(0);
+        }
+        let used = std::fs::metadata(dir.join("sheets.json"))
+            .or_else(|_| std::fs::metadata(&dir))
+            .and_then(|m| m.modified())
+            .unwrap_or(std::time::UNIX_EPOCH);
+        sets.push((used, bytes, dir));
+    }
+    let mut total: u64 = sets.iter().map(|(_, b, _)| b).sum();
+    sets.sort_by_key(|(used, _, _)| *used);
+    let mut freed = 0;
+    for (_, bytes, dir) in sets {
+        if total <= budget {
+            break;
+        }
+        if dir == keep {
+            continue;
+        }
+        std::fs::remove_dir_all(&dir)?;
+        total -= bytes;
+        freed += bytes;
+    }
+    Ok(freed)
+}
+
 /// The tile for time `t`: (sheet index, column, row).
 pub fn tile_at(t: f64, s: &Sheets) -> (u32, u32, u32) {
     let n = (t.max(0.0) / s.interval).floor() as u32;
@@ -112,6 +162,45 @@ pub fn generate(film: &Path, dir: &Path, aspect: f64) -> std::io::Result<Sheets>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A film's set: `bytes` of sheet, last used `days` ago.
+    fn set(root: &Path, name: &str, bytes: usize, days: u64) -> PathBuf {
+        let dir = root.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("sheet-001.jpg"), vec![0u8; bytes]).unwrap();
+        std::fs::write(dir.join("sheets.json"), "{}").unwrap();
+        let when = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86_400);
+        std::fs::File::options()
+            .write(true)
+            .open(dir.join("sheets.json"))
+            .unwrap()
+            .set_modified(when)
+            .unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_least_recently_played_films_sheets_go_first_never_the_playing_ones() {
+        let root = tempfile::tempdir().unwrap();
+        let old = set(root.path(), "old", 1000, 30);
+        let mid = set(root.path(), "mid", 1000, 10);
+        let new = set(root.path(), "new", 1000, 1);
+        assert_eq!(
+            trim(root.path(), 10_000, &new).unwrap(),
+            0,
+            "within the budget, nothing goes"
+        );
+        assert!(trim(root.path(), 2100, &new).unwrap() >= 1000);
+        assert!(
+            !old.exists() && mid.exists() && new.exists(),
+            "the oldest went"
+        );
+        // The one playing stays even when it is the oldest; the next oldest goes instead.
+        touch(&new);
+        let playing = mid.clone();
+        trim(root.path(), 1100, &playing).unwrap();
+        assert!(playing.exists() && !new.exists());
+    }
 
     fn sheets(count: u32) -> Sheets {
         Sheets {

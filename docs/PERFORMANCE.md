@@ -32,6 +32,30 @@ From `SPEC.md` §2.3. Latest: after 22.2, 2026-12-26 (`docs/eval-results.md`, Ph
 | Home render, 20 rails | < 800 ms (4x CPU throttle) | cold 499 to 523 ms (850 before the fonts were preloaded, 22.3) | — | met |
 | Scan 10,000 files | < 3 min | 37.4 s | 87.8 s | met |
 
+## Every cache and its budget (22.2)
+
+What the app keeps beyond what it was asked for, and what bounds each (audited 2026-12-26). In memory:
+
+| Cache | Bound | Let go |
+|---|---|---|
+| The query model (ONNX, about 60 MB) | one | when idle (`crates/search-engine/src/model.rs`, `let_go`); loaded again on the Search page or a query |
+| Remembered query vectors (Home's moods, a profile's own words) | the texts Home asks about, tens | kept, with `query-vectors.tsv` |
+| The Films and TV browse index | one, rebuilt from its covering index in about 2 s | after 10 idle minutes (`crates/search-engine/src/holding.rs`) |
+| The speller's words | 120,000 words, 1.4 MB | kept for the session (read once by the warm-up) |
+| Per-folder, per-profile and per-series maps (library watchers, scans, sync, series asked) | the folders, profiles and series the person has | with them |
+| TanStack Query (the page's answers) | each answer 5 minutes after nothing shows it (`gcTime`'s default) | then |
+| mpv's demuxer cache while playing | 256 MiB ahead (`demuxer-max-bytes`) plus mpv's 150 MiB behind | when the film closes |
+
+On disk:
+
+| Cache | Bound |
+|---|---|
+| Streamed torrents | 20 GB, a setting, least recently watched out first (ADR-0057) |
+| Artwork | 500 MB, least recently used out first (`crates/artwork/src/cache.rs`) |
+| Scrub-bar thumbnails | **200 MB** (about a hundred films' sheets), least recently played out first, never the one playing (`crates/player/src/thumbs.rs`; unbounded before 22.2) |
+| Logs | **the last 30 days** (`src-tauri/src/logging.rs`; every day's file was kept before 22.2) |
+| mpv's shader cache, `query-vectors.tsv` | small and fixed |
+
 ## Benchmarks in CI (E4)
 
 `cargo run -p bench` (`tools/bench`) counts the heap allocations and bytes of the hot paths over fixed synthetic data:

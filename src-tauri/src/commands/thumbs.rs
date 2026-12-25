@@ -54,6 +54,8 @@ pub(crate) fn start_for(target: &str, size: Option<(i64, i64)>) {
         .join(key);
     *CURRENT.lock().expect("thumbs") = Some(dir.clone());
     if thumbs::finished(&dir).is_some() {
+        // 22.2: played again, so not among the least recently played the budget lets go.
+        thumbs::touch(&dir);
         return;
     }
     let aspect = size
@@ -64,11 +66,23 @@ pub(crate) fn start_for(target: &str, size: Option<(i64, i64)>) {
     std::thread::spawn(move || {
         let t0 = std::time::Instant::now();
         match thumbs::generate(&film, &dir, aspect) {
-            Ok(s) => tracing::info!(
-                sheets = s.count,
-                ms = t0.elapsed().as_millis(),
-                "scrub thumbnails made"
-            ),
+            Ok(s) => {
+                tracing::info!(
+                    sheets = s.count,
+                    ms = t0.elapsed().as_millis(),
+                    "scrub thumbnails made"
+                );
+                // 22.2: every film's sheets within their budget, the least recently played out first.
+                if let Some(root) = dir.parent() {
+                    match thumbs::trim(root, thumbs::BUDGET_BYTES, &dir) {
+                        Ok(0) => {}
+                        Ok(freed) => {
+                            tracing::info!(freed, "scrub thumbnails trimmed to their budget")
+                        }
+                        Err(error) => tracing::warn!(%error, "scrub thumbnails not trimmed"),
+                    }
+                }
+            }
             Err(e) => tracing::warn!(error = %e, "scrub thumbnails failed"),
         }
     });
