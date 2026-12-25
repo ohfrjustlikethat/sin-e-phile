@@ -478,11 +478,15 @@ impl<'a> LibraryRepository<'a> {
 
     /// Remove a folder's files that are still missing at the end of a scan. Returns how
     /// many.
-    pub async fn purge_missing(&self, folder_id: i64) -> Result<u64, DbError> {
+    /// Forgets this folder's files missing since before `before` (an ISO time): a quiet period, so a file that comes
+    /// back (a drive plugged in again, a folder renamed back) keeps its match and its place (Appendix F, I28).
+    pub async fn purge_missing(&self, folder_id: i64, before: &str) -> Result<u64, DbError> {
         Ok(sqlx::query(
-            "DELETE FROM local_files WHERE folder_id = ?1 AND missing_since IS NOT NULL",
+            "DELETE FROM local_files
+             WHERE folder_id = ?1 AND missing_since IS NOT NULL AND missing_since < ?2",
         )
         .bind(folder_id)
+        .bind(before)
         .execute(self.db.pool())
         .await?
         .rows_affected())

@@ -191,7 +191,12 @@ function FolderRow(p: {
   onRemove: () => void;
 }) {
   const { folder } = p;
-  const status = p.line ?? `${folder.files.toLocaleString()} ${folder.files === 1 ? "file" : "files"}`;
+  // Appendix F, I28: a drive not connected keeps its films; it is said, not counted as gone.
+  const status =
+    p.line ??
+    (folder.reachable
+      ? `${folder.files.toLocaleString()} ${folder.files === 1 ? "file" : "files"}`
+      : `Drive not connected: its ${folder.files.toLocaleString()} ${folder.files === 1 ? "file stays" : "files stay"} in your library`);
   return (
     <li className="flex items-center justify-between gap-4 border-t border-line-subtle py-3">
       <div className="min-w-0">

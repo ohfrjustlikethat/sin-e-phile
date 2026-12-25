@@ -1161,6 +1161,8 @@ export type LibraryFolderView = {
 	files: number,
 	scanned_at: string | null,
 	scanning: boolean,
+	/**  Its root is there now: false for a drive not connected (Appendix F, I28), whose films stay in the library. */
+	reachable: boolean,
 };
 
 /**  Sent as `library-scan` while a folder is scanned. */

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
-const FOLDER = { id: 1, path: "D:\\Films", files: 1204, scanned_at: "2026-11-07T10:00:00Z", scanning: false };
+const FOLDER = { id: 1, path: "D:\\Films", files: 1204, scanned_at: "2026-11-07T10:00:00Z", scanning: false, reachable: true };
 const commands = {
   libraryFolders: vi.fn(() => ok([FOLDER])),
   libraryReviewCount: vi.fn(() => ok(31)),
@@ -66,6 +66,14 @@ describe("Settings → Library (SPEC.md Phase 12)", () => {
     expect(await screen.findByText("31 files need a quick check.")).toBeInTheDocument();
   });
 
+  it("a drive not connected keeps its films, and says so (Appendix F, I28)", async () => {
+    commands.libraryFolders.mockReturnValueOnce(ok([{ ...FOLDER, reachable: false }]));
+    renderIt();
+    expect(
+      await screen.findByText("Drive not connected: its 1,204 files stay in your library"),
+    ).toBeInTheDocument();
+  });
+
   it("shows a scan's progress as it happens", async () => {
     renderIt();
     await screen.findByText("D:\\Films");
@@ -108,7 +116,7 @@ describe("Settings → Library (SPEC.md Phase 12)", () => {
     const w = window as unknown as Record<string, unknown>;
     w.__TAURI_INTERNALS__ = {};
     try {
-      const added = { id: 2, path: "E:\\TV", files: 0, scanned_at: "2026-11-17T10:00:00Z", scanning: true };
+      const added = { id: 2, path: "E:\\TV", files: 0, scanned_at: "2026-11-17T10:00:00Z", scanning: true, reachable: true };
       renderIt();
       await screen.findByText("Films");
       await waitFor(() => expect(handlers["library-scan"]).toBeDefined());

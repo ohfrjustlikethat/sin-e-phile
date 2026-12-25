@@ -67,7 +67,13 @@ pub struct ScanReport {
     /// A release's extras given to their title (Appendix F, I15).
     pub extras: usize,
     pub elapsed_ms: u128,
+    /// The folder's root was not there (a drive not connected): nothing was scanned, and nothing marked missing
+    /// (Appendix F, I28).
+    pub unreachable: bool,
 }
+
+/// How long a file may be missing before the library forgets it (Appendix F, I28).
+pub const QUIET_DAYS: i64 = 30;
 
 pub fn is_video(path: &Path) -> bool {
     path.extension()
@@ -321,6 +327,14 @@ pub async fn scan(
 ) -> Result<ScanReport, DbError> {
     let started = Instant::now();
     let repo = LibraryRepository::new(db);
+    // A drive not connected (or a folder gone): its films are not gone, only out of reach. Scanning it would find
+    // nothing and mark every file missing (D74).
+    if !root.is_dir() {
+        return Ok(ScanReport {
+            unreachable: true,
+            ..Default::default()
+        });
+    }
     let (found, extras) = walk_all(root, progress);
     let mut report = ScanReport {
         files: found.len(),
@@ -362,7 +376,11 @@ pub async fn scan(
             }
         }
     }
-    report.removed = repo.purge_missing(folder_id).await?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let quiet = sinephile_persistence::time::iso_of(now - QUIET_DAYS * 86_400);
+    report.removed = repo.purge_missing(folder_id, &quiet).await?;
 
     let total = to_identify.len();
     let done = AtomicUsize::new(0);

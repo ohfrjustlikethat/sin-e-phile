@@ -120,11 +120,47 @@ async fn a_scan_finds_identifies_and_keeps_a_renamed_file() {
         heat
     );
 
-    // Deleted: removed at the end of the scan.
+    // Deleted: marked missing, and kept through a quiet period before it is forgotten (Appendix F, I28), so a file
+    // that comes back keeps its match.
     std::fs::remove_file(root.join("Heat (1995)/Heat (1995).mkv")).unwrap();
     let r = scan(&db, folder, root, fake_probe, &quiet).await.unwrap();
-    assert_eq!((r.files, r.removed), (0, 1));
-    assert!(repo.files_in_folder(folder).await.unwrap().is_empty());
+    assert_eq!((r.files, r.removed), (0, 0));
+    let files = repo.files_in_folder(folder).await.unwrap();
+    assert_eq!(files.len(), 1);
+    assert!(files[0].missing_since.is_some(), "missing, not forgotten");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_drive_not_connected_is_not_a_library_gone() {
+    // Appendix F, I28 (D74): a folder whose root is not there (a drive unplugged) is not scanned at all; before, every
+    // file was marked missing and purged in the same scan.
+    let db = Db::in_memory().await.unwrap();
+    item(&db, MediaKind::Film, "Heat", 1995, 170, 700_000).await;
+    let dir = tempfile::tempdir().unwrap();
+    let drive = dir.path().join("E-drive");
+    file(&drive, "Heat (1995)/Heat (1995).mkv", 4000);
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder(&drive.to_string_lossy()).await.unwrap();
+    scan(&db, folder, &drive, fake_probe, &quiet).await.unwrap();
+    assert_eq!(repo.files_in_folder(folder).await.unwrap().len(), 1);
+
+    // Unplugged.
+    let away = dir.path().join("E-drive-away");
+    std::fs::rename(&drive, &away).unwrap();
+    let r = scan(&db, folder, &drive, fake_probe, &quiet).await.unwrap();
+    assert!(r.unreachable, "{r:?}");
+    let files = repo.files_in_folder(folder).await.unwrap();
+    assert_eq!(files.len(), 1);
+    assert!(
+        files[0].missing_since.is_none(),
+        "out of reach, not missing"
+    );
+
+    // Plugged in again: there, and the same row.
+    std::fs::rename(&away, &drive).unwrap();
+    let r = scan(&db, folder, &drive, fake_probe, &quiet).await.unwrap();
+    assert!(!r.unreachable);
+    assert_eq!((r.unchanged, r.new), (1, 0), "{r:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

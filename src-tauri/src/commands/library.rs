@@ -26,6 +26,8 @@ pub struct LibraryFolderView {
     pub files: i32,
     pub scanned_at: Option<String>,
     pub scanning: bool,
+    /// Its root is there now: false for a drive not connected (Appendix F, I28), whose films stay in the library.
+    pub reachable: bool,
 }
 
 /// Sent as `library-scan` while a folder is scanned.
@@ -76,6 +78,7 @@ pub async fn library_folders(state: State<'_, AppState>) -> Result<Vec<LibraryFo
         .map(|f| LibraryFolderView {
             id: f.id as i32,
             scanning: scanning(f.id),
+            reachable: std::path::Path::new(&f.path).is_dir(),
             path: f.path,
             files: f.files as i32,
             scanned_at: f.scanned_at,

@@ -2338,7 +2338,20 @@ async fn library_repository_surface() {
         .unwrap()
         .id();
     repo.mark_missing(other_file).await.unwrap();
-    assert_eq!(repo.purge_missing(folder).await.unwrap(), 1);
+    // Missing only since now: kept through a quiet period, forgotten after it.
+    assert_eq!(
+        repo.purge_missing(folder, "2000-01-01T00:00:00Z")
+            .await
+            .unwrap(),
+        0
+    );
+    assert!(repo.file(other_file).await.unwrap().is_some());
+    assert_eq!(
+        repo.purge_missing(folder, "9999-01-01T00:00:00Z")
+            .await
+            .unwrap(),
+        1
+    );
     repo.delete_file(id).await.expect("delete");
     assert_eq!(repo.file(id).await.unwrap(), None);
 
