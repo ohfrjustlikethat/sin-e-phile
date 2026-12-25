@@ -4538,3 +4538,92 @@ async fn follows_and_upcoming_surface() {
     assert!(!repo.follows(me, frieren).await.unwrap());
     assert_eq!(episodes.upcoming(me, 1_600, 10).await.unwrap(), vec![]);
 }
+
+/// Appendix F, I27: accepted_files lists what each present, accepted file is, with an episode's place; not a guess
+/// waiting in the review queue, an ignored file or a missing one.
+#[tokio::test]
+async fn accepted_files_are_what_the_library_holds() {
+    use sinephile_persistence::repositories::{
+        FileMatch, LibraryRepository, MatchMethod, NewLocalFile, Upserted,
+    };
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let episodes = EpisodeRepository::new(&db);
+    let film = media
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let series = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Series),
+            primary_title: "Twin Peaks".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    episodes.create_series(series, false).await.unwrap();
+    let s2 = episodes.create_season(series, 2, None).await.unwrap();
+    let ep = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Episode),
+            primary_title: "S2E4".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    episodes
+        .create_episode(ep, series, Some(s2), Some(2), Some(4), None)
+        .await
+        .unwrap();
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder(r"D:\Films").await.unwrap();
+    let add = |path: &'static str, item: i64, confidence: f64| {
+        let repo = &repo;
+        async move {
+            let Upserted::New(id) = repo
+                .upsert_file(&NewLocalFile {
+                    folder_id: folder,
+                    path,
+                    size_bytes: 10,
+                    modified_at: None,
+                })
+                .await
+                .unwrap()
+            else {
+                panic!("new");
+            };
+            repo.set_match(
+                id,
+                &FileMatch {
+                    media_item_id: item,
+                    confidence,
+                    method: MatchMethod::Filename,
+                    covers: 1,
+                    confirmed: false,
+                },
+            )
+            .await
+            .unwrap();
+            id
+        }
+    };
+    let tabu = add(r"D:\Films\Tabu.mkv", film, 1.0).await;
+    add(r"D:\Films\Tabu.guess.mkv", film, 0.1).await;
+    let ignored = add(r"D:\Films\Tabu.sample.mkv", film, 1.0).await;
+    repo.set_ignored(ignored, true).await.unwrap();
+    let gone = add(r"D:\Films\Tabu.old.mkv", film, 1.0).await;
+    repo.mark_missing(gone).await.unwrap();
+    let episode = add(r"D:\Films\Twin.Peaks.S02E04.mkv", ep, 1.0).await;
+
+    let held = repo.accepted_files().await.unwrap();
+    let ids: Vec<i64> = held.iter().map(|a| a.file.id).collect();
+    assert_eq!(ids.len(), 2, "{ids:?}");
+    assert!(ids.contains(&tabu) && ids.contains(&episode));
+    let e = held.iter().find(|a| a.file.id == episode).unwrap();
+    assert_eq!(
+        (e.series_id, e.season, e.episode, e.covers),
+        (Some(series), Some(2), Some(4), 1)
+    );
+    let f = held.iter().find(|a| a.file.id == tabu).unwrap();
+    assert_eq!((f.media_item_id, f.series_id), (film, None));
+}

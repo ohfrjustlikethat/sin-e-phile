@@ -10,6 +10,7 @@
 
 pub mod extras;
 pub mod folders;
+pub mod health;
 pub mod identify;
 pub mod nfo;
 pub mod probe;

@@ -572,3 +572,44 @@ pub fn audio_outputs() -> Result<Vec<(String, String)>> {
         Ok(out)
     }
 }
+
+/// Appendix F, I27: a file the user chose to delete goes to the Recycle Bin, with no dialog, so it can be restored.
+/// Where a drive has no Recycle Bin (a network share), Windows asks before deleting for good rather than doing it
+/// quietly (`FOF_WANTNUKEWARNING`).
+pub fn recycle(path: &std::path::Path) -> Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::Shell::{
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
+        FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW,
+    };
+    // A list of paths, each ending in a nul, and the list in a second.
+    let mut from: Vec<u16> = path.as_os_str().encode_wide().collect();
+    from.extend([0, 0]);
+    let mut op = SHFILEOPSTRUCTW {
+        wFunc: FO_DELETE,
+        pFrom: PCWSTR(from.as_ptr()),
+        fFlags: (FOF_ALLOWUNDO
+            | FOF_NOCONFIRMATION
+            | FOF_SILENT
+            | FOF_NOERRORUI
+            | FOF_WANTNUKEWARNING)
+            .0 as u16,
+        ..Default::default()
+    };
+    // SAFETY: `from` outlives the call, double-nul terminated as SHFileOperationW requires.
+    let code = unsafe { SHFileOperationW(&mut op) };
+    if code != 0 {
+        return Err(windows::core::Error::new(
+            windows::Win32::Foundation::E_FAIL,
+            format!("Windows could not move it to the Recycle Bin (code {code})"),
+        ));
+    }
+    if op.fAnyOperationsAborted.as_bool() {
+        return Err(windows::core::Error::new(
+            windows::Win32::Foundation::E_ABORT,
+            "kept: deleting it for good was declined",
+        ));
+    }
+    Ok(())
+}

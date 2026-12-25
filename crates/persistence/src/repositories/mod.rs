@@ -37,8 +37,8 @@ pub use discovery::{DiscoveryRepository, Happened};
 pub use downloads::{Download, DownloadRepository, DownloadState, NewDownload};
 pub use episodes::{EpisodeRepository, EpisodeRow};
 pub use library::{
-    Candidate, CandidateFacts, FileMatch, LibraryFolder, LibraryRepository, LocalFile, MatchMethod,
-    NewLocalFile, Probe, Upserted,
+    AcceptedFile, Candidate, CandidateFacts, FileMatch, LibraryFolder, LibraryRepository,
+    LocalFile, MatchMethod, NewLocalFile, Probe, Upserted,
 };
 pub use lists::{ListEntry, ListRef, ListRepository, ListSummary, TOP_PRIORITY};
 pub use meaning::{Awaiting, MeaningCounts, MeaningRepository, Retry};

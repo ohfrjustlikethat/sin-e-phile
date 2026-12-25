@@ -345,6 +345,17 @@ export const commands = {
 	rescanLibraryFolder: (id: number) => typedError<null, string>(__TAURI_INVOKE("rescan_library_folder", { id })),
 	/**  How many files are waiting for a human decision. */
 	libraryReviewCount: () => typedError<number, string>(__TAURI_INVOKE("library_review_count")),
+	libraryHealth: () => typedError<HealthView, string>(__TAURI_INVOKE("library_health")),
+	/**
+	 *  Probe every file not checked yet, so the report can say which will not play. Refused without FFprobe: every
+	 *  file would read as broken. Returns how many were checked.
+	 */
+	libraryCheckFiles: () => typedError<number, string>(__TAURI_INVOKE("library_check_files")),
+	/**
+	 *  Keep the better copy: this one, another copy of a title that has a better one here, goes to the Recycle Bin and
+	 *  leaves the library. Refused for any file that is not such a copy, so the only copy of anything is never removed.
+	 */
+	libraryRemoveCopy: (id: number) => typedError<null, string>(__TAURI_INVOKE("library_remove_copy", { id })),
 	/**  Windows' own folder picker. `None` when cancelled. */
 	pickLibraryFolder: () => typedError<string | null, string>(__TAURI_INVOKE("pick_library_folder")),
 	libraryReview: (limit: number) => typedError<ReviewItemView[], string>(__TAURI_INVOKE("library_review", { limit })),
@@ -1055,6 +1066,12 @@ export type DownloadsSettingsView = {
 	qbittorrent_has_password: boolean,
 };
 
+export type DuplicateView = {
+	title: string,
+	keep: HealthFileView,
+	others: HealthFileView[],
+};
+
 export type EpisodeView = {
 	id: number,
 	season: number | null,
@@ -1079,6 +1096,12 @@ export type Facet = {
 	count: number,
 };
 
+export type GapView = {
+	title: string,
+	season: number,
+	missing: number[],
+};
+
 /**
  *  What detection actually found. Shown verbatim in Settings (§8: "in plain
  *  language. This is a nice UI moment, not an apology").
@@ -1099,6 +1122,27 @@ export type HardwareProfile = {
 	/**  The tier actually in force. Differs only when the user has overridden. */
 	effective_tier: Tier,
 	overridden: boolean,
+};
+
+export type HealthFileView = {
+	id: number,
+	path: string,
+	/**  "4K · HEVC · 4.2 GB". */
+	about: string,
+};
+
+/**  Progress of "Check every file", as the `library-health` event. */
+export type HealthProgress = {
+	done: number,
+	of: number,
+};
+
+export type HealthView = {
+	duplicates: DuplicateView[],
+	gaps: GapView[],
+	unplayable: HealthFileView[],
+	/**  Files not checked yet: whether they play is known once they are. */
+	unprobed: number,
 };
 
 /**  A rail the profile hid from Home, by its key and the name it had (Appendix F, I44). */

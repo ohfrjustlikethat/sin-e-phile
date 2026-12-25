@@ -119,6 +119,18 @@ pub struct FileMatch {
     pub confirmed: bool,
 }
 
+/// A present file and what it was accepted as (Appendix F, I27's library health): the title, how many episodes it
+/// holds, and for an episode, its series, season and number.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AcceptedFile {
+    pub file: LocalFile,
+    pub media_item_id: i64,
+    pub covers: i64,
+    pub series_id: Option<i64>,
+    pub season: Option<i64>,
+    pub episode: Option<i64>,
+}
+
 /// A candidate offered in the review queue.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Candidate {
@@ -705,6 +717,42 @@ impl<'a> LibraryRepository<'a> {
         .bind(crate::MATCH_ACCEPTED_AT)
         .fetch_all(self.db.pool())
         .await?)
+    }
+
+    /// Every present file accepted or confirmed as a film or episode, not ignored (Appendix F, I27), with its episode's
+    /// place when it is one; by title, then the largest first.
+    pub async fn accepted_files(&self) -> Result<Vec<AcceptedFile>, DbError> {
+        let columns = FILE_COLUMNS
+            .split(',')
+            .map(|c| format!("l.{}", c.trim()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let rows = sqlx::query(&format!(
+            "SELECT {columns}, m.media_item_id AS matched, m.covers AS covers,
+                    e.series_id AS series_id, e.season_number AS season, e.episode_number AS episode
+               FROM local_files l
+               JOIN local_file_matches m ON m.local_file_id = l.id
+               LEFT JOIN episodes e ON e.media_item_id = m.media_item_id
+              WHERE l.missing_since IS NULL AND l.ignored_at IS NULL
+                AND (m.is_confirmed = 1 OR m.confidence >= ?1)
+              ORDER BY m.media_item_id, l.size_bytes DESC, l.id"
+        ))
+        .bind(crate::MATCH_ACCEPTED_AT)
+        .fetch_all(self.db.pool())
+        .await?;
+        rows.iter()
+            .map(|r| {
+                Ok(AcceptedFile {
+                    file: file(r)?,
+                    media_item_id: r.try_get("matched")?,
+                    covers: r.try_get("covers")?,
+                    series_id: r.try_get("series_id")?,
+                    season: r.try_get("season")?,
+                    episode: r.try_get("episode")?,
+                })
+            })
+            .collect::<Result<_, sqlx::Error>>()
+            .map_err(Into::into)
     }
 
     /// Present files matched to this item: the copies a film's page can play. Only matches

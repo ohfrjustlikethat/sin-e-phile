@@ -14,6 +14,7 @@ pub mod downloads;
 pub mod home;
 pub mod imports;
 pub mod library;
+pub mod library_health;
 pub mod lists;
 pub mod overlay;
 pub mod playback;

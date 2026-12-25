@@ -132,6 +132,9 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::library::remove_library_folder,
             commands::library::rescan_library_folder,
             commands::library::library_review_count,
+            commands::library_health::library_health,
+            commands::library_health::library_check_files,
+            commands::library_health::library_remove_copy,
             commands::library::pick_library_folder,
             commands::library::library_review,
             commands::library::resolve_review,
@@ -263,6 +266,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::torrent::TorrentProgress>()
         .typ::<commands::player::PlayerStateView>()
         .typ::<commands::library::LibraryScanEvent>()
+        .typ::<commands::library_health::HealthProgress>()
 }
 
 pub fn run() {

@@ -6,6 +6,7 @@ import { onEvent } from "@/lib/events";
 import { commands, type LibraryFolderView, type LibraryScanEvent } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import { SETTINGS_HEADING } from "./heading";
+import { LibraryHealth } from "./LibraryHealth";
 
 /**
  * Settings → Library — SPEC.md Phase 12.
@@ -179,6 +180,7 @@ export function LibrarySection() {
         </form>
       </div>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+      {list.length > 0 && <LibraryHealth />}
     </section>
   );
 }

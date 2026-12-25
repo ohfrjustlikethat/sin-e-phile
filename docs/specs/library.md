@@ -139,3 +139,19 @@ An id the catalogue holds, as a film or a series, is put first at full confidenc
 names the title, where a file name only suggests one. Only the user's own earlier decision outranks it. An id the
 catalogue does not hold is no evidence, and the name's signals decide as before. A show's episode still comes from
 the file's name.
+
+## Library health (Appendix F, I27)
+
+`crates/library/src/health.rs`, shown in Settings, Library. From the accepted files (`accepted_files`):
+
+- **Second copies**: files accepted as one title (or one episode). The better copy has more pixels, then the
+  better codec (AV1, HEVC, H.264 and VP9, others), then more bytes. "Move this copy to the Recycle Bin" is offered
+  for the others only (`second_copy`), after a confirmation, and through the Recycle Bin (`sinephile_desktop::win::recycle`;
+  a drive with none makes Windows ask before deleting for good). The kept copy and the only copy of anything are
+  refused.
+- **Episodes missing**: in each season with an episode here, the catalogue's episodes strictly between the first and
+  last held that no file holds (a file of several episodes holds each). Episodes after the last held are not counted:
+  they may not have aired, or not be wanted yet.
+- **Files that will not play**: probed, with no length or no picture. A file never probed is not judged; "Check every
+  file" probes those (`probe_all`), recording a file FFprobe cannot read as probed with nothing found. It is refused
+  when FFprobe is absent, which would otherwise make every file read as broken.
