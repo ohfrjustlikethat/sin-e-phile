@@ -317,8 +317,12 @@ impl<'a> SearchRepository<'a> {
             self.keyword(word, 50).await?;
             self.exact_title(word, 10).await?;
         }
+        // Through the votes index itself (its own WHERE, so the planner may use it): without that, a scan of every
+        // title (520 ms over 3.3 million) that warmed nothing it meant to (22.3's index audit).
         sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM (SELECT id FROM media_items ORDER BY rating_votes DESC LIMIT 5000)",
+            "SELECT count(*) FROM (SELECT id FROM media_items
+              WHERE rating_votes IS NOT NULL AND is_adult = 0
+              ORDER BY rating_votes DESC LIMIT 5000)",
         )
         .fetch_one(self.db.pool())
         .await?;

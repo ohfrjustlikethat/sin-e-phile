@@ -72,10 +72,31 @@ async fn media_repository_surface() {
     assert_eq!(found.primary_title, "Seven Samurai");
     assert!(repo.by_id(999_999).await.expect("by_id miss").is_none());
 
-    // most_voted_titles: films and series by votes, never an episode
-    let titles = repo.most_voted_titles(10).await.expect("most_voted_titles");
-    assert!(titles.contains(&"Seven Samurai".to_string()), "{titles:?}");
-    assert!(repo.most_voted_titles(0).await.unwrap().is_empty());
+    // most_voted_titles: films and series by votes, never an episode, never one with no votes (a catalogue of its
+    // own, so the counts below are unchanged)
+    {
+        let own = Db::in_memory().await.unwrap();
+        let voted = MediaRepository::new(&own);
+        for (title, votes) in [
+            ("Ran", Some(350_000)),
+            ("Ikiru", Some(90_000)),
+            ("Unrated", None),
+        ] {
+            voted
+                .insert(&NewMediaItem {
+                    rating_votes: votes,
+                    ..NewMediaItem::film(title, 1985)
+                })
+                .await
+                .expect("insert");
+        }
+        let titles = voted
+            .most_voted_titles(10)
+            .await
+            .expect("most_voted_titles");
+        assert_eq!(titles, vec!["Ran".to_string(), "Ikiru".to_string()]);
+        assert!(voted.most_voted_titles(0).await.unwrap().is_empty());
+    }
 
     // by_external_id
     assert!(repo
@@ -2684,8 +2705,9 @@ async fn neighbour_repository_surface() {
     }
     let repo = NeighbourRepository::new(&db);
 
-    // titles: nothing until the matrix is built
+    // titles / has_matrix: nothing until the matrix is built
     assert_eq!(repo.titles().await.unwrap(), 0);
+    assert!(!repo.has_matrix().await.unwrap());
 
     // replace_all: every film with every other, 870 rows, more than one INSERT's worth
     let every: Vec<(i64, i64, f32)> = films
@@ -2699,6 +2721,7 @@ async fn neighbour_repository_surface() {
         .collect();
     assert_eq!(repo.replace_all(&every).await.unwrap(), 870);
     assert_eq!(repo.titles().await.unwrap(), 30);
+    assert!(repo.has_matrix().await.unwrap());
 
     // of: best first, limited; the nearest film ids score highest
     let (first, second, third) = (films[0], films[1], films[2]);

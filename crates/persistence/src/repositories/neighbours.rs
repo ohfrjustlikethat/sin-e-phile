@@ -215,8 +215,18 @@ impl<'a> NeighbourRepository<'a> {
         Ok(out)
     }
 
-    /// How many titles have MovieLens neighbours: 0 until the matrix is built (what decides
-    /// whether a launch must build it, so the live sources' rows are not counted).
+    /// Whether the MovieLens matrix is built: what decides whether a launch must build it (one row looked for, where
+    /// counting the titles took 56 ms of every launch; 22.3).
+    pub async fn has_matrix(&self) -> Result<bool, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM item_neighbours WHERE source = 'movielens')",
+        )
+        .fetch_one(self.db.pool())
+        .await?)
+    }
+
+    /// How many titles have MovieLens neighbours: 0 until the matrix is built (what Settings shows; the live sources'
+    /// rows are not counted).
     pub async fn titles(&self) -> Result<i64, DbError> {
         Ok(sqlx::query_scalar(
             "SELECT COUNT(DISTINCT media_item_id) FROM item_neighbours WHERE source = 'movielens'",

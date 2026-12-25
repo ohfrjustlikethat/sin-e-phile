@@ -144,11 +144,14 @@ impl<'a> MediaRepository<'a> {
     }
 
     /// The `limit` most-voted titles that are not episodes, most voted first: the phrases offered to the voice key's
-    /// recogniser beside dictation (Phase 21, docs/specs/voice-search.md).
+    /// recogniser beside dictation (Phase 21, docs/specs/voice-search.md). Titles with votes and not adult, read down
+    /// the votes index (22.3: sorting every title took 409 ms, at the voice key's first press); a title with no votes
+    /// came after every voted one anyway.
     pub async fn most_voted_titles(&self, limit: i64) -> Result<Vec<String>, DbError> {
         Ok(sqlx::query_scalar(
-            "SELECT primary_title FROM media_items WHERE kind != 'episode'
-             ORDER BY COALESCE(rating_votes, 0) DESC, id LIMIT ?",
+            "SELECT primary_title FROM media_items
+              WHERE rating_votes IS NOT NULL AND is_adult = 0 AND kind != 'episode'
+              ORDER BY rating_votes DESC, id LIMIT ?",
         )
         .bind(limit)
         .fetch_all(self.db.pool())

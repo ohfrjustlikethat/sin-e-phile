@@ -4354,3 +4354,21 @@ load's own timeline (navigation and resource timing): scripts in by 53 ms, the p
 
 Kept: the preload. Not kept: the split, worth 10 to 15 ms here (within three runs' noise) for lazy pages, a blank moment
 on a page's first visit, and a risk to every flow the audits drive (memoisation and splitting only where measured).
+
+### 22.3: the index audit, 2026-12-26
+
+`python tools/perf/query_plans.py <the development data's scratch copy>`: every SQL statement written in the persistence
+crate's repositories asked for its plan (`EXPLAIN QUERY PLAN`, parameters unbound): **283 planned**, 63 built at run time
+(dynamic SQL, not readable this way), 3 not plannable on that copy (migration 0048's column, newer than the copy). Full
+scans of tables with 100,000 rows or more, before: 9 real ones (and 6 full-text lookups, which are their own index and
+are no longer counted). Each looked at for how often it runs:
+
+| statement | runs | cost before | now |
+|---|---|---|---|
+| `SearchRepository::warm`, the top 5,000 by votes | 30 s after every launch | 520 ms, a scan of 3.3 million titles that warmed nothing it meant to | **2.9 ms**, down the votes index (its own WHERE given) |
+| `MediaRepository::most_voted_titles` (the voice key's phrases) | the voice key's first press | 409 ms, every title sorted | **14.7 ms**, down the votes index (adult titles and titles with no votes left out) |
+| `NeighbourRepository::titles` to decide a launch's matrix build | every launch | 56 ms (a distinct count over 1.25 million) | `has_matrix`: one row looked for, under 1 ms |
+
+Left as they are, with reasons: `WikipediaRepository::counts` (the eval's, not the app's); the matrix rebuild's delete
+(when MovieLens publishes); `typical_scores` (the weekly refresh, in the background); the two neighbour counts Settings
+shows (about 50 ms each); the speller's vocabulary read (once a session, in the background).
