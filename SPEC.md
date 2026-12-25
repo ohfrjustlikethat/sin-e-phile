@@ -1716,7 +1716,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I34 | Filter chips under the search field: films, series, in my library, playable now, decade | 19 | M | 1e25582, 8e869a0 |
 | I35 | Example searches in the empty search state | 19 | S | 1e25582 |
 | I36 | Typo tolerance that works: a weak keyword hit no longer blocks a good fuzzy one (D31), within the budget (D30) | 22 | M | |
-| I37 | Exact-title searches skip the embedding (D35); the indices warmed after launch (D34, D82) | 22 | S | |
+| I37 | Exact-title searches skip the embedding (D35); the indices warmed after launch (D34, D82) | 22 | S | 08ec9ac |
 
 **Home and browsing**
 
@@ -1786,8 +1786,8 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I79 | Films and TV Shows browsed by decade, country and director; the genres too slow for the votes index today (documentaries, westerns, war) from a genre-and-votes index | 19 | M | 58cf1cc |
 | I80 | Backdrops on title pages, from the poster sources (ADR-0052; built in Phase 16, round 9), and with the profile's TMDB key cast photos (posters are built, ADR-0048) | 19 | M | backdrops: Phase 16 (ADR-0052); cast photos 75055c6 |
 | I81 | Add-on logos on the add-on cards, fetched by the backend like posters (a monogram stands in) | 19 | S | 87d2faf |
-| I82 | TMDB's poster address cached per title on disk (one `find` call per title per session today) | 22 | S | |
-| I83 | HEIC and AVIF profile pictures, through Windows' own decoder | 22 | S | |
+| I82 | TMDB's poster address cached per title on disk (one `find` call per title per session today) | 22 | S | 0a34542 |
+| I83 | HEIC and AVIF profile pictures, through Windows' own decoder | 22 | S | 0c9f78e |
 | I84 | Two episodes of one season pack downloading at once (D87) | 22 | M | |
 | I85 | Logs and Downloads follow the data folder the app opened (D88) | 22 | S | |
 | I86 | The keyless poster switch and the TMDB key as one "Artwork" choice in the first run, after Phase 19's mockups | 19 | S | dcf775f |

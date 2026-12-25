@@ -26,7 +26,7 @@
       },
       {
         "id": "22.2",
-        "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (four hours of playback without growth), every cache's budget.",
+        "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (the four-hour soak runs from 00:29, tools/perf/soak.py, inside the Tier 0 job), every cache's budget.",
         "status": "in_progress",
         "commit": null
       },
@@ -50,8 +50,8 @@
       },
       {
         "id": "22.6",
-        "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92.",
-        "status": "not_started",
+        "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak). Left: I19, I20, I36, I51, I52, I84; Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92.",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -2541,7 +2541,7 @@
         },
         {
           "id": "22.2",
-          "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (four hours of playback without growth), every cache's budget.",
+          "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (the four-hour soak runs from 00:29, tools/perf/soak.py, inside the Tier 0 job), every cache's budget.",
           "status": "in_progress",
           "commit": null
         },
@@ -2565,8 +2565,8 @@
         },
         {
           "id": "22.6",
-          "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92.",
-          "status": "not_started",
+          "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak). Left: I19, I20, I36, I51, I52, I84; Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92.",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2843,7 +2843,7 @@
       ]
     }
   ],
-  "next_action": "Phase 22, 22.2, E2 next: a four-hour session of continuous playback without memory growth. Extend tools/perf/tree_memory.py's --watch into a soak (sample the tree every minute to a CSV, report the slope over the last three hours), run the release build playing a long local clip on loop (SINEPHILE_AUTOPLAY needs a debug build: add a release-honoured --play <path> argument in crates/shell/src/args.rs), inside the Tier 0 job; then the cache audit (every cache's budget and eviction, docs/PERFORMANCE.md).",
+  "next_action": "Phase 22: when the soak finishes (about 04:30; C:/Users/hashi/AppData/Local/Temp/claude/cb57a0ecc3f43c1b/5d68e3cc-bfed-4db3-ab40-5481fcfd5f6f/scratchpad/soak-4h-tier0.out), record E2 from tools/perf/soak.py's slope; then verify I85 and the search warm-up in a release launch (src-tauri/src/logging.rs, src-tauri/src/commands/search.rs), and continue 22.6 with I20 (a busy sound device must not delay the picture) in crates/player/src/player.rs.",
   "blockers": [
     {
       "id": "B19",
