@@ -162,6 +162,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::imports::pick_import_file,
             commands::imports::import_history,
             commands::imports::export_history,
+            commands::imports::import_jellyfin,
             commands::imports::show_export,
             commands::taste::taste_input,
             commands::taste::set_taste_input,

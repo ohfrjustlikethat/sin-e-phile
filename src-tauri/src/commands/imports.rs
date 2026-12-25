@@ -65,10 +65,20 @@ pub async fn import_history(
             .await
             .map_err(|e| e.to_string())?
             .map_err(|e| e.to_string())?;
+    record(&db, profile, format, &entries).await
+}
+
+/// Record what an export (or a server) held for the profile, and say what happened.
+async fn record(
+    db: &sinephile_persistence::Db,
+    profile: i64,
+    format: sinephile_imports::Format,
+    entries: &[sinephile_imports::Entry],
+) -> Result<ImportView, String> {
     let now = sinephile_downloads::now_iso()
         .replace('T', " ")
         .replace('Z', "");
-    let s = sinephile_imports::import(&db, profile, &entries, &now)
+    let s = sinephile_imports::import(db, profile, entries, &now)
         .await
         .map_err(|e| e.to_string())?;
     Ok(ImportView {
@@ -150,4 +160,28 @@ pub async fn export_history(
 #[specta::specta]
 pub async fn show_export(path: String) -> Result<(), String> {
     crate::shell::show_in_explorer(std::path::Path::new(&path))
+}
+
+/// Watched state from the person's own Jellyfin server (Phase 20, I60): its address, an API key made in its Dashboard,
+/// and whose history (the only user when left empty). The key is used for this import and not kept.
+#[tauri::command]
+#[specta::specta]
+pub async fn import_jellyfin(
+    state: State<'_, AppState>,
+    server: String,
+    key: String,
+    user: Option<String>,
+) -> Result<ImportView, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let profile = state.profile().await?;
+    // The address is the person's, as an add-on's is: the transport for addresses the app did not choose.
+    let entries = sinephile_imports::jellyfin::read(
+        state.untrusted_http.as_ref(),
+        &server,
+        &key,
+        user.as_deref(),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    record(&db, profile, sinephile_imports::Format::Jellyfin, &entries).await
 }

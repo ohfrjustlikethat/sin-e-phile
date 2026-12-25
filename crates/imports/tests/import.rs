@@ -669,3 +669,59 @@ async fn kodi_exported_library_reads_played_and_rated_films() {
     assert_eq!(heat.watches, vec![Some("2025-11-02".into())]);
     assert_eq!(heat.rating, Some(9.0));
 }
+
+#[tokio::test]
+async fn jellyfin_watched_state_is_asked_of_the_persons_own_server() {
+    // Phase 20, I60. The fake transport answers last-queued first.
+    use sinephile_imports::jellyfin;
+    use sinephile_metadata_api::{FakeTransport, Response};
+    let http = FakeTransport::new();
+    http.push(Response::new(
+        200,
+        r#"{"Items":[
+          {"Name":"Heat","ProductionYear":1995,"Type":"Movie","ProviderIds":{"Imdb":"tt0113277","Tmdb":"949"},
+           "UserData":{"Played":true,"LastPlayedDate":"2025-11-02T21:14:00.0000000Z","PlayCount":2}},
+          {"Name":"Twin Peaks","ProductionYear":1990,"Type":"Series","ProviderIds":{},"UserData":{"Played":true}},
+          {"Name":"Thief","ProductionYear":1981,"Type":"Movie","ProviderIds":{},"UserData":{"Played":false}}
+        ],"TotalRecordCount":3}"#,
+    ));
+    http.push(Response::new(
+        200,
+        r#"[{"Id":"a1","Name":"Ada"},{"Id":"b2","Name":"Jon"}]"#,
+    ));
+    let entries = jellyfin::read(&http, "http://jellyfin.example:8096/", "k3y", Some("jon"))
+        .await
+        .unwrap();
+    let asked = http.requests.lock().unwrap().clone();
+    assert_eq!(asked[0].url, "http://jellyfin.example:8096/Users");
+    assert!(asked[1]
+        .url
+        .starts_with("http://jellyfin.example:8096/Users/b2/Items?"));
+    assert!(asked.iter().all(|r| r
+        .headers
+        .iter()
+        .any(|(k, v)| k == "X-Emby-Token" && v == "k3y")));
+    assert_eq!(entries.len(), 2, "what was not played is left out");
+    assert_eq!(entries[0].imdb.as_deref(), Some("tt0113277"));
+    assert_eq!(entries[0].watches, vec![Some("2025-11-02".into())]);
+    assert_eq!(entries[1].title, "Twin Peaks");
+
+    // Two users and none named: it asks which, by name; a refused key says so.
+    let http = FakeTransport::new();
+    http.push(Response::new(
+        200,
+        r#"[{"Id":"a1","Name":"Ada"},{"Id":"b2","Name":"Jon"}]"#,
+    ));
+    let why = jellyfin::read(&http, "http://jellyfin.example:8096", "k3y", None)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("Ada, Jon"), "{why}");
+    let http = FakeTransport::new();
+    http.push(Response::new(401, ""));
+    let why = jellyfin::read(&http, "http://jellyfin.example:8096", "bad", None)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("refused the API key"), "{why}");
+}

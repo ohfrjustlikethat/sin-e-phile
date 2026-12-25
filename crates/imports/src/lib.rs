@@ -14,6 +14,7 @@
 
 pub mod csv;
 pub mod imdb;
+pub mod jellyfin;
 pub mod kodi;
 pub mod letterboxd;
 pub mod mal;
@@ -91,6 +92,7 @@ pub enum Format {
     Mal,
     Netflix,
     Kodi,
+    Jellyfin,
 }
 
 impl Format {
@@ -102,6 +104,7 @@ impl Format {
             Self::Mal => "MyAnimeList",
             Self::Netflix => "Netflix",
             Self::Kodi => "Kodi",
+            Self::Jellyfin => "Jellyfin",
         }
     }
 }

@@ -55,3 +55,20 @@ describe("Import your history (Phase 14)", () => {
     expect(commands.importHistory).not.toHaveBeenCalled();
   });
 });
+
+describe("ImportHistory from Jellyfin (Phase 20, I60)", () => {
+  it("asks the person's own server with its address, key and user", async () => {
+    const importJellyfin = vi.fn(() => ok(VIEW));
+    (commands as Record<string, unknown>).importJellyfin = importJellyfin;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ImportHistory />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "From your Jellyfin server…" }));
+    fireEvent.change(screen.getByLabelText("The server's address"), { target: { value: " http://jellyfin.example:8096 " } });
+    fireEvent.change(screen.getByLabelText("API key"), { target: { value: "k3y" } });
+    fireEvent.click(screen.getByRole("button", { name: "Import from Jellyfin" }));
+    await waitFor(() => expect(importJellyfin).toHaveBeenCalledWith("http://jellyfin.example:8096", "k3y", null));
+  });
+});

@@ -437,6 +437,11 @@ export const commands = {
 	 *  The file written, or `None` when the picker was cancelled.
 	 */
 	exportHistory: (format: string) => typedError<string | null, string>(__TAURI_INVOKE("export_history", { format })),
+	/**
+	 *  Watched state from the person's own Jellyfin server (Phase 20, I60): its address, an API key made in its Dashboard,
+	 *  and whose history (the only user when left empty). The key is used for this import and not kept.
+	 */
+	importJellyfin: (server: string, key: string, user: string | null) => typedError<ImportView, string>(__TAURI_INVOKE("import_jellyfin", { server, key, user })),
 	/**  Show a file the app wrote (an export) in Explorer. */
 	showExport: (path: string) => typedError<null, string>(__TAURI_INVOKE("show_export", { path })),
 	tasteInput: () => typedError<TasteInputView, string>(__TAURI_INVOKE("taste_input")),
@@ -972,7 +977,7 @@ export type HomeCard = {
 };
 
 export type ImportView = {
-	/**  "Letterboxd" | "Trakt" | "IMDb" | "MyAnimeList" */
+	/**  "Letterboxd" | "Trakt" | "IMDb" | "MyAnimeList" | "Netflix" | "Kodi" */
 	from: string,
 	entries: number,
 	matched: number,

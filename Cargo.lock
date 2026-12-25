@@ -5547,6 +5547,7 @@ dependencies = [
  "quick-xml",
  "serde",
  "serde_json",
+ "sinephile-metadata-api",
  "sinephile-persistence",
  "sqlx",
  "tempfile",
