@@ -43,7 +43,9 @@ fn runtime(app: &AppHandle, state: &AppState) -> Result<Arc<PlayerRuntime>, Stri
     let options = Options {
         wid: Some(host.wid()),
         headless: false,
-        hwdec: true,
+        // As the probe found it (ADR-0061: off in the constrained test configuration, and on a machine with no
+        // decoder); mpv's "auto-safe" falls back to the CPU for any codec the decoder lacks.
+        hwdec: state.hardware_profile().hardware_decode,
         cache_dir: Some(crate::logging::data_dir().join("cache").join("mpv")),
     };
     let player = Player::new(&sinephile_player::dll_path(), &options).map_err(err)?;

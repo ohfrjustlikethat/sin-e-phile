@@ -135,6 +135,31 @@ pub fn classify(mem_mb: u32, physical_cores: u32, hw_decode: bool, has_gpu: bool
     Tier::Standard
 }
 
+/// What this process may use, which inside a Job Object (a container, a sandbox, or ADR-0061's constrained test
+/// configuration) is less than the machine has: memory capped by the job's limit, cores by the CPUs the process is
+/// allowed to run on. Returns (memory MB, physical cores, logical cores). A machine probed whole when the app may use
+/// a fraction of it would be given features it cannot carry, which §2.3 forbids.
+pub fn within(
+    total_mb: u32,
+    job_limit_mb: Option<u32>,
+    physical: u32,
+    logical: u32,
+    allowed_logical: Option<u32>,
+) -> (u32, u32, u32) {
+    let mem = job_limit_mb.map_or(total_mb, |j| j.min(total_mb));
+    let logical_now = allowed_logical.map_or(logical, |a| a.clamp(1, logical.max(1)));
+    (mem, physical.min(logical_now).max(1), logical_now)
+}
+
+/// ADR-0061: `SINEPHILE_HARDWARE_DECODE=off` makes the probe report no hardware decode, so the constrained test
+/// configuration decodes on the CPU as a machine without a decoder would. Release builds honour it.
+pub const HARDWARE_DECODE_ENV: &str = "SINEPHILE_HARDWARE_DECODE";
+
+/// Whether the environment turns hardware decode off.
+pub fn decode_switched_off(value: Option<&str>) -> bool {
+    value.is_some_and(|v| v.trim().eq_ignore_ascii_case("off"))
+}
+
 /// Probe the machine.
 pub fn detect() -> HardwareProfile {
     let mut sys = System::new();
@@ -153,7 +178,20 @@ pub fn detect() -> HardwareProfile {
         .map(|c| c.brand().trim().to_string())
         .unwrap_or_else(|| "unknown".into());
 
-    let (gpu_name, hardware_decode, has_gpu) = probe_gpu();
+    // ADR-0061: what this process may use, not what the machine has.
+    let (job_mb, allowed) = process_limits();
+    let (total_memory_mb, physical_cores, logical_cores) = within(
+        total_memory_mb,
+        job_mb,
+        physical_cores,
+        logical_cores,
+        allowed,
+    );
+
+    let (gpu_name, mut hardware_decode, has_gpu) = probe_gpu();
+    if decode_switched_off(std::env::var(HARDWARE_DECODE_ENV).ok().as_deref()) {
+        hardware_decode = false;
+    }
     let detected_tier = classify(total_memory_mb, physical_cores, hardware_decode, has_gpu);
 
     HardwareProfile {
@@ -227,6 +265,53 @@ fn probe_gpu() -> (Option<String>, bool, bool) {
     }
 }
 
+/// The job's memory limit (MB) and the number of CPUs this process may run on, where either is narrower than the
+/// machine.
+#[cfg(windows)]
+fn process_limits() -> (Option<u32>, Option<u32>) {
+    use windows::Win32::System::JobObjects::{
+        JobObjectExtendedLimitInformation, QueryInformationJobObject,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_JOB_MEMORY,
+        JOB_OBJECT_LIMIT_PROCESS_MEMORY,
+    };
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessAffinityMask};
+    // SAFETY: queries about this process and its own job; the structures are plain data sized for the calls.
+    unsafe {
+        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        let job_mb = QueryInformationJobObject(
+            None,
+            JobObjectExtendedLimitInformation,
+            (&mut info as *mut JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            None,
+        )
+        .ok()
+        .and_then(|()| {
+            let flags = info.BasicLimitInformation.LimitFlags;
+            let job = (flags & JOB_OBJECT_LIMIT_JOB_MEMORY).0 != 0;
+            let process = (flags & JOB_OBJECT_LIMIT_PROCESS_MEMORY).0 != 0;
+            let bytes = match (job, process) {
+                (true, true) => info.JobMemoryLimit.min(info.ProcessMemoryLimit),
+                (true, false) => info.JobMemoryLimit,
+                (false, true) => info.ProcessMemoryLimit,
+                (false, false) => return None,
+            };
+            Some((bytes / 1024 / 1024).min(u32::MAX as usize) as u32)
+        });
+        let (mut mine, mut system) = (0usize, 0usize);
+        let allowed = GetProcessAffinityMask(GetCurrentProcess(), &mut mine, &mut system)
+            .ok()
+            .filter(|_| mine != system)
+            .map(|_| mine.count_ones());
+        (job_mb, allowed)
+    }
+}
+
+#[cfg(not(windows))]
+fn process_limits() -> (Option<u32>, Option<u32>) {
+    (None, None)
+}
+
 #[cfg(not(windows))]
 fn probe_gpu() -> (Option<String>, bool, bool) {
     // SPEC.md §2.4: Windows only. This exists so `cargo test` runs elsewhere,
@@ -237,6 +322,26 @@ fn probe_gpu() -> (Option<String>, bool, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_job_caps_memory_and_an_affinity_caps_cores() {
+        // A 32 GB, 12-core machine, the app held to 4 GB and two CPUs (ADR-0061): Tier 0, as the machine it stands for.
+        let (mem, physical, logical) = within(32_768, Some(4_096), 12, 24, Some(2));
+        assert_eq!((mem, physical, logical), (4_096, 2, 2));
+        assert_eq!(classify(mem, physical, true, true), Tier::Modest);
+        // Nothing narrower than the machine: the machine.
+        assert_eq!(within(32_768, None, 12, 24, None), (32_768, 12, 24));
+        // A job limit above the machine changes nothing.
+        assert_eq!(within(8_192, Some(65_536), 4, 8, None), (8_192, 4, 8));
+    }
+
+    #[test]
+    fn hardware_decode_is_switched_off_only_by_the_word() {
+        assert!(decode_switched_off(Some("off")));
+        assert!(decode_switched_off(Some(" OFF ")));
+        assert!(!decode_switched_off(Some("on")));
+        assert!(!decode_switched_off(None));
+    }
 
     // §8's table, exercised at its boundaries. These are the cases where an
     // off-by-one silently gives a weak machine features it cannot carry.

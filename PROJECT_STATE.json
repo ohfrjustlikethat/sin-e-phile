@@ -3190,6 +3190,11 @@
       "id": "0060",
       "title": "Shell integration: one manifest, per user first, nothing taken from another app",
       "date": "2026-12-25"
+    },
+    {
+      "id": "0061",
+      "title": "The constrained test configuration: a Job Object on this machine, and what measures each budget",
+      "date": "2026-12-25"
     }
   ],
   "environment": {

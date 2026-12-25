@@ -20,7 +20,7 @@ specta = { version = "=2.0.0-rc.25", features = ["derive"] }
 
 [target.'cfg(windows)'.dependencies]
 sysinfo = "0.33"
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [target.'cfg(not(windows))'.dependencies]
 sysinfo = "0.33"
