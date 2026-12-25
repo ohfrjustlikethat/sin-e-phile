@@ -337,6 +337,17 @@ impl Engine {
             .map_err(engine_err)
     }
 
+    /// The files a torrent fetches, by index; `None` when it fetches them all (Appendix F, I84).
+    pub fn selected_files(&self, id: &str) -> Result<Option<Vec<usize>>, TorrentError> {
+        Ok(self.handle(id)?.only_files())
+    }
+
+    /// How many bytes of each file a torrent has, by index (Appendix F, I84: one episode of a pack is done when its own
+    /// file is, not when the torrent is). Empty until the torrent has checked what it has.
+    pub fn file_progress(&self, id: &str) -> Result<Vec<u64>, TorrentError> {
+        Ok(self.handle(id)?.stats().file_progress)
+    }
+
     /// Record that a stream was opened now, for the cache's "least recently watched".
     pub fn touch_stream(&self, id: &str) {
         if let Ok(mut last) = self.last_opened.lock() {

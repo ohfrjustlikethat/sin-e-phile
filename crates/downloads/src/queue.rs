@@ -68,6 +68,7 @@ mod tests {
             finished_at: None,
             file_index: None,
             seeding: None,
+            folder: None,
         }
     }
 

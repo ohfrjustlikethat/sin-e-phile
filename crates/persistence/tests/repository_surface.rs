@@ -2556,6 +2556,67 @@ async fn download_repository_surface() {
     );
     repo.set_seeding(high, Some("")).await.unwrap();
     assert_eq!(repo.get(high).await.unwrap().unwrap().seeding, None);
+    // set_folder / folder_of_source / others_in_folder (I84): episodes of one pack share their torrent's folder
+    assert_eq!(repo.get(low).await.unwrap().unwrap().folder, None);
+    let again = repo
+        .add(&NewDownload {
+            title: "Thief again",
+            source: "test-source-thief",
+            backend: "librqbit",
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.folder_of_source("test-source-thief", again)
+            .await
+            .unwrap(),
+        None,
+        "none chosen yet"
+    );
+    repo.set_folder(low, "D:/Downloads/Thief").await.unwrap();
+    assert_eq!(
+        repo.get(low).await.unwrap().unwrap().folder.as_deref(),
+        Some("D:/Downloads/Thief")
+    );
+    assert_eq!(
+        repo.folder_of_source("test-source-thief", again)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("D:/Downloads/Thief")
+    );
+    assert_eq!(
+        repo.folder_of_source("test-source-thief", low)
+            .await
+            .unwrap(),
+        None,
+        "not its own"
+    );
+    // sharing_files: by recorded folder, or by the same torrent in the same backend; cancelled rows share nothing
+    assert_eq!(
+        repo.sharing_files(again).await.unwrap(),
+        0,
+        "no folder or torrent yet"
+    );
+    repo.set_folder(again, "D:/Downloads/Thief").await.unwrap();
+    assert_eq!(repo.sharing_files(again).await.unwrap(), 1);
+    assert_eq!(repo.sharing_files(low).await.unwrap(), 1);
+    repo.set_folder(again, "D:/Downloads/Other").await.unwrap();
+    repo.set_backend_id(again, "librqbit", "cafe")
+        .await
+        .unwrap();
+    repo.set_backend_id(low, "librqbit", "cafe").await.unwrap();
+    assert_eq!(
+        repo.sharing_files(again).await.unwrap(),
+        1,
+        "one torrent, one folder"
+    );
+    repo.set_state(low, DownloadState::Cancelled).await.unwrap();
+    assert_eq!(repo.sharing_files(again).await.unwrap(), 0);
+    repo.set_state(low, DownloadState::Queued).await.unwrap();
+    repo.set_backend_id(low, "librqbit", "").await.unwrap();
+    repo.remove(again).await.unwrap();
     repo.set_not_before(high, None).await.unwrap();
     let d = repo.get(high).await.unwrap().unwrap();
     assert_eq!(

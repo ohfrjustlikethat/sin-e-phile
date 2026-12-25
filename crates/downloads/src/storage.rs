@@ -164,7 +164,14 @@ pub async fn clear(db: &Db, id: i64, dir: &Path) -> Result<(), ManagerError> {
         return Ok(());
     };
     if let Some(path) = d.file_path.as_deref() {
-        let target = to_delete(Path::new(path), dir);
+        // Appendix F, I84: another episode of the same pack still uses the folder (one torrent, one folder), so only
+        // this one's file goes, not the folder with the other's in it.
+        let shared = repo.sharing_files(id).await? > 0;
+        let target = if shared {
+            PathBuf::from(path)
+        } else {
+            to_delete(Path::new(path), dir)
+        };
         delete(&target).await?;
         // Every file the library holds from what was deleted, not only the one the download
         // made: the downloads folder is a library folder, and a scan records what it finds.

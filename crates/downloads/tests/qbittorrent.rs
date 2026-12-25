@@ -39,6 +39,7 @@ fn download(source: &str) -> Download {
         finished_at: None,
         file_index: None,
         seeding: None,
+        folder: None,
     }
 }
 

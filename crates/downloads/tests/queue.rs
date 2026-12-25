@@ -197,6 +197,11 @@ async fn a_finished_download_files_itself_into_the_library_already_matched() {
 /// A season pack: three episodes, each exactly four pieces (so no piece holds bytes of
 /// two episodes), seeded on loopback.
 async fn seed_pack() -> Seed {
+    seed_pack_at(None).await
+}
+
+/// [`seed_pack`], uploading at most `upload_limit` bytes a second.
+async fn seed_pack_at(upload_limit: Option<u32>) -> Seed {
     let dir = TempDir::new().unwrap();
     let root = dir.path().join("content").join("Show.S01");
     std::fs::create_dir_all(&root).unwrap();
@@ -218,6 +223,7 @@ async fn seed_pack() -> Seed {
     let torrent = created.as_bytes().unwrap().to_vec();
     let mut config = offline(&dir.path().join("seeder"));
     config.seeding = SeedingPolicy::KeepSeeding;
+    config.upload_limit = upload_limit;
     let engine = Engine::start(config).await.unwrap();
     engine
         .add(
@@ -274,7 +280,10 @@ async fn one_episode_of_a_season_pack_is_all_that_is_downloaded() {
         engine.file_path(&torrent, wanted).unwrap(),
         "the episode chosen is the file filed"
     );
-    assert_eq!(std::fs::metadata(&filed).unwrap().len(), MIB as u64);
+    assert!(
+        std::fs::read(&filed).unwrap() == content(8, MIB),
+        "its bytes, not only its length: librqbit gives a file its length first"
+    );
     for other in files.iter().filter(|f| f.index != 1) {
         let path = engine.file_path(&torrent, other).unwrap();
         let len = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
@@ -284,6 +293,108 @@ async fn one_episode_of_a_season_pack_is_all_that_is_downloaded() {
             other.path
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_episodes_of_one_season_pack_download_at_once() {
+    // Appendix F, I84 (D87): two episodes of ONE pack are one torrent in librqbit. The second used to move the torrent
+    // to its own folder with its own file, taking over the first; now it widens what the torrent fetches, and each
+    // episode is filed when its own file is done. Seeded slowly (1 MiB episodes at 512 KiB/s), so the first is still
+    // downloading when the second is asked for, as it is over the internet.
+    let s = seed_pack_at(Some(512 * 1024)).await;
+    let db = Db::in_memory().await.unwrap();
+    let work = TempDir::new().unwrap();
+    let engine = Arc::new(
+        Engine::start(offline(&work.path().join("engine")))
+            .await
+            .unwrap(),
+    );
+    let m = manager(
+        &db,
+        engine.clone(),
+        vec![s.peer],
+        work.path().join("Downloads"),
+    );
+    let repo = DownloadRepository::new(&db);
+    let first = repo
+        .add(&NewDownload {
+            file_index: Some(0),
+            ..film("Show S01E01", &s.torrent)
+        })
+        .await
+        .unwrap();
+    m.tick("2026-01-01T00:00:00Z").await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let underway = repo.get(first).await.unwrap().unwrap();
+    assert!(
+        underway.file_path.is_none(),
+        "the first episode is still downloading"
+    );
+    let third = repo
+        .add(&NewDownload {
+            file_index: Some(2),
+            ..film("Show S01E03", &s.torrent)
+        })
+        .await
+        .unwrap();
+    until_done(&m, &db, first, Duration::from_secs(60)).await;
+    until_done(&m, &db, third, Duration::from_secs(60)).await;
+
+    let (a, b) = (
+        repo.get(first).await.unwrap().unwrap(),
+        repo.get(third).await.unwrap().unwrap(),
+    );
+    let torrent = a.backend_id.clone().expect("the engine's id");
+    assert_eq!(
+        b.backend_id.as_deref(),
+        Some(torrent.as_str()),
+        "one torrent"
+    );
+    let files = engine.files(&torrent).unwrap();
+    for (d, index) in [(&a, 0), (&b, 2)] {
+        let wanted = files.iter().find(|f| f.index == index).unwrap();
+        let filed = d.file_path.clone().expect("the file it made");
+        assert_eq!(
+            Path::new(&filed),
+            engine.file_path(&torrent, wanted).unwrap(),
+            "{}: its own episode is the file filed",
+            d.title
+        );
+        // Its bytes, not its length: librqbit gives a file its full length before a byte arrives.
+        let got = std::fs::read(&filed).unwrap();
+        assert!(
+            got == content(index as u64 + 7, MIB),
+            "{}: the episode filed is not all there",
+            d.title
+        );
+    }
+    let skipped = files.iter().find(|f| f.index == 1).unwrap();
+    let len = std::fs::metadata(engine.file_path(&torrent, skipped).unwrap())
+        .map(|m| m.len())
+        .unwrap_or(0);
+    assert!(
+        len < MIB as u64,
+        "the episode nobody asked for was downloaded too ({len} bytes)"
+    );
+
+    // Both in the one folder the pack's torrent has, recorded; clearing one leaves the other's file whole.
+    let folder = a.folder.clone().expect("its folder, recorded");
+    assert_eq!(b.folder.as_deref(), Some(folder.as_str()));
+    let kept = b.file_path.clone().unwrap();
+    m.clear(first).await.unwrap();
+    assert!(
+        !Path::new(a.file_path.as_deref().unwrap()).exists(),
+        "the cleared episode's file is gone"
+    );
+    assert!(
+        std::fs::read(&kept).unwrap() == content(9, MIB),
+        "the other episode, in the same folder, is untouched"
+    );
+    m.clear(third).await.unwrap();
+    assert!(
+        !Path::new(&folder).exists(),
+        "the last one cleared takes the folder with it"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
