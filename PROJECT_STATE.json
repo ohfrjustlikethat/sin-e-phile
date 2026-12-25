@@ -32,14 +32,14 @@
       },
       {
         "id": "21.3",
-        "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set.",
+        "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set. PROGRESS 2026-12-25: Windows' own speech done (68349f4): crates/voice (SAPI 5's in-process recogniser, dictation, offline, the default microphone, the 5,000 most-voted titles offered as phrases; what was heard cleaned into a search), the TV keyboard's voice key (shown only where Windows has a recogniser; what is heard written as it is heard; B stops a listen), eval voice (synthetic speech: titles found first 26/43, in the first five 28/43; docs/eval-results.md). Left: Whisper on Tier 2, one shared engine (D100), built after 21.6 so it does not hold up the shell work.",
         "status": "in_progress",
         "commit": null
       },
       {
         "id": "21.4",
         "text": "Deep shell integration (E4): a thumbnail and preview handler for library files, property columns (title, year, watched, rating) and watched/unwatched icon overlays, in a COM DLL crate registered and removed with the rest; the overlay slot limit documented honestly where it blocks.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -2449,14 +2449,14 @@
         },
         {
           "id": "21.3",
-          "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set.",
+          "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set. PROGRESS 2026-12-25: Windows' own speech done (68349f4): crates/voice (SAPI 5's in-process recogniser, dictation, offline, the default microphone, the 5,000 most-voted titles offered as phrases; what was heard cleaned into a search), the TV keyboard's voice key (shown only where Windows has a recogniser; what is heard written as it is heard; B stops a listen), eval voice (synthetic speech: titles found first 26/43, in the first five 28/43; docs/eval-results.md). Left: Whisper on Tier 2, one shared engine (D100), built after 21.6 so it does not hold up the shell work.",
           "status": "in_progress",
           "commit": null
         },
         {
           "id": "21.4",
           "text": "Deep shell integration (E4): a thumbnail and preview handler for library files, property columns (title, year, watched, rating) and watched/unwatched icon overlays, in a COM DLL crate registered and removed with the rest; the overlay slot limit documented honestly where it blocks.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2786,7 +2786,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.3: voice search on the TV keyboard's voice key: research Windows' offline speech (Windows.Media.SpeechRecognition with the dictation or a list constraint, whether it is offline without the online speech setting; the legacy SAPI engine) and Whisper on Tier 2 through tiers.rs; write the approach into docs/specs/voice-search.md first, then build the backend in a crate. Check the Installer workflow's run 51740799449 (85bef3b's hook, E1).",
+  "next_action": "Phase 21, 21.4: deep shell integration. First decide by reading Microsoft Learn (thumbnail-providers, IInitializeWithStream vs IInitializeWithItem under process isolation; property handlers and property descriptions; registering a COM server per user under HKCU\\Software\\Classes\\CLSID) and write the approach into docs/specs/shell-extension.md: a cdylib crate crates/shell-ext (windows-rs #[implement]) with a thumbnail provider for library files (the poster, a watched mark drawn in) that chains to Windows' own for every other file, registered per user through crates/shell's manifest; property columns and overlays as ADR-0060's elevated opt-in, overlays documented as blocked on this machine (11 of 11 slots). Then 21.5 (DPI), 21.6 (Appendix F), 21.3's Whisper.",
   "blockers": [
     {
       "id": "B19",
@@ -3644,6 +3644,16 @@
       "id": "D99",
       "phase_raised": 20,
       "text": "Home's E1 (Phase 19: 20 rails painted under 800 ms at 4x CPU throttle, `node tools/uiaudit/home.mjs`) has lost its margin under the Chrome the harness drives, which updated itself to 159.0.8154.113 at 02:48 on 2026-12-25, after Phase 19's 582 to 636 ms were recorded (00:16). Since then the cold first load is 766 to 841 ms for phase-19's own build and 730 to 868 ms for Phase 20's; warm loads unchanged (204 to 372 ms). A probe of the first load: DOMContentLoaded at about 150 ms (60 warm), the rest running Home's first render without V8's code cache. Splitting twelve screens off (main chunk 635 to 363 KB) left it at 802 to 829 ms, since V8 only fully compiles what runs, so it was reverted. Phase 22 (performance on Tier 0, measured in WebView2) to make Home's first render cheaper on a cold engine (what runs before the first rail paints) so the budget holds with margin."
+    },
+    {
+      "id": "D100",
+      "phase_raised": 21,
+      "text": "Found in Phase 21: SPEC.md section 7's subtitle order ends with \"Tier 2 only: locally generated via Whisper\" (Phase 10's pipeline), which was never built and never recorded; no Whisper engine exists in the code. Phase 21's voice search needs the same engine on Tier 2 (21.3, after 21.6): one shared crate (ONNX Runtime, already required), then subtitles generated from it as the pipeline's last step, in the same build or the phase after."
+    },
+    {
+      "id": "D101",
+      "phase_raised": 21,
+      "text": "Voice search on Windows' own speech finds a spoken title first 26 times in 43 (eval voice, synthetic speech): one-word titles are heard as everyday words or with \"The\" in front, and the title grammar offered beside dictation rarely wins. Two ways to try, measured with eval voice: a grammar-first pass (titles only, dictation if its confidence is low), and the recogniser's alternates (ISpRecoResult::GetAlternates) matched against the catalogue."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."
