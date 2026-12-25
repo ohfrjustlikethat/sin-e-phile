@@ -427,7 +427,7 @@ pub async fn list_views(
         tonight_ends: tonight_ends as i32,
         mood: chosen
             .zip(cut)
-            .map(|(m, cut)| shown(views::by_mood(&facts, cut, m.max_minutes))),
+            .map(|(m, cut)| shown(views::by_mood(&facts, cut, &m))),
         newly: shown(views::newly_available(&facts, now)),
         moods: sinephile_taste::mood::MOODS
             .iter()

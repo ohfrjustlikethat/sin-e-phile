@@ -173,37 +173,53 @@ fn short_enough_fits_by_priority_then_the_longest_and_counts_the_unknown() {
 }
 
 #[test]
-fn a_mood_takes_what_is_as_close_as_its_cut_within_its_length() {
+fn a_mood_takes_what_is_as_close_as_its_cut_within_its_length_and_through_its_gate() {
+    use sinephile_taste::mood::MOODS;
+    let slow = MOODS.iter().find(|m| m.key == "mood_slow").unwrap();
+    let tense = MOODS.iter().find(|m| m.key == "mood_tense").unwrap();
+    let g = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     let list = vec![
         Facts {
             closeness: Some(0.62),
             runtime_minutes: Some(95),
+            genres: g(&["Drama", "Thriller"]),
             ..title(1, 0)
         },
         Facts {
             closeness: Some(0.71),
             runtime_minutes: Some(130),
+            genres: g(&["Drama", "Romance"]),
             ..title(2, 1)
         },
         Facts {
             closeness: Some(0.40),
             runtime_minutes: Some(90),
+            genres: g(&["Drama"]),
             ..title(3, 2)
         },
         Facts {
             closeness: None,
             runtime_minutes: Some(90),
+            genres: g(&["Drama"]),
             ..title(4, 3)
         },
         Facts {
             closeness: Some(0.66),
             runtime_minutes: None,
+            genres: g(&["Animation", "Family"]),
             ..title(5, 4)
         },
+        Facts {
+            closeness: Some(0.80),
+            runtime_minutes: Some(88),
+            genres: g(&["Comedy", "Drama"]),
+            ..title(6, 5)
+        },
     ];
-    assert_eq!(ids(&by_mood(&list, 0.55, None)), vec![2, 5, 1]);
-    // "Tense, under 100 minutes": the length counts, and no runtime cannot be shown to fit.
-    assert_eq!(ids(&by_mood(&list, 0.55, Some(100))), vec![1]);
+    // Slow and beautiful: no thriller (1), no comedy (6), whatever their meaning says.
+    assert_eq!(ids(&by_mood(&list, 0.55, slow)), vec![2, 5]);
+    // Tense, under 100 minutes: the length counts, no runtime cannot be shown to fit, and it needs a thriller's genre.
+    assert_eq!(ids(&by_mood(&list, 0.55, tense)), vec![1]);
 }
 
 #[test]

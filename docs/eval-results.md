@@ -4019,3 +4019,36 @@ against the cold resume's run at the start of the phase:
 | `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line; 1,808 s |
 
 No regression. E3 stays at 0.3276, carried to Phase 22 (B19).
+
+## Phase 20 — Watchlist and External Sync
+
+### 20.2: smart views on a real watchlist (E4), 2026-12-25
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe views [--ask] --from N` (docs/specs/smart-views.md, section 3): 50 films
+of `eval import`'s Letterboxd export on a watchlist (MovieLens' most-rated, every twelfth from rank N+1), in a profile
+made for it; `--ask` asks this PC's files and the Internet Archive about each first (45 s for 50).
+
+**Every view holds exactly what its definition says**, checked both ways against facts read straight from the database,
+on both lists: Available now (4 of 50 on the judged list: The Seventh Seal 5 copies, In the Heat of the Night 2, The Spy
+Who Loved Me 1, The Spanish Prisoner 1), Hard to find (46), Short enough for tonight (32 at 21:30, up to 120 minutes),
+Newly available (0, as a first answer must give). Leaving soon is not offered: no source says it (D97).
+
+**Matches your mood**, the first five per mood judged by hand (at most one in five may be off):
+
+| Run | Rule | Shown | Off | Moods within the bar |
+|---|---|---|---|---|
+| tuning list (rank 551) | meaning, nearest 2% | 2 in all | 1 | not judgeable: 0 or 1 a mood |
+| tuning list | meaning, nearest 10% | 25 | 12 | 3 of 6 (Slow 4 of 5 off, Tense 3 of 3, Devastating 2 of 5) |
+| tuning list | + genre gates (written after the line above) | 18 | 9 | 2 of 6 |
+| **judged list (rank 1151), once** | **meaning, nearest 10%, genre gates** | **14** | **3** | **4 of 6** |
+
+The judged list: Slow and beautiful: Breaking the Waves, A River Runs Through It, An Inconvenient Truth (off: a lecture),
+Persepolis, The Unbearable Lightness of Being. Tense, under 100 minutes: Secret Window. Funny and kind: Nobody's Fool,
+Short Cuts (fair: a comedy-drama, if not kind). Strange and dreamlike: Secret Window (fair), The Spanish Prisoner (off: a
+con thriller). Big and sweeping: none (The Outlaw Josey Wales is on the list and was not close enough). Quietly
+devastating: The Unbearable Lightness of Being, The Ice Storm, Secret Window (off).
+
+**E4: the four views met; Matches your mood NOT met** (Strange and dreamlike 1 of 2 off, Quietly devastating 1 of 3,
+read as a rate). Popular films' plot-first documents sit at much the same distance from every mood's sentence (cuts
+0.49 to 0.60, the list's titles within 0.1 of them): the cause B19 found for search, whose option (a), documents that say
+what a film is about thematically, is Phase 22's.

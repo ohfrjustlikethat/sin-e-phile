@@ -41,5 +41,9 @@ librqbit = { version = "=9.0.1", default-features = false, features = ["rust-tls
 tempfile = "3"
 sinephile-imports = { path = "../../crates/imports" }
 sinephile-taste = { path = "../../crates/taste" }
+sinephile-playback = { path = "../../crates/playback" }
+sinephile-sources = { path = "../../crates/sources" }
+sinephile-metadata-api = { path = "../../crates/metadata-api" }
+source-protocol = { path = "../../crates/source-protocol" }
 sinephile-recommend = { path = "../../crates/recommend" }
 zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2"] }

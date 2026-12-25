@@ -32,8 +32,10 @@ pub const LATE_MAX: i64 = 100;
 const MORNING: i64 = 5 * 60;
 /// Tonight ends here unless the person chose otherwise: 23:30.
 pub const BEDTIME: i64 = 23 * 60 + 30;
-/// A mood's cut: a title matches when it is as close to the mood's sentence as the nearest 2% of the meaning index.
-pub const MOOD_SHARE: f64 = 0.02;
+/// A mood's cut: a title matches when it is as close to the mood's sentence as the nearest tenth of the meaning index,
+/// about the share of films a mood like "tense" or "funny and kind" describes. (The nearest 2%, tried first, matched
+/// 0 or 1 of a real 50-title watchlist per mood: docs/eval-results.md, Phase 20 E4.)
+pub const MOOD_SHARE: f64 = 0.10;
 
 /// What the sources said the last time they were asked about a title.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -60,6 +62,8 @@ pub struct Facts {
     pub availability: Option<Availability>,
     /// Cosine to the chosen mood's sentence, when the title has a meaning.
     pub closeness: Option<f32>,
+    /// IMDb's genres, for the moods' gates.
+    pub genres: Vec<String>,
 }
 
 /// Why a title is in a view.
@@ -189,10 +193,52 @@ pub fn short_enough(list: &[Facts], now: i64, bedtime: i64) -> (Vec<Shown>, usiz
     (shown, unknown)
 }
 
-/// Matches your mood: as close to the mood's sentence as `cut`, within its length limit; the closest first.
-pub fn by_mood(list: &[Facts], cut: f32, max_minutes: Option<i64>) -> Vec<Shown> {
+/// Each mood's genre gate (docs/specs/smart-views.md): a title needs one genre of the first set and none of the second.
+/// Meaning alone failed three of six moods on a real watchlist: documents say what a film is about, not how it feels.
+pub fn gate(mood_key: &str) -> (&'static [&'static str], &'static [&'static str]) {
+    match mood_key {
+        "mood_slow" => (
+            &["Drama", "Romance", "Documentary", "Animation"],
+            &["Comedy", "Action", "Horror", "Thriller"],
+        ),
+        "mood_tense" => (
+            &["Thriller", "Crime", "Horror", "Mystery", "War"],
+            &["Comedy", "Family", "Animation"],
+        ),
+        "mood_kind" => (
+            &["Comedy", "Family", "Animation", "Romance"],
+            &["Horror", "Thriller", "Crime", "War"],
+        ),
+        "mood_strange" => (
+            &["Fantasy", "Mystery", "Sci-Fi"],
+            &["Documentary", "Comedy"],
+        ),
+        "mood_sweeping" => (
+            &["Adventure", "History", "War", "Western", "Biography"],
+            &["Horror", "Comedy"],
+        ),
+        "mood_devastating" => (
+            &["Drama"],
+            &["Comedy", "Action", "Fantasy", "Animation", "Family"],
+        ),
+        _ => (&[], &[]),
+    }
+}
+
+/// Whether a title's genres pass a mood's gate. A mood without a gate lets everything through.
+pub fn passes(mood_key: &str, genres: &[String]) -> bool {
+    let (any, none) = gate(mood_key);
+    let has = |g: &&str| genres.iter().any(|x| x.eq_ignore_ascii_case(g));
+    (any.is_empty() || any.iter().any(has)) && !none.iter().any(has)
+}
+
+/// Matches your mood: as close to the mood's sentence as `cut`, within its length limit, through its genre gate; the
+/// closest first.
+pub fn by_mood(list: &[Facts], cut: f32, mood: &crate::mood::Mood) -> Vec<Shown> {
+    let max_minutes = mood.max_minutes;
     let mut v: Vec<(&Facts, f32)> = list
         .iter()
+        .filter(|f| passes(mood.key, &f.genres))
         .filter(|f| max_minutes.is_none_or(|max| f.runtime_minutes.is_some_and(|m| m <= max)))
         .filter_map(|f| f.closeness.filter(|&c| c >= cut).map(|c| (f, c)))
         .collect();
@@ -239,7 +285,7 @@ pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
 }
 
 /// A mood's cut: the cosine to its sentence of the title at [`MOOD_SHARE`] of the meaning index's `indexed` titles,
-/// so "matches" means as close as the nearest 2% of everything. `None` without a meaning index.
+/// so "matches" means as close as the nearest tenth of everything. `None` without a meaning index.
 pub fn mood_cut(semantic: &dyn Meaning, mood: &[f32], indexed: usize) -> Option<f32> {
     let k = ((indexed as f64) * MOOD_SHARE).ceil().max(1.0) as usize;
     let near = semantic.nearest(&unit(mood), k, &HashSet::new());
@@ -264,11 +310,11 @@ pub async fn gather(
 ) -> Result<Vec<Facts>, DbError> {
     let entries = ListRepository::new(db).entries(profile, list).await?;
     let ids: Vec<i64> = entries.iter().map(|e| e.media_item_id).collect();
-    let runtimes: HashMap<i64, Option<i64>> = MediaRepository::new(db)
+    let mut known: HashMap<i64, (Option<i64>, Vec<String>)> = MediaRepository::new(db)
         .facts(&ids)
         .await?
         .into_iter()
-        .map(|f| (f.id, f.runtime_minutes))
+        .map(|f| (f.id, (f.runtime_minutes, f.genres)))
         .collect();
     let library = LibraryRepository::new(db);
     let mut here: HashSet<i64> = library.library_titles(false).await?.into_iter().collect();
@@ -295,7 +341,7 @@ pub async fn gather(
                 id,
                 place,
                 priority: e.priority,
-                runtime_minutes: runtimes.get(&id).copied().flatten(),
+                runtime_minutes: known.get(&id).and_then(|k| k.0),
                 on_this_pc: here.contains(&id),
                 downloaded: downloaded.contains(&id),
                 playable_now: playable.contains(&id),
@@ -307,6 +353,7 @@ pub async fn gather(
                     })
                 }),
                 closeness: closeness.get(&id).copied(),
+                genres: known.remove(&id).map(|k| k.1).unwrap_or_default(),
             }
         })
         .collect())

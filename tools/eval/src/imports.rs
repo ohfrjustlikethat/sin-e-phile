@@ -85,7 +85,16 @@ fn csv_field(s: &str) -> String {
 
 /// `from`: how many of the most-rated films to skip, so a set chosen after a change is
 /// disjoint from the one the change was made on (0 = the first 600, 600 = the next).
-pub async fn run(data_dir: &Path, from: usize) -> Result<bool, EvalError> {
+/// The export the import judges (and `eval views` reuses): `FILMS` films from rank `from` by MovieLens ratings, every
+/// twelfth on the watchlist, written as Letterboxd writes its `.zip`, in a folder deleted when the result is dropped.
+pub struct Export {
+    _dir: tempfile::TempDir,
+    pub path: std::path::PathBuf,
+    /// (ratings, name, year, IMDb id), in rank order.
+    pub films: Vec<(u32, String, i64, String)>,
+}
+
+pub fn export(data_dir: &Path, from: usize) -> Result<Export, EvalError> {
     let path = data_dir.join("datasets").join("ml-25m.zip");
     if !path.is_file() {
         return Err(EvalError::Missing(format!(
@@ -93,11 +102,6 @@ pub async fn run(data_dir: &Path, from: usize) -> Result<bool, EvalError> {
             path.display()
         )));
     }
-    println!(
-        "import — a Letterboxd export of {FILMS} films (ranks {} to {} by ratings), made from the local MovieLens data\n",
-        from + 1,
-        from + FILMS
-    );
     let file = std::fs::File::open(&path).map_err(io(&path))?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| EvalError::Missing(e.to_string()))?;
 
@@ -188,6 +192,24 @@ pub async fn run(data_dir: &Path, from: usize) -> Result<bool, EvalError> {
         }
         z.finish().map_err(|e| EvalError::Missing(e.to_string()))?;
     }
+    Ok(Export {
+        _dir: dir,
+        path: export,
+        films,
+    })
+}
+
+pub async fn run(data_dir: &Path, from: usize) -> Result<bool, EvalError> {
+    println!(
+        "import — a Letterboxd export of {FILMS} films (ranks {} to {} by ratings), made from the local MovieLens data\n",
+        from + 1,
+        from + FILMS
+    );
+    let Export {
+        _dir,
+        path: export,
+        films,
+    } = crate::imports::export(data_dir, from)?;
 
     let db = Db::open_in(data_dir).await?;
     let media = MediaRepository::new(&db);
