@@ -2850,6 +2850,12 @@
       "raised": "2026-12-24",
       "needs_user": false,
       "description": "Phase 5 E3 (meaning nDCG@10 > 0.75) has had four distinct approaches and sits at 0.3276: the model (bge-small, P13), plot-first documents (v3), a popularity prior (18.4), negation (19.1). By section 10.9 it stops here. Options: (a) thematic documents: Wikidata's main subject (P921) and genre (P136), asked beside P495/P135 in the hourly pass (ADR-0055), added to each title's document, then a re-embed and index rebuild (hours of Tier 2 machine time, and the installer's meaning files re-hashed, ADR-0053); it attacks the cause seen in 19.1: documents say what a film is about, rarely how it feels. (b) a cross-encoder re-ranking the top 50 meaning results: the largest known lever, but a second model (~90 MB) and ~40-120 ms a meaning query on CPU, over E1's 80 ms p95 unless Tier 2 only. (c) E3 recorded as not met at Phase 19's close with its full history, for Phase 28's case study; changing the 0.75 bar is the author's call, never mine. Taken: (a), carried at Phase 19's close to Phase 22 (which also measures search on Tier 0, P8); if (a) fails there, (c). DECIDED 2026-12-24 by the author ('your call'): the default. Option (a) in Phase 22; if E3 is still below 0.75 there, it is recorded as not met (c) and not carried again."
+    },
+    {
+      "id": "B20",
+      "raised": "2026-12-26",
+      "needs_user": false,
+      "description": "CI red on run 51826101453 (446dd19): the Frontend job's controller flow failed the E11 shrink guard on one 33 ms frame of 19, a stall of the shared runner (17 ms worst on this machine). Fixed in abd7c3a (one frame over 25 ms allowed, none over 50; seen to fail with every frame slowed), which this push carries. Remove this blocker when the branch's CI is green."
     }
   ],
   "decisions_pending": [
