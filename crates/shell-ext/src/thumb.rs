@@ -123,10 +123,17 @@ impl ThumbnailProvider {
 
     /// With settings given (the tests).
     pub fn with(settings: Option<Settings>) -> ThumbnailProvider {
+        crate::LIVE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         ThumbnailProvider {
             settings,
             item: RefCell::new(None),
         }
+    }
+}
+
+impl Drop for ThumbnailProvider {
+    fn drop(&mut self) {
+        crate::LIVE.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
     }
 }
 

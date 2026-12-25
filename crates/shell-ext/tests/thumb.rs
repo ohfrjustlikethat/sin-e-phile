@@ -273,3 +273,20 @@ fn a_watched_library_film_without_a_poster_gets_windows_frame_with_the_mark() {
         "the rest of the frame as Windows drew it"
     );
 }
+
+#[test]
+fn the_dll_may_be_unloaded_only_when_nothing_it_made_is_alive() {
+    use sinephile_shell_ext::server::DllCanUnloadNow;
+    use std::sync::atomic::Ordering;
+    use windows::Win32::Foundation::{S_FALSE, S_OK};
+    // Other tests in this binary may hold providers at the same moment; this one counts from its own.
+    let base = sinephile_shell_ext::LIVE.load(Ordering::SeqCst);
+    let provider: IThumbnailProvider = ThumbnailProvider::with(None).into();
+    assert_eq!(sinephile_shell_ext::LIVE.load(Ordering::SeqCst), base + 1);
+    assert_eq!(DllCanUnloadNow(), S_FALSE);
+    drop(provider);
+    assert_eq!(sinephile_shell_ext::LIVE.load(Ordering::SeqCst), base);
+    if base == 0 {
+        assert_eq!(DllCanUnloadNow(), S_OK);
+    }
+}

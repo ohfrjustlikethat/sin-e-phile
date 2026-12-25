@@ -6,16 +6,20 @@ pub mod mark;
 #[cfg(windows)]
 pub mod thumb;
 
+/// Providers alive, plus `LockServer` locks: while above zero, the DLL must stay loaded.
+pub static LIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 #[cfg(windows)]
 pub use server::CLSID;
 
 #[cfg(windows)]
 pub mod server {
     use std::ffi::c_void;
+    use std::sync::atomic::Ordering;
 
     use windows::core::{implement, IUnknown, Interface, Ref, Result, BOOL, GUID, HRESULT};
     use windows::Win32::Foundation::{
-        CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_POINTER, S_FALSE,
+        CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_POINTER, S_FALSE, S_OK,
     };
     use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl};
 
@@ -42,7 +46,12 @@ pub mod server {
             unsafe { provider.query(iid, object).ok() }
         }
 
-        fn LockServer(&self, _lock: BOOL) -> Result<()> {
+        fn LockServer(&self, lock: BOOL) -> Result<()> {
+            if lock.as_bool() {
+                crate::LIVE.fetch_add(1, Ordering::SeqCst);
+            } else {
+                crate::LIVE.fetch_sub(1, Ordering::SeqCst);
+            }
             Ok(())
         }
     }
@@ -71,9 +80,14 @@ pub mod server {
         }
     }
 
-    /// The DLL stays loaded once used: simplest, and safe while any object it made is alive.
+    /// Whether Windows may unload the DLL: only with no provider alive and no lock held, so an uninstall can delete
+    /// it once Explorer has let it go.
     #[no_mangle]
     pub extern "system" fn DllCanUnloadNow() -> HRESULT {
-        S_FALSE
+        if crate::LIVE.load(Ordering::SeqCst) == 0 {
+            S_OK
+        } else {
+            S_FALSE
+        }
     }
 }
