@@ -321,7 +321,7 @@ source layer, not by the local index.
 | **Likelihood** | **High** |
 | **Impact** | Low — these are enhancements |
 | **Owner** | Phase 21 (numbered 20 before ADR-0045 renumbered from 16 on) |
-| **Status** | `open` |
+| **Status** | `triggered` 2026-12-25 |
 
 Windows 11 context-menu entries require a packaged (sparse MSIX) app. Icon overlay
 handlers are limited to roughly 15 slots system-wide, and cloud-storage apps have
@@ -336,6 +336,12 @@ on the dev machine shows **no free slot** ahead of sin-e-phile alphabetically.
 options"), or produce a sparse package purely for shell registration. Drop icon
 overlays and document why — knowing *why* a platform limit exists is itself a good
 interview answer.
+
+**Triggered 2026-12-25** (Phase 21, 21.0): the development machine's 11 overlay slots are all taken (OneDrive 7, a
+vendor's 3, Enhanced Storage 1), and Windows 11's top-level menu needs a signed package, which the unsigned release
+(ADR-0044) cannot give. Response, ADR-0060: verbs under "Show more options" on Windows 11 (top level on Windows 10);
+overlays registered without leading spaces only by opt-in, the app saying when Explorer will not show them; the
+watched mark drawn into the thumbnail as well, which needs no slot.
 
 ---
 

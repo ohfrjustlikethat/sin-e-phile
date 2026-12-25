@@ -14,14 +14,14 @@
     "subtasks": [
       {
         "id": "21.0",
-        "text": "Plan and decisions: an ADR for shell integration (every registration per user under HKCU, written from one manifest that Settings' Remove from Windows and the uninstaller both read, so E1's 'cleanly reversible' is one code path; the overlay handler slot limit (R5); shell extensions as a separate COM DLL crate); the phase's order; Phase 20's author batch re-asked.",
-        "status": "not_started",
+        "text": "Plan and decisions: an ADR for shell integration (every registration per user under HKCU, written from one manifest that Settings' Remove from Windows and the uninstaller both read, so E1's 'cleanly reversible' is one code path; the overlay handler slot limit (R5); shell extensions as a separate COM DLL crate); the phase's order; Phase 20's author batch re-asked. DONE 2026-12-25: ADR-0060 (one manifest in crates/shell, recorded writes, removal deletes exactly those; per user first; never take a key another app holds, defaults left to the person; overlays and property columns one elevated opt-in; overlays without leading spaces, said when hidden, the watched mark drawn into thumbnails too; extensions chain to the previous handler; no Windows 11 top-level menu while unsigned; tauri-plugin-single-instance). R5 triggered: 11 of 11 overlay slots taken on the development machine. Phase 20's author batch re-asked in the report.",
+        "status": "complete",
         "commit": null
       },
       {
         "id": "21.1",
         "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal).",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -2431,14 +2431,14 @@
       "subtasks": [
         {
           "id": "21.0",
-          "text": "Plan and decisions: an ADR for shell integration (every registration per user under HKCU, written from one manifest that Settings' Remove from Windows and the uninstaller both read, so E1's 'cleanly reversible' is one code path; the overlay handler slot limit (R5); shell extensions as a separate COM DLL crate); the phase's order; Phase 20's author batch re-asked.",
-          "status": "not_started",
+          "text": "Plan and decisions: an ADR for shell integration (every registration per user under HKCU, written from one manifest that Settings' Remove from Windows and the uninstaller both read, so E1's 'cleanly reversible' is one code path; the overlay handler slot limit (R5); shell extensions as a separate COM DLL crate); the phase's order; Phase 20's author batch re-asked. DONE 2026-12-25: ADR-0060 (one manifest in crates/shell, recorded writes, removal deletes exactly those; per user first; never take a key another app holds, defaults left to the person; overlays and property columns one elevated opt-in; overlays without leading spaces, said when hidden, the watched mark drawn into thumbnails too; extensions chain to the previous handler; no Windows 11 top-level menu while unsigned; tauri-plugin-single-instance). R5 triggered: 11 of 11 overlay slots taken on the development machine. Phase 20's author batch re-asked in the report.",
+          "status": "complete",
           "commit": null
         },
         {
           "id": "21.1",
           "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal).",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2786,7 +2786,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.0: write docs/adr/0060-shell-integration.md (every registration per user under HKCU from one manifest that Settings' Remove from Windows and the uninstaller both read; the overlay slot limit, R5; shell extensions as a COM DLL crate), then 21.1 in a new crate crates/shell (testable registry manifest: what is written, and that removal leaves nothing, checked against a scratch HKCU key) and src-tauri/src/commands/ for single instance and magnet: forwarding.",
+  "next_action": "Phase 21, 21.1: new crate crates/shell (Windows registry through the `windows` crate, Win32_System_Registry): a Manifest of keys and values (verbs under SystemFileAssociations for .mkv .mp4 .avi .mov .webm, the sin-e-phile.video and sin-e-phile.magnet ProgIDs, Capabilities and RegisteredApplications, the magnet: class key only when no app holds it, Run) with register(root)/unregister(root) recording what was created under <root>\\Software\\sin-e-phile\\Shell\\Written; tests against a scratch root (HKCU\\Software\\sin-e-phile-test-<pid>) proving removal leaves nothing and that a key already present is never touched; then src-tauri commands (shell_status, register_shell, unregister_shell), the --unregister-shell argument, the NSIS pre-uninstall hook, tauri-plugin-single-instance forwarding a file or magnet: argument to the running window.",
   "blockers": [
     {
       "id": "B19",
@@ -3127,6 +3127,11 @@
     {
       "id": "0059",
       "title": "Trakt through each person's own Trakt app; sync rules written before code",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "0060",
+      "title": "Shell integration: one manifest, per user first, nothing taken from another app",
       "date": "2026-12-25"
     }
   ],
