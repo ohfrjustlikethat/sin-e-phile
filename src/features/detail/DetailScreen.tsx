@@ -563,6 +563,35 @@ function TitleActions({
           {get.error.message}
         </p>
       )}
+      {seen && <HideFromHistory id={id} onHidden={onWatchedChange} />}
+    </div>
+  );
+}
+
+/**
+ * Hide a title from this profile's history (Appendix F, I59): its watches, its place and what was noticed of it go,
+ * so it leaves Continue watching and what recommendations stand on; its rating and lists stay. Asked once more first.
+ */
+function HideFromHistory({ id, onHidden }: { id: number; onHidden: () => void }) {
+  const client = useQueryClient();
+  const [sure, setSure] = useState(false);
+  const hide = useMutation({
+    mutationFn: () => ok(commands.hideFromHistory(id)),
+    onSuccess: () => {
+      for (const key of [["watched", id], HOME, ["continue"], ["watch-stats"]]) void client.invalidateQueries({ queryKey: key });
+      setSure(false);
+      onHidden();
+    },
+  });
+  return (
+    <div className="basis-full">
+      <button
+        type="button"
+        onClick={() => (sure ? hide.mutate() : setSure(true))}
+        className="text-[13px] text-ink-muted underline hover:text-ink"
+      >
+        {sure ? "Hide it: its watches and place go; its rating and lists stay" : "Hide from your history"}
+      </button>
     </div>
   );
 }

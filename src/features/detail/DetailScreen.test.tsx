@@ -417,6 +417,21 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     await waitFor(() => expect(commands.setWatched).toHaveBeenCalledWith({ kind: "title", id: 7 }, false));
   });
 
+  it("a film watched can be hidden from history, asked once more first (I59)", async () => {
+    commands.titleWatched.mockImplementation(() => ok(true));
+    (commands as Record<string, unknown>).hideFromHistory = vi.fn(() => ok(2));
+    try {
+      renderIt();
+      const hide = await screen.findByRole("button", { name: "Hide from your history" });
+      fireEvent.click(hide);
+      expect((commands as unknown as { hideFromHistory: ReturnType<typeof vi.fn> }).hideFromHistory).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /Hide it: its watches and place go/ }));
+      await waitFor(() => expect((commands as unknown as { hideFromHistory: ReturnType<typeof vi.fn> }).hideFromHistory).toHaveBeenCalledWith(7));
+    } finally {
+      commands.titleWatched.mockImplementation(() => ok(false));
+    }
+  });
+
   it("a series says how much is seen, ticks watched episodes, and marks a season or the show", async () => {
     commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Twin Peaks", kind: "series" }));
     renderIt();

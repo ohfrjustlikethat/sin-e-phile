@@ -11,6 +11,7 @@ import { PROFILES, useProfiles } from "@/features/profiles/useProfiles";
 import { ExportHistory } from "@/features/profiles/ExportHistory";
 import { ImportHistory } from "@/features/profiles/ImportHistory";
 import { SyncSection } from "./SyncSection";
+import { PrivateToggle } from "@/features/profiles/PrivateSession";
 import { TasteInput } from "@/features/profiles/TasteInput";
 import { useUi } from "@/lib/store";
 import { SETTINGS_HEADING } from "./heading";
@@ -69,6 +70,11 @@ export function ProfilesSection() {
           <Button variant="secondary" onClick={() => useFirstRunAgain.getState().set(true)}>
             Run the first run again
           </Button>
+        </div>
+      )}
+      {active && (
+        <div className="mt-8">
+          <PrivateToggle />
         </div>
       )}
       {active && (

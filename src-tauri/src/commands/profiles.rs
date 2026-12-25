@@ -231,3 +231,53 @@ pub(crate) async fn kids(state: &AppState) -> bool {
         .flatten()
         .is_some_and(|p| p.is_kids)
 }
+
+/// Profiles in a private session (Appendix F, I59): nothing they watch is kept as history, noticed as a signal, saved
+/// as a place, or told to Trakt, until they turn it off or the app closes.
+static PRIVATE: std::sync::Mutex<Option<std::collections::HashSet<i64>>> =
+    std::sync::Mutex::new(None);
+
+/// Whether this profile is in a private session.
+pub(crate) fn is_private(profile: i64) -> bool {
+    PRIVATE
+        .lock()
+        .ok()
+        .and_then(|p| p.as_ref().map(|s| s.contains(&profile)))
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn private_session(state: State<'_, AppState>) -> Result<bool, String> {
+    Ok(is_private(state.profile().await?))
+}
+
+/// Start or end a private session for the profile watching.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_private_session(state: State<'_, AppState>, on: bool) -> Result<(), String> {
+    let me = state.profile().await?;
+    let mut p = PRIVATE.lock().map_err(|e| e.to_string())?;
+    let set = p.get_or_insert_with(std::collections::HashSet::new);
+    if on {
+        set.insert(me);
+    } else {
+        set.remove(&me);
+    }
+    Ok(())
+}
+
+/// Hide a title from the profile's history (I59): its watches, place and what was noticed of it; its rating and
+/// lists stay. How many watches went.
+#[tauri::command]
+#[specta::specta]
+pub async fn hide_from_history(state: State<'_, AppState>, id: i32) -> Result<i32, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    let gone = sinephile_persistence::repositories::ProfileRepository::new(&db)
+        .hide_from_history(me, i64::from(id))
+        .await
+        .map_err(|e| e.to_string())?;
+    crate::commands::home::refresh_model(&state, me);
+    Ok(gone as i32)
+}

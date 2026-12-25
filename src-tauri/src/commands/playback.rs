@@ -55,9 +55,12 @@ pub async fn item_detail(
     }
     // A detail page opened (Phase 15). A failure here costs a signal, never the page.
     if let Ok(me) = state.profile().await {
-        let _ = ProfileRepository::new(&db)
-            .record_signal(me, i64::from(id), "detail")
-            .await;
+        // A private session notices nothing (I59).
+        if !crate::commands::profiles::is_private(me) {
+            let _ = ProfileRepository::new(&db)
+                .record_signal(me, i64::from(id), "detail")
+                .await;
+        }
     }
     let Some(item) = media
         .by_id(i64::from(id))
@@ -434,6 +437,10 @@ pub async fn save_position(
     let db = state.db().ok_or("the library is still opening")?;
     let profiles = ProfileRepository::new(&db);
     let profile = state.profile().await?;
+    // A private session keeps no place (I59).
+    if crate::commands::profiles::is_private(profile) {
+        return Ok(());
+    }
     profiles
         .save_position(
             profile,
@@ -468,6 +475,10 @@ pub async fn end_viewing(
         Outcome::Abandoned { .. } => false,
     };
     let me = state.profile().await?;
+    // A private session keeps no history, and tells Trakt nothing (I59).
+    if crate::commands::profiles::is_private(me) {
+        return Ok(());
+    }
     let profiles = ProfileRepository::new(&db);
     let event = profiles
         .record_viewing(me, i64::from(id), played as i64, completed, position as i64)
@@ -503,6 +514,9 @@ pub async fn record_signal(
         return Err("only search signals come from the page".into());
     }
     let me = state.profile().await?;
+    if crate::commands::profiles::is_private(me) {
+        return Ok(());
+    }
     ProfileRepository::new(&db)
         .record_signal(me, i64::from(id), &kind)
         .await

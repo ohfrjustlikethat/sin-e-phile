@@ -4290,3 +4290,69 @@ async fn library_file_shapes_surface() {
         vec![(Some(1080), Some("hevc".to_string()), 4_000, Some(6_000))]
     );
 }
+
+#[tokio::test]
+async fn hide_from_history_surface() {
+    // Phase 20, I59: a title's watches, place and signals go (a show's episodes' too); its rating stays.
+    use sinephile_persistence::repositories::profiles::PlaybackPosition;
+    use sinephile_persistence::repositories::EpisodeRepository;
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let film = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let show = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Series),
+            ..NewMediaItem::film("Twin Peaks", 1990)
+        })
+        .await
+        .unwrap();
+    let ep = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Episode),
+            ..NewMediaItem::film("Pilot", 1990)
+        })
+        .await
+        .unwrap();
+    EpisodeRepository::new(&db)
+        .create_series(show, true)
+        .await
+        .unwrap();
+    EpisodeRepository::new(&db)
+        .create_episode(ep, show, None, Some(1), Some(1), None)
+        .await
+        .unwrap();
+    let repo = ProfileRepository::new(&db);
+    let me = repo.create("Ada", true).await.unwrap();
+    repo.record_watch_at(me, film, 5_000, true, "2026-01-01 20:00:00")
+        .await
+        .unwrap();
+    repo.record_watch_at(me, ep, 3_000, true, "2026-01-02 20:00:00")
+        .await
+        .unwrap();
+    repo.save_position(
+        me,
+        &PlaybackPosition {
+            media_item_id: ep,
+            position_seconds: 60,
+            duration_seconds: Some(3_000),
+            audio_language: None,
+            subtitle_language: None,
+        },
+    )
+    .await
+    .unwrap();
+    repo.record_signal(me, film, "detail").await.unwrap();
+    repo.rate(me, film, Some(8)).await.unwrap();
+    assert_eq!(repo.hide_from_history(me, show).await.unwrap(), 1);
+    assert!(repo.position(me, ep).await.unwrap().is_none());
+    assert_eq!(repo.hide_from_history(me, film).await.unwrap(), 1);
+    assert!(repo.viewings(me).await.unwrap().is_empty());
+    assert_eq!(
+        repo.rating(me, film).await.unwrap(),
+        Some(8),
+        "a rating was said, not watched"
+    );
+}

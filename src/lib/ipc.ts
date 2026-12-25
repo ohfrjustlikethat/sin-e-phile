@@ -604,6 +604,14 @@ export const commands = {
 	 *  or `None` when the picker was cancelled. Nothing is sent anywhere: sharing it is the person's to do.
 	 */
 	saveShareCard: (png: number[], name: string) => typedError<string | null, string>(__TAURI_INVOKE("save_share_card", { png, name })),
+	privateSession: () => typedError<boolean, string>(__TAURI_INVOKE("private_session")),
+	/**  Start or end a private session for the profile watching. */
+	setPrivateSession: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_private_session", { on })),
+	/**
+	 *  Hide a title from the profile's history (I59): its watches, place and what was noticed of it; its rating and
+	 *  lists stay. How many watches went.
+	 */
+	hideFromHistory: (id: number) => typedError<number, string>(__TAURI_INVOKE("hide_from_history", { id })),
 	/**
 	 *  The player left a title (Phase 15): seconds actually played, where it stopped, its
 	 *  length. Recorded as a viewing, completed or abandoned at its point; a skim is not.

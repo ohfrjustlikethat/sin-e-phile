@@ -300,6 +300,9 @@ pub async fn trakt_scrobble(
 ) -> Result<(), String> {
     let Some(db) = state.db() else { return Ok(()) };
     let me = state.profile().await?;
+    if crate::commands::profiles::is_private(me) {
+        return Ok(());
+    }
     let http = state.http.clone();
     let moment = if moment == "pause" {
         Moment::Pause

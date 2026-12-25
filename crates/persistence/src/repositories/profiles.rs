@@ -402,6 +402,38 @@ impl<'a> ProfileRepository<'a> {
         )
     }
 
+    /// Hide a title from this profile's history (Appendix F, I59): its watches, its place, and what was noticed of it
+    /// (detail views, searches), for the title and, for a show, each of its episodes; so it leaves history, Continue
+    /// watching and what recommendations stand on. Its rating and list places stay: those were said, not watched. How
+    /// many watches went.
+    pub async fn hide_from_history(
+        &self,
+        profile_id: i64,
+        media_item_id: i64,
+    ) -> Result<u64, DbError> {
+        let mut tx = self.db.pool().begin().await?;
+        let scope = "(SELECT ?2 UNION SELECT media_item_id FROM episodes WHERE series_id = ?2)";
+        let gone = sqlx::query(&format!(
+            "DELETE FROM watch_events WHERE profile_id = ?1 AND media_item_id IN {scope}"
+        ))
+        .bind(profile_id)
+        .bind(media_item_id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        for table in ["playback_positions", "signals"] {
+            sqlx::query(&format!(
+                "DELETE FROM {table} WHERE profile_id = ?1 AND media_item_id IN {scope}"
+            ))
+            .bind(profile_id)
+            .bind(media_item_id)
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(gone)
+    }
+
     /// The title's own rating, in half stars.
     pub async fn rating(
         &self,
