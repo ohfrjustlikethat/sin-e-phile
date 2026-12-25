@@ -176,22 +176,24 @@ impl<'a> DownloadRepository<'a> {
     }
 
     pub async fn get(&self, id: i64) -> Result<Option<Download>, DbError> {
-        let r = sqlx::query(&format!("SELECT {COLUMNS} FROM downloads WHERE id = ?1"))
-            .bind(id)
-            .fetch_optional(self.db.pool())
-            .await?;
+        let r = sqlx::query(crate::fixed(format!(
+            "SELECT {COLUMNS} FROM downloads WHERE id = ?1"
+        )))
+        .bind(id)
+        .fetch_optional(self.db.pool())
+        .await?;
         Ok(r.as_ref().map(row).transpose()?)
     }
 
     /// Everything, in queue order: unfinished first by priority then age, then the
     /// finished, newest first.
     pub async fn all(&self) -> Result<Vec<Download>, DbError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {COLUMNS} FROM downloads
              ORDER BY state IN ('done', 'failed', 'cancelled'),
                       CASE WHEN state IN ('done', 'failed', 'cancelled') THEN -id ELSE 0 END,
                       priority DESC, id"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
         Ok(rows.iter().map(row).collect::<Result<_, _>>()?)
@@ -199,10 +201,10 @@ impl<'a> DownloadRepository<'a> {
 
     /// Not finished: what the manager looks after.
     pub async fn open(&self) -> Result<Vec<Download>, DbError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {COLUMNS} FROM downloads
              WHERE state IN ('queued', 'active', 'paused') ORDER BY priority DESC, id"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
         Ok(rows.iter().map(row).collect::<Result<_, _>>()?)

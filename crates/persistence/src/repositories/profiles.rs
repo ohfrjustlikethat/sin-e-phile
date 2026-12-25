@@ -110,9 +110,9 @@ impl<'a> ProfileRepository<'a> {
     }
 
     pub async fn default_profile(&self) -> Result<Option<Profile>, DbError> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(crate::fixed(format!(
             "SELECT {PROFILE_COLUMNS} FROM profiles WHERE is_default = 1"
-        ))
+        )))
         .fetch_optional(self.db.pool())
         .await?;
         row.map(map_profile).transpose()
@@ -134,9 +134,9 @@ impl<'a> ProfileRepository<'a> {
     }
 
     pub async fn get(&self, id: i64) -> Result<Option<Profile>, DbError> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(crate::fixed(format!(
             "SELECT {PROFILE_COLUMNS} FROM profiles WHERE id = ?"
-        ))
+        )))
         .bind(id)
         .fetch_optional(self.db.pool())
         .await?;
@@ -255,10 +255,10 @@ impl<'a> ProfileRepository<'a> {
     }
 
     pub async fn all(&self) -> Result<Vec<Profile>, DbError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {PROFILE_COLUMNS} FROM profiles
              ORDER BY last_used_at IS NULL, last_used_at DESC, id"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
         rows.into_iter().map(map_profile).collect()
@@ -420,18 +420,18 @@ impl<'a> ProfileRepository<'a> {
     ) -> Result<u64, DbError> {
         let mut tx = self.db.pool().begin().await?;
         let scope = "(SELECT ?2 UNION SELECT media_item_id FROM episodes WHERE series_id = ?2)";
-        let gone = sqlx::query(&format!(
+        let gone = sqlx::query(crate::fixed(format!(
             "DELETE FROM watch_events WHERE profile_id = ?1 AND media_item_id IN {scope}"
-        ))
+        )))
         .bind(profile_id)
         .bind(media_item_id)
         .execute(&mut *tx)
         .await?
         .rows_affected();
         for table in ["playback_positions", "signals"] {
-            sqlx::query(&format!(
+            sqlx::query(crate::fixed(format!(
                 "DELETE FROM {table} WHERE profile_id = ?1 AND media_item_id IN {scope}"
-            ))
+            )))
             .bind(profile_id)
             .bind(media_item_id)
             .execute(&mut *tx)
@@ -978,13 +978,13 @@ impl<'a> ProfileRepository<'a> {
         };
         let mut tx = self.db.pool().begin().await?;
         let changed = if watched {
-            sqlx::query(&format!(
+            sqlx::query(crate::fixed(format!(
                 "INSERT INTO watch_events (profile_id, media_item_id, watched_seconds, completed, ended_at)
                  SELECT ?1, t.id, COALESCE(m.runtime_minutes, 0) * 60, 1, datetime('now')
                  FROM ({ids}) t JOIN media_items m ON m.id = t.id
                  WHERE NOT EXISTS (SELECT 1 FROM watch_events w
                                    WHERE w.profile_id = ?1 AND w.media_item_id = t.id AND w.completed = 1)"
-            ))
+            )))
             .bind(profile_id)
             .bind(target)
             .bind(season)
@@ -992,9 +992,9 @@ impl<'a> ProfileRepository<'a> {
             .await?
             .rows_affected()
         } else {
-            sqlx::query(&format!(
+            sqlx::query(crate::fixed(format!(
                 "DELETE FROM watch_events WHERE profile_id = ?1 AND media_item_id IN ({ids})"
-            ))
+            )))
             .bind(profile_id)
             .bind(target)
             .bind(season)
@@ -1002,9 +1002,9 @@ impl<'a> ProfileRepository<'a> {
             .await?
             .rows_affected()
         };
-        let positions = sqlx::query(&format!(
+        let positions = sqlx::query(crate::fixed(format!(
             "DELETE FROM playback_positions WHERE profile_id = ?1 AND media_item_id IN ({ids})"
-        ))
+        )))
         .bind(profile_id)
         .bind(target)
         .bind(season)

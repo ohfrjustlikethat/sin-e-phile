@@ -172,13 +172,14 @@ fn ideal_order(grades: &[f64]) -> Vec<f64> {
 /// enough synopsis to be worth embedding. Written out rather than reusing that method
 /// because this asks about ONE id and that returns eight hundred thousand.
 async fn vector_reachable(db: &Db, imdb: &str) -> Result<bool, EvalError> {
-    let found: Option<i64> = sqlx::query_scalar(&format!(
+    // A constant written in, the id bound (sinephile_persistence::fixed's rule).
+    let found: Option<i64> = sqlx::query_scalar(sinephile_persistence::fixed(format!(
         "SELECT 1 FROM external_ids e JOIN media_items m ON m.id = e.media_item_id
           WHERE e.source = 'imdb' AND e.external_id = ?
             AND m.in_core = 1 AND m.kind <> 'episode'
             AND m.synopsis IS NOT NULL
             AND length(trim(m.synopsis)) >= {MIN_SYNOPSIS}"
-    ))
+    )))
     .bind(imdb)
     .fetch_optional(db.pool())
     .await?;

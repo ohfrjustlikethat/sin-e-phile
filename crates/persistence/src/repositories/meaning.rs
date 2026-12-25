@@ -79,7 +79,7 @@ impl<'a> MeaningRepository<'a> {
               ORDER BY m.rating_votes DESC NULLS LAST, m.id
               LIMIT ?"
         );
-        let rows: Vec<AwaitingRow> = sqlx::query_as(&sql)
+        let rows: Vec<AwaitingRow> = sqlx::query_as(crate::fixed(&sql))
             .bind(after)
             .bind(retry.recent_year)
             .bind(retry.recent_days)
@@ -150,7 +150,7 @@ impl<'a> MeaningRepository<'a> {
                 "SELECT media_item_id FROM new_meaning
                   WHERE source IS NOT NULL AND media_item_id IN ({marks})"
             );
-            let mut query = sqlx::query_scalar::<_, i64>(&sql);
+            let mut query = sqlx::query_scalar::<_, i64>(crate::fixed(&sql));
             for id in chunk {
                 query = query.bind(id);
             }

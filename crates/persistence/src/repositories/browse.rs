@@ -70,10 +70,10 @@ impl<'a> BrowseRepository<'a> {
               WHERE {BROWSABLE}"
         );
         let (titles, genres, regions, makers) = tokio::try_join!(
-            sqlx::query_as(&titles_sql).fetch_all(pool),
-            sqlx::query_as(&genres_sql).fetch_all(pool),
-            sqlx::query_as(&regions_sql).fetch_all(pool),
-            sqlx::query_as(&makers_sql).fetch_all(pool),
+            sqlx::query_as(crate::fixed(&titles_sql)).fetch_all(pool),
+            sqlx::query_as(crate::fixed(&genres_sql)).fetch_all(pool),
+            sqlx::query_as(crate::fixed(&regions_sql)).fetch_all(pool),
+            sqlx::query_as(crate::fixed(&makers_sql)).fetch_all(pool),
         )?;
         Ok(BrowseRows {
             titles,

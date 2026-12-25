@@ -19,7 +19,7 @@ description = "SQLite data layer: schema, migrations, and repositories (SPEC.md 
 # Pinned exactly (standing rule 15). sqlx is chosen for compile-time checked
 # queries — SPEC.md's tech table calls that out as the reason, and it is worth
 # more to a learner than the flexibility of a runtime-checked driver.
-sqlx = { version = "=0.8.6", default-features = false, features = [
+sqlx = { version = "=0.9.1", default-features = false, features = [
     "runtime-tokio",
     "sqlite",
     "macros",

@@ -4414,3 +4414,20 @@ painted frame median 823 ms; idle private working set median 168 MB.
 
 `tools/bundle/check_size.py` ran before the bundle ("186.1 MB (budget 200 MB), the player carried"); its self-test
 proves both refusals (no player; over budget).
+
+### 22.6: D92, sqlx 0.9.1 and libsqlite3-sys 0.40 (SQLite's RUSTSEC-2026-0459 fixed), 2026-12-26
+
+`cargo audit`: RUSTSEC-2026-0459 (libsqlite3-sys 0.30.1) gone; libsqlite3-sys 0.40.0, sqlx 0.9.1. Left: ringbuf
+(RUSTSEC-2026-0293, D92's reasons unchanged) and unmaintained-crate notices. sqlx 0.9 refuses dynamic SQL until each
+string is said to be audited: 66 in the persistence crate, 28 in the catalogue's, 1 in the eval's, each read for what it
+writes into the SQL (constants, literal lists, SQL from the same function, generated placeholders, `i64` ids as
+numbers) and wrapped in `sinephile_persistence::fixed`, which states that rule; a test's table name is now bound
+instead. `cargo test --workspace` passes (the repository surface test included), and the harnesses that lean on SQL are
+unchanged, warm:
+
+| | before | sqlx 0.9.1, SQLite 3.54 |
+|---|---|---|
+| `eval search` exact titles / meaning / typos | 43/43, 0.3276, 24 of 26 | 43/43, 0.3276, 24 of 26 |
+| search p95, exact titles / meaning queries | 9.3 to 9.6 / 14.6 to 15.5 ms | 9.3 to 9.4 / 14.9 to 16.1 ms |
+| `eval identify` top-1 / false-confident; held out | 99.05% / 0.39%; 100% / 0% | the same |
+| `eval browse`, the read | 2.1 s | 1.83 to 1.85 s |

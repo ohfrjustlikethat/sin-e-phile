@@ -256,7 +256,7 @@ async fn held_of(
         let sql = format!(
             "SELECT external_id FROM external_ids WHERE source = 'imdb' AND external_id IN ({marks})"
         );
-        let mut q = sqlx::query_scalar::<_, String>(&sql);
+        let mut q = sqlx::query_scalar::<_, String>(sinephile_persistence::fixed(&sql));
         for t in chunk {
             q = q.bind(&t.tconst);
         }
@@ -287,7 +287,7 @@ async fn insert_titles(tx: &mut SqliteTx<'_>, titles: &[Title]) -> Result<(), Jo
         // SQLite emits one RETURNING row per inserted row, in insertion order, so
         // zipping with the chunk needs no assumption about the ids themselves.
         let sql = format!("{sql} RETURNING id");
-        let mut query = sqlx::query_scalar::<_, i64>(&sql);
+        let mut query = sqlx::query_scalar::<_, i64>(sinephile_persistence::fixed(&sql));
         for title in chunk {
             query = query
                 .bind(title.kind)
@@ -333,7 +333,7 @@ async fn insert_titles(tx: &mut SqliteTx<'_>, titles: &[Title]) -> Result<(), Jo
         }
 
         ext.push_str(&vec!["(?, 'imdb', ?)"; ext_binds.len()].join(", "));
-        let mut query = sqlx::query(&ext);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&ext));
         for (id, tconst) in &ext_binds {
             query = query.bind(id).bind(tconst);
         }
@@ -343,7 +343,7 @@ async fn insert_titles(tx: &mut SqliteTx<'_>, titles: &[Title]) -> Result<(), Jo
             .map_err(|e| JobError::step("title.basics", format!("external_ids: {e}")))?;
 
         title_rows.push_str(&vec!["(?, ?, ?)"; title_binds.len()].join(", "));
-        let mut query = sqlx::query(&title_rows);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&title_rows));
         for (id, text, variant) in &title_binds {
             query = query.bind(id).bind(text).bind(variant);
         }
@@ -411,7 +411,7 @@ async fn insert_genres(
              ON CONFLICT DO NOTHING",
             vec!["(?, ?)"; slice.len()].join(", ")
         );
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
         for (media_id, genre_id) in slice {
             query = query.bind(media_id).bind(genre_id);
         }

@@ -14,7 +14,7 @@ description = "Live metadata API clients: shared rate limiting, backoff, and cac
 [dependencies]
 tokio = { version = "1", features = ["sync", "time", "macros"] }
 sinephile-persistence = { path = "../persistence" }
-sqlx = { version = "=0.8.6", default-features = false, features = [
+sqlx = { version = "=0.9.1", default-features = false, features = [
     "runtime-tokio", "sqlite", "macros",
 ] }
 serde = { version = "1", features = ["derive"] }

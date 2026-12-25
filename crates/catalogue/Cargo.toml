@@ -30,7 +30,7 @@ sinephile-recommend = { path = "../recommend" }
 sinephile-metadata-api = { path = "../metadata-api" }
 # Reading the reports the launch jobs record, for Settings (`current`).
 serde_json = "1"
-sqlx = { version = "=0.8.6", default-features = false, features = [
+sqlx = { version = "=0.9.1", default-features = false, features = [
     "runtime-tokio", "sqlite", "macros",
 ] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
@@ -42,7 +42,7 @@ thiserror = "2"
 reqwest = { version = "=0.12.24", default-features = false, features = [
     "rustls-tls", "stream", "gzip",
 ] }
-futures-util = "=0.3.31"
+futures-util = "=0.3.34"
 # miniz_oxide backend (the default) — pure Rust, so no C toolchain requirement
 # beyond the MSVC one already needed.
 flate2 = "=1.1.4"

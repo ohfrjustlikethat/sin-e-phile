@@ -62,7 +62,7 @@ impl<'a> AvailabilityRepository<'a> {
                 "SELECT media_item_id, streams, checked_at, became_available_at FROM title_availability
                  WHERE media_item_id IN ({marks})"
             );
-            let mut q = sqlx::query(&sql);
+            let mut q = sqlx::query(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }

@@ -188,7 +188,7 @@ async fn insert_akas(tx: &mut SqliteTx<'_>, akas: &[Aka]) -> Result<(), JobError
              VALUES {} ON CONFLICT DO NOTHING",
             vec!["(?, ?, ?, ?, ?)"; chunk.len()].join(", ")
         );
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
         for aka in chunk {
             query = query
                 .bind(aka.media_item_id)

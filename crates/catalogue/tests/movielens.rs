@@ -213,11 +213,11 @@ async fn ratings_are_counted_without_being_stored() {
         "only the viewer's own ratings"
     );
     for table in &tables {
-        let columns: Vec<String> =
-            sqlx::query_scalar(&format!("SELECT name FROM pragma_table_info('{table}')"))
-                .fetch_all(db.pool())
-                .await
-                .expect("columns");
+        let columns: Vec<String> = sqlx::query_scalar("SELECT name FROM pragma_table_info(?)")
+            .bind(table)
+            .fetch_all(db.pool())
+            .await
+            .expect("columns");
         assert!(
             columns.contains(&"profile_id".to_string()),
             "{table}: {columns:?}"

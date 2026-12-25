@@ -202,11 +202,11 @@ impl<'a> SearchRepository<'a> {
             return Ok(None);
         }
         let list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
-        let credited: Vec<(i64, String)> = sqlx::query_as(&format!(
+        let credited: Vec<(i64, String)> = sqlx::query_as(crate::fixed(format!(
             "SELECT DISTINCT p.id, p.name FROM credits c JOIN people p ON p.id = c.person_id
               WHERE c.media_item_id IN ({list})
                 AND c.role IN ('actor', 'actress', 'director', 'creator', 'writer')"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
         let named: Vec<(i64, String)> = credited
@@ -221,12 +221,12 @@ impl<'a> SearchRepository<'a> {
             .map(|(id, _)| id.to_string())
             .collect::<Vec<_>>()
             .join(",");
-        let best: Option<(i64, i64)> = sqlx::query_as(&format!(
+        let best: Option<(i64, i64)> = sqlx::query_as(crate::fixed(format!(
             "SELECT c.person_id, SUM(COALESCE(m.rating_votes, 0)) AS votes
                FROM credits c JOIN media_items m ON m.id = c.media_item_id
               WHERE c.person_id IN ({people})
               GROUP BY c.person_id ORDER BY votes DESC, c.person_id LIMIT 1"
-        ))
+        )))
         .fetch_optional(self.db.pool())
         .await?;
         Ok(best
@@ -521,7 +521,7 @@ impl<'a> SearchRepository<'a> {
             ));
         }
 
-        let mut query = sqlx::query_scalar(&sql);
+        let mut query = sqlx::query_scalar(crate::fixed(&sql));
         for id in ids {
             query = query.bind(id);
         }
@@ -656,7 +656,7 @@ impl<'a> SearchRepository<'a> {
         }
         sql.push_str(" ORDER BY m.rating_votes DESC NULLS LAST LIMIT ?");
 
-        let mut query = sqlx::query_as(&sql);
+        let mut query = sqlx::query_as(crate::fixed(&sql));
         if let Some(ids) = &people {
             for id in ids {
                 query = query.bind(id);
@@ -712,7 +712,7 @@ impl<'a> SearchRepository<'a> {
                FROM media_items
               WHERE id IN ({placeholders})"
         );
-        let mut query = sqlx::query_as(&sql);
+        let mut query = sqlx::query_as(crate::fixed(&sql));
         for id in ids {
             query = query.bind(id);
         }
@@ -756,7 +756,7 @@ impl<'a> SearchRepository<'a> {
                FROM media_items m
               WHERE m.id IN ({placeholders})"
         );
-        let mut query = sqlx::query_as(&sql);
+        let mut query = sqlx::query_as(crate::fixed(&sql));
         for id in ids {
             query = query.bind(id);
         }

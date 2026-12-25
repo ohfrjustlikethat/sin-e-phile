@@ -26,4 +26,4 @@ flate2 = { version = "=1.1.4", default-features = false, features = ["rust_backe
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
 tempfile = "3"
 # The test reads the watch log directly.
-sqlx = { version = "=0.8.6", default-features = false, features = ["sqlite", "runtime-tokio"] }
+sqlx = { version = "=0.9.1", default-features = false, features = ["sqlite", "runtime-tokio"] }

@@ -52,7 +52,7 @@ impl<'a> NeighbourRepository<'a> {
                 "INSERT INTO item_neighbours (media_item_id, source, neighbour_id, score) \
                  VALUES {marks}"
             );
-            let mut query = sqlx::query(&sql);
+            let mut query = sqlx::query(crate::fixed(&sql));
             for &(item, neighbour, score) in chunk {
                 query = query.bind(item).bind(neighbour).bind(f64::from(score));
             }
@@ -122,7 +122,7 @@ impl<'a> NeighbourRepository<'a> {
                  WHERE source = ? AND asked_at >= datetime('now', '-' || ? || ' days')
                    AND media_item_id IN ({marks})"
             );
-            let mut query = sqlx::query_scalar::<_, i64>(&sql)
+            let mut query = sqlx::query_scalar::<_, i64>(crate::fixed(&sql))
                 .bind(source.as_str())
                 .bind(days);
             for id in chunk {
@@ -200,7 +200,7 @@ impl<'a> NeighbourRepository<'a> {
                 "SELECT media_item_id, neighbour_id, MAX(score) FROM item_neighbours
                  WHERE media_item_id IN ({marks}) GROUP BY media_item_id, neighbour_id"
             );
-            let mut query = sqlx::query_as::<_, (i64, i64, f64)>(&sql);
+            let mut query = sqlx::query_as::<_, (i64, i64, f64)>(crate::fixed(&sql));
             for id in chunk {
                 query = query.bind(id);
             }

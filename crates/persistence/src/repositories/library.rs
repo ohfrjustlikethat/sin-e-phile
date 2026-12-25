@@ -345,9 +345,9 @@ impl<'a> LibraryRepository<'a> {
     }
 
     pub async fn file(&self, id: i64) -> Result<Option<LocalFile>, DbError> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(crate::fixed(format!(
             "SELECT {FILE_COLUMNS} FROM local_files WHERE id = ?1"
-        ))
+        )))
         .bind(id)
         .fetch_optional(self.db.pool())
         .await?;
@@ -355,9 +355,9 @@ impl<'a> LibraryRepository<'a> {
     }
 
     pub async fn file_by_path(&self, path: &str) -> Result<Option<LocalFile>, DbError> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(crate::fixed(format!(
             "SELECT {FILE_COLUMNS} FROM local_files WHERE path = ?1"
-        ))
+        )))
         .bind(path)
         .fetch_optional(self.db.pool())
         .await?;
@@ -403,9 +403,9 @@ impl<'a> LibraryRepository<'a> {
     }
 
     pub async fn files_in_folder(&self, folder_id: i64) -> Result<Vec<LocalFile>, DbError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {FILE_COLUMNS} FROM local_files WHERE folder_id = ?1 ORDER BY path"
-        ))
+        )))
         .bind(folder_id)
         .fetch_all(self.db.pool())
         .await?;
@@ -458,10 +458,10 @@ impl<'a> LibraryRepository<'a> {
 
     /// Missing files of this size: what a new file might have been before it moved.
     pub async fn missing_with_size(&self, size_bytes: i64) -> Result<Vec<LocalFile>, DbError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {FILE_COLUMNS} FROM local_files
              WHERE size_bytes = ?1 AND missing_since IS NOT NULL ORDER BY id"
-        ))
+        )))
         .bind(size_bytes)
         .fetch_all(self.db.pool())
         .await?;
@@ -622,13 +622,13 @@ impl<'a> LibraryRepository<'a> {
         threshold: f64,
         limit: i64,
     ) -> Result<Vec<LocalFile>, DbError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {FILE_COLUMNS} FROM local_files l
              WHERE l.missing_since IS NULL AND l.ignored_at IS NULL AND NOT EXISTS (
                  SELECT 1 FROM local_file_matches m
                  WHERE m.local_file_id = l.id AND (m.is_confirmed = 1 OR m.confidence >= ?1))
              ORDER BY l.path LIMIT ?2"
-        ))
+        )))
         .bind(threshold)
         .bind(limit)
         .fetch_all(self.db.pool())
@@ -729,7 +729,7 @@ impl<'a> LibraryRepository<'a> {
             .map(|c| format!("l.{}", c.trim()))
             .collect::<Vec<_>>()
             .join(", ");
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {columns}, m.media_item_id AS matched, m.covers AS covers, mi.kind AS kind,
                     e.series_id AS series_id, e.season_number AS season, e.episode_number AS episode
                FROM local_files l
@@ -739,7 +739,7 @@ impl<'a> LibraryRepository<'a> {
               WHERE l.missing_since IS NULL AND l.ignored_at IS NULL
                 AND (m.is_confirmed = 1 OR m.confidence >= ?1)
               ORDER BY m.media_item_id, l.size_bytes DESC, l.id"
-        ))
+        )))
         .bind(crate::MATCH_ACCEPTED_AT)
         .fetch_all(self.db.pool())
         .await?;
@@ -762,7 +762,7 @@ impl<'a> LibraryRepository<'a> {
     /// Present files matched to this item: the copies a film's page can play. Only matches
     /// accepted or confirmed: a guess waiting in the review queue plays nothing.
     pub async fn files_for_item(&self, media_item_id: i64) -> Result<Vec<LocalFile>, DbError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {FILE_COLUMNS} FROM local_files l
              WHERE l.missing_since IS NULL AND l.id IN (
                  SELECT m.local_file_id FROM local_file_matches m
@@ -779,7 +779,7 @@ impl<'a> LibraryRepository<'a> {
                                 AND this.episode_number > first.episode_number
                                 AND this.episode_number < first.episode_number + m.covers))))
              ORDER BY l.size_bytes DESC"
-        ))
+        )))
         .bind(media_item_id)
         .bind(crate::MATCH_ACCEPTED_AT)
         .fetch_all(self.db.pool())
@@ -794,15 +794,15 @@ impl<'a> LibraryRepository<'a> {
             return Ok(Vec::new());
         }
         let list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT id, kind, primary_title, release_year, runtime_minutes, rating_votes
              FROM media_items WHERE id IN ({list})"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
-        let titles: Vec<(i64, String)> = sqlx::query_as(&format!(
+        let titles: Vec<(i64, String)> = sqlx::query_as(crate::fixed(format!(
             "SELECT media_item_id, title FROM titles WHERE media_item_id IN ({list})"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
         let mut out = Vec::with_capacity(rows.len());

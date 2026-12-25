@@ -214,7 +214,7 @@ impl<'a> Archiver<'a> {
                         WHERE e2.media_item_id = m.id)"
         );
 
-        let watch_events = sqlx::query(&format!(
+        let watch_events = sqlx::query(crate::fixed(format!(
             "SELECT e.source, e.external_id, m.primary_title,
                     w.watched_seconds, w.completed, w.started_at
              FROM watch_events w
@@ -223,7 +223,7 @@ impl<'a> Archiver<'a> {
              WHERE w.profile_id = ?
                AND {best}
              ORDER BY w.started_at"
-        ))
+        )))
         .bind(profile_id)
         .fetch_all(self.db.pool())
         .await?
@@ -238,7 +238,7 @@ impl<'a> Archiver<'a> {
         })
         .collect::<Result<Vec<_>, ArchiveError>>()?;
 
-        let positions = sqlx::query(&format!(
+        let positions = sqlx::query(crate::fixed(format!(
             "SELECT e.source, e.external_id, m.primary_title,
                     p.position_seconds, p.duration_seconds,
                     p.audio_language, p.subtitle_language
@@ -247,7 +247,7 @@ impl<'a> Archiver<'a> {
              JOIN external_ids e ON e.media_item_id = m.id
              WHERE p.profile_id = ?
                AND {best}"
-        ))
+        )))
         .bind(profile_id)
         .fetch_all(self.db.pool())
         .await?
@@ -263,7 +263,7 @@ impl<'a> Archiver<'a> {
         })
         .collect::<Result<Vec<_>, ArchiveError>>()?;
 
-        let watchlist = sqlx::query(&format!(
+        let watchlist = sqlx::query(crate::fixed(format!(
             "SELECT e.source, e.external_id, m.primary_title, w.reason, w.added_at,
                     w.position, w.priority, w.note
              FROM watchlist_items w
@@ -271,7 +271,7 @@ impl<'a> Archiver<'a> {
              JOIN external_ids e ON e.media_item_id = m.id
              WHERE w.profile_id = ?
                AND {best}"
-        ))
+        )))
         .bind(profile_id)
         .fetch_all(self.db.pool())
         .await?
@@ -293,12 +293,12 @@ impl<'a> Archiver<'a> {
                 .fetch_all(self.db.pool())
                 .await?;
 
-        let ratings = sqlx::query(&format!(
+        let ratings = sqlx::query(crate::fixed(format!(
             "SELECT e.source, e.external_id, m.primary_title, r.halves, r.rated_at, r.learnt_at
              FROM ratings r JOIN media_items m ON m.id = r.media_item_id
              JOIN external_ids e ON e.media_item_id = m.id
              WHERE r.profile_id = ? AND {best} ORDER BY r.rated_at"
-        ))
+        )))
         .bind(profile_id)
         .fetch_all(self.db.pool())
         .await?
@@ -313,12 +313,12 @@ impl<'a> Archiver<'a> {
         })
         .collect::<Result<Vec<_>, ArchiveError>>()?;
 
-        let season_ratings = sqlx::query(&format!(
+        let season_ratings = sqlx::query(crate::fixed(format!(
             "SELECT e.source, e.external_id, m.primary_title, r.season, r.halves, r.rated_at
              FROM season_ratings r JOIN media_items m ON m.id = r.series_id
              JOIN external_ids e ON e.media_item_id = m.id
              WHERE r.profile_id = ? AND {best} ORDER BY r.rated_at"
-        ))
+        )))
         .bind(profile_id)
         .fetch_all(self.db.pool())
         .await?
@@ -342,12 +342,12 @@ impl<'a> Archiver<'a> {
         .fetch_all(self.db.pool())
         .await?;
         for (list_id, name, description) in named {
-            let entries = sqlx::query(&format!(
+            let entries = sqlx::query(crate::fixed(format!(
                 "SELECT e.source, e.external_id, m.primary_title, i.position, i.priority, i.note, i.added_at
                  FROM collection_items i JOIN media_items m ON m.id = i.media_item_id
                  JOIN external_ids e ON e.media_item_id = m.id
                  WHERE i.collection_id = ? AND {best} ORDER BY i.position, i.added_at"
-            ))
+            )))
             .bind(list_id)
             .fetch_all(self.db.pool())
             .await?
@@ -369,12 +369,12 @@ impl<'a> Archiver<'a> {
             });
         }
 
-        let tags = sqlx::query(&format!(
+        let tags = sqlx::query(crate::fixed(format!(
             "SELECT e.source, e.external_id, m.primary_title, t.tag
              FROM title_tags t JOIN media_items m ON m.id = t.media_item_id
              JOIN external_ids e ON e.media_item_id = m.id
              WHERE t.profile_id = ? AND {best} ORDER BY t.tag"
-        ))
+        )))
         .bind(profile_id)
         .fetch_all(self.db.pool())
         .await?

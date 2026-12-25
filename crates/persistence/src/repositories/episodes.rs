@@ -405,7 +405,7 @@ impl<'a> EpisodeRepository<'a> {
                 "SELECT media_item_id, series_id FROM episodes WHERE media_item_id IN ({})",
                 vec!["?"; chunk.len()].join(",")
             );
-            let mut q = sqlx::query_as::<_, (i64, i64)>(&sql);
+            let mut q = sqlx::query_as::<_, (i64, i64)>(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }
