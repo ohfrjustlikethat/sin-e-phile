@@ -1,0 +1,24 @@
+[package]
+name = "sinephile-whisper"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Speech to text on the PC: Whisper on ONNX Runtime (D100), for voice search on Tier 2 and, later, subtitles."
+
+# One engine for both of D100's uses: the TV keyboard's voice key on Tier 2 (Phase 21, ADR-0043) and subtitles made
+# on the PC (SPEC.md section 7's last step). ONNX Runtime is already required on every tier (ADR-0015), and the
+# spectrogram's FFT is the one subtitle alignment already pins. No Windows API here: capture is the caller's.
+
+[dependencies]
+ort = { version = "2.0.0-rc.13", features = ["download-binaries"] }
+tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
+rustfft = "=6.2.0"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(windows)'.dev-dependencies]
+# Windows' own voice speaks the sentences the tests hear back.
+sinephile-voice = { path = "../voice" }

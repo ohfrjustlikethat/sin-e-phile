@@ -3,6 +3,8 @@
 //! Two measures: how close the words are (word accuracy), and what matters to the person, whether the heard title
 //! finds its film (the exact-title set searched as heard: first, and in the first five). Synthetic speech: it measures
 //! the pipeline (recogniser, dictation, cleaning, search) on clear speech, not a person's voice.
+//! `--whisper DIR`: the same WAVs heard by Whisper on the PC instead (D100, Tier 2's voice key), from the model's
+//! files in DIR.
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -51,8 +53,22 @@ async fn imdb_of(db: &Db, id: i64) -> Result<Option<String>, EvalError> {
 }
 
 /// No bar is set for synthetic speech (the spec records the numbers), so it reports met.
-pub async fn run(data_dir: &Path, phrases: usize) -> Result<bool, EvalError> {
-    let Some(name) = sapi::recognizer() else {
+pub async fn run(
+    data_dir: &Path,
+    phrases: usize,
+    whisper: Option<&Path>,
+) -> Result<bool, EvalError> {
+    let mut whisper = match whisper {
+        Some(dir) => Some(
+            sinephile_whisper::Whisper::load(dir).map_err(|e| EvalError::Missing(e.to_string()))?,
+        ),
+        None => None,
+    };
+    let Some(name) = (if whisper.is_some() {
+        Some("Whisper base.en, on the PC".to_string())
+    } else {
+        sapi::recognizer()
+    }) else {
         println!(
             "voice: no Windows speech recogniser on this machine; the voice key is hidden here too"
         );
@@ -88,15 +104,24 @@ pub async fn run(data_dir: &Path, phrases: usize) -> Result<bool, EvalError> {
         let wav = dir.path().join(format!("{i}.wav"));
         sapi::speak_to_file(q, &wav).map_err(|e| EvalError::Missing(e.to_string()))?;
         let t0 = Instant::now();
-        let heard = sapi::listen(
-            sapi::Source::File(&wav),
-            Duration::from_secs(30),
-            &AtomicBool::new(false),
-            &said_titles,
-            |_| {},
-        )
-        .map_err(|e| EvalError::Missing(e.to_string()))?
-        .unwrap_or_default();
+        let heard = match whisper.as_mut() {
+            Some(w) => {
+                let bytes = std::fs::read(&wav).map_err(|e| EvalError::Missing(e.to_string()))?;
+                let samples = sinephile_whisper::wav::samples(&bytes)
+                    .map_err(|e| EvalError::Missing(e.to_string()))?;
+                w.transcribe(&samples, 32)
+                    .map_err(|e| EvalError::Missing(e.to_string()))?
+            }
+            None => sapi::listen(
+                sapi::Source::File(&wav),
+                Duration::from_secs(30),
+                &AtomicBool::new(false),
+                &said_titles,
+                |_| {},
+            )
+            .map_err(|e| EvalError::Missing(e.to_string()))?
+            .unwrap_or_default(),
+        };
         slowest = slowest.max(t0.elapsed());
         let query = clean::query_from(&heard);
         let wer = clean::word_error_rate(q, &query).min(1.0);

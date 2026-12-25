@@ -137,7 +137,12 @@ async fn main() {
                 .and_then(|i| args.get(i))
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(5_000);
-            voice::run(Path::new(&data_dir), n).await
+            let whisper = args
+                .iter()
+                .position(|a| a == "--whisper")
+                .and_then(|i| args.get(i + 1))
+                .map(std::path::PathBuf::from);
+            voice::run(Path::new(&data_dir), n, whisper.as_deref()).await
         }
         "browse" => browse::run(Path::new(&data_dir)).await,
         "tvlayouts" if args.iter().any(|a| a == "--folder") => {

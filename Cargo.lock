@@ -1631,6 +1631,7 @@ dependencies = [
  "sinephile-torrent",
  "sinephile-vector-index",
  "sinephile-voice",
+ "sinephile-whisper",
  "source-protocol",
  "sqlx",
  "subtitle-align",
@@ -6039,6 +6040,18 @@ name = "sinephile-voice"
 version = "0.1.0"
 dependencies = [
  "windows 0.61.3",
+]
+
+[[package]]
+name = "sinephile-whisper"
+version = "0.1.0"
+dependencies = [
+ "ort",
+ "rustfft",
+ "sinephile-voice",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tokenizers",
 ]
 
 [[package]]
