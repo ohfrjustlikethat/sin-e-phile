@@ -4,6 +4,7 @@ import { Button, EmptyState, Input, Select, Skeleton } from "@/design-system";
 import { commands } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import { ListRow } from "./ListRow";
+import { Upcoming } from "./Upcoming";
 import { LISTS, ok, useEdit, useEntries, useLists, useMove, useRemove, type ListId } from "./lists";
 import { clock, emptyLine, inView, useTonightEnds, useViews, VIEW_NAMES, whyLine, type ViewKey } from "./views";
 
@@ -21,6 +22,12 @@ const TONIGHT_ENDS = Array.from({ length: 10 }, (_, i) => (21 * 60 + i * 30) % (
 
 export function WatchlistScreen() {
   const [list, setList] = useState<ListId>(null);
+  // Upcoming (I47): the followed shows' next episodes, a tab beside the lists rather than a list.
+  const [upcoming, setUpcoming] = useState(false);
+  const choose = (l: ListId) => {
+    setUpcoming(false);
+    setList(l);
+  };
   const lists = useLists();
   const named = lists.data ?? [];
   const current = list === null ? null : named.find((l) => l.id === list);
@@ -35,13 +42,18 @@ export function WatchlistScreen() {
       <div className="border-r border-line-subtle" />
       <div className="min-w-0 pt-10 pr-14 pb-24 pl-8">
         <nav aria-label="Your lists" className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line-subtle pb-4">
-          <ListTab name="Watchlist" active={list === null} onClick={() => setList(null)} />
+          <ListTab name="Watchlist" active={!upcoming && list === null} onClick={() => choose(null)} />
           {named.map((l) => (
-            <ListTab key={l.id} name={l.name} count={l.count} active={list === l.id} onClick={() => setList(l.id)} />
+            <ListTab key={l.id} name={l.name} count={l.count} active={!upcoming && list === l.id} onClick={() => choose(l.id)} />
           ))}
-          <NewList onMade={setList} />
+          <ListTab name="Upcoming" active={upcoming} onClick={() => setUpcoming(true)} />
+          <NewList onMade={choose} />
         </nav>
-        <ListBody key={list ?? "watchlist"} list={list} name={current?.name ?? "Watchlist"} description={current?.description ?? null} />
+        {upcoming ? (
+          <Upcoming />
+        ) : (
+          <ListBody key={list ?? "watchlist"} list={list} name={current?.name ?? "Watchlist"} description={current?.description ?? null} />
+        )}
       </div>
     </section>
   );

@@ -12,6 +12,7 @@ import { SeriesSection, UpNext } from "./SeriesSection";
 import { useSetWatched } from "./Watched";
 import { ICONS, RoundAction } from "./RoundAction";
 import { ListsAction } from "./ListsAction";
+import { FollowAction } from "./FollowAction";
 import { StreamsPanel } from "./StreamsPanel";
 import { DOWNLOADS, useDownloads } from "@/features/downloads/useDownloads";
 import { WATCHLIST } from "@/features/watchlist/WatchlistScreen";
@@ -258,6 +259,7 @@ export function DetailScreen() {
           <div className="mt-8 flex gap-6">
             <WatchlistAction id={d.id} />
             <ListsAction id={d.id} />
+            <FollowAction id={d.id} />
           </div>
           <SeriesSection id={d.id} />
         </>

@@ -4356,3 +4356,45 @@ async fn hide_from_history_surface() {
         "a rating was said, not watched"
     );
 }
+
+#[tokio::test]
+async fn follows_and_upcoming_surface() {
+    // Phase 20, I47: following a show, and the next airings of what a profile follows, soonest first.
+    use sinephile_persistence::repositories::EpisodeRepository;
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let series = |t: &str| NewMediaItem {
+        kind: Some(MediaKind::AnimeSeries),
+        ..NewMediaItem::film(t, 2024)
+    };
+    let frieren = media.insert(&series("Frieren")).await.unwrap();
+    let dandadan = media.insert(&series("Dandadan")).await.unwrap();
+    let other = media.insert(&series("Not followed")).await.unwrap();
+    let episodes = EpisodeRepository::new(&db);
+    for (id, ep, at) in [
+        (frieren, 12, 2_000),
+        (dandadan, 3, 1_500),
+        (other, 1, 1_200),
+    ] {
+        episodes.set_next_airing(id, ep, at).await.unwrap();
+    }
+    let repo = ProfileRepository::new(&db);
+    let me = repo.create("Ada", true).await.unwrap();
+    // follow, follows
+    assert!(repo.follow(me, frieren, true).await.unwrap());
+    assert!(!repo.follow(me, frieren, true).await.unwrap());
+    assert!(repo.follows(me, frieren).await.unwrap());
+    repo.add_to_watchlist(me, dandadan, None).await.unwrap();
+    // upcoming: the followed and the saved, soonest first; what aired before `since` is past
+    assert_eq!(
+        episodes.upcoming(me, 1_000, 10).await.unwrap(),
+        vec![(dandadan, 3, 1_500), (frieren, 12, 2_000)]
+    );
+    assert_eq!(
+        episodes.upcoming(me, 1_600, 10).await.unwrap(),
+        vec![(frieren, 12, 2_000)]
+    );
+    assert!(repo.follow(me, frieren, false).await.unwrap());
+    assert!(!repo.follows(me, frieren).await.unwrap());
+    assert_eq!(episodes.upcoming(me, 1_600, 10).await.unwrap(), vec![]);
+}

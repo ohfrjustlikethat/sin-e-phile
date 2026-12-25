@@ -434,6 +434,33 @@ impl<'a> ProfileRepository<'a> {
         Ok(gone)
     }
 
+    /// Follow a show, or stop (Appendix F, I47). Whether that changed anything.
+    pub async fn follow(&self, profile_id: i64, series_id: i64, on: bool) -> Result<bool, DbError> {
+        let q = if on {
+            "INSERT INTO followed_shows (profile_id, series_id) VALUES (?, ?) ON CONFLICT DO NOTHING"
+        } else {
+            "DELETE FROM followed_shows WHERE profile_id = ? AND series_id = ?"
+        };
+        let changed = sqlx::query(q)
+            .bind(profile_id)
+            .bind(series_id)
+            .execute(self.db.pool())
+            .await?
+            .rows_affected();
+        Ok(changed == 1)
+    }
+
+    /// Whether this profile follows the show.
+    pub async fn follows(&self, profile_id: i64, series_id: i64) -> Result<bool, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM followed_shows WHERE profile_id = ? AND series_id = ?)",
+        )
+        .bind(profile_id)
+        .bind(series_id)
+        .fetch_one(self.db.pool())
+        .await?)
+    }
+
     /// The title's own rating, in half stars.
     pub async fn rating(
         &self,

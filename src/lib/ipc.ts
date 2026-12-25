@@ -612,6 +612,11 @@ export const commands = {
 	 *  lists stay. How many watches went.
 	 */
 	hideFromHistory: (id: number) => typedError<number, string>(__TAURI_INVOKE("hide_from_history", { id })),
+	/**  Follow a show, or stop (Appendix F, I47). */
+	followShow: (id: number, on: boolean) => typedError<null, string>(__TAURI_INVOKE("follow_show", { id, on })),
+	/**  Whether the profile watching follows a show. */
+	showFollowed: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("show_followed", { id })),
+	upcoming: () => typedError<UpcomingView, string>(__TAURI_INVOKE("upcoming")),
 	/**
 	 *  The player left a title (Phase 15): seconds actually played, where it stopped, its
 	 *  length. Recorded as a viewing, completed or abandoned at its point; a skim is not.
@@ -1152,6 +1157,13 @@ export type MoodChoice = {
 export type Neighbours = {
 	previous: EpisodeView | null,
 	next: EpisodeView | null,
+};
+
+/**  A followed show with an episode new to the catalogue this month. */
+export type NewEpisodeView = {
+	card: HomeCard,
+	/**  "S2 E5", or "New episode" when the catalogue does not number it. */
+	label: string,
 };
 
 /**  One optional download, as the consent screen needs it. */
@@ -1769,6 +1781,23 @@ export type UpNextView = {
 	line: string,
 	/**  How far into it, 0 to 1; `None` when it starts from the beginning. */
 	progress: number | null,
+};
+
+/**  A followed show's next episode, and when it airs. */
+export type UpcomingAiring = {
+	card: HomeCard,
+	episode: number,
+	/**  Seconds since 1970, UTC; the page says it in the viewer's own time. */
+	airs_at: number | null,
+};
+
+/**
+ *  The Upcoming page (I47): the next airings of followed shows (dated where AniList schedules them), and the episodes
+ *  new to the catalogue this month.
+ */
+export type UpcomingView = {
+	next: UpcomingAiring[],
+	new: NewEpisodeView[],
 };
 
 /**  What a mark as watched covers, from the page that asked (Appendix F, I21). */
