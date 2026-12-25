@@ -12,7 +12,7 @@
 
 **Phase 22 — Performance Engineering and the Low-End Path** (`in_progress`, branch `phase/22-performance-engineering`)
 
-2 of 5 exit criteria met with evidence.
+3 of 5 exit criteria met with evidence.
 
 > Receives for its author batch: Phase 21 E2 (the media keys and the flyout), E3 (a magnet link from a browser) and E5 (the real window at 100, 150 and 200% and on two monitors), and the checks Phase 21 received: Phase 20 E1 (Trakt on the author's own app), Phase 19 E11 (the leave in the real window), Phase 7 E7 (the VPN dropped mid-download), Phase 14 E6 (the seven first-run shots). Its own: Phase 5 E3 and E4 with B19, Phase 17 E5 (Tier 0 hardware), Phase 20 E4's mood half, D96, D99.
 
@@ -20,7 +20,7 @@
 
 - [x] **22.0** Plan and decisions: the constrained test configuration (Windows 11 Home has no Hyper-V: a Job Object capping memory at 4 GB and the CPU at 2 cores, hardware decode off, on this machine, unless the author has real Tier 0 hardware; recorded in an ADR); what each budget in SPEC.md section 2.3 is measured by; the phase's order; Phase 21's author batch re-asked. DONE 2026-12-25 (aa15dc5): ADR-0061; tools/tier0/launch.py (4 GB, 2 CPUs, decode off, --slow); tiers::detect honours the job and affinity (inside it: 4096 MB, 2 cores, no decoder, Tier 0); the player's hwdec follows the profile. · `aa15dc5`
 - [x] **22.1** Profile every hot path before changing anything (startup, search, Home's render, playback start, a library scan, the recommender's ranking), each with a before number and its command in docs/PERFORMANCE.md and docs/eval-results.md; D99 (Home's cold first render under the Chrome the harness drives) among them. DONE 2026-12-25 (929bb9e): docs/eval-results.md Phase 22, docs/PERFORMANCE.md. Not met: idle memory (398 MB, 311 MB as Tier 0), local first frame (764 to 1460 ms), installed size (210.8 MB), interactive Home on Tier 2 (2.0 s). Causes found: browse index built and rebuilt at launch, a 27 s integrity check every launch, libmpv's size. · `929bb9e`
-- [~] **22.2** Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (the four-hour soak runs from 00:29, tools/perf/soak.py, inside the Tier 0 job), every cache's budget.
+- [~] **22.2** Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). E2 MET (four hours, growth -20.1 MB, slope +0.81 MB/h). Left: every cache's budget.
 - [ ] **22.3** The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread.
 - [x] **22.4** Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail. DONE 2026-12-26 (4be8252): E4 met; seen to fail in CI (run 51824557248). The E11 frame check made to time the shrink's own frames (a9249aa), after two CI flakes on the page render around it. · `4be8252`
 - [ ] **22.5** The Tier 0 path (E1, E5): every section 2.3 budget measured on the constrained configuration, and the Tier 0 manual test plan in docs/MANUAL_TESTS.md.
@@ -30,7 +30,8 @@
 ### Exit criteria
 
 - [ ] **E1** Every budget in Section 2.3 met on the constrained test configuration.
-- [ ] **E2** No memory growth over a 4-hour session with continuous playback.
+- [x] **E2** No memory growth over a 4-hour session with continuous playback.
+      - *Evidence:* MET 2026-12-26: four hours of continuous playback in the release build inside the constrained test configuration (ADR-0061; software decode), the whole process tree's private working set every 60 s by tools/perf/soak.py (244 samples): after the first hour 623.6 MB to 603.5 MB, growth -20.1 MB; least-squares slope +0.81 MB an hour over 181 samples, a sawtooth (about 1 MB per 10 minutes, falling back 12 to 25 MB each hour) whose slope is at most 3.2 MB over four hours. docs/eval-results.md, Phase 22, 22.2: E2. tools/perf/soak.py --selftest passes.
 - [x] **E3** Idle memory is measured over the whole process tree, WebView2's processes included, in the release build, and meets §2.3 (ADR-0044).
       - *Evidence:* MET 2026-12-26 (a5dec96): idle memory over the whole process tree, WebView2's six processes included, release build, 45 s after Home: median 173 MB (worst 178) inside the constrained test configuration (Tier 0, ADR-0061) and 173 MB (worst 177) unconstrained, against §2.3's 250 MB (Tier 0) and 200 MB (Tier 2); `python tools/perf/launches.py --exe target/release/sin-e-phile.exe --data <scratch copy> --runs 5 --settle 45 [--tier0]` (tools/perf/tree_memory.py: private working set, Task Manager's "Memory"). Baseline 398 MB / 311 MB (929bb9e). docs/eval-results.md Phase 22, 22.2.
 - [x] **E4** CI fails on a > 10% regression in any tracked benchmark.
@@ -79,7 +80,7 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 19 | Browsing Surfaces | B | 18 | 4–5 | 12/13 |
 | [x] | 20 | Watchlist and External Sync | C | 19 | 1–2 | 3/5 |
 | [x] | 21 | Windows Platform Integration | C | 12, 19 | 2–3 | 2/5 |
-| [~] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 2/5 |
+| [~] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 3/5 |
 | [ ] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 0/5 |
 | [ ] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 0/4 |
 | [ ] | 25 | Live Channels | D | 19 | 2 | 0/5 |

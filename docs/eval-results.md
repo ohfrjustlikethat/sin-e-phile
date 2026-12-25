@@ -4296,3 +4296,21 @@ librqbit's bootstrap within about a second either way (95 to 200 nodes), so the 
 (`a_torrent_given_up_on_stops_fetching`). **The best copy pre-started**: the film page already starts it (D61's lever,
 Phase 8); pre-starting from search results is declined, since it would join swarms for titles nobody opened (ADR-0057:
 fetch only what is watched).
+
+### 22.2: E2, four hours of continuous playback, 2026-12-26 (446dd19's release build)
+
+`python tools/perf/soak.py --exe <copy of the release exe> --data <scratch data> --clip <a 720p film, looping> --hours 4
+--tier0`: the release build playing inside the constrained test configuration (ADR-0061: 4 GB for the whole tree, 2 CPUs,
+hardware decode off, so software decode), minimized after 20 s, the whole process tree's private working set sampled
+every 60 s (244 samples, 7 processes: the app, WebView2's, and mpv inside the app).
+
+| | |
+|---|---|
+| first sample, 15 min, 57 min | 523 MB, about 612 MB, 616.5 MB (the first hour fills mpv's caches and WebView2's) |
+| after the first hour | 623.6 MB to 603.5 MB: **growth -20.1 MB** |
+| least-squares slope after the first hour | **+0.81 MB an hour** over 181 samples |
+| shape | a sawtooth: about 1 MB per 10 minutes, falling back 12 to 25 MB about each hour (624 to 598 at 70 min, 610 to 598 at 130) |
+
+**E2 met: no growth.** The slope is the sawtooth's phase, at most 3.2 MB over four hours, smaller than one of its own
+drops, while the four hours end 20 MB lower than the first hour did. Playing software-decoded 720p, the whole tree holds
+about 600 MB (idle, 173 MB: E3).

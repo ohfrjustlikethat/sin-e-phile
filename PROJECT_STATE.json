@@ -26,7 +26,7 @@
       },
       {
         "id": "22.2",
-        "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (the four-hour soak runs from 00:29, tools/perf/soak.py, inside the Tier 0 job), every cache's budget.",
+        "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). E2 MET (four hours, growth -20.1 MB, slope +0.81 MB/h). Left: every cache's budget.",
         "status": "in_progress",
         "commit": null
       },
@@ -71,8 +71,8 @@
       {
         "id": "E2",
         "text": "No memory growth over a 4-hour session with continuous playback.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-26: four hours of continuous playback in the release build inside the constrained test configuration (ADR-0061; software decode), the whole process tree's private working set every 60 s by tools/perf/soak.py (244 samples): after the first hour 623.6 MB to 603.5 MB, growth -20.1 MB; least-squares slope +0.81 MB an hour over 181 samples, a sawtooth (about 1 MB per 10 minutes, falling back 12 to 25 MB each hour) whose slope is at most 3.2 MB over four hours. docs/eval-results.md, Phase 22, 22.2: E2. tools/perf/soak.py --selftest passes."
       },
       {
         "id": "E3",
@@ -2504,8 +2504,8 @@
         {
           "id": "E2",
           "text": "No memory growth over a 4-hour session with continuous playback.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-26: four hours of continuous playback in the release build inside the constrained test configuration (ADR-0061; software decode), the whole process tree's private working set every 60 s by tools/perf/soak.py (244 samples): after the first hour 623.6 MB to 603.5 MB, growth -20.1 MB; least-squares slope +0.81 MB an hour over 181 samples, a sawtooth (about 1 MB per 10 minutes, falling back 12 to 25 MB each hour) whose slope is at most 3.2 MB over four hours. docs/eval-results.md, Phase 22, 22.2: E2. tools/perf/soak.py --selftest passes."
         },
         {
           "id": "E3",
@@ -2541,7 +2541,7 @@
         },
         {
           "id": "22.2",
-          "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). Left: E2 (the four-hour soak runs from 00:29, tools/perf/soak.py, inside the Tier 0 job), every cache's budget.",
+          "text": "Startup and memory (E2, E3): lazy initialisation, deferred index loading, a fast path to first paint; every cache given a budget and eviction; idle memory measured over the whole process tree, WebView2's processes included, in the release build; a 4-hour session of continuous playback with no growth. PROGRESS 2026-12-26: E3 met (a5dec96): idle tree 398 to 173 MB; Home interactive 1.0 s (Tier 0 1.45 s). The integrity check weekly (640c595, I65); the browse index built when asked and read from a partial covering index (851e13a, 5.2-10 s to 2.1 s); the query model on demand with Home's fixed texts remembered, and the meaning job loading its model only to embed (a5dec96). E2 MET (four hours, growth -20.1 MB, slope +0.81 MB/h). Left: every cache's budget.",
           "status": "in_progress",
           "commit": null
         },
