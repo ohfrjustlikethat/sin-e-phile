@@ -10,6 +10,7 @@
 
 pub mod archive;
 pub mod backup;
+pub mod care;
 pub mod db;
 pub mod model;
 pub mod paths;

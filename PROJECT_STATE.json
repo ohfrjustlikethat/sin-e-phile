@@ -20,9 +20,9 @@
       },
       {
         "id": "22.1",
-        "text": "Profile every hot path before changing anything (startup, search, Home's render, playback start, a library scan, the recommender's ranking), each with a before number and its command in docs/PERFORMANCE.md and docs/eval-results.md; D99 (Home's cold first render under the Chrome the harness drives) among them.",
-        "status": "not_started",
-        "commit": null
+        "text": "Profile every hot path before changing anything (startup, search, Home's render, playback start, a library scan, the recommender's ranking), each with a before number and its command in docs/PERFORMANCE.md and docs/eval-results.md; D99 (Home's cold first render under the Chrome the harness drives) among them. DONE 2026-12-25 (929bb9e): docs/eval-results.md Phase 22, docs/PERFORMANCE.md. Not met: idle memory (398 MB, 311 MB as Tier 0), local first frame (764 to 1460 ms), installed size (210.8 MB), interactive Home on Tier 2 (2.0 s). Causes found: browse index built and rebuilt at launch, a 27 s integrity check every launch, libmpv's size.",
+        "status": "complete",
+        "commit": "929bb9e"
       },
       {
         "id": "22.2",
@@ -2535,9 +2535,9 @@
         },
         {
           "id": "22.1",
-          "text": "Profile every hot path before changing anything (startup, search, Home's render, playback start, a library scan, the recommender's ranking), each with a before number and its command in docs/PERFORMANCE.md and docs/eval-results.md; D99 (Home's cold first render under the Chrome the harness drives) among them.",
-          "status": "not_started",
-          "commit": null
+          "text": "Profile every hot path before changing anything (startup, search, Home's render, playback start, a library scan, the recommender's ranking), each with a before number and its command in docs/PERFORMANCE.md and docs/eval-results.md; D99 (Home's cold first render under the Chrome the harness drives) among them. DONE 2026-12-25 (929bb9e): docs/eval-results.md Phase 22, docs/PERFORMANCE.md. Not met: idle memory (398 MB, 311 MB as Tier 0), local first frame (764 to 1460 ms), installed size (210.8 MB), interactive Home on Tier 2 (2.0 s). Causes found: browse index built and rebuilt at launch, a 27 s integrity check every launch, libmpv's size.",
+          "status": "complete",
+          "commit": "929bb9e"
         },
         {
           "id": "22.2",

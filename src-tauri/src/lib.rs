@@ -421,6 +421,17 @@ pub fn run() {
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "started");
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Appendix F, I65: the database's upkeep as the app closes (statistics, the log folded in).
+            if let tauri::RunEvent::Exit = event {
+                if let Some(db) = app.state::<state::AppState>().db() {
+                    match tauri::async_runtime::block_on(db.care_at_exit()) {
+                        Ok(()) => tracing::info!("database cared for at exit"),
+                        Err(error) => tracing::warn!(%error, "database care at exit failed"),
+                    }
+                }
+            }
+        });
 }
