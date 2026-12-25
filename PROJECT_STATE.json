@@ -20,14 +20,14 @@
       },
       {
         "id": "21.1",
-        "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). PROGRESS 2026-12-25: crates/shell (f787fb6: manifest, recorded writes, exact removal; 3f91648: read-only looks, rollback on failure), the app side (3d8479e: tauri-plugin-single-instance =2.4.0, the newest keeping Tauri 2.11.5; launch parsing; open_link through torrent::play::prepare; Settings, About, Windows; the NSIS pre-uninstall hook). E1 on the real HKCU: examples/roundtrip, 51 values written, 274 lines identical after removal. Left: the installer and uninstaller round trip (a release build), then 21.1 done. Add to library adds the file's folder (the library is folder-based), said in the toast.",
+        "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). PROGRESS 2026-12-25: crates/shell (f787fb6, 3f91648), the app side (3d8479e), E1 on the real HKCU (examples/roundtrip: 51 values, 274 lines identical after removal). The installer round trip runs on a fresh CI runner (884c8ca, .github/workflows/installer.yml; it refuses where the app is installed, as on the development machine, whose installed copy the author uses): seen to fail without the pre-uninstall hook (91 orphans); with it, every registration taken back and one orphan of Tauri's own (its install-folder key), removed by a post-uninstall hook (85bef3b), the run pending.",
         "status": "in_progress",
         "commit": null
       },
       {
         "id": "21.2",
-        "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests).",
-        "status": "not_started",
+        "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests). PROGRESS 2026-12-25: crates/desktop (01516ce, 38ee0f8, c154ad7): I18's display request (playing, and ten minutes into a pause), the System Media Transport Controls (title over year, series over season and episode, the poster; media keys back as the player's own intents), the taskbar progress bar, the jump list (Continue watching and Search, Surprise me, Downloads, as launches), Windows notifications (a finished download, list titles newly available) under the installer's AppUserModelID. Left: the thumbnail toolbar; a release build's real-window checks (the media session read back through Windows' session manager for E2).",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -66,13 +66,13 @@
         "id": "E1",
         "text": "Every registration is cleanly reversible; uninstalling leaves no orphaned registry entries. Verify this.",
         "met": false,
-        "evidence": "Measured, not yet met: crates/shell/tests/registry.rs (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote; each protection seen to fail) and `cargo run -p sinephile-shell --example roundtrip` on the development machine's HKCU (3f91648): 51 values written, after removal identical over all 274 lines of the touched paths. Not yet: the installed app's uninstaller leaving no orphaned entries (the NSIS hook runs --unregister-shell)."
+        "evidence": "Measured, not yet met: crates/shell/tests/registry.rs (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote; each protection seen to fail) and `cargo run -p sinephile-shell --example roundtrip` on the development machine's HKCU (3f91648): 51 values written, after removal identical over all 274 lines of the touched paths. The installer round trip (tools/shell/installer_roundtrip.py, CI on a fresh runner): seen to fail with the pre-uninstall hook skipped (91 orphans, run 51734920250); with it, only Tauri's own install-folder key left (run 51734265300), now removed by a post-uninstall hook (85bef3b); met when that run passes."
       },
       {
         "id": "E2",
         "text": "Media keys control playback with correct metadata in the Windows volume flyout.",
         "met": false,
-        "evidence": null
+        "evidence": "Measured, not yet met: crates/desktop's media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); the controls wired (38ee0f8). Not yet: read back through Windows' media session manager in a release build, and the author's media keys with the volume flyout."
       },
       {
         "id": "E3",
@@ -2401,13 +2401,13 @@
           "id": "E1",
           "text": "Every registration is cleanly reversible; uninstalling leaves no orphaned registry entries. Verify this.",
           "met": false,
-          "evidence": "Measured, not yet met: crates/shell/tests/registry.rs (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote; each protection seen to fail) and `cargo run -p sinephile-shell --example roundtrip` on the development machine's HKCU (3f91648): 51 values written, after removal identical over all 274 lines of the touched paths. Not yet: the installed app's uninstaller leaving no orphaned entries (the NSIS hook runs --unregister-shell)."
+          "evidence": "Measured, not yet met: crates/shell/tests/registry.rs (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote; each protection seen to fail) and `cargo run -p sinephile-shell --example roundtrip` on the development machine's HKCU (3f91648): 51 values written, after removal identical over all 274 lines of the touched paths. The installer round trip (tools/shell/installer_roundtrip.py, CI on a fresh runner): seen to fail with the pre-uninstall hook skipped (91 orphans, run 51734920250); with it, only Tauri's own install-folder key left (run 51734265300), now removed by a post-uninstall hook (85bef3b); met when that run passes."
         },
         {
           "id": "E2",
           "text": "Media keys control playback with correct metadata in the Windows volume flyout.",
           "met": false,
-          "evidence": null
+          "evidence": "Measured, not yet met: crates/desktop's media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); the controls wired (38ee0f8). Not yet: read back through Windows' media session manager in a release build, and the author's media keys with the volume flyout."
         },
         {
           "id": "E3",
@@ -2437,14 +2437,14 @@
         },
         {
           "id": "21.1",
-          "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). PROGRESS 2026-12-25: crates/shell (f787fb6: manifest, recorded writes, exact removal; 3f91648: read-only looks, rollback on failure), the app side (3d8479e: tauri-plugin-single-instance =2.4.0, the newest keeping Tauri 2.11.5; launch parsing; open_link through torrent::play::prepare; Settings, About, Windows; the NSIS pre-uninstall hook). E1 on the real HKCU: examples/roundtrip, 51 values written, 274 lines identical after removal. Left: the installer and uninstaller round trip (a release build), then 21.1 done. Add to library adds the file's folder (the library is folder-based), said in the toast.",
+          "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). PROGRESS 2026-12-25: crates/shell (f787fb6, 3f91648), the app side (3d8479e), E1 on the real HKCU (examples/roundtrip: 51 values, 274 lines identical after removal). The installer round trip runs on a fresh CI runner (884c8ca, .github/workflows/installer.yml; it refuses where the app is installed, as on the development machine, whose installed copy the author uses): seen to fail without the pre-uninstall hook (91 orphans); with it, every registration taken back and one orphan of Tauri's own (its install-folder key), removed by a post-uninstall hook (85bef3b), the run pending.",
           "status": "in_progress",
           "commit": null
         },
         {
           "id": "21.2",
-          "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests).",
-          "status": "not_started",
+          "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests). PROGRESS 2026-12-25: crates/desktop (01516ce, 38ee0f8, c154ad7): I18's display request (playing, and ten minutes into a pause), the System Media Transport Controls (title over year, series over season and episode, the poster; media keys back as the player's own intents), the taskbar progress bar, the jump list (Continue watching and Search, Surprise me, Downloads, as launches), Windows notifications (a finished download, list titles newly available) under the installer's AppUserModelID. Left: the thumbnail toolbar; a release build's real-window checks (the media session read back through Windows' session manager for E2).",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2786,7 +2786,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.1's last step: `npm run tauri build`, then on this account: snapshot HKCU\\Software (reg export), run the NSIS installer silently (/S), register everything against the installed exe (an example like crates/shell/examples/roundtrip.rs pointed at %LOCALAPPDATA%\\sin-e-phile\\sin-e-phile.exe, without removing), run the uninstaller silently, snapshot again and diff (E1 met if nothing is left, the installer's own keys included). Then 21.2: SMTC, jump list, taskbar progress, thumbnail toolbar, notifications, I18.",
+  "next_action": "Phase 21, 21.2: the thumbnail toolbar (scratchpad draft glyphs.rs: icons drawn as pixels, tested; win.rs: a window subclass that adds back, play or pause, forward on TaskbarButtonCreated and turns THBN_CLICKED into media-key intents; ITaskbarList3 only on the main thread, as the taskbar bar should be too). Then a release build and crates/desktop/examples/sessions.rs reading the media session back (E2). Check the Installer workflow's run for 85bef3b (E1).",
   "blockers": [
     {
       "id": "B19",
