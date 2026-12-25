@@ -58,11 +58,11 @@ Hard budgets, enforced by the performance phase and checked in CI where feasible
 |---|---|
 | Cold start to interactive home screen | < 2.0 s (Tier 2), < 4.0 s (Tier 0) |
 | Search keystroke → results rendered | < 80 ms at p95, **including query embedding** (§8, ADR-0015) |
-| Press play → first frame (cached/local) | < 500 ms |
+| Press play → first frame (cached/local) | < 500 ms, with the sound device awake; a sleeping device's wake (about 1 s on the development machine) is waited for, so picture and sound start together, and is recorded beside it (ADR-0063) |
 | Press play → first frame (healthy swarm) | < 8 s |
 | Idle RAM, app open, nothing playing | < 250 MB (Tier 0) |
 | Home screen scroll | 60 fps sustained, no dropped frames |
-| Installed size | < 120 MB excluding optional models and downloaded artefacts (§2.7, ADR-0014) |
+| Installed size | < 200 MB **including the player** (libmpv, carried beside the exe), excluding optional models and downloaded artefacts (§2.7, ADR-0014, ADR-0062); sizes as Windows counts them |
 
 **Every budget in this table is a Tier 0 number unless the row says otherwise, and Tier 0 is what governs.** Individual phases may state tighter targets for the dev machine — Phase 1's "< 2 s to interactive" and "idle RAM < 200 MB" are **Tier 2 dev-machine** numbers, not replacements for the Tier 0 budgets here. Where a phase states a performance target, it must name the tier it applies to. Both sets are tracked in `docs/PERFORMANCE.md`.
 
@@ -1796,6 +1796,15 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 ## Amendments
 
 Every change to this document is recorded here: date, section, what changed, ADR.
+
+### spec_version 4.11.0 — 2026-12-26 (the installed size and the first frame)
+
+Minor: two budgets in §2.3, the author's answers to P15 and P16; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A48 | §2.3 | **The installed size counts the player**: under 200 MB including libmpv (121 MB on its own), optional downloads still excluded, sizes as Windows counts them (the author: "P15 yes"). Checking it found the installer carried no libmpv at all (installed copies played through a path to the repository compiled into the exe): it now does, and `tools/bundle/check_size.py` refuses an installer without it or over the budget. Release builds use fat LTO (the exe 81.9 to 73.9 MB): installed, 186 MB. | ADR-0062 |
+| A49 | §2.3 | **The local first frame is measured with the sound device awake**: a sleeping device's wake (0.6 to 1.35 s on the development machine) is waited for, so picture and sound start together rather than the picture first and the sound a second later; the wake is recorded beside the budget wherever it is measured (the author, on P16: "your call"; the default taken). | ADR-0063 |
 
 ### spec_version 4.10.0 — 2026-11-21 (disk use, and searching a person)
 

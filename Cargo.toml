@@ -41,6 +41,12 @@ opt-level = 3
 # workspace's own code keeps line tables (a backtrace still names the line), and test
 # builds keep no incremental cache; the app's own dev build keeps its, for quick rebuilds.
 # tools/doctor warns once target/ passes 60 GB.
+# Phase 22 (ADR-0062): the installed app has a size budget, and fat LTO over one codegen unit makes the exe 81.9 MB to
+# 73.9 MB (-9.7%), at a longer release link (a clean release build 438 s here). Thin LTO made it larger (P15).
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
 [profile.dev]
 debug = "line-tables-only"
 

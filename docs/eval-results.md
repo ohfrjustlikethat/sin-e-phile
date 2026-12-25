@@ -4399,3 +4399,18 @@ Meaning nDCG@10 0.3276 unchanged; typos 24 of 26 unchanged.
 build, scratch data): the first launch, which also ran the migration, interactive Home in **2,591 ms** (5,040 before:
 acclaimed() read 50,000 rows' pages cold, 1.9 s); the four after it 1,159 to 1,240 ms (1,376 to 1,463 before). First
 painted frame median 823 ms; idle private working set median 168 MB.
+
+### 22.5: the installed size after the author's P15 answer, 2026-12-26 (ADR-0062)
+
+`npx tauri build` (release, fat LTO over one codegen unit, `[profile.release]`), then `7z l` on the installer:
+
+| | before | now |
+|---|---|---|
+| the installer carries `libmpv-2.dll` | **no** (installed copies played through a path to the repository compiled into the exe) | yes, beside the exe |
+| `sin-e-phile.exe` | 81,868,288 bytes | **73,984,000 bytes** (-9.7%, fat LTO) |
+| the installed app (exe and player, as Windows counts) | 78 MB without a player | **186.1 MB** (budget 200 MB) |
+| the installer, compressed | | 54.9 MB |
+| a clean release build | | 7 min 14 s (LTO); the bundle 500 s in all |
+
+`tools/bundle/check_size.py` ran before the bundle ("186.1 MB (budget 200 MB), the player carried"); its self-test
+proves both refusals (no player; over budget).

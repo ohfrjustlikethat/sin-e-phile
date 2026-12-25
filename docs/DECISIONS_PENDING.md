@@ -14,8 +14,6 @@ removed only when resolved — with a line saying which ADR resolved them.
 | [P1 — Source-only distribution versus Phase 27 packaging](#p1) | Phase 27 | 2026-08-30 |
 | [P5 — Where the review queue's confidence threshold is set](#p5) | Phase 12 | 2026-08-31 |
 | [P6 — Windows Sandbox pass on a genuinely bare machine](#p6) | Phase 27 | 2026-08-31 |
-| [P15 — Installed size: the player alone is near the whole budget](#p15-installed-size-the-player-alone-is-near-the-whole-budget-raised-2026-12-26) | Phase 22's close | 2026-12-26 |
-| [P16 — The first picture or the first sound: a sleeping sound device costs about a second](#p16-the-first-picture-or-the-first-sound-a-sleeping-sound-device-costs-about-a-second-raised-2026-12-26) | Phase 22's close | 2026-12-26 |
 
 **Resolved:** P2 (ADR-0018), P3 (ADR-0019), P4 (ADR-0017) — see [Resolved](#resolved).
 
@@ -600,6 +598,8 @@ The author: "your call". The default stands: option 1 in Phase 22, then option 3
 
 ## P15 — Installed size: the player alone is near the whole budget (raised 2026-12-26)
 
+**DECIDED 2026-12-26 — option 1** (the author: "P15 yes"): ADR-0062, SPEC amendment A48. Checking it found the installer carried no libmpv; it now does, checked at bundling.
+
 **Decide by:** Phase 22's close · **Raised:** 2026-12-26, Phase 22's baseline (`docs/eval-results.md`, 22.1, 22.2)
 
 ### The decision
@@ -635,6 +635,8 @@ Option 1, with an ADR and the §2.3 amendment; until you answer, E1's installed-
 redefined (CLAUDE.md rule 11).
 
 ## P16 — The first picture or the first sound: a sleeping sound device costs about a second (raised 2026-12-26)
+
+**DECIDED 2026-12-26 — option 1, together** (the author: "your call"; the default taken): ADR-0063, SPEC amendment A49.
 
 **Decide by:** Phase 22's close · **Raised:** 2026-12-26, I20's measurement (`docs/eval-results.md`, 22.6: I20)
 

@@ -6,6 +6,7 @@
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build",
+    "beforeBundleCommand": "python tools/bundle/check_size.py",
     "devUrl": "http://localhost:5173",
     "frontendDist": "../dist"
   },
@@ -38,6 +39,9 @@
     "icon": [
       "icons/icon.ico"
     ],
+    "resources": {
+      "../lib/libmpv-2.dll": "libmpv-2.dll"
+    },
     "licenseFile": "../LICENSE",
     "windows": {
       "nsis": {

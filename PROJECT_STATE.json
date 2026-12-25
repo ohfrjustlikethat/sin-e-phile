@@ -1,5 +1,5 @@
 {
-  "spec_version": "4.10.0",
+  "spec_version": "4.11.0",
   "project": "sin-e-phile",
   "last_updated": "2026-12-25",
   "sessions_completed": 23,
@@ -66,7 +66,7 @@
         "id": "E1",
         "text": "Every budget in Section 2.3 met on the constrained test configuration.",
         "met": false,
-        "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch."
+        "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch. AMENDED 2026-12-26 by the author's answers (ADR-0062, ADR-0063; SPEC 4.11.0, A48 and A49): installed size now under 200 MB with the player, 186 MB as Windows counts with fat LTO (the installer now carries libmpv, checked at bundling by tools/bundle/check_size.py); the local first frame measured with the sound device awake (363-373 ms at Tier 0, met), the sleeping device's 2.1 s recorded beside it. Left for E1: a real swarm's first frame and the real window's scroll, by hand."
       },
       {
         "id": "E2",
@@ -2499,7 +2499,7 @@
           "id": "E1",
           "text": "Every budget in Section 2.3 met on the constrained test configuration.",
           "met": false,
-          "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch."
+          "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch. AMENDED 2026-12-26 by the author's answers (ADR-0062, ADR-0063; SPEC 4.11.0, A48 and A49): installed size now under 200 MB with the player, 186 MB as Windows counts with fat LTO (the installer now carries libmpv, checked at bundling by tools/bundle/check_size.py); the local first frame measured with the sound device awake (363-373 ms at Tier 0, met), the sleeping device's 2.1 s recorded beside it. Left for E1: a real swarm's first frame and the real window's scroll, by hand."
         },
         {
           "id": "E2",
@@ -3195,6 +3195,16 @@
       "id": "0061",
       "title": "The constrained test configuration: a Job Object on this machine, and what measures each budget",
       "date": "2026-12-25"
+    },
+    {
+      "id": "0062",
+      "title": "The installed size counts the player: under 200 MB, the player carried and checked",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "0063",
+      "title": "The first picture waits for the sound: a sleeping sound device's wake is waited for",
+      "date": "2026-12-26"
     }
   ],
   "environment": {
