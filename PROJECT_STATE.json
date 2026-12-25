@@ -38,8 +38,8 @@
       },
       {
         "id": "22.4",
-        "text": "Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail.",
-        "status": "not_started",
+        "text": "Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail. PROGRESS 2026-12-26 (4be8252): tools/bench (13 tracked costs: allocations and bytes of the hot paths, the frontend's bytes) and compare.py in CI and the pre-push run; seen to fail locally at +24.4%. Left: seen to fail in CI itself.",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -2553,8 +2553,8 @@
         },
         {
           "id": "22.4",
-          "text": "Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail.",
-          "status": "not_started",
+          "text": "Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail. PROGRESS 2026-12-26 (4be8252): tools/bench (13 tracked costs: allocations and bytes of the hot paths, the frontend's bytes) and compare.py in CI and the pre-push run; seen to fail locally at +24.4%. Left: seen to fail in CI itself.",
+          "status": "in_progress",
           "commit": null
         },
         {
