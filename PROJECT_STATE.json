@@ -20,14 +20,14 @@
       },
       {
         "id": "20.1",
-        "text": "The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad (LB/RB move), priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/).",
-        "status": "in_progress",
-        "commit": null
+        "text": "The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad, priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/). DONE 2026-12-25: migration 0038 and ListRepository (88085e3; the placing trigger and the back-fill each seen to fail), Home's fingerprint follows the watchlist's order (26c7e72, seen to fail), the page and a Lists button on every title (320edb0, 2b-style ledger capped at 1120px). Pad: X picks a line up, the D-pad moves it (src/lib/gamepad.ts moveHeld), A or B puts it down; LB/RB were first given to moving and trapped a pad cycling tabs (seen in the pad flow), so they stay the tabs. The archive (crates/persistence/src/archive.rs) does not yet carry lists, order, priority, notes or tags: 20.6's backup (I58) adds them.",
+        "status": "complete",
+        "commit": "320edb0"
       },
       {
         "id": "20.2",
         "text": "Smart views and availability (E4): available now (a local file, Playable now, an add-on's answer), hard to find, short enough for tonight (runtime against the hour), leaving soon only where a source says so, matches your mood (Phase 18's mood shelves); newly available tracked and surfaced on Home and the list. Judged on a real watchlist (the 50 of `eval import`'s Letterboxd export, and the author's) by rules written before the run.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -50,7 +50,7 @@
       },
       {
         "id": "20.6",
-        "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history.",
+        "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history. The archive and the backup carry 20.1's lists, order, priority, notes and tags.",
         "status": "not_started",
         "commit": null
       },
@@ -2341,14 +2341,14 @@
         },
         {
           "id": "20.1",
-          "text": "The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad (LB/RB move), priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/).",
-          "status": "in_progress",
-          "commit": null
+          "text": "The watchlist as a tool: named lists beside the Watchlist, order by drag and drop and by pad, priority, notes and tags; a migration, a repository with every method in repository_surface.rs, IPC, the Watchlist page grown into lists (src/features/watchlist/). DONE 2026-12-25: migration 0038 and ListRepository (88085e3; the placing trigger and the back-fill each seen to fail), Home's fingerprint follows the watchlist's order (26c7e72, seen to fail), the page and a Lists button on every title (320edb0, 2b-style ledger capped at 1120px). Pad: X picks a line up, the D-pad moves it (src/lib/gamepad.ts moveHeld), A or B puts it down; LB/RB were first given to moving and trapped a pad cycling tabs (seen in the pad flow), so they stay the tabs. The archive (crates/persistence/src/archive.rs) does not yet carry lists, order, priority, notes or tags: 20.6's backup (I58) adds them.",
+          "status": "complete",
+          "commit": "320edb0"
         },
         {
           "id": "20.2",
           "text": "Smart views and availability (E4): available now (a local file, Playable now, an add-on's answer), hard to find, short enough for tonight (runtime against the hour), leaving soon only where a source says so, matches your mood (Phase 18's mood shelves); newly available tracked and surfaced on Home and the list. Judged on a real watchlist (the 50 of `eval import`'s Letterboxd export, and the author's) by rules written before the run.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2371,7 +2371,7 @@
         },
         {
           "id": "20.6",
-          "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history.",
+          "text": "Appendix F's rest for Phase 20: I47 follow a show and an Upcoming page; I58 back up and restore (one file, a daily backup kept seven days, an integrity check at launch); I59 a private session and hiding a title from history. The archive and the backup carry 20.1's lists, order, priority, notes and tags.",
           "status": "not_started",
           "commit": null
         },
@@ -2731,7 +2731,7 @@
       ]
     }
   ],
-  "next_action": "Phase 20, 20.1: migration 0038 (watchlist_items gains position, priority, note; collection_items gains priority, added_at; a title_tags table), a ListRepository in crates/persistence/src/repositories/lists.rs with every method in crates/persistence/tests/repository_surface.rs, IPC in src-tauri/src/commands/, and src/features/watchlist/ grown into lists with ordering by drag and by pad.",
+  "next_action": "Phase 20, 20.2: smart views and availability. Write the rules for 'sensible' first (docs/specs/smart-views.md: what each view is and how E4 is judged on a real watchlist), then build them in a crate (crates/taste/src/views.rs: available now from local files, Playable now and the stream cache; hard to find; short enough for tonight; leaving soon only where a source says so; matches your mood from Phase 18's shelves), a 'newly available' record per profile, IPC, and views on the Watchlist page (src/features/watchlist/).",
   "blockers": [
     {
       "id": "B19",
