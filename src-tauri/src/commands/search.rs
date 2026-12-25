@@ -253,9 +253,28 @@ pub async fn warm_after_launch(app: tauri::AppHandle) {
         .await
         .unwrap_or(0);
     }
+    // Appendix F, I36: the words a misspelling can become, read here rather than by the first misspelt search. Read
+    // before the engine is locked, so a search typed meanwhile is not held up.
+    let mut words = 0;
+    if let (Some(db), Some(engine)) = (state.db(), state.engine()) {
+        if !engine.lock().await.has_spelling() {
+            match sinephile_search_engine::spelling(&db).await {
+                Ok(vocabulary) => {
+                    words = vocabulary.len();
+                    engine
+                        .lock()
+                        .await
+                        .set_spelling(std::sync::Arc::new(vocabulary));
+                }
+                Err(error) => tracing::warn!(%error, "the words for spelling were not read"),
+            }
+        }
+    }
     tracing::info!(
         ms = started.elapsed().as_millis() as u64,
         vector_index_mb = read / 1_048_576,
+        spelling_words = words,
+        memory_mb = sinephile_desktop::win::private_mb() as u32,
         "search warmed"
     );
 }

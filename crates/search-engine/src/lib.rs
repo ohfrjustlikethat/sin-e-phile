@@ -32,6 +32,7 @@ pub mod card;
 pub mod holding;
 pub mod model;
 pub mod query;
+pub mod spell;
 
 use std::collections::HashMap;
 
@@ -122,6 +123,18 @@ pub struct Engine {
     negation: Option<f64>,
     /// The person the last search named, when it did (ADR-0057).
     person: Option<String>,
+    /// Appendix F, I36: the words a misspelling can become, read once ([`spelling`]): after launch by the search
+    /// warm-up, or by the first search that needs it.
+    spelling: Option<std::sync::Arc<spell::Vocabulary>>,
+}
+
+/// Appendix F, I36: read the words a misspelling can become from the search index (a full read of its vocabulary, about
+/// 2.7 s over the whole catalogue; 125,000 words, 1.4 MB held).
+pub async fn spelling(db: &Db) -> Result<spell::Vocabulary, SearchError> {
+    let words = SearchRepository::new(db)
+        .common_words(spell::COMMON)
+        .await?;
+    Ok(spell::Vocabulary::new(words))
 }
 
 impl Engine {
@@ -132,7 +145,18 @@ impl Engine {
             popularity: POPULARITY_PRIOR,
             negation: NEGATION_WEIGHT,
             person: None,
+            spelling: None,
         }
+    }
+
+    /// Whether the words for spelling correction are read (the warm-up reads them if not).
+    pub fn has_spelling(&self) -> bool {
+        self.spelling.is_some()
+    }
+
+    /// The words for spelling correction, read elsewhere so the engine is not held while they are.
+    pub fn set_spelling(&mut self, vocabulary: std::sync::Arc<spell::Vocabulary>) {
+        self.spelling = Some(vocabulary);
     }
 
     /// The person the last search named, by their credited name: "With Zendaya".
@@ -146,6 +170,7 @@ impl Engine {
             popularity: POPULARITY_PRIOR,
             negation: NEGATION_WEIGHT,
             person: None,
+            spelling: None,
         }
     }
 
@@ -207,6 +232,55 @@ impl Engine {
         ))
     }
 
+    /// Appendix F, I36: the query respelt ([`spell`]) as a title the exact tier finds, with what it found; `None` when
+    /// every word is one the index knows well (every meaning query: a millisecond of lookups, and the words are not
+    /// read for it) or no respelling names a title.
+    async fn respell(
+        &mut self,
+        db: &Db,
+        query: &str,
+        limit: i64,
+    ) -> Result<Option<(String, Vec<Hit>)>, SearchError> {
+        let typed = spell::words(query);
+        if typed.len() > 8 || !typed.iter().any(|w| w.len() >= spell::SHORTEST) {
+            return Ok(None);
+        }
+        let search = SearchRepository::new(db);
+        // Counted only as far as the rules look: past it, a word is simply well known.
+        let counts = search
+            .word_counts(&typed, spell::UNCOMMON_UP_TO + 1)
+            .await?;
+        let pairs: Vec<String> = typed
+            .windows(2)
+            .map(|p| format!("{}{}", p[0], p[1]))
+            .collect();
+        let joins = search.word_counts(&pairs, spell::JOIN_AT_LEAST).await?;
+        let misspelt = typed
+            .iter()
+            .zip(&counts)
+            .any(|(w, &docs)| spell::worth_checking(w) && docs <= spell::UNCOMMON_UP_TO);
+        let joinable = joins.iter().any(|&docs| docs >= spell::JOIN_AT_LEAST);
+        if !misspelt && !joinable {
+            return Ok(None);
+        }
+        let vocabulary = match &self.spelling {
+            Some(v) => v.clone(),
+            None => {
+                let v = std::sync::Arc::new(spelling(db).await?);
+                self.spelling = Some(v.clone());
+                v
+            }
+        };
+        let words: Vec<(String, u32)> = typed.into_iter().zip(counts).collect();
+        for respelt in vocabulary.variants(&words, &joins) {
+            let hits = search.exact_title(&respelt, limit).await?;
+            if !hits.is_empty() {
+                return Ok(Some((respelt, hits)));
+            }
+        }
+        Ok(None)
+    }
+
     pub async fn search(
         &mut self,
         db: &Db,
@@ -218,7 +292,6 @@ impl Engine {
         // Filters out first: a decade or a runtime bound is a CONSTRAINT, not something
         // to embed. What is left is the part that carries meaning (`query::parse`).
         let parsed = query::parse(query);
-        let text = parsed.text.as_str();
 
         // TIER 1. Never displaced, never ranked.
         //
@@ -226,6 +299,17 @@ impl Engine {
         // exact-title tier whole, and a filter that stripped a year from a title would
         // be the one failure E2 is not allowed to have.
         let mut results = search.exact_title(query, limit).await?;
+        // Appendix F, I36: no title by that name, so perhaps a misspelt one. A respelling the exact tier finds is what
+        // was meant, and the rest of the page comes from its words, as if it had been typed right: "Seven Samuri" is
+        // Seven Samurai.
+        let mut respelt = None;
+        if results.is_empty() {
+            if let Some((text, hits)) = self.respell(db, query, limit).await? {
+                results = hits;
+                respelt = Some(query::parse(&text).text);
+            }
+        }
+        let text = respelt.as_deref().unwrap_or(parsed.text.as_str());
         let mut seen: Vec<i64> = results.iter().map(|h| h.media_item_id).collect();
         // Appendix F, I37 (D35): a film found by its exact name is what was asked for. The rest of the page comes from
         // the words alone: no query embedding, no vector search, and no loading the model for it (Phase 22 loads it
@@ -433,8 +517,10 @@ impl Engine {
             }
         }
 
-        // TIER 3. Only when there is almost nothing, because it is expensive.
-        if results.len() < FUZZY_THRESHOLD {
+        // TIER 3. Only when there is almost nothing, because it is expensive; never after a title found by its name
+        // (or a respelling of it), which is what was asked for. With the meaning half skipped for those (I37), one exact
+        // title and no other words matching set off a 510 ms trigram scan to fill the page.
+        if !by_name && results.len() < FUZZY_THRESHOLD {
             let mut fuzzy = search.fuzzy(text, limit).await?;
             if parsed.has_filters() {
                 let candidates: Vec<i64> = fuzzy.iter().map(|h| h.media_item_id).collect();

@@ -4260,3 +4260,22 @@ compile): exact titles **43/43** (E2), meaning nDCG@10 **0.3276** and topical **
 1.5 ms, p95 10.4 to 10.6 ms** (22.6 ms on the first run), against p50 about 7 ms and p95 18.9 to 21.4 ms before. A film
 found by its exact name no longer costs a query embedding and a vector search for the rest of its page (D35), nor, now
 the model loads on demand, the model's loading.
+### 22.6: I36, typo tolerance by spelling correction, 2026-12-26 (446dd19 plus the change)
+
+A new set, `fixtures/search/typos.tsv`: 26 misspellings of films whose ids `exact-titles.tsv` already settled (a letter
+dropped, doubled, swapped, changed; words split; Whisper's mishearings). Two first drafts, "Stalkr" and "Mission
+Imposible", were taken out: both are real titles, which the exact tier rightly answers with themselves. `eval search
+--report`, the development data's scratch copy, two runs each:
+
+| | found first | in the first five | p50 | p95 | worst |
+|---|---|---|---|---|---|
+| before (trigram tier only), hybrid | 13/26 | 14/26 | 13.5 ms | 690.1 ms | 1,114 ms |
+| after, hybrid | **24/26** | 24/26 | 7.3 to 8.2 ms | **39.4 to 39.8 ms** | 66.9 to 68.7 ms |
+| after, keyword only (no model: the Tier 0 floor) | 23/26 | 24/26 | 6.0 ms | 401.7 ms | 450.2 ms |
+
+Unchanged beside it: exact titles **43/43** (E2), meaning nDCG@10 **0.3276**, and E1 **p95 10.1 to 10.3 ms** (10.4 to
+10.6 before: the trigram tier no longer runs after an exact title). The words for correction (120,369, in 20 titles or
+more) are read in **2,843 to 2,921 ms**, once, by the warm-up after launch. Misses: "Mision" (in 353 titles, Spanish) and
+"Walle" (in 76) are real words, so they are not respelt. Keyword only, "Atack" (in 71) falls to the trigram tier too,
+which is what the 401.7 ms p95 is: three of 26 queries. D31's own example, "kurosowa", now gives A.K. (Marker's
+documentary about Kurosawa) and four Kurosawa titles, where it gave 'Margazhi Raagam'.

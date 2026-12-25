@@ -434,6 +434,79 @@ pub async fn run_with(
     }
     println!();
 
+    // Appendix F, I36: typo tolerance, the film a misspelling means (fixtures/search/typos.tsv). Not an exit
+    // criterion: measured beside E1 and E2 so a change to the tiers shows what it does to both.
+    let typos = load(Path::new("fixtures/search/typos.tsv"))?;
+    // The words a misspelling can become, read as the app's warm-up reads them after launch: timed apart.
+    let read = Instant::now();
+    let vocabulary = sinephile_search_engine::spelling(&db).await?;
+    let (words, read_ms) = (vocabulary.len(), read.elapsed().as_millis());
+    engine.set_spelling(std::sync::Arc::new(vocabulary));
+    let (mut first, mut five, mut typo_ms) = (0usize, 0usize, Vec::new());
+    let mut missed = Vec::new();
+    let mut typo_timed: Vec<(f64, String)> = Vec::new();
+    for case in &typos {
+        let t = Instant::now();
+        let hits = engine.search(&db, &case.query, 5).await?;
+        typo_ms.push(t.elapsed().as_secs_f64() * 1000.0);
+        typo_timed.push((t.elapsed().as_secs_f64() * 1000.0, case.query.clone()));
+        let mut ids = Vec::new();
+        for h in &hits {
+            ids.push(
+                sinephile_persistence::repositories::MediaRepository::new(&db)
+                    .external_id(h.media_item_id, "imdb")
+                    .await?,
+            );
+        }
+        let place = ids
+            .iter()
+            .position(|i| i.as_deref() == Some(case.expect_imdb.as_str()));
+        match place {
+            Some(0) => first += 1,
+            Some(_) => five += 1,
+            None => {}
+        }
+        if place != Some(0) {
+            let got = hits.first().map(|h| h.title.clone()).unwrap_or_default();
+            let at = match place {
+                Some(n) => format!(", the film at {}", n + 1),
+                None => ", the film not in the first five".to_string(),
+            };
+            missed.push(format!(
+                "    {:?} ({}): first {got:?}{at}",
+                case.query, case.why
+            ));
+        }
+    }
+    typo_ms.sort_by(f64::total_cmp);
+    let tq = |q: f64| {
+        typo_ms[((typo_ms.len() as f64 * q) as usize).min(typo_ms.len().saturating_sub(1))]
+    };
+    println!(
+        "  I36 — typos ({} misspellings, fixtures/search/typos.tsv; {words} words for correction read in {read_ms} ms)",
+        typos.len()
+    );
+    println!(
+        "     first {first}/{n}, in the first five {}/{n}; p50 {:.1} ms, p95 {:.1} ms, max {:.1} ms",
+        first + five,
+        tq(0.5),
+        tq(0.95),
+        typo_ms.last().copied().unwrap_or(0.0),
+        n = typos.len()
+    );
+    if report {
+        for m in &missed {
+            println!("{m}");
+        }
+        let mut slow: Vec<(f64, &str)> =
+            typo_timed.iter().map(|(ms, q)| (*ms, q.as_str())).collect();
+        slow.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (ms, q) in slow.iter().take(4) {
+            println!("    {ms:>8.1} ms  {q}");
+        }
+    }
+    println!();
+
     let e2_met = passed == total;
     let e1_met = p(0.95) < 80.0;
     if !e2_met {

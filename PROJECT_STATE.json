@@ -38,9 +38,9 @@
       },
       {
         "id": "22.4",
-        "text": "Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail. PROGRESS 2026-12-26 (4be8252): tools/bench (13 tracked costs: allocations and bytes of the hot paths, the frontend's bytes) and compare.py in CI and the pre-push run; seen to fail locally at +24.4%. Left: seen to fail in CI itself.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail. DONE 2026-12-26 (4be8252): E4 met; seen to fail in CI (run 51824557248). The E11 frame check made to time the shrink's own frames (a9249aa), after two CI flakes on the page render around it.",
+        "status": "complete",
+        "commit": "4be8252"
       },
       {
         "id": "22.5",
@@ -83,8 +83,8 @@
       {
         "id": "E4",
         "text": "CI fails on a > 10% regression in any tracked benchmark.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "MET 2026-12-26 (4be8252): tools/bench counts the heap allocations and bytes of the hot paths over fixed synthetic data (file names, the browse index's build and 336 questions, 100 keyword searches, 300 identifications) and tools/bench/compare.py holds them and the frontend's script and style bytes (13 tracked costs) to tools/bench/baseline.json, failing at more than 10% above, in CI (both jobs) and the pre-push run. Costs, not times: they repeat exactly (the database paths within 0.1%), where a shared runner's clock moves more than 10% (docs/PERFORMANCE.md). Green in CI: run 51821265149 (10 Rust costs and 3 frontend costs within 10%). Seen to fail IN CI: run 51824557248 on a throwaway branch (deleted) carrying a needless copy of every title in the browse index's build failed its 'Tracked benchmarks (E4)' step: browse_build_allocs +24.4%, browse_build_bytes +16.8%; every other job green."
       },
       {
         "id": "E5",
@@ -2516,8 +2516,8 @@
         {
           "id": "E4",
           "text": "CI fails on a > 10% regression in any tracked benchmark.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "MET 2026-12-26 (4be8252): tools/bench counts the heap allocations and bytes of the hot paths over fixed synthetic data (file names, the browse index's build and 336 questions, 100 keyword searches, 300 identifications) and tools/bench/compare.py holds them and the frontend's script and style bytes (13 tracked costs) to tools/bench/baseline.json, failing at more than 10% above, in CI (both jobs) and the pre-push run. Costs, not times: they repeat exactly (the database paths within 0.1%), where a shared runner's clock moves more than 10% (docs/PERFORMANCE.md). Green in CI: run 51821265149 (10 Rust costs and 3 frontend costs within 10%). Seen to fail IN CI: run 51824557248 on a throwaway branch (deleted) carrying a needless copy of every title in the browse index's build failed its 'Tracked benchmarks (E4)' step: browse_build_allocs +24.4%, browse_build_bytes +16.8%; every other job green."
         },
         {
           "id": "E5",
@@ -2553,9 +2553,9 @@
         },
         {
           "id": "22.4",
-          "text": "Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail. PROGRESS 2026-12-26 (4be8252): tools/bench (13 tracked costs: allocations and bytes of the hot paths, the frontend's bytes) and compare.py in CI and the pre-push run; seen to fail locally at +24.4%. Left: seen to fail in CI itself.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Benchmarks in CI (E4): the tracked numbers with a threshold that fails CI on a more than 10% regression, the check seen to fail. DONE 2026-12-26 (4be8252): E4 met; seen to fail in CI (run 51824557248). The E11 frame check made to time the shrink's own frames (a9249aa), after two CI flakes on the page render around it.",
+          "status": "complete",
+          "commit": "4be8252"
         },
         {
           "id": "22.5",
@@ -3360,12 +3360,12 @@
     {
       "id": "D30",
       "phase_raised": 5,
-      "text": "THE FUZZY PATH MISSES E1's 80 ms BUDGET: 256-390 ms measured on the real 2.7M-row trigram index, because OR-ing ~10 trigrams touches a large part of it. Options, none yet measured: restrict the trigram index to the core tier (855,703, roughly 3x less work, and it already fits either way); require a minimum number of matching trigrams instead of a pure OR; or run fuzzy only when the keyword tier returns nothing strong. MEASURE BEFORE CHOOSING - the last three size questions in this project were all answered wrongly by intuition and correctly by measurement."
+      "text": "NARROWED 2026-12-26 by I36 (Phase 22): the speller answers most misspellings before the trigram tier (typo p95 39.6 ms hybrid, from 690), and the trigram tier no longer runs after an exact title. It still costs about 400 ms WHEN it runs, which is now only keyword-only (no model) for a misspelling of a real word: 3 of 26 on the typo set (Mision, Walle, Atack), p95 401.7 ms. The options below still stand for that remainder; the cheapest untried is querying only the query's rarest trigrams. Was: THE FUZZY PATH MISSES E1's 80 ms BUDGET: 256-390 ms measured on the real 2.7M-row trigram index, because OR-ing ~10 trigrams touches a large part of it. Options, none yet measured: restrict the trigram index to the core tier (855,703, roughly 3x less work, and it already fits either way); require a minimum number of matching trigrams instead of a pure OR; or run fuzzy only when the keyword tier returns nothing strong. MEASURE BEFORE CHOOSING - the last three size questions in this project were all answered wrongly by intuition and correctly by measurement."
     },
     {
       "id": "D31",
       "phase_raised": 5,
-      "text": "A WEAK KEYWORD HIT BLOCKS A GOOD FUZZY ONE. `kurosowa` returns 'Margazhi Raagam' because the keyword tier matched something irrelevant, filled the result limit and fuzzy never ran. SearchRepository::search should discount weak keyword hits by BM25 score before deciding whether to fall through, rather than counting them. Needs a threshold chosen from the fixture corpus in subtask 5.6, not guessed."
+      "text": "RESOLVED 2026-12-26 by I36 (Phase 22): a misspelling is respelt before the keyword tier can match something irrelevant (crates/search-engine/src/spell.rs). 'kurosowa' now gives A.K. and four Kurosawa titles, where it gave 'Margazhi Raagam'; the typo set (fixtures/search/typos.tsv) finds 24 of 26 first, from 13. Was: A WEAK KEYWORD HIT BLOCKS A GOOD FUZZY ONE. `kurosowa` returns 'Margazhi Raagam' because the keyword tier matched something irrelevant, filled the result limit and fuzzy never ran. SearchRepository::search should discount weak keyword hits by BM25 score before deciding whether to fall through, rather than counting them. Needs a threshold chosen from the fixture corpus in subtask 5.6, not guessed."
     },
     {
       "id": "D32",

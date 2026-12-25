@@ -5926,6 +5926,7 @@ dependencies = [
  "sinephile-embedding",
  "sinephile-persistence",
  "sinephile-vector-index",
+ "sqlx",
  "thiserror 2.0.20",
  "tokio",
 ]

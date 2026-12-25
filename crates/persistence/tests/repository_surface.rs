@@ -1325,6 +1325,26 @@ async fn db_surface() {
         .expect("re-index");
     assert_eq!(search.indexed_count().await.expect("indexed_count"), 1);
 
+    // word_counts / common_words (I36): the index's words, re-indexing counted once; an unknown word is 0
+    let asked = ["probe", "person", "absent", "and", "a b"].map(String::from);
+    let counts = search.word_counts(&asked, 10).await.expect("word_counts");
+    assert_eq!(
+        counts,
+        vec![1, 1, 0, 0, 0],
+        "an operator word is a word; a space is never asked"
+    );
+    assert_eq!(
+        search.word_counts(&asked[..1], 0).await.expect("capped"),
+        vec![0]
+    );
+    let common = search.common_words(1).await.expect("common_words");
+    assert!(common.contains(&("probe".to_string(), 1)), "{common:?}");
+    assert!(search
+        .common_words(2)
+        .await
+        .expect("common_words")
+        .is_empty());
+
     // index_trigram
     search
         .index_trigram(probe, "Probe Title")

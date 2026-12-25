@@ -273,6 +273,43 @@ impl<'a> SearchRepository<'a> {
             .collect())
     }
 
+    /// Appendix F, I36: how many titles (or other names, or people) use each word, up to `at_most`; 0 for a word none
+    /// does. Counted by a match that stops at `at_most`, so "the" costs what "samuri" does: the vocabulary table counts a
+    /// word by reading every title that has it (26 ms for "the", 0.02 ms capped). Words are letters and digits
+    /// ([`sinephile_search_engine::spell::words`]); quoted, so "and" and "not" are words, not operators.
+    pub async fn word_counts(&self, words: &[String], at_most: u32) -> Result<Vec<u32>, DbError> {
+        let mut counts = Vec::with_capacity(words.len());
+        for word in words {
+            if word.is_empty() || !word.chars().all(char::is_alphanumeric) {
+                counts.push(0);
+                continue;
+            }
+            let docs: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM (SELECT 1 FROM search_index WHERE search_index MATCH ? LIMIT ?)",
+            )
+            .bind(format!("\"{word}\""))
+            .bind(i64::from(at_most))
+            .fetch_one(self.db.pool())
+            .await?;
+            counts.push(u32::try_from(docs).unwrap_or(u32::MAX));
+        }
+        Ok(counts)
+    }
+
+    /// Appendix F, I36: every word at least `min_docs` titles or names use, with how many: what a misspelling is
+    /// corrected to. A full read of the vocabulary (about 2.7 s over the whole catalogue), so read once, after launch.
+    pub async fn common_words(&self, min_docs: u32) -> Result<Vec<(String, u32)>, DbError> {
+        let rows: Vec<(String, i64)> =
+            sqlx::query_as("SELECT term, doc FROM search_vocab WHERE doc >= ?")
+                .bind(i64::from(min_docs))
+                .fetch_all(self.db.pool())
+                .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(term, docs)| (term, u32::try_from(docs).unwrap_or(u32::MAX)))
+            .collect())
+    }
+
     /// Appendix F, I37 (D34, D82): touch the indexes a first search and a first profile switch read, in the background
     /// after launch, so neither waits on the disk: the word index, the titles index and the votes index.
     pub async fn warm(&self) -> Result<(), DbError> {
