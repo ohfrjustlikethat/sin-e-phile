@@ -4372,3 +4372,30 @@ are no longer counted). Each looked at for how often it runs:
 Left as they are, with reasons: `WikipediaRepository::counts` (the eval's, not the app's); the matrix rebuild's delete
 (when MovieLens publishes); `typical_scores` (the weekly refresh, in the background); the two neighbour counts Settings
 shows (about 50 ms each); the speller's vocabulary read (once a session, in the background).
+
+### 22.3 and 22.5: search's budget with the embedding counted, and two more indexes, 2026-12-26
+
+Since I37, an exact title skips the query embedding, so `eval search`'s E1 latency no longer measured any query that
+embeds, and section 2.3's search budget includes it. `eval search` now times the meaning set (fixtures/search/
+semantic-queries.tsv: eight meaning queries and two filter queries) through the whole engine too, after a first query,
+and holds both to 80 ms. Inside the constrained test configuration (`python tools/tier0/launch.py --
+target/release/eval.exe search`), that set measured **p50 12 ms, p95 111 to 115 ms, max 237 to 246 ms**: over budget.
+Timed one by one, the meaning queries were 14 to 20 ms; the two over were the filter queries naming a director, 117 ms
+("directed by Akira Kurosawa") and 256 ms (with a decade). Their prefix lookup in `people` scanned the whole name index
+(2.7 million names, about 115 ms a time): `LIKE` ignores case, and the index compared with it. **Migration 0050** makes
+that index compare without case (nothing else reads people by name): 0.1 ms. Then, in the constrained configuration:
+
+| | p50 | p95 | max |
+|---|---|---|---|
+| exact titles (43) | 1.0 ms | **9.3 to 9.6 ms** | 60.6 to 62.5 ms |
+| meaning and filter queries (10), the embedding included | 11.7 to 11.9 ms | **14.6 to 15.5 ms** | 17.8 to 19.1 ms |
+
+Found on the way: the speller read its whole vocabulary inside a search (2.9 s) when a query held a contraction ("aren't"
+is "aren" and "t"; "arent" is a name in a few titles, so it looked like two words split). A search now never reads it
+(the launch's warm-up does; until then a misspelling is not respelt), and a join needs two parts of three letters.
+Meaning nDCG@10 0.3276 unchanged; typos 24 of 26 unchanged.
+
+**Cold start, again, after migration 0049** (`python tools/perf/launches.py --tier0 --runs 5 --settle 45`, release
+build, scratch data): the first launch, which also ran the migration, interactive Home in **2,591 ms** (5,040 before:
+acclaimed() read 50,000 rows' pages cold, 1.9 s); the four after it 1,159 to 1,240 ms (1,376 to 1,463 before). First
+painted frame median 823 ms; idle private working set median 168 MB.

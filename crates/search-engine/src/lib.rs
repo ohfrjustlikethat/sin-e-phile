@@ -250,9 +250,19 @@ impl Engine {
         let counts = search
             .word_counts(&typed, spell::UNCOMMON_UP_TO + 1)
             .await?;
+        // A join of two real words ("fire flies"), never of a contraction's or a possessive's pieces ("aren't" is
+        // "aren" and "t", and "arent" is a name in a few titles, which read the whole vocabulary inside a search).
         let pairs: Vec<String> = typed
             .windows(2)
-            .map(|p| format!("{}{}", p[0], p[1]))
+            .map(|p| {
+                if p[0].len() >= spell::JOIN_PARTS_AT_LEAST
+                    && p[1].len() >= spell::JOIN_PARTS_AT_LEAST
+                {
+                    format!("{}{}", p[0], p[1])
+                } else {
+                    String::new()
+                }
+            })
             .collect();
         let joins = search.word_counts(&pairs, spell::JOIN_AT_LEAST).await?;
         let misspelt = typed
@@ -263,13 +273,10 @@ impl Engine {
         if !misspelt && !joinable {
             return Ok(None);
         }
-        let vocabulary = match &self.spelling {
-            Some(v) => v.clone(),
-            None => {
-                let v = std::sync::Arc::new(spelling(db).await?);
-                self.spelling = Some(v.clone());
-                v
-            }
+        // Read by the launch's warm-up ([`spelling`]); until then, no respelling rather than a search that waits the
+        // 2.8 s the read takes.
+        let Some(vocabulary) = self.spelling.clone() else {
+            return Ok(None);
         };
         let words: Vec<(String, u32)> = typed.into_iter().zip(counts).collect();
         for respelt in vocabulary.variants(&words, &joins) {

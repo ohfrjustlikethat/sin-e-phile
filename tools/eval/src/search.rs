@@ -367,6 +367,19 @@ pub async fn run_with(
 
     // E3 shares this harness's engine deliberately: a relevance number taken against a
     // differently-configured engine than E1 and E2 would not be comparable to them.
+    //
+    // The model first, as the app loads it when the Search page opens (`search_warm`): exact titles skip it (I37), so
+    // nothing above has loaded it, and the first query below would otherwise time the load, not a keystroke.
+    let loading = Instant::now();
+    engine
+        .search(&db, "a film to load the model for", 1)
+        .await?;
+    let model_ms = loading.elapsed().as_millis();
+    // And the words a misspelling can become, as the launch's warm-up reads them (a search never does): timed apart.
+    let read = Instant::now();
+    let vocabulary = sinephile_search_engine::spelling(&db).await?;
+    let (words, read_ms) = (vocabulary.len(), read.elapsed().as_millis());
+    engine.set_spelling(std::sync::Arc::new(vocabulary));
     let relevance = crate::relevance::run(data_dir, &mut engine, &db).await?;
 
     let total = outcomes.len();
@@ -396,6 +409,24 @@ pub async fn run_with(
         p(0.95),
         times.last().copied().unwrap_or(0.0)
     );
+    // Section 2.3's budget includes the query embedding, which an exact title no longer pays (I37): the meaning queries
+    // always do, so they are timed too, and held to the same budget.
+    let mut meaning_times: Vec<f64> = relevance.iter().map(|o| o.millis).collect();
+    meaning_times.sort_by(f64::total_cmp);
+    let mq = |q: f64| meaning_times[((meaning_times.len().saturating_sub(1)) as f64 * q) as usize];
+    let meaning_p95 = if meaning_times.is_empty() {
+        0.0
+    } else {
+        mq(0.95)
+    };
+    if !meaning_times.is_empty() {
+        println!(
+            "     meaning queries ({}, the embedding included): p50 {:.1} ms   p95 {meaning_p95:.1} ms   max {:.1} ms (a first query before them, {model_ms} ms)",
+            meaning_times.len(),
+            mq(0.50),
+            meaning_times.last().copied().unwrap_or(0.0)
+        );
+    }
 
     let relevance_passed = crate::relevance::report(&relevance, report);
 
@@ -437,11 +468,6 @@ pub async fn run_with(
     // Appendix F, I36: typo tolerance, the film a misspelling means (fixtures/search/typos.tsv). Not an exit
     // criterion: measured beside E1 and E2 so a change to the tiers shows what it does to both.
     let typos = load(Path::new("fixtures/search/typos.tsv"))?;
-    // The words a misspelling can become, read as the app's warm-up reads them after launch: timed apart.
-    let read = Instant::now();
-    let vocabulary = sinephile_search_engine::spelling(&db).await?;
-    let (words, read_ms) = (vocabulary.len(), read.elapsed().as_millis());
-    engine.set_spelling(std::sync::Arc::new(vocabulary));
     let (mut first, mut five, mut typo_ms) = (0usize, 0usize, Vec::new());
     let mut missed = Vec::new();
     let mut typo_timed: Vec<(f64, String)> = Vec::new();
@@ -508,7 +534,7 @@ pub async fn run_with(
     println!();
 
     let e2_met = passed == total;
-    let e1_met = p(0.95) < 80.0;
+    let e1_met = p(0.95) < 80.0 && meaning_p95 < 80.0;
     if !e2_met {
         println!(
             "  E2 NOT MET: {} of {total} queries return the wrong film first.",
@@ -517,7 +543,7 @@ pub async fn run_with(
     }
     if !e1_met {
         println!(
-            "  E1 NOT MET on this path: p95 {:.1} ms exceeds 80 ms.",
+            "  E1 NOT MET on this path: p95 {:.1} ms for exact titles and {meaning_p95:.1} ms for meaning queries, against 80 ms.",
             p(0.95)
         );
     }

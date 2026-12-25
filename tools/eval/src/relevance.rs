@@ -67,6 +67,8 @@ pub struct Outcome {
     pub ceiling: f64,
     /// Graded answers `MIN_SYNOPSIS` keeps out of the vector index, with their grades.
     pub unreachable: Vec<(String, f64)>,
+    /// The whole engine's time for this query, its embedding included (Phase 22: section 2.3's search budget).
+    pub millis: f64,
     /// 1/rank of the first graded answer in the top 10, else 0 — the metric a known-item
     /// query should have been scored with.
     pub reciprocal_rank: f64,
@@ -207,7 +209,9 @@ pub async fn run_on(
 
     let mut outcomes = Vec::with_capacity(cases.len());
     for case in cases {
+        let started = std::time::Instant::now();
         let hits = engine.search(db, &case.query, K as i64).await?;
+        let millis = started.elapsed().as_secs_f64() * 1000.0;
 
         // The engine returns catalogue ids; the fixture speaks IMDb. One lookup per
         // hit, which is ten queries against an indexed column — this is a harness, and
@@ -265,6 +269,7 @@ pub async fn run_on(
             unreachable,
             reciprocal_rank,
             top,
+            millis,
         });
     }
     Ok(outcomes)

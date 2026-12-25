@@ -30,6 +30,8 @@ pub const UNCOMMON_UP_TO: u32 = 50;
 pub const FAR_RARER_BY: u32 = 100;
 /// A join must be in at least this many titles or names ("fullmetal" is in 17).
 pub const JOIN_AT_LEAST: u32 = 5;
+/// Each part of a join this long at least: two real words, not a contraction's pieces ("aren" and "t").
+pub const JOIN_PARTS_AT_LEAST: usize = 3;
 /// The nearest words offered for each misspelling.
 pub const OFFERED: usize = 3;
 /// The most combinations put to the exact-title tier for one query.

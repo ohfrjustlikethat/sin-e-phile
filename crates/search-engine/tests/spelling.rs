@@ -58,7 +58,16 @@ async fn catalogue() -> (Db, i64, i64) {
 async fn a_misspelt_title_finds_the_film_first() {
     let (db, seven, grave) = catalogue().await;
     let mut engine = Engine::keyword_only();
-    assert!(!engine.has_spelling(), "read on demand, or by the warm-up");
+    // Before the warm-up has read the words, a misspelling is not respelt, and the search never waits to read them.
+    let hits = engine
+        .search(&db, "Seven Samuri", 10)
+        .await
+        .expect("search");
+    assert_ne!(hits.first().map(|h| h.media_item_id), Some(seven));
+    assert!(!engine.has_spelling(), "never read inside a search");
+    engine.set_spelling(std::sync::Arc::new(
+        sinephile_search_engine::spelling(&db).await.expect("words"),
+    ));
 
     let hits = engine
         .search(&db, "Seven Samuri", 10)
@@ -68,10 +77,6 @@ async fn a_misspelt_title_finds_the_film_first() {
         hits.first().map(|h| h.media_item_id),
         Some(seven),
         "{hits:?}"
-    );
-    assert!(
-        engine.has_spelling(),
-        "the first misspelling read the words"
     );
 
     let hits = engine
@@ -96,16 +101,19 @@ async fn a_misspelt_title_finds_the_film_first() {
 }
 
 #[tokio::test]
-async fn known_words_are_not_respelt_and_the_words_are_not_read_for_them() {
+async fn known_words_are_left_as_typed() {
     let (db, _, _) = catalogue().await;
     let mut engine = Engine::keyword_only();
+    engine.set_spelling(std::sync::Arc::new(
+        sinephile_search_engine::spelling(&db).await.expect("words"),
+    ));
+    // Every word well known: the title asked for, not a respelling of it.
     let hits = engine
-        .search(&db, "samurai story", 10)
+        .search(&db, "Samurai Story 3", 10)
         .await
         .expect("search");
-    assert!(!hits.is_empty());
-    assert!(
-        !engine.has_spelling(),
-        "every word well known: nothing to correct, nothing read"
+    assert_eq!(
+        hits.first().map(|h| h.title.as_str()),
+        Some("Samurai Story 3")
     );
 }
