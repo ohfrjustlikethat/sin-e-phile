@@ -233,9 +233,20 @@ fn read_record(root: &Root) -> Result<Vec<String>, Error> {
         .unwrap_or_default())
 }
 
-/// Writes `manifest` under `root`, after taking back any earlier registration, and records what it created.
+/// Writes `manifest` under `root`, after taking back any earlier registration, and records what it created. If any
+/// write fails, what was written so far is taken back before the error is returned: never half registered.
 pub fn register(root: &Root, manifest: &[Entry], exe: &str) -> Result<Report, Error> {
     unregister(root)?;
+    match write_all(root, manifest, exe) {
+        Ok(report) => Ok(report),
+        Err(error) => {
+            unregister(root)?;
+            Err(error)
+        }
+    }
+}
+
+fn write_all(root: &Root, manifest: &[Entry], exe: &str) -> Result<Report, Error> {
     let mut record: Vec<String> = Vec::new();
     let mut report = Report::default();
     // The record's own keys first, so a crash part-way still leaves a record that removes them.

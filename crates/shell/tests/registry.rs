@@ -241,6 +241,45 @@ fn registering_twice_is_registering_once_and_fewer_choices_take_the_rest_back() 
 }
 
 #[test]
+fn a_registration_that_fails_part_way_takes_back_what_it_wrote() {
+    let s = Scratch::new("partway");
+    a_typical_pc(&s);
+    let before = s.snapshot();
+    let mut manifest = user_manifest(EXE, ALL);
+    // A key name over Windows' 255 characters: the write fails after most of the manifest is in.
+    let n = manifest.len();
+    manifest.insert(
+        n - 1,
+        sinephile_shell::Entry {
+            key: format!(r"Software\sin-e-phile\{}", "x".repeat(300)),
+            name: String::new(),
+            value: "never".into(),
+            unless_held: None,
+        },
+    );
+    assert!(register(&s.0, &manifest, EXE).is_err());
+    assert_eq!(s.snapshot(), before, "nothing half registered");
+}
+
+#[test]
+fn looking_at_a_machine_key_asks_only_to_read() {
+    // A standard account cannot write under HKLM: asking to was what made "does another app hold magnet:?" fail with
+    // access denied on the development machine (seen there; an administrator's CI runner passes either way).
+    assert!(reg::exists(
+        Hive::LocalMachine,
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion"
+    )
+    .unwrap());
+    assert!(reg::read(
+        Hive::LocalMachine,
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion",
+        "ProgramFilesDir"
+    )
+    .unwrap()
+    .is_some());
+}
+
+#[test]
 fn a_moved_copy_is_noticed() {
     let s = Scratch::new("moved");
     register(&s.0, &user_manifest(EXE, ALL), EXE).unwrap();

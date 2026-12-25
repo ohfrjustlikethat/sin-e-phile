@@ -49,12 +49,23 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
-fn open(hive: Hive, path: &str) -> Result<Option<Key>, Error> {
+/// Whether a key is opened to change it or only to look: looking never asks for write access, which a standard
+/// account does not have under HKLM (asking for it turned "does another app hold this?" into "access denied").
+#[derive(Clone, Copy)]
+enum Access {
+    Look,
+    Change,
+}
+
+fn open(hive: Hive, path: &str, access: Access) -> Result<Option<Key>, Error> {
     let mut key: HKEY = null_mut();
     let p = wide(path);
+    let sam = match access {
+        Access::Look => KEY_READ,
+        Access::Change => KEY_READ | KEY_WRITE,
+    };
     // SAFETY: `p` is NUL-terminated and outlives the call; `key` is written only on success.
-    let code =
-        unsafe { RegOpenKeyExW(hive.handle(), p.as_ptr(), 0, KEY_READ | KEY_WRITE, &mut key) };
+    let code = unsafe { RegOpenKeyExW(hive.handle(), p.as_ptr(), 0, sam, &mut key) };
     if code == ERROR_FILE_NOT_FOUND {
         return Ok(None);
     }
@@ -64,7 +75,7 @@ fn open(hive: Hive, path: &str) -> Result<Option<Key>, Error> {
 
 /// Whether the key at `path` exists.
 pub fn exists(hive: Hive, path: &str) -> Result<bool, Error> {
-    Ok(open(hive, path)?.is_some())
+    Ok(open(hive, path, Access::Look)?.is_some())
 }
 
 /// Opens or creates `path` one level at a time and returns the keys this call created, shallowest first.
@@ -103,7 +114,7 @@ pub fn create_path(hive: Hive, path: &str) -> Result<Vec<String>, Error> {
 
 /// The string value `name` ("" for the key's default) at `path`, if the key and value exist.
 pub fn read(hive: Hive, path: &str, name: &str) -> Result<Option<String>, Error> {
-    let Some(key) = open(hive, path)? else {
+    let Some(key) = open(hive, path, Access::Look)? else {
         return Ok(None);
     };
     let n = wide(name);
@@ -137,8 +148,8 @@ pub fn read(hive: Hive, path: &str, name: &str) -> Result<Option<String>, Error>
 
 /// Sets the string value `name` at the existing key `path`.
 pub fn write(hive: Hive, path: &str, name: &str, value: &str) -> Result<(), Error> {
-    let key =
-        open(hive, path)?.ok_or_else(|| Error::from_raw_os_error(ERROR_FILE_NOT_FOUND as i32))?;
+    let key = open(hive, path, Access::Change)?
+        .ok_or_else(|| Error::from_raw_os_error(ERROR_FILE_NOT_FOUND as i32))?;
     let n = wide(name);
     let v = wide(value);
     // SAFETY: `v` holds the string and its NUL, `v.len() * 2` bytes.
@@ -156,7 +167,7 @@ pub fn write(hive: Hive, path: &str, name: &str, value: &str) -> Result<(), Erro
 
 /// Deletes the value `name` at `path`; nothing to do when either is gone.
 pub fn delete_value(hive: Hive, path: &str, name: &str) -> Result<(), Error> {
-    let Some(key) = open(hive, path)? else {
+    let Some(key) = open(hive, path, Access::Change)? else {
         return Ok(());
     };
     let n = wide(name);
@@ -208,7 +219,7 @@ pub fn subtree(hive: Hive, path: &str) -> Result<Vec<String>, Error> {
 }
 
 fn walk(hive: Hive, path: &str, out: &mut Vec<String>) -> Result<(), Error> {
-    let Some(key) = open(hive, path)? else {
+    let Some(key) = open(hive, path, Access::Look)? else {
         return Ok(());
     };
     out.push(path.to_string());
