@@ -45,6 +45,19 @@
 - **A capped count (`SELECT count(*) FROM (… LIMIT n)`) over a full-text index** —
   `crates/persistence/src/repositories/search.rs:280`.
 - **FTS5's vocabulary table (`fts5vocab`)** — `crates/persistence/migrations/0047_search_vocabulary.up.sql`.
+- **A partial index used only when the query repeats its WHERE** — `crates/persistence/src/repositories/search.rs` (`warm`).
+- **A covering index: the columns a read checks carried in the index, so the table is never read** —
+  `crates/persistence/migrations/0049_votes_index_covers.up.sql`.
+- **`LIKE 'x%'` uses an index only if the index ignores case as LIKE does (`COLLATE NOCASE`)** —
+  `crates/persistence/migrations/0050_people_name_nocase.up.sql`.
+- **`font-display: block` and a late-found font: preload what the first screen paints with** — `index.html`.
+- **Least recently used by file time, never the one in use** — `crates/player/src/thumbs.rs` (`trim`).
+- **WASAPI: opening a device in shared mode to learn whether another app holds it** — `crates/desktop/src/win.rs`
+  (`audio_busy`).
+- **DXGI's output colour space (HDR on) and D3D11's decoder profiles (which codecs the GPU decodes)** —
+  `crates/tiers/src/lib.rs` (`probe_hdr_display`, `probe_decoders`).
+- **One torrent, several downloads: the file selection as the union of what runs** — `crates/downloads/src/backend.rs`
+  (`selection_after`).
 
 ## 4. The five questions
 
