@@ -15,7 +15,9 @@ use std::sync::Arc;
 
 pub mod fallback;
 
-use sinephile_persistence::repositories::{EpisodeRepository, MediaRepository, ProfileRepository};
+use sinephile_persistence::repositories::{
+    AvailabilityRepository, EpisodeRepository, MediaRepository, ProfileRepository,
+};
 use sinephile_persistence::{Db, DbError, MediaKind};
 pub use sinephile_selection::{Context, Machine, Offers, Score};
 use sinephile_sources::{registry, Resolver};
@@ -214,6 +216,50 @@ pub fn resume_from(position: i64, duration: Option<i64>) -> Option<f64> {
     Some(position as f64)
 }
 
+/// Seconds since 1970, now.
+fn now_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+}
+
+use sinephile_sources::playable::iso_of;
+
+/// Titles the daily check asks about at one launch, and how long an answer stays current (docs/specs/smart-views.md).
+pub const CHECK_PER_LAUNCH: i64 = 12;
+pub const CHECK_EVERY_SECS: i64 = 7 * 86_400;
+
+/// The daily check of listed titles (Phase 20, 20.2): asks the sources, as a title's page does, about up to `limit`
+/// titles on any profile's lists that were never asked or not within [`CHECK_EVERY_SECS`] of `now`, one at a time with
+/// `pause` between, and records each answer. Asking only, never resolving or starting a stream. How many were asked.
+pub async fn check_listed(
+    db: &Db,
+    resolver: &Resolver,
+    now: i64,
+    limit: i64,
+    pause: std::time::Duration,
+) -> Result<usize, PlayError> {
+    let due = AvailabilityRepository::new(db)
+        .due(&iso_of(now - CHECK_EVERY_SECS), limit)
+        .await?;
+    let mut asked = 0;
+    for id in due {
+        let Some(query) = query_for(db, id).await? else {
+            continue;
+        };
+        if asked > 0 {
+            tokio::time::sleep(pause).await;
+        }
+        let found = resolver.find_all(&query).await;
+        registry::record(db, &found.outcomes).await?;
+        AvailabilityRepository::new(db)
+            .record(id, found.candidates.len() as i64, &iso_of(now))
+            .await?;
+        asked += 1;
+    }
+    Ok(asked)
+}
+
 /// [`plan_with`] on a Tier 0 machine with nothing chosen.
 pub async fn plan(
     db: &Db,
@@ -258,6 +304,14 @@ pub async fn plan_as(
     let original_language = item.and_then(|i| i.original_language);
     let found = resolver.find_all(&query).await;
     registry::record(db, &found.outcomes).await?;
+    // What the sources offered, for the lists' views (Phase 20, docs/specs/smart-views.md).
+    AvailabilityRepository::new(db)
+        .record(
+            media_item_id,
+            found.candidates.len() as i64,
+            &iso_of(now_secs()),
+        )
+        .await?;
     let ranked = sinephile_selection::rank(found.candidates, &ctx);
     if ranked.is_empty() {
         return Err(PlayError::NoSources);

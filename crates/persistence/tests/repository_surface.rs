@@ -3825,3 +3825,70 @@ async fn list_repository_surface() {
     assert!(repo.delete_list(me, list).await.unwrap());
     assert!(repo.lists(me).await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn availability_repository_surface() {
+    // Phase 20, 20.2 (migration 0039): what the sources offered for a title, and when.
+    use sinephile_persistence::repositories::{AvailabilityRepository, ListRepository};
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let a = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let b = media
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let c = media
+        .insert(&NewMediaItem::film("City Girl", 1930))
+        .await
+        .unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.create("Ada", true).await.unwrap();
+    profiles.add_to_watchlist(me, a, None).await.unwrap();
+    let lists = ListRepository::new(&db);
+    let silent = lists.create_list(me, "Silent", None).await.unwrap();
+    lists.add_to_list(me, silent, b).await.unwrap();
+    let repo = AvailabilityRepository::new(&db);
+
+    // due: listed titles never asked first (c is on no list)
+    assert_eq!(
+        repo.due("2026-12-25 00:00:00", 10).await.unwrap(),
+        vec![a, b]
+    );
+
+    // record and of: a first answer is never "newly available"
+    repo.record(a, 3, "2026-12-01 10:00:00").await.unwrap();
+    repo.record(b, 0, "2026-12-20 10:00:00").await.unwrap();
+    let got = repo.of(&[a, b, c]).await.unwrap();
+    assert_eq!(got[&a].streams, 3);
+    assert_eq!(got[&a].became_available_at, None);
+    assert!(!got.contains_key(&c));
+
+    // none, then some: newly available from then; some again keeps it; none clears it
+    repo.record(b, 2, "2026-12-22 10:00:00").await.unwrap();
+    assert_eq!(
+        repo.of(&[b]).await.unwrap()[&b]
+            .became_available_at
+            .as_deref(),
+        Some("2026-12-22 10:00:00")
+    );
+    repo.record(b, 4, "2026-12-24 10:00:00").await.unwrap();
+    assert_eq!(
+        repo.of(&[b]).await.unwrap()[&b]
+            .became_available_at
+            .as_deref(),
+        Some("2026-12-22 10:00:00")
+    );
+    repo.record(b, 0, "2026-12-25 10:00:00").await.unwrap();
+    assert_eq!(repo.of(&[b]).await.unwrap()[&b].became_available_at, None);
+
+    // due again: only what is older than the cut, the oldest first
+    assert_eq!(repo.due("2026-12-25 00:00:00", 10).await.unwrap(), vec![a]);
+    assert!(repo
+        .due("2026-11-01 00:00:00", 10)
+        .await
+        .unwrap()
+        .is_empty());
+}

@@ -372,3 +372,93 @@ async fn an_episode_is_asked_for_as_its_series_season_and_number() {
         )
     );
 }
+
+#[tokio::test]
+async fn planning_records_what_the_sources_offered() {
+    // Phase 20, 20.2: every title page's plan leaves the lists their Available now and Hard to find.
+    use sinephile_persistence::repositories::AvailabilityRepository;
+    let db = Db::in_memory().await.unwrap();
+    let id = film(&db).await;
+    let two = resolver(vec![
+        Fake {
+            id: "a",
+            resolves: true,
+            url: "https://a.example/s.mp4",
+            minutes: None,
+            audio: &[],
+            res: Resolution::FullHd,
+        },
+        Fake {
+            id: "b",
+            resolves: true,
+            url: "https://b.example/s.mp4",
+            minutes: None,
+            audio: &[],
+            res: Resolution::Hd,
+        },
+    ]);
+    plan(&db, &two, None, id).await.unwrap();
+    assert_eq!(
+        AvailabilityRepository::new(&db).of(&[id]).await.unwrap()[&id].streams,
+        2
+    );
+    // Nothing offered is recorded too: that is what Hard to find reads.
+    assert!(matches!(
+        plan(&db, &resolver(vec![]), None, id).await,
+        Err(PlayError::NoSources)
+    ));
+    assert_eq!(
+        AvailabilityRepository::new(&db).of(&[id]).await.unwrap()[&id].streams,
+        0
+    );
+}
+
+#[tokio::test]
+async fn the_daily_check_asks_only_listed_titles_not_asked_lately() {
+    use sinephile_persistence::repositories::AvailabilityRepository;
+    use sinephile_playback::check_listed;
+    let db = Db::in_memory().await.unwrap();
+    let listed = film(&db).await;
+    let unlisted = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let me = ProfileRepository::new(&db).ensure_default().await.unwrap();
+    ProfileRepository::new(&db)
+        .add_to_watchlist(me, listed, None)
+        .await
+        .unwrap();
+    let one = resolver(vec![Fake {
+        id: "a",
+        resolves: true,
+        url: "https://a.example/s.mp4",
+        minutes: None,
+        audio: &[],
+        res: Resolution::FullHd,
+    }]);
+    let now = 1_800_000_000;
+    let pause = std::time::Duration::from_millis(1);
+    assert_eq!(check_listed(&db, &one, now, 12, pause).await.unwrap(), 1);
+    let answers = AvailabilityRepository::new(&db)
+        .of(&[listed, unlisted])
+        .await
+        .unwrap();
+    assert_eq!(answers[&listed].streams, 1);
+    assert!(
+        !answers.contains_key(&unlisted),
+        "only what is on a list is asked"
+    );
+    // Asked a day ago: not again until a week has passed.
+    assert_eq!(
+        check_listed(&db, &one, now + 86_400, 12, pause)
+            .await
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        check_listed(&db, &one, now + 8 * 86_400, 12, pause)
+            .await
+            .unwrap(),
+        1
+    );
+}
