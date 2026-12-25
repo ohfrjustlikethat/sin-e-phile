@@ -20,9 +20,9 @@
       },
       {
         "id": "21.1",
-        "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). PROGRESS 2026-12-25: crates/shell (f787fb6, 3f91648), the app side (3d8479e), E1 on the real HKCU (examples/roundtrip: 51 values, 274 lines identical after removal). The installer round trip runs on a fresh CI runner (884c8ca, .github/workflows/installer.yml; it refuses where the app is installed, as on the development machine, whose installed copy the author uses): seen to fail without the pre-uninstall hook (91 orphans); with it, every registration taken back and one orphan of Tauri's own (its install-folder key), removed by a post-uninstall hook (85bef3b), the run pending.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). DONE 2026-12-25 (f787fb6, 3d8479e, 3f91648, 884c8ca, 85bef3b): crates/shell's manifest with recorded writes and exact removal, never taking another app's keys; tauri-plugin-single-instance =2.4.0 (the newest that keeps Tauri 2.11.5) forwarding verbs, files and magnet: links; Settings, About, Windows; the NSIS hooks. E1 met (the scratch tests, the real HKCU, the real installer on a fresh runner). E3 is built (a clicked link resolves through torrent::play::prepare and plays); a browser click on the author's PC is theirs to check, and magnet: is held by another app there, so sin-e-phile is offered in Windows' default apps.",
+        "status": "complete",
+        "commit": "85bef3b"
       },
       {
         "id": "21.2",
@@ -65,8 +65,8 @@
       {
         "id": "E1",
         "text": "Every registration is cleanly reversible; uninstalling leaves no orphaned registry entries. Verify this.",
-        "met": false,
-        "evidence": "Measured, not yet met: crates/shell/tests/registry.rs (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote; each protection seen to fail) and `cargo run -p sinephile-shell --example roundtrip` on the development machine's HKCU (3f91648): 51 values written, after removal identical over all 274 lines of the touched paths. The installer round trip (tools/shell/installer_roundtrip.py, CI on a fresh runner): seen to fail with the pre-uninstall hook skipped (91 orphans, run 51734920250); with it, only Tauri's own install-folder key left (run 51734265300), now removed by a post-uninstall hook (85bef3b); met when that run passes."
+        "met": true,
+        "evidence": "crates/shell/tests/registry.rs against a scratch HKCU subtree (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote, looking_at_a_machine_key_asks_only_to_read; each protection seen to fail); `cargo run -p sinephile-shell --example roundtrip` on the development machine's own HKCU (3f91648): 51 values written, all 274 lines of the touched paths identical after removal; the real installer on a fresh CI runner, tools/shell/installer_roundtrip.py (.github/workflows/installer.yml): install silently, register every switch, uninstall silently, 0 new registry lines naming the app afterwards (run 51740799449, with 85bef3b's post-uninstall hook); seen to fail with the pre-uninstall hook skipped (91 orphans, run 51734920250) and before 85bef3b (Tauri's own install-folder key, run 51734265300)."
       },
       {
         "id": "E2",
@@ -2400,8 +2400,8 @@
         {
           "id": "E1",
           "text": "Every registration is cleanly reversible; uninstalling leaves no orphaned registry entries. Verify this.",
-          "met": false,
-          "evidence": "Measured, not yet met: crates/shell/tests/registry.rs (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote; each protection seen to fail) and `cargo run -p sinephile-shell --example roundtrip` on the development machine's HKCU (3f91648): 51 values written, after removal identical over all 274 lines of the touched paths. The installer round trip (tools/shell/installer_roundtrip.py, CI on a fresh runner): seen to fail with the pre-uninstall hook skipped (91 orphans, run 51734920250); with it, only Tauri's own install-folder key left (run 51734265300), now removed by a post-uninstall hook (85bef3b); met when that run passes."
+          "met": true,
+          "evidence": "crates/shell/tests/registry.rs against a scratch HKCU subtree (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote, looking_at_a_machine_key_asks_only_to_read; each protection seen to fail); `cargo run -p sinephile-shell --example roundtrip` on the development machine's own HKCU (3f91648): 51 values written, all 274 lines of the touched paths identical after removal; the real installer on a fresh CI runner, tools/shell/installer_roundtrip.py (.github/workflows/installer.yml): install silently, register every switch, uninstall silently, 0 new registry lines naming the app afterwards (run 51740799449, with 85bef3b's post-uninstall hook); seen to fail with the pre-uninstall hook skipped (91 orphans, run 51734920250) and before 85bef3b (Tauri's own install-folder key, run 51734265300)."
         },
         {
           "id": "E2",
@@ -2437,9 +2437,9 @@
         },
         {
           "id": "21.1",
-          "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). PROGRESS 2026-12-25: crates/shell (f787fb6, 3f91648), the app side (3d8479e), E1 on the real HKCU (examples/roundtrip: 51 values, 274 lines identical after removal). The installer round trip runs on a fresh CI runner (884c8ca, .github/workflows/installer.yml; it refuses where the app is installed, as on the development machine, whose installed copy the author uses): seen to fail without the pre-uninstall hook (91 orphans); with it, every registration taken back and one orphan of Tauri's own (its install-folder key), removed by a post-uninstall hook (85bef3b), the run pending.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). DONE 2026-12-25 (f787fb6, 3d8479e, 3f91648, 884c8ca, 85bef3b): crates/shell's manifest with recorded writes and exact removal, never taking another app's keys; tauri-plugin-single-instance =2.4.0 (the newest that keeps Tauri 2.11.5) forwarding verbs, files and magnet: links; Settings, About, Windows; the NSIS hooks. E1 met (the scratch tests, the real HKCU, the real installer on a fresh runner). E3 is built (a clicked link resolves through torrent::play::prepare and plays); a browser click on the author's PC is theirs to check, and magnet: is held by another app there, so sin-e-phile is offered in Windows' default apps.",
+          "status": "complete",
+          "commit": "85bef3b"
         },
         {
           "id": "21.2",
