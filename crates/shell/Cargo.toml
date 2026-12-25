@@ -1,0 +1,10 @@
+[package]
+name = "sinephile-shell"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Windows shell registration from one manifest, reversibly (SPEC.md Phase 21, ADR-0060)."
+
+[dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Registry", "Win32_UI_Shell"] }

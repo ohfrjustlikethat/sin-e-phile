@@ -5676,6 +5676,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sinephile-shell"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "sinephile-sources"
 version = "0.1.0"
 dependencies = [
