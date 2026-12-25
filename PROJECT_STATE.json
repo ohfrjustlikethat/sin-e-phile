@@ -52,7 +52,7 @@
         "id": "21.6",
         "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). DONE 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 (6fb7470, D74 paid), I29 (691ce89, D73 paid), I49 seeding rules (9d5323d, migration 0043), I48 storage rule (5c41ac0), I26 .nfo ids (01020af), I27 library health (58b2056), I64 pad system menu (57d0d6c), I50 quit asks / tray (2a89b1f), watched folders in Settings (09793e7), I30 split seasons by TMDB's numbering (a84c65f, migration 0044, D85 paid), I62 remap keys and pad buttons (5e5f95e).",
         "status": "complete",
-        "commit": null
+        "commit": "5e5f95e"
       },
       {
         "id": "21.7",
@@ -2469,7 +2469,7 @@
           "id": "21.6",
           "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). DONE 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 (6fb7470, D74 paid), I29 (691ce89, D73 paid), I49 seeding rules (9d5323d, migration 0043), I48 storage rule (5c41ac0), I26 .nfo ids (01020af), I27 library health (58b2056), I64 pad system menu (57d0d6c), I50 quit asks / tray (2a89b1f), watched folders in Settings (09793e7), I30 split seasons by TMDB's numbering (a84c65f, migration 0044, D85 paid), I62 remap keys and pad buttons (5e5f95e).",
           "status": "complete",
-          "commit": null
+          "commit": "5e5f95e"
         },
         {
           "id": "21.7",

@@ -70,4 +70,4 @@ Windows shell extensions and COM; the registry and why cleanup matters; SMTC; DP
 - **21.1** Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associat · `85bef3b`
 - **21.4** Deep shell integration (E4): a thumbnail and preview handler for library files, property columns · `987771a`
 - **21.5** High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scale · `adbcde5`
-- **21.6** The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): 
+- **21.6** The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce):
