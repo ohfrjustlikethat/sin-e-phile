@@ -265,6 +265,8 @@ async fn run(
         .viewings(profile)
         .await?
         .into_iter()
+        // A viewing given up part-way is not a watch, here or on Trakt.
+        .filter(|v| v.completed)
         .map(|v| (v.media_item_id, v.started_at))
         .collect();
     if let Some(remote) = &remote_watches {
@@ -392,6 +394,8 @@ async fn run(
         .viewings(profile)
         .await?
         .into_iter()
+        // A viewing given up part-way is not a watch, here or on Trakt.
+        .filter(|v| v.completed)
         .map(|v| (v.media_item_id, v.started_at))
         .collect();
     let local_set: HashSet<(i64, String)> = local.iter().cloned().collect();

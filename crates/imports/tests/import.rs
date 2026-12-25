@@ -290,6 +290,11 @@ async fn a_letterboxd_export_imported_and_exported_again_is_the_same_files() {
             .await
             .unwrap();
     }
+    // Given up part-way: not a watch, so Letterboxd never hears of it.
+    profiles
+        .record_viewing(a, ordet, 600, false, 600)
+        .await
+        .unwrap();
     // Ratings on their days, one for a film never watched here.
     profiles
         .rate_at(a, sunrise, 9, "2024-03-02T10:00:00Z")

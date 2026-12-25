@@ -4003,10 +4003,25 @@ async fn anime_watched_surface() {
     ] {
         repo.record_watch_at(me, id, 1_000, true, at).await.unwrap();
     }
+    // An abandoned viewing (completed false) is not a watch.
+    repo.record_viewing(me, eps[1], 60, false, 60)
+        .await
+        .unwrap();
     assert_eq!(
         repo.anime_watched(me).await.unwrap(),
         vec![(bebop, 1, 2, false), (akira, 0, 0, true)]
     );
+    // watch_started_at: a recorded viewing's start, as stored
+    let ev = repo
+        .record_viewing(me, akira, 7_000, true, 7_000)
+        .await
+        .unwrap();
+    assert!(repo
+        .watch_started_at(ev)
+        .await
+        .unwrap()
+        .is_some_and(|t| t.len() >= 19));
+    assert_eq!(repo.watch_started_at(-1).await.unwrap(), None);
 }
 
 #[tokio::test]

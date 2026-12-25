@@ -88,6 +88,7 @@ impl World {
             .await
             .unwrap()
             .into_iter()
+            .filter(|v| v.completed)
             .map(|v| (v.media_item_id, v.started_at))
             .collect();
         v.sort();
@@ -117,6 +118,10 @@ async fn the_first_sync_adds_both_ways_and_removes_nothing() {
         .await
         .unwrap();
     p.add_to_watchlist_at(w.me, w.ids[1], &sql_of(NOW - 8 * DAY))
+        .await
+        .unwrap();
+    // Given up part-way: not a watch, so it never reaches Trakt.
+    p.record_viewing(w.me, w.ids[4], 600, false, 600)
         .await
         .unwrap();
     {

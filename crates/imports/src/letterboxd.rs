@@ -328,7 +328,8 @@ pub async fn export(
 
     // Each film's distinct watch days, oldest first (Letterboxd keeps the day of a watch).
     let mut days: HashMap<i64, BTreeSet<String>> = HashMap::new();
-    for v in &viewings {
+    // A viewing given up part-way is not a watch: Letterboxd's diary holds what was seen.
+    for v in viewings.iter().filter(|v| v.completed) {
         if films.contains_key(&v.media_item_id) {
             days.entry(v.media_item_id)
                 .or_default()

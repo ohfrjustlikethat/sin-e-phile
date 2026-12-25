@@ -351,7 +351,7 @@ impl<'a> ProfileRepository<'a> {
         profile_id: i64,
     ) -> Result<Vec<(i64, i64, i64, bool)>, DbError> {
         let rows: Vec<(i64, i64, i64, i64)> = sqlx::query_as(
-            "WITH watched AS (SELECT DISTINCT media_item_id FROM watch_events WHERE profile_id = ?1),
+            "WITH watched AS (SELECT DISTINCT media_item_id FROM watch_events WHERE profile_id = ?1 AND completed = 1),
                   eps AS (SELECT e.series_id AS id, COUNT(*) AS n FROM episodes e
                             JOIN watched w ON w.media_item_id = e.media_item_id GROUP BY e.series_id),
                   ids AS (SELECT id FROM eps UNION SELECT media_item_id FROM watched)
@@ -390,6 +390,16 @@ impl<'a> ProfileRepository<'a> {
         .await?
         .rows_affected();
         Ok(gone > 0)
+    }
+
+    /// When a watch recorded by [`Self::record_viewing`] started, as stored (what a sync links it by).
+    pub async fn watch_started_at(&self, watch_event_id: i64) -> Result<Option<String>, DbError> {
+        Ok(
+            sqlx::query_scalar("SELECT started_at FROM watch_events WHERE id = ?")
+                .bind(watch_event_id)
+                .fetch_optional(self.db.pool())
+                .await?,
+        )
     }
 
     /// The title's own rating, in half stars.
