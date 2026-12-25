@@ -138,8 +138,9 @@ pub fn open_sign_up(which: String) -> Result<(), String> {
 #[specta::specta]
 pub async fn system_power(app: tauri::AppHandle, action: String) -> Result<(), String> {
     match action.as_str() {
+        // As closing the window does: downloads running are asked about first (Appendix F, I50).
         "exit" => {
-            app.exit(0);
+            crate::commands::closing::request_quit(app);
             Ok(())
         }
         // Returns when the PC wakes.

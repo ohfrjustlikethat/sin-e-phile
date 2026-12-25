@@ -32,7 +32,7 @@ tauri-build = { version = "2", features = [] }
 
 # Pinned. SPEC.md standing rule 15: never upgraded mid-phase for its own sake.
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-window-state = "2"
 # A second launch (an Explorer verb, a file, a magnet: link) hands its arguments to the running window (ADR-0060).
 tauri-plugin-single-instance = "=2.4.0"

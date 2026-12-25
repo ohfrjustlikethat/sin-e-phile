@@ -130,6 +130,16 @@ pub fn downloads(app: &AppHandle, items: &[progress::Item]) {
         return;
     };
     let bar = progress::bar(items);
+    // Appendix F, I50: the tray's tooltip, while the window is hidden and downloads carry on.
+    let fraction = match bar {
+        progress::Bar::Normal(f) | progress::Bar::Paused(f) | progress::Bar::Error(f) => Some(f),
+        progress::Bar::None | progress::Bar::Indeterminate => None,
+    };
+    let downloading = items
+        .iter()
+        .filter(|i| i.state == progress::State::Downloading)
+        .count();
+    crate::commands::closing::tray_progress(downloading, fraction);
     if d.bar != Some(bar) {
         d.bar = Some(bar);
         let _ = app.run_on_main_thread(move || win::taskbar::progress(bar));

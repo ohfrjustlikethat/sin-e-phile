@@ -102,3 +102,14 @@ IPC (`src-tauri/src/commands/downloads.rs`, thin): `downloads`, `download_advice
 `set_qbittorrent`, `qbittorrent_check`, `downloads_storage`, `download_clear`,
 `downloads_folder`. Events: `downloads-changed` (each tick), `download-finished`,
 `download-failed` (the title), `library-changed`.
+
+## Closing while downloads run (Appendix F, I50)
+
+The main window's close (and the pad system menu's Exit) goes through `commands::closing::request_quit`: with no
+download fetching or waiting its turn (`closing::running`; a paused one does not count), the app quits. Otherwise it
+does what Settings, Downloads says ("Closing the window while downloads run", stored as `downloads.on_close`): ask
+(the default), keep downloading in the tray, or stop them and quit (`closing::closing`). Asking shows a pad dialog
+(`src/app/QuitAsk.tsx`): keep downloading in the tray (focused), quit and stop them, or cancel, with "Do this every
+time" for the first two. In the tray the window is hidden and the downloads carry on; the icon's tooltip says how many
+and how far (`closing::tray_line`), a click or "Open sin·e·phile" brings the window back and removes the icon, and
+"Quit and stop downloads" quits. If the tray icon cannot be made, the window stays rather than vanish.

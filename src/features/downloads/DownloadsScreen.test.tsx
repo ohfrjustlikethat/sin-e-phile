@@ -45,6 +45,8 @@ const commands = {
   downloadCancel: vi.fn(() => ok(null)),
   downloadClear: vi.fn(() => ok(null)),
   setDownloadsSettings: vi.fn(() => ok(null)),
+  onClose: vi.fn(() => ok("ask")),
+  setOnClose: vi.fn(() => ok(null)),
   setQbittorrent: vi.fn(() => ok(null)),
   qbittorrentCheck: vi.fn(() => ok(false)),
 };
@@ -124,6 +126,16 @@ describe("Downloads (SPEC.md Phase 13)", () => {
     await waitFor(() => expect(commands.setQbittorrent).toHaveBeenCalledWith("http://localhost:8080", "me", null));
     expect(commands.setDownloadsSettings).toHaveBeenCalledWith(2, 20, false);
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(commands.setOnClose).not.toHaveBeenCalled();
+  });
+
+  it("closing the window while downloads run: ask by default, the tray when chosen (Appendix F, I50)", async () => {
+    renderIt();
+    const choice = await screen.findByLabelText("Closing the window while downloads run");
+    await waitFor(() => expect(choice).toHaveValue("ask"));
+    fireEvent.change(choice, { target: { value: "tray" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(commands.setOnClose).toHaveBeenCalledWith("tray"));
   });
 
   it("the storage rule is saved with the space, and needs a space set (Appendix F, I48)", async () => {

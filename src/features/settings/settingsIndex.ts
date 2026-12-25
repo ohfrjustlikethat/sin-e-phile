@@ -47,6 +47,7 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "downloads", label: "Downloading at once", says: "How many downloads run together." },
   { section: "downloads", label: "Space to set aside, GB", says: "How much of the disk downloads may use." },
   { section: "downloads", label: "Clear watched downloads to stay within it", says: "Watched downloads deleted, largest first, when over." },
+  { section: "downloads", label: "Closing the window while downloads run", says: "Ask, keep downloading in the tray, or quit." },
   { section: "downloads", label: "Streamed films kept, at most", says: "The cache of streamed films, oldest out first." },
   { section: "downloads", label: "Web UI address", says: "Your own qBittorrent, to download with instead." },
   { section: "network", label: "Use only this network adapter", says: "Downloads stop if your VPN's adapter drops." },

@@ -11,6 +11,7 @@ import { LiveScreen } from "@/features/live/LiveScreen";
 import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
 import { PadPicker, closePadPicker, openPadPicker } from "@/app/PadPicker";
 import { SystemMenu, closeSystemMenu, openSystemMenu } from "@/app/SystemMenu";
+import { QuitAsk, closeQuitAsk } from "@/app/QuitAsk";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
 import { ReviewScreen } from "@/features/library/ReviewScreen";
 import { DownloadsScreen } from "@/features/downloads/DownloadsScreen";
@@ -216,6 +217,7 @@ export function App() {
               break;
             }
             case "back":
+              if (closeQuitAsk()) break;
               if (closeSystemMenu()) break;
               if (closePadPicker()) break;
               if (closePadKeyboard()) break;
@@ -427,6 +429,7 @@ export function App() {
           <PadKeyboard />
           <PadPicker />
           <SystemMenu profiles={profiles.length} />
+          <QuitAsk />
           <FocusLayer />
         </div>
       )}

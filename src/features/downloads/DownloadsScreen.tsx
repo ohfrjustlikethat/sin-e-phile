@@ -390,6 +390,10 @@ function SettingsForm({ initial }: { initial: DownloadsSettingsView }) {
   const [atOnce, setAtOnce] = useState(initial.max_active.toString());
   const [budget, setBudget] = useState(initial.budget_gib?.toString() ?? "");
   const [autoClear, setAutoClear] = useState(initial.auto_clear);
+  // Appendix F, I50: what closing the window does while downloads run.
+  const closeChoice = useQuery({ queryKey: ["on-close"], queryFn: () => ok(commands.onClose()) });
+  const [onClose, setOnClose] = useState<string | null>(null);
+  const closing = onClose ?? closeChoice.data ?? "ask";
   const [address, setAddress] = useState(initial.qbittorrent_address ?? "");
   const [user, setUser] = useState(initial.qbittorrent_user ?? "");
   const [password, setPassword] = useState("");
@@ -399,6 +403,7 @@ function SettingsForm({ initial }: { initial: DownloadsSettingsView }) {
     mutationFn: async () => {
       const gib = Number.parseFloat(budget);
       await ok(commands.setDownloadsSettings(Number(atOnce), Number.isFinite(gib) && gib > 0 ? gib : null, autoClear));
+      if (onClose !== null) await ok(commands.setOnClose(onClose));
       await ok(commands.setQbittorrent(address, user, password === "" ? null : password));
     },
     onSuccess: () => {
@@ -444,6 +449,16 @@ function SettingsForm({ initial }: { initial: DownloadsSettingsView }) {
         disabled={!(Number.parseFloat(budget) > 0)}
         label="Clear watched downloads to stay within it"
         description="When downloads go over the space set aside, watched ones are deleted, largest first, until the rest fits. A film not everyone on this PC has seen through is never deleted."
+      />
+      <Select
+        label="Closing the window while downloads run"
+        options={[
+          { value: "ask", label: "Ask each time" },
+          { value: "tray", label: "Keep downloading in the tray" },
+          { value: "quit", label: "Stop them and quit" },
+        ]}
+        value={closing}
+        onChange={(e) => setOnClose(e.target.value)}
       />
       <p className="text-[11px] leading-relaxed text-ink-faint">
         Speed limits for all downloads together are in Settings → Network.

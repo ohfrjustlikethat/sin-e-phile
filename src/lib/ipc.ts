@@ -361,6 +361,12 @@ export const commands = {
 	 *  down, after the menu's own confirmation.
 	 */
 	systemPower: (action: string) => typedError<null, string>(__TAURI_INVOKE("system_power", { action })),
+	/**  The answer to "quit-asked": "quit", "tray" or "cancel"; `remember` makes quit or tray the choice every time. */
+	quitChoice: (choice: string, remember: boolean) => typedError<null, string>(__TAURI_INVOKE("quit_choice", { choice, remember })),
+	/**  Settings, Downloads: what closing does while downloads run, from now on. */
+	setOnClose: (choice: string) => typedError<null, string>(__TAURI_INVOKE("set_on_close", { choice })),
+	/**  What closing does now, for Settings, Downloads. */
+	onClose: () => typedError<string, string>(__TAURI_INVOKE("on_close")),
 	/**  Windows' own folder picker. `None` when cancelled. */
 	pickLibraryFolder: () => typedError<string | null, string>(__TAURI_INVOKE("pick_library_folder")),
 	libraryReview: (limit: number) => typedError<ReviewItemView[], string>(__TAURI_INVOKE("library_review", { limit })),

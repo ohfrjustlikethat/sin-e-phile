@@ -136,6 +136,9 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::library_health::library_check_files,
             commands::library_health::library_remove_copy,
             commands::system::system_power,
+            commands::closing::quit_choice,
+            commands::closing::set_on_close,
+            commands::closing::on_close,
             commands::library::pick_library_folder,
             commands::library::library_review,
             commands::library::resolve_review,
@@ -315,6 +318,15 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(builder.invoke_handler())
+        // Appendix F, I50: closing the window while downloads run asks first, or keeps downloading in the tray.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    commands::closing::request_quit(window.app_handle().clone());
+                }
+            }
+        })
         .setup(move |app| {
             builder.mount_events(app);
             app.manage(AppState::new());

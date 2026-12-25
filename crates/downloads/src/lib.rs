@@ -11,6 +11,7 @@
 
 pub mod advise;
 pub mod backend;
+pub mod closing;
 pub mod direct;
 pub mod manager;
 pub mod measure;
