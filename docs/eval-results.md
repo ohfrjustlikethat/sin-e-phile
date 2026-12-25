@@ -4335,3 +4335,22 @@ question does, and mpv's own opening is then quick). Waking it at launch does no
 column was measured with that in place) and removed, since the device sleeps again. So a local film's first frame is
 about 380 ms with the device awake and about 1 s asleep; whether the picture should come first and the sound join is
 the author's to decide (`docs/DECISIONS_PENDING.md`, P16).
+
+### 22.3: Home's cold first paint, and what made it slow, 2026-12-26
+
+`node tools/uiaudit/home.mjs` (built app, fake backend, headless Chrome, 4x CPU throttle; three loads, the first cold):
+the pre-push run failed E1 at 852 ms (budget 800), and the frontend of the last green push measured the same (854 to
+873 ms), so the code had not changed it; the margin had gone with this machine's speed through the day. The first
+load's own timeline (navigation and resource timing): scripts in by 53 ms, the page ready at 163, first text painted at
+360, but the fonts asked for only at 239 ms and the last three (Inter 500 and 600, Instrument Serif) at 410, done at
+577; with `font-display: block` (the faces are the design) no text shows until its face has come. All 20 rails at 827.
+
+| change | first (cold) load, three runs |
+|---|---|
+| before | 827 to 860 ms |
+| every page but Home split into its own chunk (650 KB bundle to 305 KB, 33 chunks) | 772 to 850 ms |
+| Home's six faces preloaded from `index.html` | **514 to 523 ms** |
+| both | 499 to 513 ms |
+
+Kept: the preload. Not kept: the split, worth 10 to 15 ms here (within three runs' noise) for lazy pages, a blank moment
+on a page's first visit, and a risk to every flow the audits drive (memoisation and splitting only where measured).
