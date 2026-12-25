@@ -16,10 +16,10 @@ It stops feeling like a web app in a window and starts feeling like a Windows ap
 ## Exit criteria
 
 - [x] **E1** Every registration is cleanly reversible; uninstalling leaves no orphaned registry entries. Verify this.
-- [ ] **E2** Media keys control playback with correct metadata in the Windows volume flyout.
-- [ ] **E3** Clicking a magnet link in a browser opens sin-e-phile and starts resolving.
+- [ ] **E2** Media keys control playback with correct metadata in the Windows volume flyout. — *carried to Phase 22*
+- [ ] **E3** Clicking a magnet link in a browser opens sin-e-phile and starts resolving. — *carried to Phase 22*
 - [x] **E4** Icon overlays appear in Explorer for library files. (If the overlay-handler slot limit blocks this, document the limitation honestly and ship the rest.)
-- [ ] **E5** Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.
+- [ ] **E5** Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling. — *carried to Phase 22*
 
 ## Subtasks
 
