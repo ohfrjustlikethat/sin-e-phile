@@ -15,6 +15,7 @@ removed only when resolved — with a line saying which ADR resolved them.
 | [P5 — Where the review queue's confidence threshold is set](#p5) | Phase 12 | 2026-08-31 |
 | [P6 — Windows Sandbox pass on a genuinely bare machine](#p6) | Phase 27 | 2026-08-31 |
 | [P15 — Installed size: the player alone is near the whole budget](#p15-installed-size-the-player-alone-is-near-the-whole-budget-raised-2026-12-26) | Phase 22's close | 2026-12-26 |
+| [P16 — The first picture or the first sound: a sleeping sound device costs about a second](#p16-the-first-picture-or-the-first-sound-a-sleeping-sound-device-costs-about-a-second-raised-2026-12-26) | Phase 22's close | 2026-12-26 |
 
 **Resolved:** P2 (ADR-0018), P3 (ADR-0019), P4 (ADR-0017) — see [Resolved](#resolved).
 
@@ -631,4 +632,36 @@ a guess bought with permanent maintenance.
 ### The default if the answer is "your call"
 
 Option 1, with an ADR and the §2.3 amendment; until you answer, E1's installed-size line stays not met, never
+redefined (CLAUDE.md rule 11).
+
+## P16 — The first picture or the first sound: a sleeping sound device costs about a second (raised 2026-12-26)
+
+**Decide by:** Phase 22's close · **Raised:** 2026-12-26, I20's measurement (`docs/eval-results.md`, 22.6: I20)
+
+### The decision
+
+When nothing has had the sound device open for a while, Windows takes 0.6 to 1.2 s to wake it on this machine, and the
+first frame waits for it: a local film's first frame is about 1 s (the budget, §2.3, is under 500 ms). With the device
+already awake (something playing) it is 367 to 383 ms, and with sound off, about 300 ms. Should a film show its picture
+at once and its sound join as the device wakes, or keep starting both together?
+
+### Options
+
+1. **Together, as now** (taken unless you say otherwise): picture and sound start at the same moment, about 1 s after
+   Play when the device was asleep. *Cost:* the local first-frame budget is not met on a machine whose device sleeps;
+   recorded as such in Phase 22's E1.
+2. **Picture first, sound joining**: the film loads with sound off and turns it on at its first frame; the picture is
+   there in about 300 ms and the sound comes 0.6 to 1.2 s later. *Cost:* every film on a sleeping device starts with up
+   to a second of silence, and a film resumed mid-scene loses its first second of dialogue.
+3. **Keep the device awake**: a silent stream held open while the app runs. *Cost:* the device never sleeps (power on a
+   laptop), and another app asking for it exclusively finds it taken. Not recommended.
+
+### Recommendation
+
+Option 1: a second's wait for picture and sound together reads as a film starting; a silent first second reads as a
+fault, and costs dialogue on resume.
+
+### The default if the answer is "your call"
+
+Option 1. Phase 22's E1 records the local first frame as measured (awake about 380 ms, asleep about 1 s), never
 redefined (CLAUDE.md rule 11).

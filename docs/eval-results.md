@@ -4314,3 +4314,24 @@ every 60 s (244 samples, 7 processes: the app, WebView2's, and mpv inside the ap
 **E2 met: no growth.** The slope is the sawtooth's phase, at most 3.2 MB over four hours, smaller than one of its own
 drops, while the four hours end 20 MB lower than the first hour did. Playing software-decoded 720p, the whole tree holds
 about 600 MB (idle, 173 MB: E3).
+
+### 22.6: I20, a busy sound device no longer delays the picture, 2026-12-26 (1cc63b2's release build)
+
+The release build (`npx tauri build --no-bundle`), the development data's scratch copy, a 30 s 1080p H.264 clip with a
+silent audio track, played with `--play` (Explorer's verb) and again sent to the open app as Explorer would send a
+second file; the default output held exclusively by `examples/hold_audio.rs` (crates/desktop) where marked. Three runs
+each, from the app's own log (`sound device asked`, `first frame`):
+
+| | first play, sent at launch | first play, sent 8 s after launch | a play in the app already playing |
+|---|---|---|---|
+| device **held** by another app | **319 to 333 ms** (asked in 29 to 34 ms; no sound, said) | | 228 to 308 ms |
+| device free, asleep | 942 to 1,760 ms (asked in 601 to 782 ms) | 1,027 to 2,022 ms (asked in 719 to 1,245 ms) | |
+| device free, awake | | | **367 to 383 ms** (asked in 134 to 145 ms) |
+
+**I20 met:** with the device held, the picture comes in about 330 ms where mpv spent about 1.3 s retrying the device
+(D64), and the player says the device is in use. **What else this found:** a free device that has been idle takes 0.6 to
+1.2 s to wake on this machine, and the first frame waits for it whichever part opens it (before I20, mpv did; now the
+question does, and mpv's own opening is then quick). Waking it at launch does not help a later play: tried (the 8 s
+column was measured with that in place) and removed, since the device sleeps again. So a local film's first frame is
+about 380 ms with the device awake and about 1 s asleep; whether the picture should come first and the sound join is
+the author's to decide (`docs/DECISIONS_PENDING.md`, P16).

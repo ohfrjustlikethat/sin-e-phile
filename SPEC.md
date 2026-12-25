@@ -1689,7 +1689,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I17 | A choice of audio output device, and passthrough to a receiver | 21 | M | d2a5d2d |
 | I18 | The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests` | 21 | S | 01516ce |
 | I19 | HDR handled deliberately: passed through on an HDR display, tone-mapped on SDR; the display and decoder probed (D67) | 22 | M | 1bccc0b |
-| I20 | A busy sound device does not delay the picture, and the player says the device is in use (D64) | 22 | S | |
+| I20 | A busy sound device does not delay the picture, and the player says the device is in use (D64) | 22 | S | 1cc63b2 |
 
 **The library**
 
