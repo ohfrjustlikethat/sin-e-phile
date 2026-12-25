@@ -148,6 +148,21 @@ pub async fn keep_current(
     sources: &Sources<'_>,
     limit: usize,
 ) -> Result<Report, JobError> {
+    let (mut report, ready) = ask(db, companion, after, sources, limit).await?;
+    embed_ready(db, embedder, companion, ready, &mut report).await?;
+    Ok(report)
+}
+
+/// The first half of [`keep_current`]: which titles are waiting, a synopsis for each that has none from the sources,
+/// recorded. Returns the report so far and the titles ready to embed. No model is needed for any of it (Phase 22: the
+/// launch's job asks for minutes, mostly waiting on the network, and held a 60 MB model all that time).
+pub async fn ask(
+    db: &Db,
+    companion: &Companion,
+    after: i64,
+    sources: &Sources<'_>,
+    limit: usize,
+) -> Result<(Report, Vec<i64>), JobError> {
     let repo = MeaningRepository::new(db);
     // A companion that is gone (deleted, or a new model's) holds none of what the
     // database says was embedded: those titles are made again.
@@ -313,12 +328,24 @@ pub async fn keep_current(
         report.asked = asked.len();
     }
 
-    // 3. A vector for each that can be indexed now.
+    // 3. What can be indexed now.
     let ready: Vec<i64> = waiting
         .iter()
         .filter(|w| w.described || texts.long.contains_key(&w.id))
         .map(|w| w.id)
         .collect();
+    Ok((report, ready))
+}
+
+/// The second half of [`keep_current`]: a vector for each title in `ready`, into the companion, saved as it goes.
+pub async fn embed_ready(
+    db: &Db,
+    embedder: &mut (dyn DocumentEmbedder + Send),
+    companion: &mut Companion,
+    ready: Vec<i64>,
+    report: &mut Report,
+) -> Result<(), JobError> {
+    let repo = MeaningRepository::new(db);
     let mut since_save: Vec<i64> = Vec::new();
     for id in ready {
         let Some(document) = crate::embed::document_for(db, id).await? else {
@@ -340,7 +367,7 @@ pub async fn keep_current(
         companion.save().map_err(step)?;
         repo.embedded(&since_save).await.map_err(step)?;
     }
-    Ok(report)
+    Ok(())
 }
 
 /// What the app runs after each launch's catalogue check: the job over [`PER_LAUNCH`]
@@ -368,14 +395,13 @@ pub async fn at_launch(
         let mut file = std::fs::File::open(&files.artefact).map_err(step)?;
         sinephile_embedding::Header::peek(&mut file).map_err(step)?
     };
-    let mut embedder =
-        sinephile_embedder::Embedder::pinned(&files.model, &files.tokenizer).map_err(step)?;
-    // A vector from another model is a point in another space: it would sit in the graph
-    // and be near nothing it means.
-    if DocumentEmbedder::identity(&embedder) != header.model {
+    // A vector from another model is a point in another space: it would sit in the graph and be near nothing it means.
+    // Checked against the build's own pinned identity before anything is asked; the model itself is loaded only if
+    // something is ready to embed, and only while it embeds (Phase 22).
+    if sinephile_embedding::MODEL != header.model {
         return Err(step(format!(
             "the model is {} and the published file is {}",
-            DocumentEmbedder::identity(&embedder),
+            sinephile_embedding::MODEL,
             header.model
         )));
     }
@@ -398,15 +424,12 @@ pub async fn at_launch(
         anilist: Some(&anilist),
         wikipedia: Some(&wikipedia),
     };
-    let report = keep_current(
-        db,
-        &mut embedder,
-        &mut companion,
-        header.watermark,
-        &sources,
-        PER_LAUNCH,
-    )
-    .await?;
+    let (mut report, ready) = ask(db, &companion, header.watermark, &sources, PER_LAUNCH).await?;
+    if !ready.is_empty() {
+        let mut embedder =
+            sinephile_embedder::Embedder::pinned(&files.model, &files.tokenizer).map_err(step)?;
+        embed_ready(db, &mut embedder, &mut companion, ready, &mut report).await?;
+    }
     let record = format!(
         r#"{{"waiting":{},"asked":{},"tmdb":{},"anilist":{},"wikipedia":{},"embedded":{},"total":{}}}"#,
         report.waiting,

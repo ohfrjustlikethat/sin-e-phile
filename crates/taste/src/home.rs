@@ -370,7 +370,7 @@ pub async fn rails_at(
             &crate::describe::corrections(db, profile).await?,
         );
         if let Some(text) = love.map(str::trim).filter(|t| !t.is_empty()) {
-            if let Ok(v) = s.embedder.embed_query(text) {
+            if let Ok(v) = s.embedder.remembered_query(text) {
                 crate::model::add_words(&mut modes, v);
             }
         }
@@ -612,7 +612,7 @@ pub async fn rails_at(
             for mood in crate::mood::today(today as i64) {
                 let Some(vector) = cache
                     .moods
-                    .get(&mood, |text| s.embedder.embed_query(text).ok())
+                    .get(&mood, |text| s.embedder.remembered_query(text).ok())
                 else {
                     continue;
                 };

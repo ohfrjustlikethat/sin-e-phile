@@ -123,6 +123,11 @@ impl Embedder {
             .map_err(|e| fail(model, &e))?
             .with_optimization_level(GraphOptimizationLevel::Level3)
             .map_err(|e| fail(model, &e))?
+            // Phase 22, measured (`crates/embedder/examples/hold.rs`): for one short query a single thread is faster
+            // than the default pool (p50 3.6 ms against 5.6 on 24 threads; the pool's hand-offs cost more than the
+            // work), takes a little less memory, and leaves a two-core Tier 0 machine its other core.
+            .with_intra_threads(1)
+            .map_err(|e| fail(model, &e))?
             .commit_from_file(model)
             .map_err(|e| fail(model, &e))?;
 

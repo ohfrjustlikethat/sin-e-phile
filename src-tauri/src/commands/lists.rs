@@ -403,7 +403,7 @@ pub async fn list_views(
         if let Some(s) = engine.semantic_mut() {
             if let Some(v) = crate::commands::home::MODELS
                 .moods
-                .get(&m, |t| s.embedder.embed_query(t).ok())
+                .get(&m, |t| s.embedder.remembered_query(t).ok())
             {
                 cut = views::mood_cut(&*s, &v, s.index.len());
                 closeness = views::closeness_to(&*s, &v, &ids);

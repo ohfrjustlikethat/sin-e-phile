@@ -126,13 +126,27 @@ pub struct AssetProgress {
 pub fn engine_for(dir: &std::path::Path) -> sinephile_search_engine::Engine {
     // The installed copy's model when there is one (ADR-0053), else the downloaded one.
     let files = assets::MeaningFiles::find(dir);
-    match sinephile_embedder::Embedder::pinned(&files.model, &files.tokenizer) {
+    // Phase 22: the model is loaded when a search first needs it and let go when idle (about 60 MB), so here only its
+    // files are looked for; their hashes were checked when they were fetched (ADR-0053).
+    let embedder = if files.model.is_file() && files.tokenizer.is_file() {
+        Ok(sinephile_search_engine::model::QueryModel::on_demand(
+            files.model.clone(),
+            files.tokenizer.clone(),
+            Some(dir.join("query-vectors.tsv")),
+        ))
+    } else {
+        Err(format!("no model at {}", files.model.display()))
+    };
+    match embedder {
         // `open`: the published graph and the titles given meaning since (ADR-0054).
         Ok(embedder) => match sinephile_vector_index::VectorIndex::open(
             &sinephile_vector_index::index_path(dir),
         ) {
             Ok(index) => {
-                tracing::info!("search: hybrid");
+                tracing::info!(
+                    memory_mb = sinephile_desktop::win::private_mb() as u32,
+                    "search: hybrid"
+                );
                 sinephile_search_engine::Engine::hybrid(sinephile_search_engine::Semantic {
                     index,
                     embedder,

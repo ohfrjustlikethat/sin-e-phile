@@ -50,7 +50,13 @@ fn engine_with(
     let embedder = sinephile_embedder::Embedder::pinned(&model, &tokenizer)
         .map_err(|e| EvalError::Missing(e.to_string()))?;
     let index = open(&index)?;
-    Ok((Engine::hybrid(Semantic { index, embedder }), true))
+    Ok((
+        Engine::hybrid(Semantic {
+            index,
+            embedder: sinephile_search_engine::model::QueryModel::loaded(embedder),
+        }),
+        true,
+    ))
 }
 
 struct Case {

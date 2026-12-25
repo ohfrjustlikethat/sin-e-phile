@@ -684,3 +684,29 @@ pub fn shut_down() -> Result<()> {
         )
     }
 }
+
+/// Phase 22: this process's private working set in MB (Task Manager's "Memory"), for the log's profile of where
+/// memory goes as the app starts.
+pub fn private_mb() -> f64 {
+    use windows::Win32::System::ProcessStatus::{
+        GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX2,
+    };
+    use windows::Win32::System::Threading::GetCurrentProcess;
+    let mut c = PROCESS_MEMORY_COUNTERS_EX2 {
+        cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: this process's own counters, into a structure sized for them.
+    let ok = unsafe {
+        GetProcessMemoryInfo(
+            GetCurrentProcess(),
+            (&mut c as *mut PROCESS_MEMORY_COUNTERS_EX2).cast::<PROCESS_MEMORY_COUNTERS>(),
+            c.cb,
+        )
+    };
+    if ok.is_ok() {
+        c.PrivateWorkingSetSize as f64 / 1_048_576.0
+    } else {
+        0.0
+    }
+}

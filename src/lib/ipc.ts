@@ -94,6 +94,11 @@ export const commands = {
 	 */
 	homeReady: () => __TAURI_INVOKE<void>("home_ready"),
 	/**
+	 *  Phase 22: the search page has opened; load the query model now (it is loaded on demand and let go when idle), so
+	 *  the first search rarely waits for it. On a blocking thread: loading takes a few hundred milliseconds.
+	 */
+	searchWarm: () => typedError<null, string>(__TAURI_INVOKE("search_warm")),
+	/**
 	 *  Search the catalogue.
 	 * 
 	 *  `limit` is `i32` rather than `i64`: it is clamped to 1..=100, and a function

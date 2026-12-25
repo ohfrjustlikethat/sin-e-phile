@@ -185,7 +185,11 @@ fn start(app: AppHandle, force: bool) -> bool {
             release_waiting_scans(&app);
             match &report {
                 Ok(r) => {
-                    tracing::info!(?r, "catalogue built");
+                    tracing::info!(
+                        ?r,
+                        memory_mb = sinephile_desktop::win::private_mb() as u32,
+                        "catalogue built"
+                    );
                     // The catalogue is searchable: an installed copy builds its meaning index
                     // now, from the files the installer carried (ADR-0053). Downloads nothing.
                     crate::commands::assets::build_meaning_when_on_disk(&app);
@@ -283,7 +287,11 @@ async fn live_neighbours(app: &AppHandle) {
     let Some(db) = state.db() else { return };
     match sinephile_catalogue::live::at_launch(&db, state.http.clone()).await {
         Ok(report) => {
-            tracing::info!(?report, "live neighbours");
+            tracing::info!(
+                ?report,
+                memory_mb = sinephile_desktop::win::private_mb() as u32,
+                "live neighbours"
+            );
             if report.anilist_rows + report.tmdb_rows > 0 {
                 let _ = app.emit("catalogue-refreshed", ());
             }
@@ -302,7 +310,11 @@ async fn playable(app: &AppHandle) {
         .map_or(0, |d| d.as_secs() as i64);
     match sinephile_sources::playable::at_launch(&db, state.http.as_ref(), secs).await {
         Ok(report) => {
-            tracing::info!(?report, "playable now");
+            tracing::info!(
+                ?report,
+                memory_mb = sinephile_desktop::win::private_mb() as u32,
+                "playable now"
+            );
             if matches!(report, sinephile_sources::playable::Report::Refreshed { matched, .. } if matched > 0)
             {
                 let _ = app.emit("catalogue-refreshed", ());
@@ -366,7 +378,11 @@ async fn regions(app: &AppHandle) {
     let Some(db) = state.db() else { return };
     match sinephile_catalogue::regions::at_launch(&db, state.http.clone()).await {
         Ok(report) => {
-            tracing::info!(?report, "countries and movements");
+            tracing::info!(
+                ?report,
+                memory_mb = sinephile_desktop::win::private_mb() as u32,
+                "countries and movements"
+            );
             if report.countries + report.movements > 0 {
                 let _ = app.emit("catalogue-refreshed", ());
             }

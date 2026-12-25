@@ -98,7 +98,11 @@ pub fn frontend_ready(window: tauri::Window) -> u32 {
         .map(|t| t.elapsed().as_millis().min(u32::MAX as u128) as u32)
         .unwrap_or(0);
 
-    tracing::info!(cold_start_ms = elapsed_ms, "frontend interactive");
+    tracing::info!(
+        cold_start_ms = elapsed_ms,
+        memory_mb = sinephile_desktop::win::private_mb() as u32,
+        "frontend interactive"
+    );
     let _ = window.show();
     if crate::commands::shell::start_minimized() {
         // Started with Windows (ADR-0060): on the taskbar, not in the way.
@@ -121,7 +125,11 @@ pub fn home_ready() {
             .get()
             .map(|t| t.elapsed().as_millis().min(u32::MAX as u128) as u32)
             .unwrap_or(0);
-        tracing::info!(home_interactive_ms = elapsed_ms, "home interactive");
+        tracing::info!(
+            home_interactive_ms = elapsed_ms,
+            memory_mb = sinephile_desktop::win::private_mb() as u32,
+            "home interactive"
+        );
     });
 }
 

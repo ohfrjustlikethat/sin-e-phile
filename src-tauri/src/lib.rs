@@ -53,6 +53,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::system::debug_trigger_panic,
             commands::system::frontend_ready,
             commands::system::home_ready,
+            commands::search::search_warm,
             commands::search::search,
             commands::assets::optional_assets,
             commands::assets::download_optional_assets,
@@ -341,6 +342,7 @@ pub fn run() {
             tauri::async_runtime::spawn(commands::downloads::downloads_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::home::warm_models(app.handle().clone()));
             tauri::async_runtime::spawn(commands::browse::warm(app.handle().clone()));
+            tauri::async_runtime::spawn(commands::search::model_upkeep(app.handle().clone()));
 
             // THE DATABASE OPENS OFF THE STARTUP PATH, and the catalogue refreshes
             // itself behind it (D37, ADR-0030). Both on a background task, because

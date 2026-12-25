@@ -4210,3 +4210,33 @@ Where the time and memory go, from the release build's log and a 2-second memory
 - **Local first frame**: the player is created on the first play (included), and D64's audio device wait is I20.
 - **Installed size**: libmpv alone is near the budget; the exe is built with the default release profile (no LTO, not
   stripped); DirectML.dll comes with ONNX Runtime's downloaded binaries.
+
+### 22.2: idle memory and Home, after the changes, 2026-12-26
+
+The same release-build launches and command as the baseline (`python tools/perf/launches.py ... --runs 5 --settle 45
+[--tier0]`), the same scratch copy, after each step:
+
+| Step | Idle memory, whole tree (median) | Home interactive (median) | |
+|---|---|---|---|
+| Baseline (929bb9e) | 398 MB; Tier 0 311 MB | 1992 ms; Tier 0 891 ms | |
+| The integrity check weekly (640c595, I65) and the browse index built when asked, read from its own index (851e13a) | 279 MB; Tier 0 282 MB | **589 ms**; Tier 0 863 ms | the first Home was computed before the search engine existed, a partial Home refreshed later |
+| The query model loaded on demand, Home's fixed texts remembered, and the launch's meaning job loading its model only to embed | **173 MB; Tier 0 173 MB** | 1037 ms; Tier 0 1450 ms | the first Home is now the whole Home: the engine is ready at once, with nothing to load |
+
+**Idle memory now meets §2.3 in both configurations: 173 MB against 250 (Tier 0) and 200 (Tier 2).** Interactive Home
+meets both (1.0 s against 2.0 s, 1.45 s against 4.0 s).
+
+How the memory was found, by the app's own log (`memory_mb` at the first frame, Home, search ready and each launch
+step, `sinephile_desktop::win::private_mb`) and a half-second trace:
+
+- **The browse index**: about 60 MB a build, built three times in a launch (22.1). Not built until asked now; its read
+  5.2 to 10 s down to 2.1 s (`eval browse`, the same rows), so the first open of Films waits about 2 s.
+- **The query model: 59.5 to 65.4 MB** on its own (`cargo run --release -p sinephile-embedder --example hold`), whatever
+  ONNX Runtime's options (pre-packing off, no CPU arena, no memory pattern, one thread: none saves more than 6 MB). One
+  intra-op thread is kept for its speed: p50 3.6 ms against 5.6. Home loaded it at launch for the mood shelves' names
+  and a profile's own words, texts whose vectors never change: they are remembered in `query-vectors.tsv` under the
+  model's identity. The model loads at the first search (opening search starts it) and is let go after ten minutes.
+- **The launch's meaning job** (ADR-0054) loaded a second copy of the model before asking 2,000 titles of the sources,
+  about 3.7 minutes of network, and held it throughout. It now asks first and loads the model only to embed what came
+  back.
+- What is left (173 MB): WebView2's six processes about 105 MB, the app's own process about 68 MB (the database pool,
+  the mapped vector index's touched pages, the runtime).

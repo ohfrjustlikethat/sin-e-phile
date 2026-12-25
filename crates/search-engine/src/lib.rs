@@ -30,6 +30,7 @@
 pub mod browse;
 pub mod card;
 pub mod holding;
+pub mod model;
 pub mod query;
 
 use std::collections::HashMap;
@@ -110,7 +111,8 @@ pub enum SearchError {
 /// queried, and an embedder with no index has nothing to search.
 pub struct Semantic {
     pub index: VectorIndex,
-    pub embedder: Embedder,
+    /// Loaded when first needed and let go when idle in the app; loaded for good in the harnesses (Phase 22).
+    pub embedder: model::QueryModel,
 }
 
 pub struct Engine {

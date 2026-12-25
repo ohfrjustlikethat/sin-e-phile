@@ -191,3 +191,39 @@ pub async fn search(
         person: engine.person().map(str::to_string),
     })
 }
+
+/// Phase 22: the search page has opened; load the query model now (it is loaded on demand and let go when idle), so
+/// the first search rarely waits for it. On a blocking thread: loading takes a few hundred milliseconds.
+#[tauri::command]
+#[specta::specta]
+pub async fn search_warm(state: State<'_, AppState>) -> Result<(), String> {
+    let Some(engine) = state.engine() else {
+        return Ok(());
+    };
+    tokio::task::block_in_place(|| {
+        let mut engine = engine.blocking_lock();
+        if let Some(s) = engine.semantic_mut() {
+            if let Err(error) = s.embedder.embed_query("") {
+                tracing::warn!(%error, "the query model could not be loaded");
+            }
+        }
+    });
+    Ok(())
+}
+
+/// Phase 22: from launch, once a minute, an unused query model is let go (`QueryModel::idle`, ten minutes).
+pub async fn model_upkeep(app: tauri::AppHandle) {
+    use tauri::Manager as _;
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        let Some(engine) = app.state::<AppState>().engine() else {
+            continue;
+        };
+        let mut engine = engine.lock().await;
+        if let Some(s) = engine.semantic_mut() {
+            if s.embedder.idle(std::time::Instant::now()) {
+                tracing::info!("query model let go, unused for ten minutes");
+            }
+        }
+    }
+}
