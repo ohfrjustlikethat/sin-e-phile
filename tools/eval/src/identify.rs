@@ -116,6 +116,7 @@ async fn measure(db: &Db, file: &Path) -> Result<(Vec<Outcome>, usize), EvalErro
                 name: r.name.clone(),
                 folders: r.folders.clone(),
                 duration_minutes: r.minutes,
+                ids: Vec::new(),
             },
         )
         .await?;

@@ -9,7 +9,7 @@
 
 use filename_parser::{comparable, parse, Parsed};
 use sinephile_persistence::repositories::{
-    CandidateFacts, EpisodeRepository, LibraryRepository, SearchRepository,
+    CandidateFacts, EpisodeRepository, LibraryRepository, MediaRepository, SearchRepository,
 };
 use sinephile_persistence::{Db, DbError, IdSource};
 
@@ -24,6 +24,8 @@ pub struct Evidence {
     pub folders: Vec<String>,
     /// From the probe.
     pub duration_minutes: Option<f64>,
+    /// Ids a `.nfo` beside the file names, strongest first (Appendix F, I26; `crate::nfo`).
+    pub ids: Vec<(IdSource, String)>,
 }
 
 /// The weights of the signals. They sum to 1, so a score is in [0, 1].
@@ -98,6 +100,8 @@ pub struct Identification {
     pub episode: Option<EpisodeHit>,
     /// The answer came from the user's own earlier decision.
     pub remembered: bool,
+    /// The answer came from an id in a `.nfo` beside the file (Appendix F, I26).
+    pub named: bool,
     /// The key under which a decision about this name is remembered.
     pub pattern: String,
 }
@@ -337,9 +341,22 @@ pub async fn identify_with(
         confidence: 0.0,
         episode: None,
         remembered: false,
+        named: false,
         pattern: key.clone(),
     };
-    if title.is_empty() {
+    // Appendix F, I26: a `.nfo`'s id names the title outright; the first that the catalogue holds, as a film or show.
+    let media = MediaRepository::new(db);
+    let mut named = None;
+    for (source, key) in &e.ids {
+        if let Some(item) = media.by_external_id(*source, key).await? {
+            let kind = item.kind.as_str();
+            if FILM_KINDS.contains(&kind) || SERIES_KINDS.contains(&kind) {
+                named = Some(item.id);
+                break;
+            }
+        }
+    }
+    if title.is_empty() && named.is_none() {
         return Ok(out);
     }
 
@@ -348,6 +365,7 @@ pub async fn identify_with(
     let cached = cache.and_then(|c| c.lock().ok()?.get(&cache_key).cloned());
     let mut ids = match cached {
         Some(ids) => ids,
+        None if title.is_empty() => Vec::new(),
         None => {
             let ids = candidates_for(db, &title).await?;
             if let Some(c) = cache {
@@ -360,7 +378,7 @@ pub async fn identify_with(
     };
 
     let remembered = library.recall(&key).await?;
-    if let Some(id) = remembered {
+    for id in [named, remembered].into_iter().flatten() {
         if !ids.contains(&id) {
             ids.insert(0, id);
         }
@@ -409,6 +427,14 @@ pub async fn identify_with(
         }
     }
     scored.sort_by(|a, b| b.score.total_cmp(&a.score));
+    if let Some(id) = named {
+        // Stronger than every signal from the name; only the user's own decision (below) outranks it.
+        if let Some(i) = scored.iter().position(|s| s.media_item_id == id) {
+            let s = scored.remove(i);
+            scored.insert(0, s);
+            out.named = true;
+        }
+    }
     scored.truncate(KEEP);
 
     if let Some(id) = remembered {
@@ -420,7 +446,7 @@ pub async fn identify_with(
         }
     }
 
-    out.confidence = if out.remembered {
+    out.confidence = if out.remembered || out.named {
         1.0
     } else {
         match scored.as_slice() {
@@ -556,9 +582,17 @@ async fn find_episode(
     place: bool,
 ) -> Result<Option<Option<i64>>, DbError> {
     if let (Some(s), Some(e)) = (season, episodes.first()) {
-        let hit = repo
-            .resolve_seasonal(series_id, IdSource::Imdb, i64::from(s), i64::from(*e))
+        let (s, e) = (i64::from(s), i64::from(*e));
+        let mut hit = repo
+            .resolve_seasonal(series_id, IdSource::Imdb, s, e)
             .await?;
+        if hit.is_none() {
+            // Appendix F, I30 (D85): a season IMDb files as a series of its own, as TMDB numbers it under this one
+            // (`crate::split`).
+            hit = repo
+                .resolve_seasonal(series_id, IdSource::Tmdb, s, e)
+                .await?;
+        }
         return Ok(Some(hit.map(|h| h.episode_id)));
     }
     if let Some(n) = parsed.absolute_episodes.first() {

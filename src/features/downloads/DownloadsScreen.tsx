@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, EmptyState, Input, ProgressBar, Select } from "@/design-system";
+import { Badge, Button, EmptyState, Input, ProgressBar, Select, Toggle } from "@/design-system";
 import { commands, type DownloadRow, type DownloadsSettingsView, type StoredView } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { age, fraction, inProgress, n, rate, reorder, size, status } from "./format";
 import { DOWNLOADS, STORAGE, useDownloads } from "./useDownloads";
+import { SEEDING_CHOICES } from "./seeding";
 
 /**
  * Downloads — SPEC.md Phase 13.
@@ -218,6 +219,15 @@ function DownloadItem({
             }
           />
         </div>
+        {/* Appendix F, I49: this download's own seeding rule, or Settings, Network's. */}
+        <div className="w-52">
+          <Select
+            aria-label={`When ${d.title} finishes`}
+            options={[{ value: "", label: "As in Settings" }, ...SEEDING_CHOICES.map((c) => ({ value: c.value, label: c.label }))]}
+            value={d.seeding ?? ""}
+            onChange={(e) => act.mutate(commands.downloadSeeding(d.id, e.target.value || null))}
+          />
+        </div>
         <span className="flex-1" />
         {confirm ? (
           <>
@@ -379,6 +389,11 @@ function SettingsForm({ initial }: { initial: DownloadsSettingsView }) {
   const client = useQueryClient();
   const [atOnce, setAtOnce] = useState(initial.max_active.toString());
   const [budget, setBudget] = useState(initial.budget_gib?.toString() ?? "");
+  const [autoClear, setAutoClear] = useState(initial.auto_clear);
+  // Appendix F, I50: what closing the window does while downloads run.
+  const closeChoice = useQuery({ queryKey: ["on-close"], queryFn: () => ok(commands.onClose()) });
+  const [onClose, setOnClose] = useState<string | null>(null);
+  const closing = onClose ?? closeChoice.data ?? "ask";
   const [address, setAddress] = useState(initial.qbittorrent_address ?? "");
   const [user, setUser] = useState(initial.qbittorrent_user ?? "");
   const [password, setPassword] = useState("");
@@ -387,7 +402,8 @@ function SettingsForm({ initial }: { initial: DownloadsSettingsView }) {
   const save = useMutation({
     mutationFn: async () => {
       const gib = Number.parseFloat(budget);
-      await ok(commands.setDownloadsSettings(Number(atOnce), Number.isFinite(gib) && gib > 0 ? gib : null));
+      await ok(commands.setDownloadsSettings(Number(atOnce), Number.isFinite(gib) && gib > 0 ? gib : null, autoClear));
+      if (onClose !== null) await ok(commands.setOnClose(onClose));
       await ok(commands.setQbittorrent(address, user, password === "" ? null : password));
     },
     onSuccess: () => {
@@ -426,6 +442,24 @@ function SettingsForm({ initial }: { initial: DownloadsSettingsView }) {
           onChange={(e) => setBudget(e.target.value)}
         />
       </div>
+      {/* Appendix F, I48: the storage rule. */}
+      <Toggle
+        checked={autoClear}
+        onChange={setAutoClear}
+        disabled={!(Number.parseFloat(budget) > 0)}
+        label="Clear watched downloads to stay within it"
+        description="When downloads go over the space set aside, watched ones are deleted, largest first, until the rest fits. A film not everyone on this PC has seen through is never deleted."
+      />
+      <Select
+        label="Closing the window while downloads run"
+        options={[
+          { value: "ask", label: "Ask each time" },
+          { value: "tray", label: "Keep downloading in the tray" },
+          { value: "quit", label: "Stop them and quit" },
+        ]}
+        value={closing}
+        onChange={(e) => setOnClose(e.target.value)}
+      />
       <p className="text-[11px] leading-relaxed text-ink-faint">
         Speed limits for all downloads together are in Settings → Network.
       </p>

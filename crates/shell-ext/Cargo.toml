@@ -1,0 +1,33 @@
+[package]
+name = "sinephile-shell-ext"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "The Explorer extension: posters as thumbnails for library films (SPEC.md Phase 21, ADR-0060)."
+
+[lib]
+# The DLL Explorer loads, and an rlib for the tests, which call the provider in-process.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sinephile-shell = { path = "../shell" }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Registry",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+windows-core = "0.61"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

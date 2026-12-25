@@ -173,7 +173,7 @@ export const commands = {
 	found_by: string,
 } | null, string>(__TAURI_INVOKE("search_backfill", { query })),
 	torrentSettings: () => typedError<TorrentSettingsView, string>(__TAURI_INVOKE("torrent_settings")),
-	setTorrentSettings: (downloadLimitKib: number | null, uploadLimitKib: number | null, peerLimit: number, keepSeeding: boolean, bindInterface: string | null) => typedError<null, string>(__TAURI_INVOKE("set_torrent_settings", { downloadLimitKib, uploadLimitKib, peerLimit, keepSeeding, bindInterface })),
+	setTorrentSettings: (downloadLimitKib: number | null, uploadLimitKib: number | null, peerLimit: number, keepSeeding: boolean, seedRatioTenths: number | null, seedHours: number | null, bindInterface: string | null) => typedError<null, string>(__TAURI_INVOKE("set_torrent_settings", { downloadLimitKib, uploadLimitKib, peerLimit, keepSeeding, seedRatioTenths, seedHours, bindInterface })),
 	torrents: () => typedError<TorrentView[], string>(__TAURI_INVOKE("torrents")),
 	torrentPause: (id: string) => typedError<null, string>(__TAURI_INVOKE("torrent_pause", { id })),
 	torrentResume: (id: string) => typedError<null, string>(__TAURI_INVOKE("torrent_resume", { id })),
@@ -345,6 +345,33 @@ export const commands = {
 	rescanLibraryFolder: (id: number) => typedError<null, string>(__TAURI_INVOKE("rescan_library_folder", { id })),
 	/**  How many files are waiting for a human decision. */
 	libraryReviewCount: () => typedError<number, string>(__TAURI_INVOKE("library_review_count")),
+	libraryHealth: () => typedError<HealthView, string>(__TAURI_INVOKE("library_health")),
+	/**
+	 *  Probe every file not checked yet, so the report can say which will not play. Refused without FFprobe: every
+	 *  file would read as broken. Returns how many were checked.
+	 */
+	libraryCheckFiles: () => typedError<number, string>(__TAURI_INVOKE("library_check_files")),
+	/**
+	 *  Keep the better copy: this one, another copy of a title that has a better one here, goes to the Recycle Bin and
+	 *  leaves the library. Refused for any file that is not such a copy, so the only copy of anything is never removed.
+	 */
+	libraryRemoveCopy: (id: number) => typedError<null, string>(__TAURI_INVOKE("library_remove_copy", { id })),
+	/**
+	 *  Appendix F, I64: the pad's system menu. `exit` closes the app; `sleep` puts the PC to sleep; `shutdown` shuts it
+	 *  down, after the menu's own confirmation.
+	 */
+	systemPower: (action: string) => typedError<null, string>(__TAURI_INVOKE("system_power", { action })),
+	/**  The answer to "quit-asked": "quit", "tray" or "cancel"; `remember` makes quit or tray the choice every time. */
+	quitChoice: (choice: string, remember: boolean) => typedError<null, string>(__TAURI_INVOKE("quit_choice", { choice, remember })),
+	/**  Settings, Downloads: what closing does while downloads run, from now on. */
+	setOnClose: (choice: string) => typedError<null, string>(__TAURI_INVOKE("set_on_close", { choice })),
+	/**  What closing does now, for Settings, Downloads. */
+	onClose: () => typedError<string, string>(__TAURI_INVOKE("on_close")),
+	/**
+	 *  Fetch Whisper's files (Settings, Controller's button, which says their size first): `voice-model` events as they
+	 *  come, each file checked against its pinned hash and deleted if it fails.
+	 */
+	voiceGetWhisper: () => typedError<null, string>(__TAURI_INVOKE("voice_get_whisper")),
 	/**  Windows' own folder picker. `None` when cancelled. */
 	pickLibraryFolder: () => typedError<string | null, string>(__TAURI_INVOKE("pick_library_folder")),
 	libraryReview: (limit: number) => typedError<ReviewItemView[], string>(__TAURI_INVOKE("library_review", { limit })),
@@ -394,7 +421,7 @@ export const commands = {
 	downloadTonight: (id: number, tonight: boolean) => typedError<null, string>(__TAURI_INVOKE("download_tonight", { id, tonight })),
 	downloadsSettings: () => typedError<DownloadsSettingsView, string>(__TAURI_INVOKE("downloads_settings")),
 	/**  How many run at once (1 to 10) and the size budget (GiB; `None` for the whole disk). */
-	setDownloadsSettings: (maxActive: number, budgetGib: number | null) => typedError<null, string>(__TAURI_INVOKE("set_downloads_settings", { maxActive, budgetGib })),
+	setDownloadsSettings: (maxActive: number, budgetGib: number | null, autoClear: boolean) => typedError<null, string>(__TAURI_INVOKE("set_downloads_settings", { maxActive, budgetGib, autoClear })),
 	/**
 	 *  The user's own qBittorrent (ADR-0029): its Web API address, user and password. An
 	 *  empty address removes it; `password: None` keeps the one stored, `Some("")` clears it.
@@ -659,6 +686,49 @@ export const commands = {
 	/**  In the library: it plays at once. */
 	on_this_pc: boolean,
 } | null, string>(__TAURI_INVOKE("surprise_me", { hour })),
+	/**  The first launch's request, once. */
+	launchRequest: () => __TAURI_INVOKE<{
+	/**  "play", "add", "link", or from the jump list "resume" (a title id), "search", "surprise", "downloads". */
+	kind: string,
+	target: string,
+} | null>("launch_request"),
+	shellStatus: () => typedError<ShellStatusView, string>(__TAURI_INVOKE("shell_status")),
+	/**  Registers exactly `choices` (taking back anything else); all off is Remove from Windows. */
+	setShell: (choices: ShellChoices) => typedError<ShellStatusView, string>(__TAURI_INVOKE("set_shell", { choices })),
+	/**  Windows' own default-apps page for this app, where the person chooses what it opens (ADR-0060: never taken). */
+	openDefaultApps: () => typedError<null, string>(__TAURI_INVOKE("open_default_apps")),
+	/**
+	 *  A clicked `magnet:` link (Phase 21 E3): the torrent engine resolves it, chooses the main video file and serves it
+	 *  on the local stream server, as any stream (ADR-0057: only the watched file is fetched).
+	 */
+	openLink: (link: string) => typedError<OpenedLinkView, string>(__TAURI_INVOKE("open_link", { link })),
+	/**
+	 *  What is playing, for the media keys' flyout: the window's title, and the catalogue's year, series, numbers and
+	 *  poster when it is a catalogue title.
+	 */
+	nowPlaying: (title: string, mediaItemId: number | null) => typedError<null, string>(__TAURI_INVOKE("now_playing", { title, mediaItemId })),
+	/**  Whether to start in TV mode (Appendix F, I63): asked with `--tv`, or a controller is connected at launch. */
+	startInTv: () => __TAURI_INVOKE<boolean>("start_in_tv"),
+	/**
+	 *  Appendix F, I16: the frame on screen saved to Pictures\sin-e-phile, with the subtitles or without, named for
+	 *  `title` and the moment; returns where it went.
+	 */
+	playerScreenshot: (subtitles: boolean, title: string) => typedError<string, string>(__TAURI_INVOKE("player_screenshot", { subtitles, title })),
+	audioSettings: () => typedError<AudioSettingsView, string>(__TAURI_INVOKE("audio_settings")),
+	setAudioSettings: (device: string | null, passthrough: boolean) => typedError<null, string>(__TAURI_INVOKE("set_audio_settings", { device, passthrough })),
+	/**
+	 *  A download's own seeding rule (Appendix F, I49): "stop", "keep", "ratio:<tenths>", "hours:<hours>", or None to
+	 *  follow Settings, Network. Given to the torrent engine at once when it holds the download.
+	 */
+	downloadSeeding: (id: number, rule: string | null) => typedError<null, string>(__TAURI_INVOKE("download_seeding", { id, rule })),
+	voiceStatus: () => typedError<VoiceStatusView, string>(__TAURI_INVOKE("voice_status")),
+	/**
+	 *  Listens on the default microphone once: what is heard so far comes as `voice-heard` events, and the cleaned
+	 *  phrase is returned (None if nothing was heard, or it was cancelled).
+	 */
+	voiceListen: () => typedError<string | null, string>(__TAURI_INVOKE("voice_listen")),
+	/**  Stops a listen (B on the keyboard). */
+	voiceCancel: () => __TAURI_INVOKE<void>("voice_cancel"),
 };
 
 /* Types */
@@ -741,6 +811,19 @@ export type AssetProgress = {
 	phase: string,
 	done_bytes: number,
 	total_bytes: number,
+};
+
+/**  One sound output Windows has, for Settings, Playback. */
+export type AudioOutputView = {
+	id: string,
+	name: string,
+};
+
+/**  What Settings shows: the outputs, the one chosen (None: Windows' default), and passthrough. */
+export type AudioSettingsView = {
+	outputs: AudioOutputView[],
+	device: string | null,
+	passthrough: boolean,
 };
 
 /**  A film a source found for a search the catalogue missed, now in the catalogue. */
@@ -985,14 +1068,24 @@ export type DownloadView = {
 	reason: string | null,
 	error: string | null,
 	file_path: string | null,
+	/**  Its own seeding rule, or None to follow Settings, Network (Appendix F, I49). */
+	seeding: string | null,
 };
 
 export type DownloadsSettingsView = {
 	max_active: number,
 	budget_gib: number | null,
+	/**  Appendix F, I48: watched downloads cleared automatically to keep within the budget. */
+	auto_clear: boolean,
 	qbittorrent_address: string | null,
 	qbittorrent_user: string | null,
 	qbittorrent_has_password: boolean,
+};
+
+export type DuplicateView = {
+	title: string,
+	keep: HealthFileView,
+	others: HealthFileView[],
 };
 
 export type EpisodeView = {
@@ -1019,6 +1112,12 @@ export type Facet = {
 	count: number,
 };
 
+export type GapView = {
+	title: string,
+	season: number,
+	missing: number[],
+};
+
 /**
  *  What detection actually found. Shown verbatim in Settings (§8: "in plain
  *  language. This is a nice UI moment, not an apology").
@@ -1039,6 +1138,27 @@ export type HardwareProfile = {
 	/**  The tier actually in force. Differs only when the user has overridden. */
 	effective_tier: Tier,
 	overridden: boolean,
+};
+
+export type HealthFileView = {
+	id: number,
+	path: string,
+	/**  "4K · HEVC · 4.2 GB". */
+	about: string,
+};
+
+/**  Progress of "Check every file", as the `library-health` event. */
+export type HealthProgress = {
+	done: number,
+	of: number,
+};
+
+export type HealthView = {
+	duplicates: DuplicateView[],
+	gaps: GapView[],
+	unplayable: HealthFileView[],
+	/**  Files not checked yet: whether they play is known once they are. */
+	unprobed: number,
 };
 
 /**  A rail the profile hid from Home, by its key and the name it had (Appendix F, I44). */
@@ -1097,12 +1217,27 @@ export type ItemDetail = {
 	countries: string[],
 };
 
+/**  What a launch asks the window to do. */
+export type LaunchView = {
+	/**  "play", "add", "link", or from the jump list "resume" (a title id), "search", "surprise", "downloads". */
+	kind: string,
+	target: string,
+};
+
 export type LibraryFolderView = {
 	id: number,
 	path: string,
 	files: number,
 	scanned_at: string | null,
 	scanning: boolean,
+	/**  Its root is there now: false for a drive not connected (Appendix F, I28), whose films stay in the library. */
+	reachable: boolean,
+	/**  Phase 21: watched live (ReadDirectoryChangesW), so new files appear as they arrive. */
+	watching: boolean,
+	/**  Why it is not watched, when Windows refused (a network share may not report changes). */
+	watch_error: string | null,
+	/**  When the watcher last brought a change in (seconds since 1970). */
+	last_change: number | null,
 };
 
 /**  Sent as `library-scan` while a folder is scanned. */
@@ -1184,6 +1319,12 @@ export type NewEpisodeView = {
 	card: HomeCard,
 	/**  "S2 E5", or "New episode" when the catalogue does not number it. */
 	label: string,
+};
+
+/**  A link resolved to something the player opens. */
+export type OpenedLinkView = {
+	url: string,
+	title: string,
 };
 
 /**  One optional download, as the consent screen needs it. */
@@ -1476,6 +1617,25 @@ export type ShelfView = {
 	hours: number | null,
 };
 
+/**  What the person turned on in Settings, About, Windows. */
+export type ShellChoices = {
+	menu: boolean,
+	open_with: boolean,
+	links: boolean,
+	start_with_windows: boolean,
+	/**  Posters as Explorer thumbnails (docs/specs/shell-extension.md). */
+	thumbnails: boolean,
+};
+
+/**  What is registered, read back from Windows. */
+export type ShellStatusView = {
+	choices: ShellChoices,
+	/**  The registration points at another copy of the app (a moved portable folder). */
+	other_copy: string | null,
+	/**  `magnet:` links already open another app; this one is a candidate in Windows' default apps. */
+	links_held_elsewhere: boolean,
+};
+
 /**  A file of the show's, placed by its own name rather than by the catalogue. */
 export type ShelvedView = {
 	path: string,
@@ -1741,6 +1901,9 @@ export type TorrentSettingsView = {
 	upload_limit_kib: number | null,
 	peer_limit: number,
 	keep_seeding: boolean,
+	/**  With keep_seeding: stop at this many tenths of its size shared, or after these hours (Appendix F, I49). */
+	seed_ratio_tenths: number | null,
+	seed_hours: number | null,
 	bind_interface: string | null,
 	/**  Adapters to offer, connected first. */
 	adapters: AdapterView[],
@@ -1829,10 +1992,33 @@ export type UpcomingView = {
 	new: NewEpisodeView[],
 };
 
+/**  Progress of fetching Whisper's files, as the `voice-model` event. */
+export type VoiceModelProgress = {
+	done: number | null,
+	of: number | null,
+};
+
+/**  Whether the voice key is shown, and which engine hears. */
+export type VoiceStatusView = {
+	available: boolean,
+	engine: string | null,
+	/**  D100: Whisper hears instead on Tier 2, once its files are here. */
+	whisper: WhisperView,
+};
+
 /**  What a mark as watched covers, from the page that asked (Appendix F, I21). */
 export type WatchedScope = 
 /**  A film or one episode. */
 { kind: "title"; id: number } | { kind: "season"; series: number; season: number | null } | { kind: "series"; id: number };
+
+export type WhisperView = {
+	/**  This PC's tier runs it (Tier 2, `Capability::LocalTranscription`). */
+	allowed: boolean,
+	/**  Its files are here. */
+	ready: boolean,
+	/**  What fetching them takes, for the button. */
+	bytes: number | null,
+};
 
 /**
  *  The engine's [`MatchReason`], in the words a person would use.

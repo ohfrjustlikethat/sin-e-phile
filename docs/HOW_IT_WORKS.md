@@ -464,6 +464,15 @@ the person's own app, under nine written rules (`crates/sync`, `docs/specs/sync.
 cards (`crates/taste/src/stats.rs`); private sessions, following a show with an Upcoming page, and backups with a
 daily copy and a launch check (`crates/persistence/src/backup.rs`).
 
+### Windows itself ✅ `Phase 21`
+
+Where the app meets Windows: Explorer's right-click entries, file and `magnet:` associations and start with Windows,
+written from one manifest under the person's own registry hive and removed exactly as recorded (`crates/shell`,
+ADR-0060); a COM DLL that shows a library film's poster as its thumbnail in Explorer (`crates/shell-ext`); the media
+keys and flyout, the jump list, taskbar progress and notifications (`crates/desktop`); voice search by Windows' speech
+or, on Tier 2, Whisper on the PC (`crates/voice`, `crates/whisper`); and the library and download rules of Appendix F
+for this phase, from `.nfo` ids and library health to seeding, a storage rule and asking before quitting mid-download.
+
 ### Ready to watch ✅ `Phase 16`
 
 The phase that made the release build usable. TV folders are read by their nearest naming folder and

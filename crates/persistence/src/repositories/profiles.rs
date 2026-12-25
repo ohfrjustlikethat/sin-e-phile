@@ -666,6 +666,15 @@ impl<'a> ProfileRepository<'a> {
         .await?)
     }
 
+    /// Every title any profile has watched to the end, by id: the Explorer extension's watched mark (Phase 21).
+    pub async fn completed_titles(&self) -> Result<Vec<i64>, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT DISTINCT media_item_id FROM watch_events WHERE completed = 1 ORDER BY media_item_id",
+        )
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
     /// A viewing as the player saw it end (Phase 15): seconds actually played, whether it
     /// was completed, and where it stopped.
     pub async fn record_viewing(

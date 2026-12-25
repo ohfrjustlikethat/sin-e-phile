@@ -125,3 +125,47 @@ Shows reached Home one episode at a time, as films ("Afro Samurai Champloo", "En
   file are marked "On this PC".
 - **Films and TV Shows** list what is on this PC, by title, a show once (`library_titles`), until
   Phase 19 adds the catalogue around them.
+
+## A `.nfo` beside the file (Appendix F, I26)
+
+Media managers leave a `.nfo` beside a film (`<name>.nfo`, `movie.nfo`) and at the top of a show (`tvshow.nfo`),
+holding an IMDb or TMDB id; some are plain text with only a link. `crates/library/src/nfo.rs` reads the nearest one
+(`<name>.nfo` and `movie.nfo` beside the file, then `tvshow.nfo` in each folder up to the library root; at most
+256 KB). IMDb's id is used first; TMDB's only when the file says whether it is a film or a show (TMDB numbers them
+separately, and the catalogue stores `movie/<n>` or `tv/<n>`). An episode's own `.nfo` (`<episodedetails>`) is
+skipped: its ids name the episode, not the show.
+
+An id the catalogue holds, as a film or a series, is put first at full confidence (`Identification::named`): it
+names the title, where a file name only suggests one. Only the user's own earlier decision outranks it. An id the
+catalogue does not hold is no evidence, and the name's signals decide as before. A show's episode still comes from
+the file's name.
+
+## Library health (Appendix F, I27)
+
+`crates/library/src/health.rs`, shown in Settings, Library. From the accepted files (`accepted_files`):
+
+- **Second copies**: files accepted as one title (or one episode). The better copy has more pixels, then the
+  better codec (AV1, HEVC, H.264 and VP9, others), then more bytes. "Move this copy to the Recycle Bin" is offered
+  for the others only (`second_copy`), after a confirmation, and through the Recycle Bin (`sinephile_desktop::win::recycle`;
+  a drive with none makes Windows ask before deleting for good). The kept copy and the only copy of anything are
+  refused.
+- **Episodes missing**: in each season with an episode here, the catalogue's episodes strictly between the first and
+  last held that no file holds (a file of several episodes holds each). Episodes after the last held are not counted:
+  they may not have aired, or not be wanted yet.
+- **Files that will not play**: probed, with no length or no picture. A file never probed is not judged; "Check every
+  file" probes those (`probe_all`), recording a file FFprobe cannot read as probed with nothing found. It is refused
+  when FFprobe is absent, which would otherwise make every file read as broken.
+
+## A season IMDb splits off (Appendix F, I30; D85)
+
+IMDb files Twin Peaks' 2017 run as a series of its own, its 18 parts that series' season 1; TMDB, and people's file
+names, call them season 3 of Twin Peaks. A file `Twin.Peaks.S03E01` is identified as the 1990 series with no episode.
+With the watching profile's own TMDB key (ADR-0027), after each scan `crates/library/src/split.rs` takes the files
+placed on a series with no episode, by the season their names claim, and for each season the catalogue does not hold
+for that series asks TMDB for it as TMDB numbers it (`Tmdb::find` by the series' IMDb id, then
+`Tmdb::season_imdb_ids`: one request for the season and one per episode). Each TMDB episode's IMDb id finds the
+catalogue's episode, wherever IMDb filed it, and the numbering is recorded under the series the files are on
+(`episode_numbering.series_id`, migration 0044). Identification then tries TMDB's numbering when IMDb's has no such
+episode (`find_episode`), and the files are identified again; a confirmed match is never overwritten. A season the
+catalogue holds is never asked about (a missing file there is a gap), and a season mapped once is not asked again.
+Without a key nothing changes: the files keep their series, unresolved, which is honest.

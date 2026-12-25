@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
-import { Button, Input, Select, Toggle } from "@/design-system";
+import { Button, Input, Select } from "@/design-system";
 import { commands, type TorrentSettingsView } from "@/lib/ipc";
 import { SETTINGS_HEADING } from "./heading";
+import { SEEDING_CHOICES, choiceOf, storedOf, type SeedingChoice } from "@/features/downloads/seeding";
 
 /**
  * Settings → Network — SPEC.md Phase 7.
@@ -48,10 +49,10 @@ function Form({ initial, onSaved }: { initial: TorrentSettingsView; onSaved: () 
   const [down, setDown] = useState(initial.download_limit_kib?.toString() ?? "");
   const [up, setUp] = useState(initial.upload_limit_kib?.toString() ?? "");
   const [peers, setPeers] = useState(initial.peer_limit.toString());
-  const [keepSeeding, setKeepSeeding] = useState(initial.keep_seeding);
+  const [seeding, setSeeding] = useState<SeedingChoice>(choiceOf(initial));
   const [adapter, setAdapter] = useState(initial.bind_interface ?? "");
   const [saved, setSaved] = useState(false);
-  useEffect(() => setSaved(false), [down, up, peers, keepSeeding, adapter]);
+  useEffect(() => setSaved(false), [down, up, peers, seeding, adapter]);
 
   const save = useMutation({
     mutationFn: () =>
@@ -60,7 +61,9 @@ function Form({ initial, onSaved }: { initial: TorrentSettingsView; onSaved: () 
           toLimit(down),
           toLimit(up),
           Number.parseInt(peers, 10) || 128,
-          keepSeeding,
+          storedOf(seeding).keep_seeding,
+          storedOf(seeding).seed_ratio_tenths,
+          storedOf(seeding).seed_hours,
           adapter || null,
         ),
       ),
@@ -100,12 +103,17 @@ function Form({ initial, onSaved }: { initial: TorrentSettingsView; onSaved: () 
         quietly carrying on over your normal connection.
       </p>
 
-      <Toggle
-        checked={!keepSeeding}
-        onChange={(stop) => setKeepSeeding(!stop)}
-        label="Stop sharing when a download finishes"
-        description="On by default. Sharing is uploading; with this off, finished torrents keep uploading to others."
+      {/* Appendix F, I49: the default seeding rule; each download may have its own on the Downloads page. */}
+      <Select
+        label="When a download finishes"
+        options={SEEDING_CHOICES.map((c) => ({ value: c.value, label: c.label }))}
+        value={seeding}
+        onChange={(e) => setSeeding(e.target.value as SeedingChoice)}
       />
+      <p className="mt-1.5 mb-5 text-[11px] leading-relaxed text-ink-faint">
+        Sharing is uploading to others. Stopping is the default; &quot;as much as it took&quot; counts what this
+        session shared. Each download can have its own rule on the Downloads page.
+      </p>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         <Input label="Download limit, KB/s" inputMode="numeric" placeholder="No limit"

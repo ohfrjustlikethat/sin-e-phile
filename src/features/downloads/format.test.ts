@@ -11,7 +11,7 @@ function row(over: Partial<DownloadRow["download"]>, speed: number | null = 0, p
     download: {
       id: 1, media_item_id: 7, title: "Sunrise", state: "active", backend: "librqbit", priority: 0,
       done_bytes: 0, total_bytes: null, limit_kib: null, not_before: null, reason: null, error: null,
-      file_path: null, ...over,
+      file_path: null, seeding: null, ...over,
     },
   };
 }

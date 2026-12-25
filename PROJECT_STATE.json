@@ -14,45 +14,45 @@
     "subtasks": [
       {
         "id": "21.0",
-        "text": "Plan and decisions: an ADR for shell integration (every registration per user under HKCU, written from one manifest that Settings' Remove from Windows and the uninstaller both read, so E1's 'cleanly reversible' is one code path; the overlay handler slot limit (R5); shell extensions as a separate COM DLL crate); the phase's order; Phase 20's author batch re-asked.",
-        "status": "not_started",
-        "commit": null
+        "text": "Plan and decisions: an ADR for shell integration (every registration per user under HKCU, written from one manifest that Settings' Remove from Windows and the uninstaller both read, so E1's 'cleanly reversible' is one code path; the overlay handler slot limit (R5); shell extensions as a separate COM DLL crate); the phase's order; Phase 20's author batch re-asked. DONE 2026-12-25: ADR-0060 (one manifest in crates/shell, recorded writes, removal deletes exactly those; per user first; never take a key another app holds, defaults left to the person; overlays and property columns one elevated opt-in; overlays without leading spaces, said when hidden, the watched mark drawn into thumbnails too; extensions chain to the previous handler; no Windows 11 top-level menu while unsigned; tauri-plugin-single-instance). R5 triggered: 11 of 11 overlay slots taken on the development machine. Phase 20's author batch re-asked in the report.",
+        "status": "complete",
+        "commit": "c9f91d1"
       },
       {
         "id": "21.1",
-        "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal).",
-        "status": "not_started",
-        "commit": null
+        "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). DONE 2026-12-25 (f787fb6, 3d8479e, 3f91648, 884c8ca, 85bef3b): crates/shell's manifest with recorded writes and exact removal, never taking another app's keys; tauri-plugin-single-instance =2.4.0 (the newest that keeps Tauri 2.11.5) forwarding verbs, files and magnet: links; Settings, About, Windows; the NSIS hooks. E1 met (the scratch tests, the real HKCU, the real installer on a fresh runner). E3 is built (a clicked link resolves through torrent::play::prepare and plays); a browser click on the author's PC is theirs to check, and magnet: is held by another app there, so sin-e-phile is offered in Windows' default apps.",
+        "status": "complete",
+        "commit": "85bef3b"
       },
       {
         "id": "21.2",
-        "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests).",
-        "status": "not_started",
-        "commit": null
+        "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests). DONE 2026-12-25 (01516ce, 38ee0f8, c154ad7, 4522dd7): crates/desktop decides, tested and seen to fail: I18's display request (playing, and the first ten minutes of a pause), the media flyout's lines (a film over its year, a series over its season and episode), the taskbar's one bar for downloads, the jump list (Continue watching, Search, Surprise me, Downloads, as launches), toast XML escaped; win.rs carries them out: the System Media Transport Controls with the poster, media keys back as the player's own intents, the thumbnail toolbar and the bar on the window's thread (ITaskbarList3 is apartment-threaded), Windows notifications under the installer's AppUserModelID. Read back in the real window (debug build, scratch data, a silent test pattern): Windows' session manager reported dev.sinephile.app, the title, Playing; play/pause sent through the session paused and resumed the film (status 4, 5, 4). For the author: the flyout with a library film (year, poster), the media keys themselves, the jump list, the toolbar on hover, a notification, powercfg /requests (administrator).",
+        "status": "complete",
+        "commit": "4522dd7"
       },
       {
         "id": "21.3",
-        "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set.",
-        "status": "not_started",
-        "commit": null
+        "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set. DONE 2026-12-25: Windows' own speech (68349f4; titles found first 26/43), and Whisper on Tier 2 (crates/whisper 61badb6, voice key 0ac8852): base.en quantised on ONNX Runtime, behind a 79 MB button, WASAPI capture with an end-of-speech rule; eval voice --whisper: titles found first 33/43 = 76.7%, word accuracy 72.9%, slowest 324 ms (docs/eval-results.md). D100's subtitle half carried to Phase 23.",
+        "status": "complete",
+        "commit": "0ac8852"
       },
       {
         "id": "21.4",
-        "text": "Deep shell integration (E4): a thumbnail and preview handler for library files, property columns (title, year, watched, rating) and watched/unwatched icon overlays, in a COM DLL crate registered and removed with the rest; the overlay slot limit documented honestly where it blocks.",
-        "status": "not_started",
-        "commit": null
+        "text": "Deep shell integration (E4): a thumbnail and preview handler for library files, property columns (title, year, watched, rating) and watched/unwatched icon overlays, in a COM DLL crate registered and removed with the rest; the overlay slot limit documented honestly where it blocks. DONE 2026-12-25 (2775843, 4c7b7b8, c4d3780, 987771a): the thumbnail index the app keeps; sinephile_shell_ext.dll (posters scaled with WIC and marked when watched, every other file handed to Windows' own video provider, IInitializeWithItem because that provider takes nothing else, so out of process isolation, panics caught, unloadable when idle), tested in-process; the fifth switch in Settings registering it per user (62 values, the real hive identical after); npm run release and the installer CI carry the DLL. E4 met under its clause (11 of 11 overlay slots taken). Property columns: D102.",
+        "status": "complete",
+        "commit": "987771a"
       },
       {
         "id": "21.5",
-        "text": "High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author.",
-        "status": "not_started",
-        "commit": null
+        "text": "High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author. DONE 2026-12-25 (9bd4c2f, adbcde5): per-monitor v2 confirmed (tao); edge rounding for the video window at fractional scales; the page re-places it when only the scale changes; shots.mjs --dpi at 100, 150, 200 %. The real window at each scale and on two monitors is the author's (E5's batch).",
+        "status": "complete",
+        "commit": "adbcde5"
       },
       {
         "id": "21.6",
-        "text": "The library and downloads, Appendix F for Phase 21: watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules.",
-        "status": "not_started",
-        "commit": null
+        "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). DONE 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 (6fb7470, D74 paid), I29 (691ce89, D73 paid), I49 seeding rules (9d5323d, migration 0043), I48 storage rule (5c41ac0), I26 .nfo ids (01020af), I27 library health (58b2056), I64 pad system menu (57d0d6c), I50 quit asks / tray (2a89b1f), watched folders in Settings (09793e7), I30 split seasons by TMDB's numbering (a84c65f, migration 0044, D85 paid), I62 remap keys and pad buttons (5e5f95e).",
+        "status": "complete",
+        "commit": "5e5f95e"
       },
       {
         "id": "21.7",
@@ -65,32 +65,38 @@
       {
         "id": "E1",
         "text": "Every registration is cleanly reversible; uninstalling leaves no orphaned registry entries. Verify this.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "crates/shell/tests/registry.rs against a scratch HKCU subtree (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote, looking_at_a_machine_key_asks_only_to_read; each protection seen to fail); `cargo run -p sinephile-shell --example roundtrip` on the development machine's own HKCU (3f91648): 51 values written, all 274 lines of the touched paths identical after removal; the real installer on a fresh CI runner, tools/shell/installer_roundtrip.py (.github/workflows/installer.yml): install silently, register every switch, uninstall silently, 0 new registry lines naming the app afterwards (run 51740799449, with 85bef3b's post-uninstall hook); seen to fail with the pre-uninstall hook skipped (91 orphans, run 51734920250) and before 85bef3b (Tauri's own install-folder key, run 51734265300)."
       },
       {
         "id": "E2",
         "text": "Media keys control playback with correct metadata in the Windows volume flyout.",
         "met": false,
-        "evidence": null
+        "evidence": "Measured, not yet met: the media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); in the real window (debug build, scratch data, 2026-12-25) `crates/desktop/examples/sessions.rs` read Windows' media session as the flyout does: dev.sinephile.app, title \"Silent Test Pattern (2026)\", Playing; `--toggle` (play/pause through the session, as a media key) paused and resumed the film: status 4, then 5, then 4. Not yet: a library film's year and poster in the flyout, and the media keys pressed, which are the author's (Phase 21's batch).",
+        "carried_to_phase": 22,
+        "carried_reason": "The app's half is built and measured: SMTC's session read back by crates/desktop/examples/sessions.rs (playing, paused, playing again by its own toggle). The volume flyout showing a library film's title and poster, and a real keyboard's media keys, need the author's eyes and hands in the real window (synthetic input on their desktop is ruled out). Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
       },
       {
         "id": "E3",
         "text": "Clicking a magnet link in a browser opens sin-e-phile and starts resolving.",
         "met": false,
-        "evidence": null
+        "evidence": "BUILT AND TESTED 2026-12-25: `magnet:` registered per user from the manifest when chosen in Settings, Windows (crates/shell/tests/registry.rs registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, with the protocol among what is written and removed); a link reaches the running app through single instance and is accepted only if it starts `magnet:?` (crates/shell/src/args.rs each_verb_and_link_is_understood, anything_else_is_an_ordinary_start); src-tauri/src/commands/shell.rs open_link resolves it through the torrent engine's play path. NOT MET until a link is clicked in a real browser: on the author's PC another app holds magnet: (Windows' Default apps decides, and only the author may choose); asked in docs/MANUAL_TESTS.md's Phase 21 batch.",
+        "carried_to_phase": 22,
+        "carried_reason": "Built and tested to the click: registration, argument forwarding and the link's acceptance are tested; clicking a link in a real browser needs the author, whose PC gives magnet: to another app until they choose sin-e-phile in Windows' Default apps. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
       },
       {
         "id": "E4",
         "text": "Icon overlays appear in Explorer for library files. (If the overlay-handler slot limit blocks this, document the limitation honestly and ship the rest.)",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "Met under the criterion's own clause: the overlay-handler slot limit blocks overlays. Evidence: HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ShellIconOverlayIdentifiers on the development machine holds 11 handlers ahead of any plain name (OneDrive 7 with leading spaces, a vendor's 3, Enhanced Storage 1), all of Explorer's usable slots, as on any Windows 11 PC with OneDrive (R5 triggered, docs/RISKS.md); pushing other apps out with leading spaces is refused (ADR-0060 decision 5). Documented: docs/specs/shell-extension.md section 3. The rest shipped: posters as Explorer thumbnails with the watched mark drawn in, which needs no overlay slot (sinephile_shell_ext.dll, 4c7b7b8, c4d3780, 987771a; crates/shell-ext/tests/thumb.rs a_library_film_shows_its_poster_scaled_to_fit_and_marked_when_watched, a_watched_library_film_without_a_poster_gets_windows_frame_with_the_mark, a_file_the_app_does_not_know_gets_windows_own_thumbnail; each seen to fail). How it looks in the author's Explorer is in Phase 21's batch."
       },
       {
         "id": "E5",
         "text": "Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.",
         "met": false,
-        "evidence": null
+        "evidence": "Measured, not yet met: the process is per-monitor DPI aware (v2, set by tao at start); the video window's placement rounds each edge (crates/player host::tests::at_every_scale_edges_meet_with_no_seam at 100, 125, 150, 175 and 200 %, the old rounding seen to fail; 9bd4c2f); the page places it again when the scale changes with no resize (src/lib/scale.test.ts, onScaleChange); the main surfaces laid out as Windows does a 1920x1080 screen at 100, 150 and 200 % (`node tools/shots/shots.mjs --dpi`: 33 screenshots in docs/design/review/phase-21/dpi, nothing off the side, every masthead button on the screen; seen to fail at 640x360; adbcde5). Not yet: the real window at each scale and across two monitors of different scale, which needs the author's displays (Phase 21's batch).",
+        "carried_to_phase": 22,
+        "carried_reason": "Measured headless and in code: per-monitor v2 awareness, the player window's edges rounded at 100 to 200% (crates/player host tests), the page's scale watcher, 33 screenshots at three sizes and three scales (docs/design/review/phase-21/dpi). Windows' own display scale changed on the author's screens, and a window dragged between two monitors of different scales, need the author's hardware and hands. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
       }
     ]
   },
@@ -1007,8 +1013,8 @@
           "text": "Binding to a specific network interface works, verified by disabling that adapter mid-download and confirming traffic stops rather than falling back.",
           "met": false,
           "evidence": "MEASURED 2026-11-05, carried (ADR-0036): crates/torrent/tests/binding.rs (a279415) — an unknown adapter stops the engine starting; bound to loopback, local traffic flows and an outside address is unreachable (seen to fail with IP_UNICAST_IF removed). Probe: bound to the VPN adapter a connection succeeds, bound to a disconnected adapter it fails WSAENETUNREACH instead of using Wi-Fi.",
-          "carried_to_phase": 21,
-          "carried_reason": "Needs the author to drop their VPN mid-download with the engine bound to it; built and tested as far as code allows (binding.rs). Re-asked in the batched author checks. Carried again 9 -> 13 on 2026-11-06: the author asked (mid Phase 9) to be involved only after Phases 9-13, so the batched author checks are asked at the end of Phase 13. Carried again at Phase 13's close (2026-11-07): it needs the author's hands, and the author asked to be involved after Phases 13-15; the check is in that batch, so Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): the author has not yet dropped their VPN mid-download, and Phase 19 ends with the next author batch (its screenshot sign-off), so Phase 19 receives it. Carried again at Phase 19's close (2026-12-25): the author has not yet dropped their VPN mid-download with the engine bound to it; the check is in docs/MANUAL_TESTS.md and is asked again, by name, in Phase 20's author batch. Carried again at Phase 20's close (2026-12-25): the VPN check is in Phase 20's batch, not yet done; Phase 21's author batch receives it."
+          "carried_to_phase": 22,
+          "carried_reason": "Needs the author to drop their VPN mid-download with the engine bound to it; built and tested as far as code allows (binding.rs). Re-asked in the batched author checks. Carried again 9 -> 13 on 2026-11-06: the author asked (mid Phase 9) to be involved only after Phases 9-13, so the batched author checks are asked at the end of Phase 13. Carried again at Phase 13's close (2026-11-07): it needs the author's hands, and the author asked to be involved after Phases 13-15; the check is in that batch, so Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): the author has not yet dropped their VPN mid-download, and Phase 19 ends with the next author batch (its screenshot sign-off), so Phase 19 receives it. Carried again at Phase 19's close (2026-12-25): the author has not yet dropped their VPN mid-download with the engine bound to it; the check is in docs/MANUAL_TESTS.md and is asked again, by name, in Phase 20's author batch. Carried again at Phase 20's close (2026-12-25): the VPN check is in Phase 20's batch, not yet done; Phase 21's author batch receives it. Still waiting at Phase 21's close (2026-12-25): asked again in its batch, carried to Phase 22's."
         },
         {
           "id": "E8",
@@ -1705,8 +1711,8 @@
           "text": "Every onboarding screen is beautiful — this is the first impression.",
           "met": false,
           "evidence": "MEASURED: the three onboarding steps captured in the real window (docs/evidence/phase-14/onboarding-*.png) and by the pad flow (tools/uiaudit/out/controller/00a, 00b).",
-          "carried_to_phase": 21,
-          "carried_reason": "'Beautiful' is the author's sign-off on these screens, batched after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): 'beautiful' needs the author's judgement of the first run as it now is, which their 'everything else is good' (round 10, on an existing install) does not show they saw. Phase 19's first-run mockups and screenshot sign-off receive it. Carried again at Phase 19's close (2026-12-25): the review set the author signed off showed only the first run's first step (1 of 7), so it does not show every onboarding screen. tools/shots/shots.mjs now captures all seven at both sizes (9ffc981; docs/design/review/phase-19/, 'The first run'). Taking them found three steps opening part-way down, their heading out of view; fixed in b376590, the pad flow checking every step (seen to fail on three of five). The author is asked to look at those seven in Phase 20's author batch. Carried again at Phase 20's close (2026-12-25): the seven first-run shots are in the review set and asked in Phase 20's batch, not yet looked at; Phase 21's author batch receives it."
+          "carried_to_phase": 22,
+          "carried_reason": "'Beautiful' is the author's sign-off on these screens, batched after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): 'beautiful' needs the author's judgement of the first run as it now is, which their 'everything else is good' (round 10, on an existing install) does not show they saw. Phase 19's first-run mockups and screenshot sign-off receive it. Carried again at Phase 19's close (2026-12-25): the review set the author signed off showed only the first run's first step (1 of 7), so it does not show every onboarding screen. tools/shots/shots.mjs now captures all seven at both sizes (9ffc981; docs/design/review/phase-19/, 'The first run'). Taking them found three steps opening part-way down, their heading out of view; fixed in b376590, the pad flow checking every step (seen to fail on three of five). The author is asked to look at those seven in Phase 20's author batch. Carried again at Phase 20's close (2026-12-25): the seven first-run shots are in the review set and asked in Phase 20's batch, not yet looked at; Phase 21's author batch receives it. Still waiting at Phase 21's close (2026-12-25): asked again in its batch, carried to Phase 22's."
         }
       ],
       "subtasks": [
@@ -2213,8 +2219,8 @@
           "text": "Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).",
           "met": false,
           "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md).",
-          "carried_to_phase": 21,
-          "carried_reason": "Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it joins Phase 20's author batch (Trakt's sign-in is the author's too). Carried again at Phase 20's close (2026-12-25): the author has not yet done the real-window leave; it is in Phase 20's batch, which Phase 21's author batch carries on."
+          "carried_to_phase": 22,
+          "carried_reason": "Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it joins Phase 20's author batch (Trakt's sign-in is the author's too). Carried again at Phase 20's close (2026-12-25): the author has not yet done the real-window leave; it is in Phase 20's batch, which Phase 21's author batch carries on. Still waiting at Phase 21's close (2026-12-25): asked again in its batch, carried to Phase 22's."
         },
         {
           "id": "E12",
@@ -2306,8 +2312,8 @@
           "text": "Trakt scrobbling correctly marks items watched at the right threshold.",
           "met": false,
           "evidence": "MEASURED 2026-12-25 (cb082a4, c0bdfb5): `cargo test -p sinephile-sync --test rules a_stop_past_the_threshold_is_a_watch_and_one_before_it_is_a_place`, against a fake Trakt applying the 80% scrobble threshold: a stop at 95% counted by both is linked to the app's watch and never sent again; at 85% Trakt counts it, the app (credits or 90%) does not, it is said and does not become a watch here; at 50% Trakt keeps the place; seen to fail with the link not written. The app sends the exact progress and records Trakt's answer rather than assuming the threshold. NOT MET until checked on a real Trakt account (the author's own app): asked in Phase 20's author batch.",
-          "carried_to_phase": 21,
-          "carried_reason": "The app's half is built and tested against a fake Trakt applying the documented threshold; whether Trakt itself marks the 95% stop watched and keeps the 50% one's place needs a real account, which only the author has (their own Development app, ADR-0059). Asked in docs/MANUAL_TESTS.md's Phase 20 batch; the author asked to keep going, so Phase 21's author batch receives it."
+          "carried_to_phase": 22,
+          "carried_reason": "The app's half is built and tested against a fake Trakt applying the documented threshold; whether Trakt itself marks the 95% stop watched and keeps the 50% one's place needs a real account, which only the author has (their own Development app, ADR-0059). Asked in docs/MANUAL_TESTS.md's Phase 20 batch; the author asked to keep going, so Phase 21's author batch receives it. Still waiting at Phase 21's close (2026-12-25): asked again in its batch, carried to Phase 22's."
         },
         {
           "id": "E2",
@@ -2400,76 +2406,82 @@
         {
           "id": "E1",
           "text": "Every registration is cleanly reversible; uninstalling leaves no orphaned registry entries. Verify this.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "crates/shell/tests/registry.rs against a scratch HKCU subtree (registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, a_key_or_value_another_app_holds_is_never_taken, what_another_app_adds_inside_a_shared_key_after_registering_stays, a_registration_that_fails_part_way_takes_back_what_it_wrote, looking_at_a_machine_key_asks_only_to_read; each protection seen to fail); `cargo run -p sinephile-shell --example roundtrip` on the development machine's own HKCU (3f91648): 51 values written, all 274 lines of the touched paths identical after removal; the real installer on a fresh CI runner, tools/shell/installer_roundtrip.py (.github/workflows/installer.yml): install silently, register every switch, uninstall silently, 0 new registry lines naming the app afterwards (run 51740799449, with 85bef3b's post-uninstall hook); seen to fail with the pre-uninstall hook skipped (91 orphans, run 51734920250) and before 85bef3b (Tauri's own install-folder key, run 51734265300)."
         },
         {
           "id": "E2",
           "text": "Media keys control playback with correct metadata in the Windows volume flyout.",
           "met": false,
-          "evidence": null
+          "evidence": "Measured, not yet met: the media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); in the real window (debug build, scratch data, 2026-12-25) `crates/desktop/examples/sessions.rs` read Windows' media session as the flyout does: dev.sinephile.app, title \"Silent Test Pattern (2026)\", Playing; `--toggle` (play/pause through the session, as a media key) paused and resumed the film: status 4, then 5, then 4. Not yet: a library film's year and poster in the flyout, and the media keys pressed, which are the author's (Phase 21's batch).",
+          "carried_to_phase": 22,
+          "carried_reason": "The app's half is built and measured: SMTC's session read back by crates/desktop/examples/sessions.rs (playing, paused, playing again by its own toggle). The volume flyout showing a library film's title and poster, and a real keyboard's media keys, need the author's eyes and hands in the real window (synthetic input on their desktop is ruled out). Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
         },
         {
           "id": "E3",
           "text": "Clicking a magnet link in a browser opens sin-e-phile and starts resolving.",
           "met": false,
-          "evidence": null
+          "evidence": "BUILT AND TESTED 2026-12-25: `magnet:` registered per user from the manifest when chosen in Settings, Windows (crates/shell/tests/registry.rs registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, with the protocol among what is written and removed); a link reaches the running app through single instance and is accepted only if it starts `magnet:?` (crates/shell/src/args.rs each_verb_and_link_is_understood, anything_else_is_an_ordinary_start); src-tauri/src/commands/shell.rs open_link resolves it through the torrent engine's play path. NOT MET until a link is clicked in a real browser: on the author's PC another app holds magnet: (Windows' Default apps decides, and only the author may choose); asked in docs/MANUAL_TESTS.md's Phase 21 batch.",
+          "carried_to_phase": 22,
+          "carried_reason": "Built and tested to the click: registration, argument forwarding and the link's acceptance are tested; clicking a link in a real browser needs the author, whose PC gives magnet: to another app until they choose sin-e-phile in Windows' Default apps. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
         },
         {
           "id": "E4",
           "text": "Icon overlays appear in Explorer for library files. (If the overlay-handler slot limit blocks this, document the limitation honestly and ship the rest.)",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "Met under the criterion's own clause: the overlay-handler slot limit blocks overlays. Evidence: HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ShellIconOverlayIdentifiers on the development machine holds 11 handlers ahead of any plain name (OneDrive 7 with leading spaces, a vendor's 3, Enhanced Storage 1), all of Explorer's usable slots, as on any Windows 11 PC with OneDrive (R5 triggered, docs/RISKS.md); pushing other apps out with leading spaces is refused (ADR-0060 decision 5). Documented: docs/specs/shell-extension.md section 3. The rest shipped: posters as Explorer thumbnails with the watched mark drawn in, which needs no overlay slot (sinephile_shell_ext.dll, 4c7b7b8, c4d3780, 987771a; crates/shell-ext/tests/thumb.rs a_library_film_shows_its_poster_scaled_to_fit_and_marked_when_watched, a_watched_library_film_without_a_poster_gets_windows_frame_with_the_mark, a_file_the_app_does_not_know_gets_windows_own_thumbnail; each seen to fail). How it looks in the author's Explorer is in Phase 21's batch."
         },
         {
           "id": "E5",
           "text": "Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.",
           "met": false,
-          "evidence": null
+          "evidence": "Measured, not yet met: the process is per-monitor DPI aware (v2, set by tao at start); the video window's placement rounds each edge (crates/player host::tests::at_every_scale_edges_meet_with_no_seam at 100, 125, 150, 175 and 200 %, the old rounding seen to fail; 9bd4c2f); the page places it again when the scale changes with no resize (src/lib/scale.test.ts, onScaleChange); the main surfaces laid out as Windows does a 1920x1080 screen at 100, 150 and 200 % (`node tools/shots/shots.mjs --dpi`: 33 screenshots in docs/design/review/phase-21/dpi, nothing off the side, every masthead button on the screen; seen to fail at 640x360; adbcde5). Not yet: the real window at each scale and across two monitors of different scale, which needs the author's displays (Phase 21's batch).",
+          "carried_to_phase": 22,
+          "carried_reason": "Measured headless and in code: per-monitor v2 awareness, the player window's edges rounded at 100 to 200% (crates/player host tests), the page's scale watcher, 33 screenshots at three sizes and three scales (docs/design/review/phase-21/dpi). Windows' own display scale changed on the author's screens, and a window dragged between two monitors of different scales, need the author's hardware and hands. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
         }
       ],
       "subtasks": [
         {
           "id": "21.0",
-          "text": "Plan and decisions: an ADR for shell integration (every registration per user under HKCU, written from one manifest that Settings' Remove from Windows and the uninstaller both read, so E1's 'cleanly reversible' is one code path; the overlay handler slot limit (R5); shell extensions as a separate COM DLL crate); the phase's order; Phase 20's author batch re-asked.",
-          "status": "not_started",
-          "commit": null
+          "text": "Plan and decisions: an ADR for shell integration (every registration per user under HKCU, written from one manifest that Settings' Remove from Windows and the uninstaller both read, so E1's 'cleanly reversible' is one code path; the overlay handler slot limit (R5); shell extensions as a separate COM DLL crate); the phase's order; Phase 20's author batch re-asked. DONE 2026-12-25: ADR-0060 (one manifest in crates/shell, recorded writes, removal deletes exactly those; per user first; never take a key another app holds, defaults left to the person; overlays and property columns one elevated opt-in; overlays without leading spaces, said when hidden, the watched mark drawn into thumbnails too; extensions chain to the previous handler; no Windows 11 top-level menu while unsigned; tauri-plugin-single-instance). R5 triggered: 11 of 11 overlay slots taken on the development machine. Phase 20's author batch re-asked in the report.",
+          "status": "complete",
+          "commit": "c9f91d1"
         },
         {
           "id": "21.1",
-          "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal).",
-          "status": "not_started",
-          "commit": null
+          "text": "Registrations (E1, E3): Explorer's 'Play in sin-e-phile' and 'Add to library', optional associations for .mkv .mp4 .avi .mov .webm, the magnet: protocol, start with Windows; single instance with the arguments forwarded to the running app; all added and removed from Settings and by the uninstaller, verified by a registry diff (nothing left after removal). DONE 2026-12-25 (f787fb6, 3d8479e, 3f91648, 884c8ca, 85bef3b): crates/shell's manifest with recorded writes and exact removal, never taking another app's keys; tauri-plugin-single-instance =2.4.0 (the newest that keeps Tauri 2.11.5) forwarding verbs, files and magnet: links; Settings, About, Windows; the NSIS hooks. E1 met (the scratch tests, the real HKCU, the real installer on a fresh runner). E3 is built (a clicked link resolves through torrent::play::prepare and plays); a browser click on the author's PC is theirs to check, and magnet: is held by another app there, so sin-e-phile is offered in Windows' default apps.",
+          "status": "complete",
+          "commit": "85bef3b"
         },
         {
           "id": "21.2",
-          "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests).",
-          "status": "not_started",
-          "commit": null
+          "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests). DONE 2026-12-25 (01516ce, 38ee0f8, c154ad7, 4522dd7): crates/desktop decides, tested and seen to fail: I18's display request (playing, and the first ten minutes of a pause), the media flyout's lines (a film over its year, a series over its season and episode), the taskbar's one bar for downloads, the jump list (Continue watching, Search, Surprise me, Downloads, as launches), toast XML escaped; win.rs carries them out: the System Media Transport Controls with the poster, media keys back as the player's own intents, the thumbnail toolbar and the bar on the window's thread (ITaskbarList3 is apartment-threaded), Windows notifications under the installer's AppUserModelID. Read back in the real window (debug build, scratch data, a silent test pattern): Windows' session manager reported dev.sinephile.app, the title, Playing; play/pause sent through the session paused and resumed the film (status 4, 5, 4). For the author: the flyout with a library film (year, poster), the media keys themselves, the jump list, the toolbar on hover, a notification, powercfg /requests (administrator).",
+          "status": "complete",
+          "commit": "4522dd7"
         },
         {
           "id": "21.3",
-          "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set.",
-          "status": "not_started",
-          "commit": null
+          "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set. DONE 2026-12-25: Windows' own speech (68349f4; titles found first 26/43), and Whisper on Tier 2 (crates/whisper 61badb6, voice key 0ac8852): base.en quantised on ONNX Runtime, behind a 79 MB button, WASAPI capture with an end-of-speech rule; eval voice --whisper: titles found first 33/43 = 76.7%, word accuracy 72.9%, slowest 324 ms (docs/eval-results.md). D100's subtitle half carried to Phase 23.",
+          "status": "complete",
+          "commit": "0ac8852"
         },
         {
           "id": "21.4",
-          "text": "Deep shell integration (E4): a thumbnail and preview handler for library files, property columns (title, year, watched, rating) and watched/unwatched icon overlays, in a COM DLL crate registered and removed with the rest; the overlay slot limit documented honestly where it blocks.",
-          "status": "not_started",
-          "commit": null
+          "text": "Deep shell integration (E4): a thumbnail and preview handler for library files, property columns (title, year, watched, rating) and watched/unwatched icon overlays, in a COM DLL crate registered and removed with the rest; the overlay slot limit documented honestly where it blocks. DONE 2026-12-25 (2775843, 4c7b7b8, c4d3780, 987771a): the thumbnail index the app keeps; sinephile_shell_ext.dll (posters scaled with WIC and marked when watched, every other file handed to Windows' own video provider, IInitializeWithItem because that provider takes nothing else, so out of process isolation, panics caught, unloadable when idle), tested in-process; the fifth switch in Settings registering it per user (62 values, the real hive identical after); npm run release and the installer CI carry the DLL. E4 met under its clause (11 of 11 overlay slots taken). Property columns: D102.",
+          "status": "complete",
+          "commit": "987771a"
         },
         {
           "id": "21.5",
-          "text": "High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author.",
-          "status": "not_started",
-          "commit": null
+          "text": "High DPI and two monitors (E5): per-monitor awareness, the native player window placed and scaled correctly at 100, 150 and 200% and across monitors of different scaling; measured headless where it can be and in the real window by the author. DONE 2026-12-25 (9bd4c2f, adbcde5): per-monitor v2 confirmed (tao); edge rounding for the video window at fractional scales; the page re-places it when only the scale changes; shots.mjs --dpi at 100, 150, 200 %. The real window at each scale and on two monitors is the author's (E5's batch).",
+          "status": "complete",
+          "commit": "adbcde5"
         },
         {
           "id": "21.6",
-          "text": "The library and downloads, Appendix F for Phase 21: watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules.",
-          "status": "not_started",
-          "commit": null
+          "text": "The library and downloads, Appendix F for Phase 21 (fourteen items; I18 done in 21.2, 01516ce): watched folders surfaced in Settings; I16 a screenshot key; I17 audio output device and passthrough; I26 .nfo ids as the strongest signal; I27 library health; I28 drive not connected; I29 two-episode files; I30 shows IMDb splits mapped with TMDB's numbering; I48 a storage rule; I49 seeding rules; I50 ask before quitting mid-download, optionally keep downloading in the tray; I62 remap keys and pad buttons; I63 start in TV mode (--tv, and a controller at launch); I64 a pad system menu (hold Menu). DONE 2026-12-25: I18 (01516ce), I63 (b299c83), I16 (4f674a3), I17 (d2a5d2d), I28 (6fb7470, D74 paid), I29 (691ce89, D73 paid), I49 seeding rules (9d5323d, migration 0043), I48 storage rule (5c41ac0), I26 .nfo ids (01020af), I27 library health (58b2056), I64 pad system menu (57d0d6c), I50 quit asks / tray (2a89b1f), watched folders in Settings (09793e7), I30 split seasons by TMDB's numbering (a84c65f, migration 0044, D85 paid), I62 remap keys and pad buttons (5e5f95e).",
+          "status": "complete",
+          "commit": "5e5f95e"
         },
         {
           "id": "21.7",
@@ -2786,7 +2798,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.0: write docs/adr/0060-shell-integration.md (every registration per user under HKCU from one manifest that Settings' Remove from Windows and the uninstaller both read; the overlay slot limit, R5; shell extensions as a COM DLL crate), then 21.1 in a new crate crates/shell (testable registry manifest: what is written, and that removal leaves nothing, checked against a scratch HKCU key) and src-tauri/src/commands/ for single instance and magnet: forwarding.",
+  "next_action": "Phase 21, 21.7 close: write docs/learning/phase-21-notes.md (four sections, concepts as file:line), the HOW_IT_WORKS.md and GLOSSARY.md stubs, README.md, the Phase 21 batch in docs/MANUAL_TESTS.md; run every eval (`cargo run -p eval --release -- all`) against Phase 20's numbers in docs/eval-results.md; carry E2, E3, E5 with their measured state; then `/closephase`.",
   "blockers": [
     {
       "id": "B19",
@@ -3127,6 +3139,11 @@
     {
       "id": "0059",
       "title": "Trakt through each person's own Trakt app; sync rules written before code",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "0060",
+      "title": "Shell integration: one manifest, per user first, nothing taken from another app",
       "date": "2026-12-25"
     }
   ],
@@ -3506,16 +3523,6 @@
       "text": "The subtitle corpus is synthetic speech (Windows' synthesiser) over synthetic beds. Add a handful of real public-domain film clips with hand-timed subtitles we write ourselves, to measure the VAD on a real mix (SPEC.md R6)."
     },
     {
-      "id": "D73",
-      "text": "A multi-episode file (S01E01E02) is matched to its first episode with covers = 2, but LocalFileBackend only finds files matched to the exact episode asked for, so episode 2 does not offer it. Look up files whose match covers the asked episode (crates/sources/src/backends/local.rs item_for, LibraryRepository::files_for_item).",
-      "phase_raised": 12
-    },
-    {
-      "id": "D74",
-      "text": "A file removed while the app runs is marked missing by the watcher but only purged at the next scan (launch or Rescan). Missing files are already hidden from every view; purge them after a quiet period in library_loop if the rows ever matter.",
-      "phase_raised": 12
-    },
-    {
       "id": "D75",
       "text": "The held-out filename corpus (109 names) was written by the same hand that tuned the parser, and its identification labels were seen in --report output while tuning. A truly independent check is a real user's library: count asked, accepted and wrong after a first real scan (Phase 14's onboarding test is the natural moment).",
       "phase_raised": 12
@@ -3564,11 +3571,6 @@
       "id": "D84",
       "text": "The offline catalogue has no countries or original languages (IMDb's free datasets do not carry them; the columns are empty), so the taste model cannot learn country or language preferences, or subtitle tolerance, from behaviour; the statements stand in. Fill them from TMDB for profiles with a key (and Wikidata, which is keyless) and add the axes in crates/taste/src/axes.rs.",
       "phase_raised": 15
-    },
-    {
-      "id": "D85",
-      "phase_raised": 16,
-      "text": "A show IMDb splits where other sources do not: Twin Peaks' 2017 season is a separate IMDb series (tt-level), its 18 parts that series' season 1, so the author's files named S03E01..S03E18 under 'Twin Peaks (1990)' are placed on the 1990 series without an episode row. Mapping needs a source that publishes cross-numbering (TVDB/TMDB with a key); until then identification places the series and leaves the episode unresolved, which is honest."
     },
     {
       "id": "D86",
@@ -3639,6 +3641,21 @@
       "id": "D99",
       "phase_raised": 20,
       "text": "Home's E1 (Phase 19: 20 rails painted under 800 ms at 4x CPU throttle, `node tools/uiaudit/home.mjs`) has lost its margin under the Chrome the harness drives, which updated itself to 159.0.8154.113 at 02:48 on 2026-12-25, after Phase 19's 582 to 636 ms were recorded (00:16). Since then the cold first load is 766 to 841 ms for phase-19's own build and 730 to 868 ms for Phase 20's; warm loads unchanged (204 to 372 ms). A probe of the first load: DOMContentLoaded at about 150 ms (60 warm), the rest running Home's first render without V8's code cache. Splitting twelve screens off (main chunk 635 to 363 KB) left it at 802 to 829 ms, since V8 only fully compiles what runs, so it was reverted. Phase 22 (performance on Tier 0, measured in WebView2) to make Home's first render cheaper on a cold engine (what runs before the first rail paints) so the budget holds with margin."
+    },
+    {
+      "id": "D100",
+      "phase_raised": 21,
+      "text": "Found in Phase 21: SPEC.md section 7's subtitle order ends with \"Tier 2 only: locally generated via Whisper\" (Phase 10's pipeline), never built. The engine now exists (crates/whisper, 61badb6) and hears the voice key on Tier 2 (21.3). Left: subtitles made from it, carried to Phase 23 (Vision Layer, Tier 2: the on-device model phase) because a whole film needs what a spoken title does not: the cached decoder (past key values), 30 s windows with timestamps stitched into cues, and hours of CPU per film run in the background with progress; a feature of its own, measured against a film's published subtitles."
+    },
+    {
+      "id": "D101",
+      "phase_raised": 21,
+      "text": "Voice search on Windows' own speech finds a spoken title first 26 times in 43 (eval voice, synthetic speech): one-word titles are heard as everyday words or with \"The\" in front, and the title grammar offered beside dictation rarely wins. Two ways to try, measured with eval voice: a grammar-first pass (titles only, dictation if its confidence is low), and the recogniser's alternates (ISpRecoResult::GetAlternates) matched against the catalogue."
+    },
+    {
+      "id": "D102",
+      "phase_raised": 21,
+      "text": "Explorer property columns (title, year, watched, rating), SPEC.md Phase 21's deep shell integration, not built: a property handler is registered only under HKLM (administrator), must stand in for Windows' own property handler for every video file (duration, resolution and the rest chained through), and a \"Watched\" column needs a property schema registered machine-wide (PSRegisterPropertySchema, administrator). That is ADR-0060's elevated opt-in plus a second COM class in crates/shell-ext; the thumbnail provider (with the watched mark) shipped instead. Built when the elevated registration path exists."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."

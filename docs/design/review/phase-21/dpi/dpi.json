@@ -1,0 +1,266 @@
+[
+  {
+    "file": "01-home-100.jpg",
+    "name": "01-home",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "02-films-100.jpg",
+    "name": "02-films",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "03-tv-100.jpg",
+    "name": "03-tv",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "04-title-100.jpg",
+    "name": "04-title",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "05-person-100.jpg",
+    "name": "05-person",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "06-search-100.jpg",
+    "name": "06-search",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "07-watchlist-100.jpg",
+    "name": "07-watchlist",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "08-live-100.jpg",
+    "name": "08-live",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "09-downloads-100.jpg",
+    "name": "09-downloads",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "10-settings-100.jpg",
+    "name": "10-settings",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "11-system-status-100.jpg",
+    "name": "11-system-status",
+    "scale": 1,
+    "css": "1920x1080",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "01-home-150.jpg",
+    "name": "01-home",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "02-films-150.jpg",
+    "name": "02-films",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "03-tv-150.jpg",
+    "name": "03-tv",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "04-title-150.jpg",
+    "name": "04-title",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "05-person-150.jpg",
+    "name": "05-person",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "06-search-150.jpg",
+    "name": "06-search",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "07-watchlist-150.jpg",
+    "name": "07-watchlist",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "08-live-150.jpg",
+    "name": "08-live",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "09-downloads-150.jpg",
+    "name": "09-downloads",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "10-settings-150.jpg",
+    "name": "10-settings",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "11-system-status-150.jpg",
+    "name": "11-system-status",
+    "scale": 1.5,
+    "css": "1280x720",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "01-home-200.jpg",
+    "name": "01-home",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "02-films-200.jpg",
+    "name": "02-films",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "03-tv-200.jpg",
+    "name": "03-tv",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "04-title-200.jpg",
+    "name": "04-title",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "05-person-200.jpg",
+    "name": "05-person",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "06-search-200.jpg",
+    "name": "06-search",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "07-watchlist-200.jpg",
+    "name": "07-watchlist",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "08-live-200.jpg",
+    "name": "08-live",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "09-downloads-200.jpg",
+    "name": "09-downloads",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "10-settings-200.jpg",
+    "name": "10-settings",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  },
+  {
+    "file": "11-system-status-200.jpg",
+    "name": "11-system-status",
+    "scale": 2,
+    "css": "960x540",
+    "overflow": 0,
+    "offscreen": []
+  }
+]

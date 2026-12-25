@@ -487,6 +487,7 @@ mod tests {
             added_at: String::new(),
             finished_at: None,
             file_index: None,
+            seeding: None,
         }
     }
 

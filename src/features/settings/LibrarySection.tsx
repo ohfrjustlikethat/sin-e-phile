@@ -6,6 +6,7 @@ import { onEvent } from "@/lib/events";
 import { commands, type LibraryFolderView, type LibraryScanEvent } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import { SETTINGS_HEADING } from "./heading";
+import { LibraryHealth } from "./LibraryHealth";
 
 /**
  * Settings → Library — SPEC.md Phase 12.
@@ -32,6 +33,26 @@ export function folderName(path: string): string {
 }
 
 /** "Identifying 120 of 900", "Looking… 3,400 files so far". */
+/**
+ * Phase 21: whether a folder is watched, in words. Watched, new files appear as they arrive; not, they are found at
+ * each launch and on Rescan. `now` and `lastChange` are seconds since 1970.
+ */
+export function watchLine(
+  f: Pick<LibraryFolderView, "watching" | "watch_error" | "reachable" | "last_change">,
+  now: number,
+): string | null {
+  if (!f.reachable) return null; // the drive line says it all
+  if (!f.watching) {
+    return f.watch_error
+      ? "Not watched (Windows does not report changes here): new files are found at each launch, and on Rescan."
+      : null; // not watched yet: its first scan has not finished
+  }
+  if (f.last_change === null) return "Watched: new files appear as they arrive.";
+  const mins = Math.max(0, Math.round((now - f.last_change) / 60));
+  const ago = mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
+  return `Watched: new files appear as they arrive. Last change ${ago}.`;
+}
+
 export function scanLine(e: LibraryScanEvent | undefined): string | null {
   if (!e) return null;
   switch (e.phase) {
@@ -179,6 +200,7 @@ export function LibrarySection() {
         </form>
       </div>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+      {list.length > 0 && <LibraryHealth />}
     </section>
   );
 }
@@ -191,7 +213,12 @@ function FolderRow(p: {
   onRemove: () => void;
 }) {
   const { folder } = p;
-  const status = p.line ?? `${folder.files.toLocaleString()} ${folder.files === 1 ? "file" : "files"}`;
+  // Appendix F, I28: a drive not connected keeps its films; it is said, not counted as gone.
+  const status =
+    p.line ??
+    (folder.reachable
+      ? `${folder.files.toLocaleString()} ${folder.files === 1 ? "file" : "files"}`
+      : `Drive not connected: its ${folder.files.toLocaleString()} ${folder.files === 1 ? "file stays" : "files stay"} in your library`);
   return (
     <li className="flex items-center justify-between gap-4 border-t border-line-subtle py-3">
       <div className="min-w-0">
@@ -206,6 +233,9 @@ function FolderRow(p: {
         <p className="mt-0.5 text-xs text-ink-muted" aria-live="polite">
           {status}
         </p>
+        {!p.line && watchLine(folder, Date.now() / 1000) && (
+          <p className="mt-0.5 text-xs text-ink-faint">{watchLine(folder, Date.now() / 1000)}</p>
+        )}
       </div>
       <div className="flex shrink-0 gap-1">
         <Button variant="ghost" size="sm" onClick={p.onRescan} aria-label={`Rescan ${folder.path}`}>

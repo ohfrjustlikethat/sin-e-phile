@@ -66,6 +66,7 @@ fn evidence(root: &Path, file: &LocalFile) -> Evidence {
             .unwrap_or_default(),
         folders: folders_between(root, &path),
         duration_minutes: file.duration_seconds.map(|s| s as f64 / 60.0),
+        ids: crate::nfo::find(root, &path),
     }
 }
 

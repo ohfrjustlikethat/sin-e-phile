@@ -77,6 +77,7 @@ async fn populate(db: &Db) -> i64 {
             season_number: Some(3),
             episode_number: Some(7),
             absolute_number: None,
+            series_id: None,
         })
         .await
         .expect("tvdb numbering");
@@ -87,6 +88,7 @@ async fn populate(db: &Db) -> i64 {
             season_number: None,
             episode_number: None,
             absolute_number: Some(59),
+            series_id: None,
         })
         .await
         .expect("anilist numbering");

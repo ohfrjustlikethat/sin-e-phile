@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": "npm run build && cargo build --release -p sinephile-shell-ext"
+  },
+  "bundle": {
+    "resources": {
+      "../target/release/sinephile_shell_ext.dll": "sinephile_shell_ext.dll"
+    }
+  }
+}

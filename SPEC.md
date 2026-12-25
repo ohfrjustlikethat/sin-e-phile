@@ -1685,9 +1685,9 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I13 | A whole season downloaded in one press; optionally the next N unwatched episodes of a followed show kept downloaded, from the user's own sources | 24 | M | |
 | I14 | The mouse in the player, verified and completed: a click pauses, a double-click is full screen, the wheel is volume, the pointer hides when idle | 19 | S | 3dfc91e |
 | I15 | Extras (featurettes, deleted scenes) offered under "Extras" on the film or show's page instead of being left out | 19 | M | 80922aa |
-| I16 | A screenshot key, saved to Pictures, with or without subtitles | 21 | S | |
-| I17 | A choice of audio output device, and passthrough to a receiver | 21 | M | |
-| I18 | The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests` | 21 | S | |
+| I16 | A screenshot key, saved to Pictures, with or without subtitles | 21 | S | 4f674a3 |
+| I17 | A choice of audio output device, and passthrough to a receiver | 21 | M | d2a5d2d |
+| I18 | The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests` | 21 | S | 01516ce |
 | I19 | HDR handled deliberately: passed through on an HDR display, tone-mapped on SDR; the display and decoder probed (D67) | 22 | M | |
 | I20 | A busy sound device does not delay the picture, and the player says the device is in use (D64) | 22 | S | |
 
@@ -1700,11 +1700,11 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I23 | Fix a wrong match from the film's own page | 19 | S | 8c1d11b |
 | I24 | Pictures without a key: `poster.jpg`, `folder.jpg` or `fanart.jpg` beside the file, cover art inside the file, else a frame from the film | 19 | M | 5960619 |
 | I25 | Scan progress in the masthead | 19 | S | 5cf73f7 |
-| I26 | `.nfo` files (an IMDb or TMDB id inside) read as the strongest identification signal | 21 | M | |
-| I27 | Library health: duplicates (keep the better copy), episodes missing from a season, files that will not play | 21 | M | |
-| I28 | A drive that is not connected shows its films as "drive not connected", not gone; missing files purged after a quiet period (D74) | 21 | S | |
-| I29 | A file holding two episodes is offered for both (D73) | 21 | S | |
-| I30 | A show IMDb splits where others do not (D85), mapped with TMDB's numbering when a key is present | 21 | M | |
+| I26 | `.nfo` files (an IMDb or TMDB id inside) read as the strongest identification signal | 21 | M | 01020af |
+| I27 | Library health: duplicates (keep the better copy), episodes missing from a season, files that will not play | 21 | M | 58b2056 |
+| I28 | A drive that is not connected shows its films as "drive not connected", not gone; missing files purged after a quiet period (D74) | 21 | S | 6fb7470 |
+| I29 | A file holding two episodes is offered for both (D73) | 21 | S | 691ce89 |
+| I30 | A show IMDb splits where others do not (D85), mapped with TMDB's numbering when a key is present | 21 | M | a84c65f |
 | I31 | Optional rename-and-organise: off by default, a preview first, an undo log | 21 | L | |
 | I32 | Library statistics: hours, size by resolution and codec | 20 | S | 8d3cea1 |
 
@@ -1737,9 +1737,9 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 
 | ID | Improvement | Phase | Size | Done |
 |---|---|---|---|---|
-| I48 | A storage rule: keep downloads under N GB, delete watched first, automatically | 21 | S | |
-| I49 | Seeding rules: by ratio or by time, a default and per download | 21 | S | |
-| I50 | Ask before quitting mid-download; optionally keep downloading in the tray | 21 | M | |
+| I48 | A storage rule: keep downloads under N GB, delete watched first, automatically | 21 | S | 5c41ac0 |
+| I49 | Seeding rules: by ratio or by time, a default and per download | 21 | S | 9d5323d |
+| I50 | Ask before quitting mid-download; optionally keep downloading in the tray | 21 | M | 2a89b1f |
 | I51 | Connection health in Downloads: port reachable, DHT nodes, the bound adapter | 22 | S | |
 | I52 | Faster torrent starts: DHT state saved sooner and the best copy pre-started (D61, D63); an abandoned swarm removed (D69) | 22 | M | |
 | I53 | Subtitle files inside a torrent used (D70); a stream hashed for subtitle lookup (D71) | 24 | M | |
@@ -1756,9 +1756,9 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I59 | Private session: watch without recording history or changing taste; hide a title from history | 20 | S | 1af1967 |
 | I60 | Import a Netflix viewing-activity CSV, and watched state from Kodi and Jellyfin | 20 | M | dbe4d76, 15f2488 |
 | I61 | A share card: a film with your rating, or your year in film, saved as an image | 20 | S | 8d3cea1 |
-| I62 | Remap keys and pad buttons | 21 | M | |
-| I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | |
-| I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | |
+| I62 | Remap keys and pad buttons | 21 | M | 5e5f95e |
+| I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | b299c83 |
+| I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | 57d0d6c |
 | I65 | Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check | 22 | S | |
 | I66 | Text size (90–150%) independent of TV mode; a high-contrast option | 28 | M | |
 | I67 | Copy a diagnostic report (versions, tier, what was found, last errors, no file names); open the log folder | 28 | S | |

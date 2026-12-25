@@ -132,6 +132,14 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::library::remove_library_folder,
             commands::library::rescan_library_folder,
             commands::library::library_review_count,
+            commands::library_health::library_health,
+            commands::library_health::library_check_files,
+            commands::library_health::library_remove_copy,
+            commands::system::system_power,
+            commands::closing::quit_choice,
+            commands::closing::set_on_close,
+            commands::closing::on_close,
+            commands::voice::voice_get_whisper,
             commands::library::pick_library_folder,
             commands::library::library_review,
             commands::library::resolve_review,
@@ -240,6 +248,20 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::home::discovery_budget,
             commands::home::set_discovery_budget,
             commands::home::surprise_me,
+            commands::shell::launch_request,
+            commands::shell::shell_status,
+            commands::shell::set_shell,
+            commands::shell::open_default_apps,
+            commands::shell::open_link,
+            commands::desktop::now_playing,
+            commands::desktop::start_in_tv,
+            commands::player::player_screenshot,
+            commands::player::audio_settings,
+            commands::player::set_audio_settings,
+            commands::downloads::download_seeding,
+            commands::voice::voice_status,
+            commands::voice::voice_listen,
+            commands::voice::voice_cancel,
         ])
         // `AssetProgress` travels as an EVENT payload, so no command signature mentions it
         // and specta would not export it. Registered explicitly rather than hand-written in
@@ -249,6 +271,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::torrent::TorrentProgress>()
         .typ::<commands::player::PlayerStateView>()
         .typ::<commands::library::LibraryScanEvent>()
+        .typ::<commands::library_health::HealthProgress>()
+        .typ::<commands::voice::VoiceModelProgress>()
 }
 
 pub fn run() {
@@ -279,12 +303,37 @@ pub fn run() {
         return;
     }
 
+    // The uninstaller's `--unregister-shell` takes back every registration and ends here, with no window
+    // (ADR-0060); any other request is kept for the window.
+    if commands::shell::first_launch() {
+        return;
+    }
+    // The installer's AppUserModelID, before any window: Windows' notifications and the jump list (Phase 21).
+    if let Err(error) = sinephile_desktop::win::set_app_id(sinephile_desktop::toast::APP_ID) {
+        tracing::warn!(%error, "no app id; notifications may not show");
+    }
+
     tauri::Builder::default()
+        // First, as the plugin requires: a second launch hands its arguments over and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            commands::shell::forwarded(app, argv);
+        }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(builder.invoke_handler())
+        // Appendix F, I50: closing the window while downloads run asks first, or keeps downloading in the tray.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    commands::closing::request_quit(window.app_handle().clone());
+                }
+            }
+        })
         .setup(move |app| {
             builder.mount_events(app);
             app.manage(AppState::new());
+            // Phase 21: media keys, the taskbar button, the display request (on the main thread, which owns COM).
+            commands::desktop::setup(app.handle());
             tauri::async_runtime::spawn(commands::torrent::progress_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::player::state_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::library::library_loop(app.handle().clone()));
@@ -340,6 +389,14 @@ pub fn run() {
                 // The catalogue keeps itself current from here on: checked now and every
                 // hour, an interrupted refresh finished first (Phase 16).
                 tauri::async_runtime::spawn(crate::commands::catalogue::keep_current(
+                    db_handle.clone(),
+                ));
+                // Phase 21: the taskbar button's jump list from Continue watching.
+                tauri::async_runtime::spawn(crate::commands::desktop::refresh_jump_list(
+                    db_handle.clone(),
+                ));
+                // Phase 21: the Explorer extension's thumbnail index, when that switch is on.
+                tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(
                     db_handle.clone(),
                 ));
             });

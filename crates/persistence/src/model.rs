@@ -209,6 +209,9 @@ pub struct EpisodeNumbering {
     pub season_number: Option<i64>,
     pub episode_number: Option<i64>,
     pub absolute_number: Option<i64>,
+    /// The series this numbering places the episode in, when not its own (Appendix F, I30): TMDB's Twin Peaks
+    /// season 3 is IMDb's separate 2017 series. `None`: the episode's own series.
+    pub series_id: Option<i64>,
 }
 
 #[cfg(test)]

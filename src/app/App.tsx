@@ -3,11 +3,15 @@ import { Masthead } from "@/app/Masthead";
 import { PlayerScreen } from "@/features/player/PlayerScreen";
 import { DetailScreen } from "@/features/detail/DetailScreen";
 import { useDropToPlay } from "@/features/player/useDropToPlay";
+import { useLaunches } from "./launches";
+import { useDesktop, useTvStart } from "./desktop";
 import { sendPlayerIntent } from "@/features/player/intentBus";
 import { adjustValue, moveFocus, moveHeld, startGamepad } from "@/lib/gamepad";
 import { LiveScreen } from "@/features/live/LiveScreen";
 import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
 import { PadPicker, closePadPicker, openPadPicker } from "@/app/PadPicker";
+import { SystemMenu, closeSystemMenu, openSystemMenu } from "@/app/SystemMenu";
+import { QuitAsk, closeQuitAsk } from "@/app/QuitAsk";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
 import { ReviewScreen } from "@/features/library/ReviewScreen";
 import { DownloadsScreen } from "@/features/downloads/DownloadsScreen";
@@ -86,6 +90,10 @@ export function App() {
   const { destination, settingsOpen, setDestination, setSettingsOpen } =
     useUi();
   const playing = useUi((s) => s.playing);
+  // Phase 21: the media keys' flyout and the media keys themselves.
+  useDesktop(playing);
+  // Appendix F, I63: TV mode from launch with --tv or a controller connected.
+  useTvStart();
   const reviewOpen = useUi((s) => s.reviewOpen);
   const tasteOpen = useUi((s) => s.tasteOpen);
   const statsOpen = useUi((s) => s.statsOpen);
@@ -137,6 +145,8 @@ export function App() {
     };
   }, [resumed]);
   useDropToPlay();
+  // Phase 21: a file, a folder or a magnet link handed over by Windows (ADR-0060).
+  useLaunches();
   const [palette, setPalette] = useState(false);
   // Search keeps its own trail and words while away (Phase 16); see `Tab` in src/lib/store.ts.
   const searching = useUi((s) => s.tab === "search");
@@ -207,6 +217,8 @@ export function App() {
               break;
             }
             case "back":
+              if (closeQuitAsk()) break;
+              if (closeSystemMenu()) break;
               if (closePadPicker()) break;
               if (closePadKeyboard()) break;
               // Cancelable, as a real key's is: a screen that handles B marks it so, and the app's
@@ -233,6 +245,10 @@ export function App() {
               break;
             case "settings":
               useUi.getState().setSettingsOpen(true);
+              break;
+            case "system":
+              play("select");
+              openSystemMenu();
               break;
             case "surprise":
               // Inside a long grid RT is the next page, as LT is the one before (I45).
@@ -412,6 +428,8 @@ export function App() {
           />
           <PadKeyboard />
           <PadPicker />
+          <SystemMenu profiles={profiles.length} />
+          <QuitAsk />
           <FocusLayer />
         </div>
       )}

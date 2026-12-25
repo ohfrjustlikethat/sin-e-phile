@@ -20,6 +20,11 @@ describe("player keys (SPEC.md Phase 8)", () => {
     expect(key("]")).toEqual({ kind: "speed", faster: true });
   });
 
+  it("S saves the frame with its subtitles, Shift+S without (Appendix F, I16)", () => {
+    expect(key("s")).toEqual({ kind: "screenshot", subtitles: true });
+    expect(key("S", { shiftKey: true })).toEqual({ kind: "screenshot", subtitles: false });
+  });
+
   it("G and H nudge the subtitles a tenth of a second (Phase 10)", () => {
     expect(key("g")).toEqual({ kind: "subtitle_delay", ms: -100 });
     expect(key("H")).toEqual({ kind: "subtitle_delay", ms: 100 });

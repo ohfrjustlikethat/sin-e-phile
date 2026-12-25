@@ -46,4 +46,6 @@ sinephile-sources = { path = "../../crates/sources" }
 sinephile-metadata-api = { path = "../../crates/metadata-api" }
 source-protocol = { path = "../../crates/source-protocol" }
 sinephile-recommend = { path = "../../crates/recommend" }
+sinephile-voice = { path = "../../crates/voice" }
+sinephile-whisper = { path = "../../crates/whisper" }
 zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2"] }

@@ -5,7 +5,7 @@ use sinephile_library::{identify, Evidence, ACCEPT_AT};
 use sinephile_persistence::repositories::{
     EpisodeRepository, LibraryRepository, MediaRepository, SearchRepository,
 };
-use sinephile_persistence::{Db, MediaKind, NewMediaItem};
+use sinephile_persistence::{Db, IdSource, MediaKind, NewMediaItem};
 
 /// The catalogue's normalised form, as the ingest writes it.
 fn normalised(title: &str) -> String {
@@ -91,6 +91,7 @@ async fn a_fansub_number_is_the_episode_only_when_the_show_has_one_season() {
             name: "[KOHAKU] Space Cowboys Blues - 05 [1080p].mkv".into(),
             folders: vec!["Space Cowboys Blues (1998)".into()],
             duration_minutes: None,
+            ids: Vec::new(),
         },
     )
     .await
@@ -215,6 +216,7 @@ async fn the_folders_name_what_the_file_does_not() {
             name: "S01E02.mkv".into(),
             folders: vec!["Breaking Bad (2008)".into(), "Season 1".into()],
             duration_minutes: None,
+            ids: Vec::new(),
         },
     )
     .await
@@ -249,4 +251,128 @@ async fn a_name_the_catalogue_does_not_know_is_not_guessed() {
         .unwrap();
     assert!(r.candidates.is_empty());
     assert_eq!(r.confidence, 0.0);
+}
+
+/// Appendix F, I26: a `.nfo`'s id names the title outright, over a name that says otherwise.
+#[tokio::test]
+async fn a_nfo_id_outranks_the_name() {
+    let db = Db::in_memory().await.unwrap();
+    let old = item(&db, MediaKind::Film, "Halloween", 1978, 91, 200_000).await;
+    item(&db, MediaKind::Film, "Halloween", 2018, 106, 300_000).await;
+    MediaRepository::new(&db)
+        .add_external_id(old, IdSource::Imdb, "tt0077651", 1.0)
+        .await
+        .unwrap();
+    let named = |name: &str, ids: Vec<(IdSource, String)>| Evidence {
+        name: name.into(),
+        ids,
+        ..Default::default()
+    };
+    let r = identify(
+        &db,
+        &named(
+            "Halloween.2018.mkv",
+            vec![(IdSource::Imdb, "tt0077651".into())],
+        ),
+    )
+    .await
+    .unwrap();
+    assert!(r.named && !r.remembered);
+    assert_eq!((r.best().unwrap().media_item_id, r.confidence), (old, 1.0));
+
+    // An id the catalogue does not hold is no evidence: the name decides, as before.
+    let r = identify(
+        &db,
+        &named(
+            "Halloween.2018.mkv",
+            vec![(IdSource::Imdb, "tt9999999".into())],
+        ),
+    )
+    .await
+    .unwrap();
+    assert!(!r.named);
+    assert_ne!(r.best().unwrap().media_item_id, old);
+}
+
+#[tokio::test]
+async fn the_users_decision_outranks_a_nfo() {
+    let db = Db::in_memory().await.unwrap();
+    let old = item(&db, MediaKind::Film, "Halloween", 1978, 91, 300_000).await;
+    let new = item(&db, MediaKind::Film, "Halloween", 2018, 106, 200_000).await;
+    MediaRepository::new(&db)
+        .add_external_id(old, IdSource::Imdb, "tt0077651", 1.0)
+        .await
+        .unwrap();
+    let first = identify(&db, &evidence("Halloween.mkv")).await.unwrap();
+    LibraryRepository::new(&db)
+        .remember(&first.pattern, new)
+        .await
+        .unwrap();
+    let r = identify(
+        &db,
+        &Evidence {
+            name: "Halloween.mkv".into(),
+            ids: vec![(IdSource::Imdb, "tt0077651".into())],
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(r.remembered);
+    assert_eq!(r.best().unwrap().media_item_id, new);
+}
+
+/// A show's `tvshow.nfo`, at its top above the season folder, read from disk: the series it names, and the episode
+/// from the file's name.
+#[tokio::test]
+async fn a_shows_nfo_names_the_series_and_the_name_its_episode() {
+    let db = Db::in_memory().await.unwrap();
+    let film = item(&db, MediaKind::Film, "Westworld", 1973, 88, 900_000).await;
+    let series = item(&db, MediaKind::Series, "Westworld", 2016, 62, 600_000).await;
+    MediaRepository::new(&db)
+        .add_external_id(series, IdSource::Tmdb, "tv/63247", 1.0)
+        .await
+        .unwrap();
+    let episodes = EpisodeRepository::new(&db);
+    episodes.create_series(series, false).await.unwrap();
+    let season = episodes.create_season(series, 1, None).await.unwrap();
+    let ep = MediaRepository::new(&db)
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Episode),
+            primary_title: "Chestnut".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    episodes
+        .create_episode(ep, series, Some(season), Some(1), Some(2), None)
+        .await
+        .unwrap();
+
+    let root = tempfile::TempDir::new().unwrap();
+    let show = root.path().join("Westworld");
+    std::fs::create_dir_all(show.join("Season 1")).unwrap();
+    std::fs::write(
+        show.join("tvshow.nfo"),
+        "<tvshow><title>Westworld</title><tmdbid>63247</tmdbid></tvshow>",
+    )
+    .unwrap();
+    let file = show.join("Season 1").join("Westworld.1x02.mkv");
+    let ids = sinephile_library::nfo::find(root.path(), &file);
+    assert_eq!(ids, vec![(IdSource::Tmdb, "tv/63247".to_string())]);
+
+    let r = identify(
+        &db,
+        &Evidence {
+            name: "Westworld.1x02.mkv".into(),
+            ids,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(r.named);
+    assert_ne!(r.best().unwrap().media_item_id, film);
+    assert_eq!(r.best().unwrap().media_item_id, series);
+    assert_eq!(r.episode.map(|e| e.episode_id), Some(ep));
 }

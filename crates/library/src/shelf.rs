@@ -29,6 +29,7 @@ pub fn in_order(files: &[(i64, String)]) -> Vec<ShelvedFile> {
                 name,
                 folders: parts,
                 duration_minutes: None,
+                ids: Vec::new(),
             });
             ShelvedFile {
                 file_id: *id,

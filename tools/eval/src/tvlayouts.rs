@@ -112,6 +112,7 @@ pub async fn run(data_dir: &Path, before: bool, report: bool) -> Result<bool, Ev
             name: r.name.clone(),
             folders: r.folders.clone(),
             duration_minutes: None,
+            ids: Vec::new(),
         };
         let truth = match r.year {
             Some(y) => resolve(&db, &r.kind, &r.title, y).await?,
@@ -236,6 +237,7 @@ pub async fn folder(data_dir: &Path, root: &Path) -> Result<bool, EvalError> {
                 .into_owned(),
             folders: sinephile_library::scan::folders_between(root, &f.path),
             duration_minutes: None,
+            ids: Vec::new(),
         };
         let id = identify(&db, &evidence).await?;
         if id.confidence < sinephile_library::ACCEPT_AT {

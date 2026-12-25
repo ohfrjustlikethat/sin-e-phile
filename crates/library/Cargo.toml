@@ -11,6 +11,9 @@ description = "Point it at a folder: it finds the films and episodes, says what 
 
 [dependencies]
 sinephile-persistence = { path = "../persistence" }
+# Phase 21: the Explorer extension's thumbnail index (a picture beside a film; the index format).
+sinephile-artwork = { path = "../artwork" }
+sinephile-shell = { path = "../shell" }
 filename-parser = { path = "../filename-parser" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

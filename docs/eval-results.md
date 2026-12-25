@@ -4105,3 +4105,68 @@ CI green on the branch before the merge.
 CI on main for the merge (7ddbc7a, a tree identical to c4f2f7f's, which passed on the branch): the controller flow's
 "the shrink runs at 60 fps" saw one 33 ms frame (25 allowed) on the shared runner, the first failure of that check in
 the last 40 runs; the failed job re-run once: worst frame 17 ms, every job green.
+
+## Phase 21 — Windows Platform Integration
+
+### 21.3: voice search on Windows' own speech, 2026-12-25
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe voice [--phrases N]` (docs/specs/voice-search.md section 4): the
+search set's 53 queries (43 exact titles, 10 meaning queries) spoken by Windows' desktop voice (Microsoft David) into
+16 kHz WAVs and heard by Microsoft Speech Recognizer 8.0 for Windows (English - US), SAPI 5 in-process dictation,
+offline. **Synthetic speech**: clear, but an English voice reading Japanese titles and "Face/Off" as "Face slash Off".
+
+| Phrases beside dictation | Word accuracy | Exactly right | Titles found first | In the first five | Slowest |
+|---|---|---|---|---|---|
+| none | 53.4% | 23/53 | 24/43 = 55.8% | 27/43 = 62.8% | 198 ms |
+| the 5,000 most-voted titles (4,823 sayable), as shipped | 58.5% | 26/53 | **26/43 = 60.5%** | 28/43 = 65.1% | 327 ms |
+
+What still misses: one-word titles heard as everyday words or with "The" in front (Stalker, Alien, Akira, Heat),
+romanised Japanese, and titles read with their punctuation. The title grammar rarely wins over dictation (a grammar
+first pass, and the recogniser's alternatives matched against the catalogue, are D101). Whisper on Tier 2 is 21.3b.
+
+### 21.3: voice search with Whisper on the PC (Tier 2), 2026-12-25, 61badb6
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe voice --whisper <dir>`: the same 53 WAVs (Microsoft David) heard by
+Whisper base.en, quantised, on ONNX Runtime (`crates/whisper`, D100), on the CPU of the Tier 2 dev machine; the model's
+three files as published (pinned SHA-256). No phrase list: Whisper is not given the titles.
+
+| Recogniser | Word accuracy | Exactly right | Titles found first | In the first five | Slowest |
+|---|---|---|---|---|---|
+| Windows' own (above, as shipped) | 58.5% | 26/53 | 26/43 = 60.5% | 28/43 = 65.1% | 327 ms |
+| Whisper base.en, before the loop guard | 72.9% | 35/53 | 33/43 = 76.7% | 35/43 = 81.4% | 571 ms |
+| **Whisper base.en, a phrase said three times cut to once** | **72.9%** | **35/53** | **33/43 = 76.7%** | **35/43 = 81.4%** | **324 ms** |
+
+The 571 ms was "Shichinin no samurai" heard as "Xi Jinping" eleven times over, a greedy decoder's loop; the guard stops
+at the third saying and keeps one. What still misses: titles written unlike they are said ("Se7en" heard "7",
+"WALL-E" "Walling", "8 1/2" "8.5", "Face/Off"), and romanised Japanese read by an English voice (Ikiru, Kimi no Na
+wa, Sen to Chihiro). The model's own speed: `crates/whisper/tests/speech.rs` hears "search for the seventh seal"
+in 863 ms in a debug build after 360 ms to load.
+
+### Regression check before merging Phase 21 (rule 13), 2026-12-25
+
+Every harness, release build of 6593512's tree (21.0 to 21.6 done; the close's documents after it), the development
+data's copy (migrations 0043 and 0044 applied by the run), `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe <harness>`,
+against Phase 20's:
+
+| Harness | Phase 20 | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 20.9 and 23.1 ms quiet, 0.3276 | 43/43, **19.8 and 21.4 ms** quiet (48.8 as the first run after the compile), 0.3276 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | 80/80, 0/10 |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same (the `.nfo` signal and TMDB's numbering change nothing without them) |
+| `browse` read / slowest question | 10.1 s under load / 1.99 ms | 10.3 s under the run's load / 1.99 ms |
+| `switch` p95, empty / 650 films | 1.5 / 1.8 ms | 1.3 / 1.4 ms |
+| `surprise` slowest press | 2.3 ms | 3.1 ms (within budget) |
+| `taste` as shipped | 40.71% | 40.71%, lift 98x over chance, 1.17x over popularity |
+| `update` slowest | 92.4 ms | 94.3 ms |
+| `import` 600 films | 598 right, 0 wrong, 2 asked | the same |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same |
+| `advise` | 9/10 | 9/10 |
+| `modes` | E1 met | E1 met, purity 96.6% |
+| `recommend` Recall@20 | +74.1% over popularity | +74.1% |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line |
+| `views --from 1150` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same |
+| `voice` (new, 21.3) | | Windows' speech: titles first 26/43, word accuracy 58.5%, slowest 333 ms |
+| `voice --whisper` (new, 21.3) | | Whisper base.en: titles first 33/43, word accuracy 72.9%, slowest 321 ms |
+
+No regression. E3 stays at 0.3276, carried to Phase 22 (B19).

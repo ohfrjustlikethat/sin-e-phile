@@ -97,6 +97,8 @@ pub async fn player_open(
     let t0 = std::time::Instant::now();
     let rt = runtime(&app, &state)
         .inspect_err(|e| tracing::error!(error = %e, "player could not start"))?;
+    // Appendix F, I17: the chosen sound output and passthrough.
+    apply_audio(&state, &rt).await;
     let ready_ms = t0.elapsed().as_millis();
     let generation = OPENS.fetch_add(1, Ordering::SeqCst) + 1;
     // The video window stays hidden until there is a picture to show: until then the
@@ -335,6 +337,118 @@ pub async fn player_action(state: State<'_, AppState>, action: PlayerAction) -> 
     .map_err(err)
 }
 
+/// Appendix F, I17: the app settings for where the sound goes and whether it passes through to a receiver.
+const AUDIO_DEVICE: &str = "playback.audio_device";
+const PASSTHROUGH: &str = "playback.passthrough";
+
+/// One sound output Windows has, for Settings, Playback.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct AudioOutputView {
+    pub id: String,
+    pub name: String,
+}
+
+/// What Settings shows: the outputs, the one chosen (None: Windows' default), and passthrough.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct AudioSettingsView {
+    pub outputs: Vec<AudioOutputView>,
+    pub device: Option<String>,
+    pub passthrough: bool,
+}
+
+async fn audio_choice(state: &AppState) -> (Option<String>, bool) {
+    let Some(db) = state.db() else {
+        return (None, false);
+    };
+    let settings = sinephile_persistence::repositories::ProfileRepository::new(&db);
+    let device = settings
+        .setting(AUDIO_DEVICE)
+        .await
+        .ok()
+        .flatten()
+        .filter(|d| !d.is_empty());
+    let passthrough = settings
+        .setting(PASSTHROUGH)
+        .await
+        .ok()
+        .flatten()
+        .as_deref()
+        == Some("on");
+    (device, passthrough)
+}
+
+/// The chosen output and passthrough, given to the player (at its start, and when Settings changes them).
+async fn apply_audio(state: &AppState, rt: &PlayerRuntime) {
+    let (device, passthrough) = audio_choice(state).await;
+    if let Err(error) = rt.player.set_audio_output(device.as_deref(), passthrough) {
+        tracing::warn!(%error, "audio output");
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn audio_settings(state: State<'_, AppState>) -> Result<AudioSettingsView, String> {
+    let outputs = tauri::async_runtime::spawn_blocking(sinephile_desktop::win::audio_outputs)
+        .await
+        .map_err(err)?
+        .map_err(err)?
+        .into_iter()
+        .map(|(id, name)| AudioOutputView { id, name })
+        .collect();
+    let (device, passthrough) = audio_choice(&state).await;
+    Ok(AudioSettingsView {
+        outputs,
+        device,
+        passthrough,
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_audio_settings(
+    state: State<'_, AppState>,
+    device: Option<String>,
+    passthrough: bool,
+) -> Result<(), String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let settings = sinephile_persistence::repositories::ProfileRepository::new(&db);
+    settings
+        .set_setting(AUDIO_DEVICE, device.as_deref().unwrap_or(""))
+        .await
+        .map_err(|e| e.to_string())?;
+    settings
+        .set_setting(PASSTHROUGH, if passthrough { "on" } else { "off" })
+        .await
+        .map_err(|e| e.to_string())?;
+    if let Some(rt) = state.player() {
+        apply_audio(&state, &rt).await;
+    }
+    Ok(())
+}
+
+/// Appendix F, I16: the frame on screen saved to Pictures\sin-e-phile, with the subtitles or without, named for
+/// `title` and the moment; returns where it went.
+#[tauri::command]
+#[specta::specta]
+pub async fn player_screenshot(
+    state: State<'_, AppState>,
+    subtitles: bool,
+    title: String,
+) -> Result<String, String> {
+    let rt = state.player().ok_or("nothing is playing")?;
+    let dir = sinephile_desktop::win::pictures_dir()
+        .ok_or("Windows did not say where Pictures is")?
+        .join("sin-e-phile");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let at = rt.player.state().position.unwrap_or(0.0);
+    let path = sinephile_player::screenshot::unique(
+        &dir,
+        &sinephile_player::screenshot::file_name(&title, at),
+    );
+    rt.player.save_screenshot(&path, subtitles).map_err(err)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 /// Pause, and hand the page the frame on screen so it can draw the pause overlay over
 /// it while the video window is hidden (ADR-0021). Returns a `data:` URI.
 #[tauri::command]
@@ -509,8 +623,14 @@ pub async fn state_loop(app: AppHandle) {
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(250));
     loop {
         tick.tick().await;
-        if let Some(rt) = app.state::<AppState>().player() {
-            let _ = app.emit("player-state", view(&rt));
+        match app.state::<AppState>().player() {
+            Some(rt) => {
+                // Phase 21: the display kept awake while playing (I18), the media flyout's play state.
+                let s = rt.player.state();
+                crate::commands::desktop::player_tick(&app, !s.idle, s.paused);
+                let _ = app.emit("player-state", view(&rt));
+            }
+            None => crate::commands::desktop::player_tick(&app, false, false),
         }
     }
 }

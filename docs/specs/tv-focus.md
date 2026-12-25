@@ -72,3 +72,26 @@ than `none` is computed on any focused element under reduced motion.
 
 The Home billboard and the focused film's full artwork backdrop (with a TMDB key; a dim
 tint without), cross-fading in under 300 ms as focus moves.
+
+## The system menu: Menu held (Appendix F, I64)
+
+A press of Menu opens Settings, as before, but on its release; held for 700 ms (`HOLD_MS`, `holdStep` in
+`src/lib/gamepad.ts`) it opens the system menu instead, from anywhere, and the release does nothing more. Something
+that takes Menu on its press (the on-screen keyboard's Done, the player's panel) still does; a hold then opens the
+system menu over it. The menu (`src/app/SystemMenu.tsx`) is a pad dialog like the select list: focus on the first
+choice, the D-pad held inside it, A chooses, B closes (B on the shut-down confirmation goes back to the menu). Its
+choices: Switch profile (only with two or more profiles, ADR-0043), Settings, Exit, Sleep the PC, and Shut down the
+PC after a confirmation. Sleep and shut down switch on the process's shutdown privilege and ask Windows
+(`sinephile_desktop::win::{sleep, shut_down}`); only the privilege is tested, since a test must not sleep or shut
+down the machine it runs on.
+
+## Keys and buttons remapped (Appendix F, I62)
+
+`src/lib/controls.ts`, in Settings, Controller (`src/features/settings/Remap.tsx`). The player's letter keys (K, J, L,
+M, F, `,` `.`, `[` `]`, C, G, H, N, P, I, S) can each be given another key; Space, the arrows, Esc and ? stay. A moved
+key's old default does nothing until something is given it; Shift with the screenshot's key still saves the frame
+without subtitles. On the pad, the six function buttons (Y, X, LB, RB, LT, RT) trade what they do in the player; A,
+B, Menu and View stay, as ADR-0041 and ADR-0043 need them. Giving a key or button what another has swaps the two,
+so nothing is left unreachable. `keyIntent` and `playerIntent` consult the mapping first, so the keyboard and the pad
+still map onto the same intents. The player's shortcuts list says what was changed. Like the rest of Settings,
+Controller it is a per-machine convenience in the WebView's storage (ADR-0042), every access guarded.

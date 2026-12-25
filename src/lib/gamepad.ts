@@ -14,6 +14,7 @@
  * `startGamepad` is the thin loop that reads the hardware.
  */
 import type { Intent } from "@/features/player/intents";
+import { remappedButton, useControls } from "@/lib/controls";
 
 /** W3C standard gamepad layout. */
 export const BUTTON = {
@@ -35,7 +36,9 @@ export type NavAction =
   /** RT: Surprise me, from anywhere while browsing (Phase 18, ADR-0043); inside a long grid, the next page. */
   | { kind: "surprise" }
   /** LT: inside a long grid, the page before (Appendix F, I45); nothing elsewhere. */
-  | { kind: "page"; next: boolean };
+  | { kind: "page"; next: boolean }
+  /** Menu held: the system menu (Appendix F, I64): switch profile, Settings, exit, sleep or shut down. */
+  | { kind: "system" };
 
 /** One frame of a pad: which buttons are down, and the sticks. */
 export interface PadFrame {
@@ -119,6 +122,9 @@ export function newlyPressed(prev: PadFrame | null, now: PadFrame): number[] {
 
 /** The player's mapping (ADR-0041's table). */
 export function playerIntent(button: number): Intent | null {
+  // Appendix F, I62: the six function buttons may trade what they do (Settings, Controller).
+  const remapped = remappedButton(useControls.getState().controls, button);
+  if (remapped) return remapped;
   switch (button) {
     case BUTTON.A:
       return { kind: "toggle_pause" };
@@ -280,6 +286,25 @@ export function nearestInRegion(
 }
 
 /** How long a direction is held before it repeats, and how fast it then repeats. */
+/** How long Menu is held to open the system menu (Appendix F, I64). A shorter press is Settings, on its release. */
+export const HOLD_MS = 700;
+
+export interface Hold {
+  since: number | null;
+  fired: boolean;
+}
+
+/** One frame of a held button: "hold" once it has been down `HOLD_MS`, "tap" when let go before that. */
+export function holdStep(h: Hold, down: boolean, now: number): { hold: Hold; fire: "tap" | "hold" | null } {
+  if (down) {
+    if (h.since === null) return { hold: { since: now, fired: false }, fire: null };
+    if (!h.fired && now - h.since >= HOLD_MS) return { hold: { since: h.since, fired: true }, fire: "hold" };
+    return { hold: h, fire: null };
+  }
+  if (h.since === null) return { hold: h, fire: null };
+  return { hold: { since: null, fired: false }, fire: h.fired ? null : "tap" };
+}
+
 export const REPEAT_DELAY_MS = 400;
 export const REPEAT_EVERY_MS = 120;
 
@@ -636,6 +661,9 @@ export function startGamepad(handlers: GamepadHandlers): () => void {
   let pickedUp = false;
   let lastTilt = { rx: 0, ry: 0 };
   let lastTick = 0;
+  // Appendix F, I64: Menu held opens the system menu; browsing's press (Settings) waits for the release.
+  let menu: Hold = { since: null, fired: false };
+  let menuTap = false;
 
   const fireDirection = (d: Direction) => {
     const asButton = { up: BUTTON.UP, down: BUTTON.DOWN, left: BUTTON.LEFT, right: BUTTON.RIGHT }[d];
@@ -688,8 +716,21 @@ export function startGamepad(handlers: GamepadHandlers): () => void {
           handlers.view?.();
           continue;
         }
+        if (b === BUTTON.MENU) {
+          menuTap = true;
+          continue;
+        }
         const action = navAction(b);
         if (action) handlers.nav(action);
+      }
+      const step = holdStep(menu, !!frame.pressed[BUTTON.MENU], now);
+      menu = step.hold;
+      if (step.fire === "hold") {
+        menuTap = false;
+        handlers.nav({ kind: "system" });
+      } else if (step.fire === "tap") {
+        if (menuTap) handlers.nav({ kind: "settings" });
+        menuTap = false;
       }
       for (const d of ["up", "down", "left", "right"] as Direction[]) {
         if (!dirs.has(d)) {

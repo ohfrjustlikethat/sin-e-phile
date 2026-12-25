@@ -47,6 +47,13 @@ export const FAKE = `(() => {
     trakt_scrobble: () => null,
     // Appendix F, I59: no private session.
     private_session: () => false,
+    // Phase 21, ADR-0060: nothing registered, no launch request.
+    launch_request: () => null,
+    now_playing: () => null,
+    start_in_tv: () => false,
+    audio_settings: () => ({ outputs: [{ id: "{0.0.0.00000000}.{speakers}", name: "Speakers" }], device: null, passthrough: false }),
+    voice_status: () => ({ available: false, engine: null, whisper: { allowed: false, ready: false, bytes: 78638715 } }),
+    shell_status: () => ({ choices: { menu: false, open_with: false, links: false, start_with_windows: false, thumbnails: false }, other_copy: null, links_held_elsewhere: false }),
     // Appendix F, I58: one daily copy, the database sound.
     backups: () => ({ copies: [{ day: "2026-12-25", bytes: 48000, path: "D:/data/backups/sinephile-backup-2026-12-25.json" }], integrity: [] }),
     list_views: () => ({ available: [], hard: [], tonight: [], tonight_unknown: 0, tonight_limit: 120, tonight_ends: 1410,
@@ -100,7 +107,8 @@ export const FAKE = `(() => {
     catalogue_rails: (a) => [{ key: "most", title: a.shows ? "Most watched shows" : "Most watched films",
       items: [{ id: 7, title: "Sunrise", year: 1927, made_by: "F. W. Murnau", runtime_minutes: 94, note: null, progress: null, is_show: false, kind: "film" }] }],
     add_library_folder: (a) => {
-      window.__folders.push({ id: window.__folders.length + 1, path: a.path, files: 0, scanned_at: null, scanning: true });
+      window.__folders.push({ id: window.__folders.length + 1, path: a.path, files: 0, scanned_at: null, scanning: true, reachable: true,
+        watching: false, watch_error: null, last_change: null });
       return window.__folders.length;
     },
     addon_preview: (a) => ({ pasted: a.url, backend_id: "example-films", name: "Example Films", version: "1.0.0",
@@ -141,7 +149,9 @@ export const FAKE = `(() => {
       return null;
     },
     downloads_storage: () => ({ used_bytes: 0, free_bytes: 200 * 1024 ** 3, budget_bytes: null, items: [] }),
-    downloads_settings: () => ({ max_active: 3, budget_gib: null, qbittorrent_address: null,
+    on_close: () => "ask",
+    library_health: () => ({ duplicates: [], gaps: [], unplayable: [], unprobed: 0 }),
+    downloads_settings: () => ({ max_active: 3, budget_gib: null, auto_clear: false, qbittorrent_address: null,
       qbittorrent_user: null, qbittorrent_has_password: false }),
     // Phase 14: first run (the wizard), then Home's rails.
     onboarding_done: () => window.__onboarded,

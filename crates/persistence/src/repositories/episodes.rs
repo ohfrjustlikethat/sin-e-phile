@@ -121,18 +121,20 @@ impl<'a> EpisodeRepository<'a> {
     pub async fn set_numbering(&self, numbering: &EpisodeNumbering) -> Result<(), DbError> {
         sqlx::query(
             "INSERT INTO episode_numbering
-                 (episode_id, source, season_number, episode_number, absolute_number)
-             VALUES (?, ?, ?, ?, ?)
+                 (episode_id, source, season_number, episode_number, absolute_number, series_id)
+             VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT (episode_id, source) DO UPDATE
                  SET season_number   = excluded.season_number,
                      episode_number  = excluded.episode_number,
-                     absolute_number = excluded.absolute_number",
+                     absolute_number = excluded.absolute_number,
+                     series_id       = excluded.series_id",
         )
         .bind(numbering.episode_id)
         .bind(numbering.source.as_str())
         .bind(numbering.season_number)
         .bind(numbering.episode_number)
         .bind(numbering.absolute_number)
+        .bind(numbering.series_id)
         .execute(self.db.pool())
         .await?;
         Ok(())
@@ -152,7 +154,7 @@ impl<'a> EpisodeRepository<'a> {
             "SELECT e.media_item_id, e.season_number, e.episode_number, e.absolute_number
              FROM episode_numbering n
              JOIN episodes e ON e.media_item_id = n.episode_id
-             WHERE e.series_id = ? AND n.source = ?
+             WHERE COALESCE(n.series_id, e.series_id) = ? AND n.source = ?
                AND n.season_number = ? AND n.episode_number = ?",
         )
         .bind(series_id)
@@ -463,7 +465,7 @@ impl<'a> EpisodeRepository<'a> {
     /// explanation is built from.
     pub async fn numberings_for(&self, episode_id: i64) -> Result<Vec<EpisodeNumbering>, DbError> {
         let rows = sqlx::query(
-            "SELECT episode_id, source, season_number, episode_number, absolute_number
+            "SELECT episode_id, source, season_number, episode_number, absolute_number, series_id
              FROM episode_numbering WHERE episode_id = ? ORDER BY source",
         )
         .bind(episode_id)
@@ -482,6 +484,7 @@ impl<'a> EpisodeRepository<'a> {
                     season_number: row.try_get("season_number")?,
                     episode_number: row.try_get("episode_number")?,
                     absolute_number: row.try_get("absolute_number")?,
+                    series_id: row.try_get("series_id")?,
                 })
             })
             .collect()

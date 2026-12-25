@@ -4,6 +4,7 @@ import { useHints } from "@/design-system/focus/FocusLayer";
 import { commands } from "@/lib/ipc";
 import { useRecentSearches } from "@/lib/recentSearches";
 import { COLUMNS, PAGES, complete, completions, edit, type Text } from "./keyboardText";
+import { cancelListening, listen, useVoiceAvailable } from "./voice";
 
 /**
  * The TV keyboard — ADR-0041, as ADR-0043 locked it.
@@ -18,7 +19,8 @@ import { COLUMNS, PAGES, complete, completions, edit, type Text } from "./keyboa
  * - On the search field: recent searches before typing, then title suggestions and word
  *   completions from the catalogue.
  *
- * Voice arrives with Phase 20 (ADR-0043); its key is not shown until it works.
+ * - Voice (Phase 21, docs/specs/voice-search.md): Windows' own offline speech; what is heard shows as it is heard,
+ *   then replaces the text. The key is shown only where Windows has a recogniser; B stops a listen.
  */
 
 /** What a key does to the text at its end. Kept for callers that type without a cursor. */
@@ -44,8 +46,15 @@ const isSearchField = (el: HTMLInputElement) => el.getAttribute("aria-label") ==
 /** Set while the keyboard is open, so B can close it rather than leave the screen. */
 let closeOpen: (() => void) | null = null;
 
-/** Close the keyboard if it is open. Returns whether it was. */
+/** Set while listening, so B stops the listen before it closes anything. */
+let stopVoice: (() => void) | null = null;
+
+/** Close the keyboard if it is open (or stop a listen first). Returns whether it did either. */
 export function closePadKeyboard(): boolean {
+  if (stopVoice) {
+    stopVoice();
+    return true;
+  }
   if (!closeOpen) return false;
   closeOpen();
   return true;
@@ -65,6 +74,10 @@ export function PadKeyboard() {
   const recent = useRecentSearches((s) => s.recent);
   const remember = useRecentSearches((s) => s.remember);
   const panel = useRef<HTMLDivElement>(null);
+  const voice = useVoiceAvailable();
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   // The field just closed from: focusing it again (on the way down to the results)
   // must not reopen the keyboard.
   const dismissed = useRef<HTMLInputElement | null>(null);
@@ -206,6 +219,18 @@ export function PadKeyboard() {
     closeOpen?.();
   }
 
+  async function speak() {
+    setListening(true);
+    setHeard("");
+    setVoiceError(null);
+    stopVoice = cancelListening;
+    const result = await listen(setHeard);
+    stopVoice = null;
+    setListening(false);
+    if (result instanceof Error) setVoiceError(result.message);
+    else if (result) apply({ value: result, cursor: result.length });
+  }
+
   const keys = [...PAGES[page]!.keys];
   const words = isSearch ? completions(text, suggestions.map((s) => s.title)) : [];
   const keyClass = "h-11 rounded-sm border border-line bg-raised font-ui text-[17px] text-ink";
@@ -223,6 +248,17 @@ export function PadKeyboard() {
         <span className="inline-block h-6 w-0.5 translate-y-1 bg-ink" aria-hidden />
         {text.value.slice(text.cursor)}
       </p>
+
+      {listening && (
+        <p role="status" className="font-ui text-[15px] text-ink-muted">
+          Listening{heard ? `: ${heard}` : "…"}
+        </p>
+      )}
+      {voiceError && (
+        <p role="alert" className="text-[13px] text-danger">
+          {voiceError}
+        </p>
+      )}
 
       {isSearch && text.value === "" && recent.length > 0 && (
         <section aria-label="Recent searches" className="flex flex-col">
@@ -259,9 +295,16 @@ export function PadKeyboard() {
           {PAGES[(page + 1) % PAGES.length]!.name}
         </button>
       </div>
-      <button type="button" onClick={done} className="h-11 rounded-sm border border-line-interactive bg-raised text-[15px] text-ink">
-        Done
-      </button>
+      <div className={voice ? "grid grid-cols-2 gap-1.5" : "grid"}>
+        {voice && (
+          <button type="button" onClick={() => void speak()} disabled={listening} className={`${keyClass} text-[15px]`}>
+            {listening ? "Listening…" : "Voice"}
+          </button>
+        )}
+        <button type="button" onClick={done} className="h-11 rounded-sm border border-line-interactive bg-raised text-[15px] text-ink">
+          Done
+        </button>
+      </div>
 
       {words.length > 0 && (
         <section aria-label="Complete the word" className="flex flex-wrap gap-2">

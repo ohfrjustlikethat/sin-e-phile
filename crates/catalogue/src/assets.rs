@@ -212,6 +212,29 @@ pub fn optional_assets_in(data_dir: &Path, installed: Option<&Path>) -> Vec<Asse
     ]
 }
 
+/// D100: Whisper's three files, for voice search on Tier 2 (and later subtitles): fetched once, behind a button that
+/// says their size (ADR-0014), each checked against its pinned SHA-256 (`sinephile_whisper::FILES`).
+pub fn speech_assets(data_dir: &Path) -> Vec<Asset> {
+    let dir = sinephile_whisper::dir_in(data_dir);
+    let names = [
+        "Speech model, listening half",
+        "Speech model, writing half",
+        "Speech model's words",
+    ];
+    sinephile_whisper::FILES
+        .iter()
+        .zip(names)
+        .map(|((file, bytes, sha256), name)| Asset {
+            name,
+            purpose: "Hears voice searches on this PC, more accurately than Windows' own speech.",
+            url: sinephile_whisper::url_of(file),
+            path: dir.join(file),
+            bytes: *bytes,
+            sha256: Some(sha256),
+        })
+        .collect()
+}
+
 /// What a person is being asked to agree to, in total.
 pub fn total_bytes(assets: &[Asset]) -> u64 {
     assets.iter().map(|a| a.bytes).sum()
@@ -328,6 +351,28 @@ pub fn verify(asset: &Asset) -> Result<(), JobError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_speech_model_is_three_pinned_files_in_its_own_folder() {
+        let data = Path::new(r"D:\sin-e-phile\data");
+        let assets = speech_assets(data);
+        assert_eq!(assets.len(), 3);
+        assert_eq!(
+            total_bytes(&assets),
+            78_638_715,
+            "what the button says: 79 MB"
+        );
+        assert!(assets
+            .iter()
+            .all(|a| a.sha256.is_some_and(|h| h.len() == 64)));
+        assert!(assets
+            .iter()
+            .all(|a| a.path.starts_with(data.join("whisper"))));
+        assert!(assets[0]
+            .url
+            .ends_with("/onnx/encoder_model_quantized.onnx"));
+        assert!(assets[2].url.ends_with("/tokenizer.json"));
+    }
 
     #[test]
     fn the_consent_screen_can_state_a_total_before_anything_is_fetched() {

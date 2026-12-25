@@ -72,6 +72,11 @@ async fn media_repository_surface() {
     assert_eq!(found.primary_title, "Seven Samurai");
     assert!(repo.by_id(999_999).await.expect("by_id miss").is_none());
 
+    // most_voted_titles: films and series by votes, never an episode
+    let titles = repo.most_voted_titles(10).await.expect("most_voted_titles");
+    assert!(titles.contains(&"Seven Samurai".to_string()), "{titles:?}");
+    assert!(repo.most_voted_titles(0).await.unwrap().is_empty());
+
     // by_external_id
     assert!(repo
         .by_external_id(IdSource::Imdb, "tt0047478")
@@ -297,6 +302,7 @@ async fn episode_repository_surface() {
         season_number: Some(1),
         episode_number: Some(3),
         absolute_number: None,
+        series_id: None,
     };
     repo.set_numbering(&numbering).await.expect("set_numbering");
     repo.set_numbering(&numbering)
@@ -2030,6 +2036,89 @@ async fn detail_and_default_profile_surface() {
     assert_eq!(profiles.all().await.unwrap().len(), 1);
 }
 
+/// Appendix F, I29 (D73): a file holding two episodes is matched to the first, and files_for_item offers it for the
+/// second too; never for the one after, nor for an episode of another season.
+#[tokio::test]
+async fn a_file_of_two_episodes_is_offered_for_both() {
+    use sinephile_persistence::repositories::{
+        FileMatch, LibraryRepository, MatchMethod, NewLocalFile, Upserted,
+    };
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let episodes = EpisodeRepository::new(&db);
+    let series = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Series),
+            primary_title: "Twin Peaks".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    episodes.create_series(series, false).await.unwrap();
+    let s1 = episodes.create_season(series, 1, None).await.unwrap();
+    let s2 = episodes.create_season(series, 2, None).await.unwrap();
+    let mut ep = Vec::new();
+    for (season, id, n) in [(1, s1, 1), (1, s1, 2), (1, s1, 3), (2, s2, 2)] {
+        let e = media
+            .insert(&NewMediaItem {
+                kind: Some(MediaKind::Episode),
+                primary_title: format!("S{season}E{n}"),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        episodes
+            .create_episode(e, series, Some(id), Some(season), Some(n), None)
+            .await
+            .unwrap();
+        ep.push(e);
+    }
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder(r"D:\TV").await.unwrap();
+    let Upserted::New(file) = repo
+        .upsert_file(&NewLocalFile {
+            folder_id: folder,
+            path: r"D:\TV\Twin.Peaks.S01E01-E02.mkv",
+            size_bytes: 1000,
+            modified_at: None,
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("new");
+    };
+    repo.set_match(
+        file,
+        &FileMatch {
+            media_item_id: ep[0],
+            confidence: 1.0,
+            method: MatchMethod::Filename,
+            covers: 2,
+            confirmed: false,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        repo.files_for_item(ep[0]).await.unwrap().len(),
+        1,
+        "the first"
+    );
+    assert_eq!(
+        repo.files_for_item(ep[1]).await.unwrap().len(),
+        1,
+        "the second, which it also holds"
+    );
+    assert!(
+        repo.files_for_item(ep[2]).await.unwrap().is_empty(),
+        "not the third"
+    );
+    assert!(
+        repo.files_for_item(ep[3]).await.unwrap().is_empty(),
+        "not season 2's second"
+    );
+}
+
 /// Exercise every public method on `LibraryRepository` (Phase 12, migration 0021).
 #[tokio::test]
 async fn library_repository_surface() {
@@ -2333,7 +2422,20 @@ async fn library_repository_surface() {
         .unwrap()
         .id();
     repo.mark_missing(other_file).await.unwrap();
-    assert_eq!(repo.purge_missing(folder).await.unwrap(), 1);
+    // Missing only since now: kept through a quiet period, forgotten after it.
+    assert_eq!(
+        repo.purge_missing(folder, "2000-01-01T00:00:00Z")
+            .await
+            .unwrap(),
+        0
+    );
+    assert!(repo.file(other_file).await.unwrap().is_some());
+    assert_eq!(
+        repo.purge_missing(folder, "9999-01-01T00:00:00Z")
+            .await
+            .unwrap(),
+        1
+    );
     repo.delete_file(id).await.expect("delete");
     assert_eq!(repo.file(id).await.unwrap(), None);
 
@@ -2423,6 +2525,14 @@ async fn download_repository_surface() {
     repo.set_state(high, DownloadState::Active).await.unwrap();
     repo.set_priority(low, 9).await.unwrap();
     repo.set_limit(high, Some(0)).await.unwrap();
+    // set_seeding: a download's own rule, read back; empty is the default again
+    repo.set_seeding(high, Some("ratio:10")).await.unwrap();
+    assert_eq!(
+        repo.get(high).await.unwrap().unwrap().seeding.as_deref(),
+        Some("ratio:10")
+    );
+    repo.set_seeding(high, Some("")).await.unwrap();
+    assert_eq!(repo.get(high).await.unwrap().unwrap().seeding, None);
     repo.set_not_before(high, None).await.unwrap();
     let d = repo.get(high).await.unwrap().unwrap();
     assert_eq!(
@@ -3317,6 +3427,10 @@ async fn discovery_repository_surface() {
         .record_viewing(them, f[4], 6_000, true, 6_000)
         .await
         .unwrap();
+    // completed_titles: finished by any profile, never one stopped part-way
+    let done = profiles.completed_titles().await.unwrap();
+    assert!(done.contains(&f[0]) && done.contains(&f[4]), "{done:?}");
+    assert!(!done.contains(&f[1]));
     // dismiss: the latest kept, with the part of the day it was said in
     repo.dismiss(me, f[4], "not_for_me", "late").await.unwrap();
     repo.dismiss(me, f[4], "not_right_now", "late")
@@ -4424,4 +4538,97 @@ async fn follows_and_upcoming_surface() {
     assert!(repo.follow(me, frieren, false).await.unwrap());
     assert!(!repo.follows(me, frieren).await.unwrap());
     assert_eq!(episodes.upcoming(me, 1_600, 10).await.unwrap(), vec![]);
+}
+
+/// Appendix F, I27: accepted_files lists what each present, accepted file is, with an episode's place; not a guess
+/// waiting in the review queue, an ignored file or a missing one.
+#[tokio::test]
+async fn accepted_files_are_what_the_library_holds() {
+    use sinephile_persistence::repositories::{
+        FileMatch, LibraryRepository, MatchMethod, NewLocalFile, Upserted,
+    };
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let episodes = EpisodeRepository::new(&db);
+    let film = media
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let series = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Series),
+            primary_title: "Twin Peaks".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    episodes.create_series(series, false).await.unwrap();
+    let s2 = episodes.create_season(series, 2, None).await.unwrap();
+    let ep = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::Episode),
+            primary_title: "S2E4".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    episodes
+        .create_episode(ep, series, Some(s2), Some(2), Some(4), None)
+        .await
+        .unwrap();
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder(r"D:\Films").await.unwrap();
+    let add = |path: &'static str, item: i64, confidence: f64| {
+        let repo = &repo;
+        async move {
+            let Upserted::New(id) = repo
+                .upsert_file(&NewLocalFile {
+                    folder_id: folder,
+                    path,
+                    size_bytes: 10,
+                    modified_at: None,
+                })
+                .await
+                .unwrap()
+            else {
+                panic!("new");
+            };
+            repo.set_match(
+                id,
+                &FileMatch {
+                    media_item_id: item,
+                    confidence,
+                    method: MatchMethod::Filename,
+                    covers: 1,
+                    confirmed: false,
+                },
+            )
+            .await
+            .unwrap();
+            id
+        }
+    };
+    let tabu = add(r"D:\Films\Tabu.mkv", film, 1.0).await;
+    add(r"D:\Films\Tabu.guess.mkv", film, 0.1).await;
+    let ignored = add(r"D:\Films\Tabu.sample.mkv", film, 1.0).await;
+    repo.set_ignored(ignored, true).await.unwrap();
+    let gone = add(r"D:\Films\Tabu.old.mkv", film, 1.0).await;
+    repo.mark_missing(gone).await.unwrap();
+    let episode = add(r"D:\Films\Twin.Peaks.S02E04.mkv", ep, 1.0).await;
+
+    let held = repo.accepted_files().await.unwrap();
+    let ids: Vec<i64> = held.iter().map(|a| a.file.id).collect();
+    assert_eq!(ids.len(), 2, "{ids:?}");
+    assert!(ids.contains(&tabu) && ids.contains(&episode));
+    let e = held.iter().find(|a| a.file.id == episode).unwrap();
+    assert_eq!(
+        (e.series_id, e.season, e.episode, e.covers),
+        (Some(series), Some(2), Some(4), 1)
+    );
+    let f = held.iter().find(|a| a.file.id == tabu).unwrap();
+    assert_eq!(
+        (f.media_item_id, f.series_id, f.kind.as_str()),
+        (film, None, "film")
+    );
+    assert_eq!(e.kind, "episode");
 }

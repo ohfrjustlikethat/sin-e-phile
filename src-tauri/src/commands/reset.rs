@@ -26,6 +26,8 @@ pub async fn reset_settings(state: State<'_, AppState>, section: String) -> Resu
                 d.upload_limit_kib,
                 d.peer_limit,
                 d.keep_seeding,
+                d.seed_ratio_tenths,
+                d.seed_hours,
                 d.bind_interface,
             )
             .await
@@ -35,6 +37,7 @@ pub async fn reset_settings(state: State<'_, AppState>, section: String) -> Resu
                 state,
                 sinephile_downloads::manager::DEFAULT_MAX_ACTIVE as u32,
                 None,
+                false,
             )
             .await
         }

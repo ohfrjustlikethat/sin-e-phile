@@ -95,6 +95,7 @@ fn download(id: i64, url: &str) -> Download {
         added_at: String::new(),
         finished_at: None,
         file_index: None,
+        seeding: None,
     }
 }
 

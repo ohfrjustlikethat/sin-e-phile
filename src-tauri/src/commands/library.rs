@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -26,6 +26,14 @@ pub struct LibraryFolderView {
     pub files: i32,
     pub scanned_at: Option<String>,
     pub scanning: bool,
+    /// Its root is there now: false for a drive not connected (Appendix F, I28), whose films stay in the library.
+    pub reachable: bool,
+    /// Phase 21: watched live (ReadDirectoryChangesW), so new files appear as they arrive.
+    pub watching: bool,
+    /// Why it is not watched, when Windows refused (a network share may not report changes).
+    pub watch_error: Option<String>,
+    /// When the watcher last brought a change in (seconds since 1970).
+    pub last_change: Option<f64>,
 }
 
 /// Sent as `library-scan` while a folder is scanned.
@@ -46,6 +54,9 @@ pub struct LibraryScanEvent {
 static SCANNING: Mutex<Option<HashSet<i64>>> = Mutex::new(None);
 /// One watcher per folder; dropping one stops it.
 static WATCHERS: Mutex<Option<HashMap<i64, notify::RecommendedWatcher>>> = Mutex::new(None);
+/// Phase 21, for Settings: why a folder could not be watched, and when each watcher last brought a change in.
+static WATCH_ERRORS: LazyLock<Mutex<HashMap<i64, String>>> = LazyLock::new(Default::default);
+static LAST_CHANGE: LazyLock<Mutex<HashMap<i64, f64>>> = LazyLock::new(Default::default);
 /// Every watcher's changes, to the one task that applies them.
 static CHANGES: OnceLock<tokio::sync::mpsc::UnboundedSender<(i64, Change)>> = OnceLock::new();
 
@@ -76,6 +87,18 @@ pub async fn library_folders(state: State<'_, AppState>) -> Result<Vec<LibraryFo
         .map(|f| LibraryFolderView {
             id: f.id as i32,
             scanning: scanning(f.id),
+            reachable: std::path::Path::new(&f.path).is_dir(),
+            watching: WATCHERS
+                .lock()
+                .expect("watchers")
+                .as_ref()
+                .is_some_and(|m| m.contains_key(&f.id)),
+            watch_error: WATCH_ERRORS
+                .lock()
+                .expect("watch errors")
+                .get(&f.id)
+                .cloned(),
+            last_change: LAST_CHANGE.lock().expect("last change").get(&f.id).copied(),
             path: f.path,
             files: f.files as i32,
             scanned_at: f.scanned_at,
@@ -243,6 +266,12 @@ pub fn start_scan(app: AppHandle, id: i64, root: PathBuf) {
                     },
                 );
                 ensure_watched(id, &root);
+                // Phase 21: the Explorer extension's index follows the library.
+                tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(
+                    app.clone(),
+                ));
+                // Appendix F, I30: a season IMDb split off, placed by TMDB's numbering when there is a key.
+                tauri::async_runtime::spawn(place_split(app.clone()));
             }
             Err(error) => {
                 tracing::error!(folder = id, %error, "library scan failed");
@@ -254,6 +283,40 @@ pub fn start_scan(app: AppHandle, id: i64, root: PathBuf) {
             }
         }
     });
+}
+
+/// Appendix F, I30 (D85): with the watching profile's own TMDB key (ADR-0027), place the files of a season IMDb files
+/// as a series of its own (`sinephile_library::split`). Without a key, nothing: those files keep their series.
+async fn place_split(app: AppHandle) {
+    use sinephile_metadata_api::tmdb::{Now, Tmdb};
+    use sinephile_persistence::repositories::{CredentialRepository, TmdbAccess};
+    let state = app.state::<AppState>();
+    let Some(db) = state.db() else { return };
+    let Ok(profile) = state.profile().await else {
+        return;
+    };
+    let Ok(TmdbAccess::Configured(key)) = CredentialRepository::new(&db).tmdb_access(profile).await
+    else {
+        return;
+    };
+    let tmdb = Tmdb::new(state.http.clone(), key);
+    let season_ids = |imdb: String, season: i64| {
+        let tmdb = &tmdb;
+        async move {
+            let Some((Now::Series, tv)) = tmdb.find(&imdb).await.ok().flatten() else {
+                return None;
+            };
+            tmdb.season_imdb_ids(tv, season).await.ok()
+        }
+    };
+    match sinephile_library::split::place(&db, ffprobe, season_ids).await {
+        Ok(0) => {}
+        Ok(n) => {
+            tracing::info!(placed = n, "split seasons placed by TMDB's numbering");
+            let _ = app.emit("library-changed", 0);
+        }
+        Err(error) => tracing::warn!(%error, "split seasons not placed"),
+    }
 }
 
 fn ensure_watched(id: i64, root: &Path) {
@@ -270,8 +333,15 @@ fn ensure_watched(id: i64, root: &Path) {
     }) {
         Ok(watcher) => {
             map.insert(id, watcher);
+            WATCH_ERRORS.lock().expect("watch errors").remove(&id);
         }
-        Err(error) => tracing::warn!(folder = id, %error, "could not watch the folder"),
+        Err(error) => {
+            tracing::warn!(folder = id, %error, "could not watch the folder");
+            WATCH_ERRORS
+                .lock()
+                .expect("watch errors")
+                .insert(id, error.to_string());
+        }
     }
 }
 
@@ -345,6 +415,10 @@ pub async fn library_loop(app: AppHandle) {
                     Err(error) => tracing::warn!(folder = id, %error, "library change failed"),
                 }
             }
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0.0, |d| d.as_secs_f64());
+            LAST_CHANGE.lock().expect("last change").insert(id, now);
             let _ = app.emit("library-changed", id as i32);
         }
     }

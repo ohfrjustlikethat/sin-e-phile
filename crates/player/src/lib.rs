@@ -4,10 +4,12 @@
 //! snapshot, and the timings Phase 8 measures (load, first frame). [`dll_path`] finds the
 //! pinned `libmpv-2.dll` that `tools/mpv/fetch.py` installs.
 
+pub mod audio_out;
 mod ffi;
 #[cfg(windows)]
 pub mod host;
 pub mod player;
+pub mod screenshot;
 pub mod still;
 pub mod thumbs;
 

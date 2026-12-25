@@ -72,6 +72,45 @@ pub async fn stored(db: &Db, profile_id: i64, now_unix: i64) -> Result<Vec<Store
     Ok(out)
 }
 
+/// Appendix F, I48: which finished downloads to clear, automatically, to get back within `budget` bytes: watched
+/// ones only, in `stored`'s order (watched first, then the largest, then the oldest), until the rest fits. A download
+/// not yet watched is never cleared, so the result may still be over the budget; the caller says so.
+pub fn to_clear(stored: &[(i64, u64, bool)], budget: u64) -> Vec<i64> {
+    let mut used: u64 = stored.iter().map(|(_, bytes, _)| *bytes).sum();
+    let mut out = Vec::new();
+    for &(id, bytes, watched) in stored {
+        if used <= budget || !watched {
+            break;
+        }
+        out.push(id);
+        used = used.saturating_sub(bytes);
+    }
+    out
+}
+
+/// Appendix F, I48: the finished downloads to clear automatically to keep within `budget` bytes. Watched here means
+/// seen through by every profile, so one person's finished film never takes another's unwatched one.
+pub async fn over_budget(db: &Db, budget: u64, now_unix: i64) -> Result<Vec<i64>, ManagerError> {
+    let profiles = ProfileRepository::new(db);
+    let everyone = profiles.all().await?;
+    let Some(first) = everyone.first() else {
+        return Ok(Vec::new());
+    };
+    let mut held = Vec::new();
+    for s in stored(db, first.id, now_unix).await? {
+        let mut watched = s.watched;
+        if let (true, Some(item)) = (watched, s.download.media_item_id) {
+            for other in &everyone[1..] {
+                watched &= profiles.finished(other.id, item).await?;
+            }
+        }
+        held.push((s.download.id, s.bytes, watched));
+    }
+    // stored()'s order with "watched" now meaning by everyone: a stable sort keeps largest-then-oldest within each.
+    held.sort_by_key(|(_, _, watched)| !watched);
+    Ok(to_clear(&held, budget))
+}
+
 /// The room a new download has: the free disk, and within the budget if one is set.
 pub fn room(free_disk: u64, used: u64, budget: Option<u64>) -> u64 {
     match budget {
@@ -146,6 +185,44 @@ pub async fn clear(db: &Db, id: i64, dir: &Path) -> Result<(), ManagerError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn over_the_budget_watched_downloads_go_first_and_unwatched_never() {
+        let gb = 1u64 << 30;
+        // In stored()'s order: watched (largest first), then unwatched.
+        let held = [
+            (1, 8 * gb, true),
+            (2, 3 * gb, true),
+            (3, 2 * gb, true),
+            (4, 9 * gb, false),
+        ];
+        assert_eq!(
+            super::to_clear(&held, 30 * gb),
+            Vec::<i64>::new(),
+            "within the budget: nothing"
+        );
+        assert_eq!(
+            super::to_clear(&held, 15 * gb),
+            vec![1],
+            "8 GB cleared: 14 of 15"
+        );
+        assert_eq!(
+            super::to_clear(&held, 11 * gb),
+            vec![1, 2],
+            "8 and 3 cleared: 11 of 11"
+        );
+        assert_eq!(
+            super::to_clear(&held, 5 * gb),
+            vec![1, 2, 3],
+            "every watched one, and still 4 over"
+        );
+        assert_eq!(
+            super::to_clear(&held, 1),
+            vec![1, 2, 3],
+            "the unwatched one stays"
+        );
+        assert!(super::to_clear(&[], 0).is_empty());
+    }
+
     use super::*;
 
     #[test]

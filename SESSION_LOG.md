@@ -2934,3 +2934,41 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   view's first cut tuned on the list later used for judging, caught and split into a tuning and a judged list.
 - **Next time**: make edits by anchors that survive rustfmt (or rerun fmt first), commit only through the gate, walk the
   pad flow before choosing a binding, and fix the judged set before the first run.
+
+## 2026-12-25 (later still) — Phase 21: Windows Platform Integration, built and closed
+
+- **The author**: "continue" (Phase 20 closed, 7ddbc7a, phase-20).
+- **Built** (each with tests seen to fail first): **21.1** registrations from one manifest under HKCU, recorded as
+  written and removed exactly (ADR-0060), single instance with forwarded arguments; a CI installer round trip finds
+  nothing left (E1 met; it first found Tauri's own install key orphaned, fixed by an uninstall hook). **21.2** SMTC,
+  jump list, taskbar progress and toolbar, notifications, the PC kept awake while playing (I18). **21.3** voice search:
+  Windows' speech everywhere; Whisper on Tier 2 (`crates/whisper`, D100's engine) behind a 79 MB button, the microphone
+  through WASAPI with an end-of-speech rule: titles found first 33/43 against 26/43. **21.4** a thumbnail COM DLL
+  (library posters, watched marked, Windows' own frame chained for the rest); overlays blocked by the 11-slot limit (E4
+  met under its clause). **21.5** the player window's edges rounded at every scale. **21.6** fourteen Appendix F items
+  and watched folders in Settings: I16, I17, I26 (.nfo ids), I27 (library health), I28, I29, I30 (a split season placed
+  by TMDB's numbering, migration 0044, D85 paid), I48 (storage rule), I49 (seeding rules, migration 0043), I50 (asking
+  before quitting, the tray), I62 (remapped keys and buttons), I63, I64 (the pad's system menu).
+- **Found on the way**: the first run's Downloads step opening part-way down once the Network form grew (the pad flow
+  caught it; fixed 98f8e40); CI's Windows thumbnailer refusing a just-written video once (B20, cleared: the tests wait
+  for Windows' provider first); a split-season probe that took IMDb's own numbering for TMDB's (seen when a mutation
+  survived); B on the quit question reading a stale switch (a mutation survived; fixed with a ref).
+- **Carried at the close**: E2 (media keys, the flyout), E3 (a magnet link from a browser) and E5 (the real window at
+  three scales and two monitors) to Phase 22's author batch, with the four checks received (19 E11, 20 E1, 7 E7, 14 E6).
+  D100's subtitle half to Phase 23.
+- **Regression check**: every harness against Phase 20's (docs/eval-results.md, 30d1844): no regression; search p95 19.8 and
+  21.4 ms quiet; two new rows for voice (Windows' speech and Whisper).
+- **Decisions**: ADR-0060; the overlay limit documented (R5 triggered); Whisper base.en on ONNX Runtime, Tier 2 only,
+  behind a button; no test opens the microphone or sleeps the PC; A, B, Menu and View never remappable; a paused
+  download does not keep the app open; watched by every profile before the storage rule deletes; TMDB's numbering under
+  the files' series rather than renumbering the catalogue. **Spec amendments**: none (Appendix F's Done column only).
+
+### Phase 21 retrospective
+
+- **What worked**: mutations as a habit found two real flaws that passing tests hid (the split-season probe, the stale
+  switch); a CI round trip for what cannot run on the author's machine (the installer) caught the orphaned key a local
+  test could not; keeping `crates/whisper` free of Windows APIs let it be tested from Windows' own voice in files.
+- **What did not**: the heredoc pitfall struck again (Windows paths halved in tests), and a state commit landed with a
+  schema error because a check's output was piped through `tail`; both caught before a push.
+- **Next time**: write any file holding backslashes with the Edit or Write tools; read a check's exit code, never its
+  last line.

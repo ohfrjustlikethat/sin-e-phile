@@ -10,11 +10,15 @@
 
 pub mod extras;
 pub mod folders;
+pub mod health;
 pub mod identify;
+pub mod nfo;
 pub mod probe;
 pub mod review;
 pub mod scan;
 pub mod shelf;
+pub mod shell_index;
+pub mod split;
 pub mod watch;
 
 pub use identify::{identify, Evidence, Identification, Scored, Signals, ACCEPT_AT};

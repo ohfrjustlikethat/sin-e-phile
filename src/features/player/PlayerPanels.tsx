@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { commands, type StatView, type TrackView } from "@/lib/ipc";
 import { SHORTCUTS } from "./intents";
+import { changes, useControls } from "@/lib/controls";
 import { SubtitleTools } from "./SubtitleTools";
 
 /**
@@ -251,6 +252,18 @@ export const ShortcutsPanel = forwardRef<HTMLDivElement, { onClose: () => void }
           ))}
         </tbody>
       </table>
+      <ChangedControls />
     </div>
   );
 });
+
+/** Appendix F, I62: keys and buttons changed in Settings, Controller, which the list above shows as they came. */
+function ChangedControls() {
+  const changed = changes(useControls((s) => s.controls));
+  if (changed.length === 0) return null;
+  return (
+    <p className="mt-3 text-[12px] leading-relaxed text-ink-muted">
+      Changed in Settings, Controller: {changed.join("; ")}.
+    </p>
+  );
+}

@@ -16,6 +16,7 @@
 //! - **Interface binding** (§15 Phase 7) is passed through to librqbit, which needs the
 //!   Windows implementation added in this phase (7.6) to honour it.
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
@@ -43,6 +44,30 @@ pub enum SeedingPolicy {
     StopAtCompletion,
     /// Keep sharing after completion, as a swarm-friendly user may choose to.
     KeepSeeding,
+    /// Keep sharing until it has given back `ratio_tenths / 10` times its size this session, or for `hours` after
+    /// it finished, whichever comes first (Appendix F, I49). Neither set: keep sharing.
+    Until {
+        ratio_tenths: Option<u32>,
+        hours: Option<u32>,
+    },
+}
+
+/// Whether a finished torrent has shared enough under `policy`: `uploaded` bytes this session of `size`, and
+/// `seeded_secs` since it finished.
+pub fn seeding_done(policy: SeedingPolicy, uploaded: u64, size: u64, seeded_secs: u64) -> bool {
+    match policy {
+        SeedingPolicy::StopAtCompletion => true,
+        SeedingPolicy::KeepSeeding => false,
+        SeedingPolicy::Until {
+            ratio_tenths,
+            hours,
+        } => {
+            let by_ratio = ratio_tenths
+                .is_some_and(|r| uploaded.saturating_mul(10) >= size.saturating_mul(u64::from(r)));
+            let by_time = hours.is_some_and(|h| seeded_secs >= u64::from(h) * 3600);
+            by_ratio || by_time
+        }
+    }
 }
 
 /// Everything the user can configure, with the defaults SPEC.md asks for.
@@ -185,6 +210,8 @@ pub enum State {
 pub struct Engine {
     session: Arc<Session>,
     config: EngineConfig,
+    /// A download's own seeding rule, where it has one (Appendix F, I49); the rest follow the default.
+    seeding: Arc<std::sync::Mutex<HashMap<String, SeedingPolicy>>>,
     watcher: tokio::task::JoinHandle<()>,
     /// The stream cache's cap, changeable while running (Settings).
     stream_cap: std::sync::atomic::AtomicU64,
@@ -253,8 +280,14 @@ impl Engine {
         let session = Session::new_with_opts(downloads, opts)
             .await
             .map_err(|e| TorrentError::Start(format!("{e:#}")))?;
-        let watcher = tokio::spawn(watch_completion(session.clone(), config.seeding));
+        let seeding = Arc::new(std::sync::Mutex::new(HashMap::new()));
+        let watcher = tokio::spawn(watch_completion(
+            session.clone(),
+            config.seeding,
+            seeding.clone(),
+        ));
         Ok(Self {
+            seeding,
             session,
             stream_cap: std::sync::atomic::AtomicU64::new(config.stream_cache_bytes),
             config,
@@ -533,6 +566,20 @@ impl Engine {
             .ok_or_else(|| TorrentError::Unknown(id.into()))
     }
 
+    /// A download's own seeding rule (Appendix F, I49), or None to follow the default.
+    pub fn set_seeding(&self, id: &str, policy: Option<SeedingPolicy>) {
+        if let Ok(mut rules) = self.seeding.lock() {
+            match policy {
+                Some(p) => {
+                    rules.insert(id.to_ascii_lowercase(), p);
+                }
+                None => {
+                    rules.remove(&id.to_ascii_lowercase());
+                }
+            }
+        }
+    }
+
     pub fn files(&self, id: &str) -> Result<Vec<TorrentFile>, TorrentError> {
         self.handle(id)?
             .with_metadata(|m| {
@@ -734,24 +781,44 @@ fn status_of(h: &Handle) -> Status {
     }
 }
 
-/// The seeding policy, enforced: a torrent that finishes is paused, which stops it
-/// uploading. Polls rather than subscribes because librqbit exposes no completion
-/// event; once a second is far finer than the policy needs.
-async fn watch_completion(session: Arc<Session>, policy: SeedingPolicy) {
-    if policy == SeedingPolicy::KeepSeeding {
-        return;
-    }
+/// The seeding rules, enforced: a finished torrent that has shared enough under its rule (its own, or the
+/// default) is paused, which stops it uploading. Polls rather than subscribes because librqbit exposes no
+/// completion event; once a second is far finer than any rule needs.
+async fn watch_completion(
+    session: Arc<Session>,
+    default: SeedingPolicy,
+    rules: Arc<std::sync::Mutex<HashMap<String, SeedingPolicy>>>,
+) {
     let mut tick = tokio::time::interval(Duration::from_secs(1));
+    // When each torrent was first seen finished, for a rule by time.
+    let mut finished_at: HashMap<String, std::time::Instant> = HashMap::new();
     loop {
         tick.tick().await;
-        let finished: Vec<_> = session.with_torrents(|it| {
-            it.filter(|(_, h)| {
+        let rules_now = rules.lock().map(|r| r.clone()).unwrap_or_default();
+        let live: Vec<(String, u64, u64, Handle)> = session.with_torrents(|it| {
+            it.filter_map(|(_, h)| {
                 let s = h.stats();
-                s.finished && matches!(s.state, librqbit::TorrentStatsState::Live)
+                (s.finished && matches!(s.state, librqbit::TorrentStatsState::Live)).then(|| {
+                    (
+                        h.info_hash().as_string(),
+                        s.uploaded_bytes,
+                        s.total_bytes,
+                        h.clone(),
+                    )
+                })
             })
-            .map(|(_, h)| h.clone())
             .collect()
         });
+        let mut finished = Vec::new();
+        for (id, uploaded, total, h) in live {
+            let since = *finished_at
+                .entry(id.clone())
+                .or_insert_with(std::time::Instant::now);
+            let policy = rules_now.get(&id).copied().unwrap_or(default);
+            if seeding_done(policy, uploaded, total, since.elapsed().as_secs()) {
+                finished.push(h);
+            }
+        }
         for h in finished {
             if let Err(e) = session.pause(&h).await {
                 tracing::warn!(error = %e, "could not stop seeding a finished torrent");

@@ -330,3 +330,15 @@ nothing more; its search plugins, feeds and tracker lists are never read.
 **Halves** *(ADR-0056)* — How a rating is stored: 1 to 10, half a star each, so 7 is three and a half stars.
 
 **title_ratings** *(ADR-0056)* — The one view every reader of ratings reads: a title's own rating, or a show's seasons' average.
+
+**HKCU** *(ADR-0060)* — The registry's per-user half: everything the app registers goes here first, with no administrator.
+
+**Shell extension** *(Phase 21)* — A DLL Explorer loads to ask for something, such as a file's thumbnail; it runs inside Explorer.
+
+**SMTC** *(Phase 21)* — System Media Transport Controls: Windows' now-playing panel, which the media keys and the volume flyout drive.
+
+**WASAPI** *(Phase 21)* — Windows' audio API; the voice key records the microphone through it for Whisper.
+
+**Log-mel spectrogram** *(D100)* — Sound as loudness by pitch band over time, on the scale hearing uses: what Whisper reads.
+
+**Split season** *(Appendix F, I30)* — A season IMDb files as a series of its own while TMDB and file names keep it in the show.

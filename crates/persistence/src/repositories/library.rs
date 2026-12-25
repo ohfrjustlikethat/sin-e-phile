@@ -119,6 +119,20 @@ pub struct FileMatch {
     pub confirmed: bool,
 }
 
+/// A present file and what it was accepted as (Appendix F, I27's library health): the title, how many episodes it
+/// holds, and for an episode, its series, season and number.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AcceptedFile {
+    pub file: LocalFile,
+    pub media_item_id: i64,
+    /// The matched title's kind: "film", "series", "episode"... A series means the file's episode was not found.
+    pub kind: String,
+    pub covers: i64,
+    pub series_id: Option<i64>,
+    pub season: Option<i64>,
+    pub episode: Option<i64>,
+}
+
 /// A candidate offered in the review queue.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Candidate {
@@ -478,11 +492,15 @@ impl<'a> LibraryRepository<'a> {
 
     /// Remove a folder's files that are still missing at the end of a scan. Returns how
     /// many.
-    pub async fn purge_missing(&self, folder_id: i64) -> Result<u64, DbError> {
+    /// Forgets this folder's files missing since before `before` (an ISO time): a quiet period, so a file that comes
+    /// back (a drive plugged in again, a folder renamed back) keeps its match and its place (Appendix F, I28).
+    pub async fn purge_missing(&self, folder_id: i64, before: &str) -> Result<u64, DbError> {
         Ok(sqlx::query(
-            "DELETE FROM local_files WHERE folder_id = ?1 AND missing_since IS NOT NULL",
+            "DELETE FROM local_files
+             WHERE folder_id = ?1 AND missing_since IS NOT NULL AND missing_since < ?2",
         )
         .bind(folder_id)
+        .bind(before)
         .execute(self.db.pool())
         .await?
         .rows_affected())
@@ -703,14 +721,63 @@ impl<'a> LibraryRepository<'a> {
         .await?)
     }
 
+    /// Every present file accepted or confirmed as a film or episode, not ignored (Appendix F, I27), with its episode's
+    /// place when it is one; by title, then the largest first.
+    pub async fn accepted_files(&self) -> Result<Vec<AcceptedFile>, DbError> {
+        let columns = FILE_COLUMNS
+            .split(',')
+            .map(|c| format!("l.{}", c.trim()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let rows = sqlx::query(&format!(
+            "SELECT {columns}, m.media_item_id AS matched, m.covers AS covers, mi.kind AS kind,
+                    e.series_id AS series_id, e.season_number AS season, e.episode_number AS episode
+               FROM local_files l
+               JOIN local_file_matches m ON m.local_file_id = l.id
+               JOIN media_items mi ON mi.id = m.media_item_id
+               LEFT JOIN episodes e ON e.media_item_id = m.media_item_id
+              WHERE l.missing_since IS NULL AND l.ignored_at IS NULL
+                AND (m.is_confirmed = 1 OR m.confidence >= ?1)
+              ORDER BY m.media_item_id, l.size_bytes DESC, l.id"
+        ))
+        .bind(crate::MATCH_ACCEPTED_AT)
+        .fetch_all(self.db.pool())
+        .await?;
+        rows.iter()
+            .map(|r| {
+                Ok(AcceptedFile {
+                    file: file(r)?,
+                    media_item_id: r.try_get("matched")?,
+                    kind: r.try_get("kind")?,
+                    covers: r.try_get("covers")?,
+                    series_id: r.try_get("series_id")?,
+                    season: r.try_get("season")?,
+                    episode: r.try_get("episode")?,
+                })
+            })
+            .collect::<Result<_, sqlx::Error>>()
+            .map_err(Into::into)
+    }
+
     /// Present files matched to this item: the copies a film's page can play. Only matches
     /// accepted or confirmed: a guess waiting in the review queue plays nothing.
     pub async fn files_for_item(&self, media_item_id: i64) -> Result<Vec<LocalFile>, DbError> {
         let rows = sqlx::query(&format!(
             "SELECT {FILE_COLUMNS} FROM local_files l
              WHERE l.missing_since IS NULL AND l.id IN (
-                 SELECT local_file_id FROM local_file_matches
-                  WHERE media_item_id = ?1 AND (is_confirmed = 1 OR confidence >= ?2))
+                 SELECT m.local_file_id FROM local_file_matches m
+                  WHERE (m.is_confirmed = 1 OR m.confidence >= ?2)
+                    AND (m.media_item_id = ?1
+                         -- Appendix F, I29: a file holding several episodes, matched to the first, is also the
+                         -- next ones in its season, as many as it covers.
+                         OR (m.covers > 1 AND EXISTS (
+                             SELECT 1 FROM episodes first
+                               JOIN episodes this ON this.series_id = first.series_id
+                                                 AND this.season_number = first.season_number
+                              WHERE first.media_item_id = m.media_item_id
+                                AND this.media_item_id = ?1
+                                AND this.episode_number > first.episode_number
+                                AND this.episode_number < first.episode_number + m.covers))))
              ORDER BY l.size_bytes DESC"
         ))
         .bind(media_item_id)

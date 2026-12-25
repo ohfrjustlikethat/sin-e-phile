@@ -100,7 +100,12 @@ pub fn frontend_ready(window: tauri::Window) -> u32 {
 
     tracing::info!(cold_start_ms = elapsed_ms, "frontend interactive");
     let _ = window.show();
-    let _ = window.set_focus();
+    if crate::commands::shell::start_minimized() {
+        // Started with Windows (ADR-0060): on the taskbar, not in the way.
+        let _ = window.minimize();
+    } else {
+        let _ = window.set_focus();
+    }
     elapsed_ms
 }
 
@@ -125,4 +130,25 @@ pub fn open_sign_up(which: String) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|e| e.to_string())
+}
+
+/// Appendix F, I64: the pad's system menu. `exit` closes the app; `sleep` puts the PC to sleep; `shutdown` shuts it
+/// down, after the menu's own confirmation.
+#[tauri::command]
+#[specta::specta]
+pub async fn system_power(app: tauri::AppHandle, action: String) -> Result<(), String> {
+    match action.as_str() {
+        // As closing the window does: downloads running are asked about first (Appendix F, I50).
+        "exit" => {
+            crate::commands::closing::request_quit(app);
+            Ok(())
+        }
+        // Returns when the PC wakes.
+        "sleep" => tauri::async_runtime::spawn_blocking(sinephile_desktop::win::sleep)
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.message()),
+        "shutdown" => sinephile_desktop::win::shut_down().map_err(|e| e.message()),
+        other => Err(format!("there is no {other} in the system menu")),
+    }
 }
