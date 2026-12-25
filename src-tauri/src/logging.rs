@@ -9,16 +9,20 @@ use std::path::{Path, PathBuf};
 
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer};
 
-/// The portable data directory: `data/` beside the executable (§2.5).
+/// The data folder the app opens (§2.5): resolved exactly as the database's is (`SINEPHILE_DATA_DIR`, else the source
+/// tree's `data/` in development, else `data/` beside the executable), so the logs, Downloads and the caches sit beside
+/// the database the app is using (Appendix F, I85; D88: a run on a scratch folder logged and downloaded beside the exe).
 ///
-/// Falls back to the current directory only when the executable path cannot be
-/// resolved, which in practice means a test harness.
+/// Falls back to `data/` beside the executable, or the current directory, only when the folder cannot be made.
 pub fn data_dir() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(Path::to_path_buf))
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("data")
+    sinephile_persistence::paths::data_dir(sinephile_persistence::DataLocation::Development)
+        .unwrap_or_else(|_| {
+            std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(Path::to_path_buf))
+                .unwrap_or_else(|| PathBuf::from("."))
+                .join("data")
+        })
 }
 
 pub fn init() -> Option<tracing_appender::non_blocking::WorkerGuard> {
