@@ -382,6 +382,12 @@ Honestly:
   and Netflix, Kodi and Jellyfin histories in; Trakt both ways through your own Trakt app, under nine written rules that
   never lose a change, with scrobbling as you watch; watch stats and a year in film; private sessions, following a show
   with an Upcoming page, and backups kept daily.
+- ✅ **Windows itself** (Phase 21): "Play in sin·e·phile" in Explorer, file and `magnet:` associations, start with
+  Windows, all removed exactly as written (a CI round trip installs, registers, uninstalls and finds nothing left); a
+  library film's poster as its thumbnail in Explorer, marked when watched; the media keys and the volume flyout, a jump
+  list, taskbar progress and notifications; voice search by Windows' own speech, or on a fast PC by Whisper running on
+  the PC; a pad system menu, remappable keys and buttons, library health, seeding and storage rules, and asking before
+  quitting with downloads running (or carrying on in the tray).
 - ⬜ Everything else described above this section
 
 ---

@@ -32,9 +32,9 @@
       },
       {
         "id": "21.3",
-        "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set. PROGRESS 2026-12-25: Windows' own speech done (68349f4): crates/voice (SAPI 5's in-process recogniser, dictation, offline, the default microphone, the 5,000 most-voted titles offered as phrases; what was heard cleaned into a search), the TV keyboard's voice key (shown only where Windows has a recogniser; what is heard written as it is heard; B stops a listen), eval voice (synthetic speech: titles found first 26/43, in the first five 28/43; docs/eval-results.md). Left: Whisper on Tier 2, one shared engine (D100), built after 21.6 so it does not hold up the shell work.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set. DONE 2026-12-25: Windows' own speech (68349f4; titles found first 26/43), and Whisper on Tier 2 (crates/whisper 61badb6, voice key 0ac8852): base.en quantised on ONNX Runtime, behind a 79 MB button, WASAPI capture with an end-of-speech rule; eval voice --whisper: titles found first 33/43 = 76.7%, word accuracy 72.9%, slowest 324 ms (docs/eval-results.md). D100's subtitle half carried to Phase 23.",
+        "status": "complete",
+        "commit": "0ac8852"
       },
       {
         "id": "21.4",
@@ -2449,9 +2449,9 @@
         },
         {
           "id": "21.3",
-          "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set. PROGRESS 2026-12-25: Windows' own speech done (68349f4): crates/voice (SAPI 5's in-process recogniser, dictation, offline, the default microphone, the 5,000 most-voted titles offered as phrases; what was heard cleaned into a search), the TV keyboard's voice key (shown only where Windows has a recogniser; what is heard written as it is heard; B stops a listen), eval voice (synthetic speech: titles found first 26/43, in the first five 28/43; docs/eval-results.md). Left: Whisper on Tier 2, one shared engine (D100), built after 21.6 so it does not hold up the shell work.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set. DONE 2026-12-25: Windows' own speech (68349f4; titles found first 26/43), and Whisper on Tier 2 (crates/whisper 61badb6, voice key 0ac8852): base.en quantised on ONNX Runtime, behind a 79 MB button, WASAPI capture with an end-of-speech rule; eval voice --whisper: titles found first 33/43 = 76.7%, word accuracy 72.9%, slowest 324 ms (docs/eval-results.md). D100's subtitle half carried to Phase 23.",
+          "status": "complete",
+          "commit": "0ac8852"
         },
         {
           "id": "21.4",
@@ -2786,7 +2786,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.3, Whisper on Tier 2 (D100): a shared crate crates/whisper on ONNX Runtime (ort, already required): log-mel spectrogram (80 bins, 16 kHz, n_fft 400, hop 160), greedy decoding with the non-cached decoder, tokens decoded with the tokenizer the meaning model already uses; the model behind a button with its size (ADR-0014), hash-checked; microphone capture at 16 kHz mono through WASAPI's own conversion; gated in crates/tiers/src/lib.rs; voice search uses it on Tier 2; measured with `cargo run -p eval -- voice`. Then 21.7 close (docs/phases/phase-21-windows-platform-integration.md).",
+  "next_action": "Phase 21, 21.7 close: write docs/learning/phase-21-notes.md (four sections, concepts as file:line), the HOW_IT_WORKS.md and GLOSSARY.md stubs, README.md, the Phase 21 batch in docs/MANUAL_TESTS.md; run every eval (`cargo run -p eval --release -- all`) against Phase 20's numbers in docs/eval-results.md; carry E2, E3, E5 with their measured state; then `/closephase`.",
   "blockers": [
     {
       "id": "B19",

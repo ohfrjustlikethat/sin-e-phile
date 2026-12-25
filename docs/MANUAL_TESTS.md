@@ -124,3 +124,34 @@ The author, on the installed release with their own data.
 - [ ] **Phase 14 E6, every first-run screen:** the seven first-run shots in `docs/design/review/phase-19/` (The first
       run, 1 to 7): is each one beautiful? Say which are not.
 - [ ] A backup: Settings, About, Back up now, then Restore that file: the summary counts what each profile received.
+
+## Windows itself (Phase 21), with the checks carried in
+
+The author, on the installed release with their own data. Phase 21's E2, E3 and E5 need your hands and your screens;
+everything up to that is built and tested (docs/phases/phase-21-windows-platform-integration.md).
+
+- [ ] **E5, high DPI and two monitors:** with Windows' display scale at 100%, then 150%, then 200%, play a film: the
+      picture fills its frame with no seam or gap at any edge. If you have two monitors at different scales, drag the
+      playing window from one to the other: the same. Say what you saw at each.
+- [ ] **E2, the media keys and the flyout:** play a library film, then press your keyboard's play/pause key, and open
+      Windows' volume flyout: it shows the film's title and poster, and its play/pause works. A Bluetooth remote or
+      headphones' button, if you have one: the same.
+- [ ] **E3, a magnet link from a browser:** in Settings, Windows, turn on "Offer sin-e-phile for magnet links" (then choose
+      it in Windows' Default apps if another app holds them), then click a magnet link on a web page: sin·e·phile opens it, and starts playing it if asked.
+- [ ] **Thumbnails in Explorer:** Settings, Windows, turn on "Posters as Explorer thumbnails", then open a library folder in
+      Explorer with large icons: your films show their posters, watched ones marked in the corner; any other video
+      shows Windows' own frame.
+- [ ] **The jump list and toolbar:** right-click sin·e·phile on the taskbar: Continue watching lists your films; hover
+      the taskbar button while a film plays: play, pause and skip buttons work.
+- [ ] **Notifications:** with the window minimised, let a download finish: Windows says so.
+- [ ] **Awake while playing:** play a film, then in an administrator terminal run `powercfg /requests`: sin·e·phile is
+      listed under DISPLAY; pause for more than ten minutes and it is gone.
+- [ ] **Voice search with your own voice:** on the TV keyboard, press the voice key and say a film's title: it is
+      typed. On this PC (Tier 2), Settings, Controller, Voice search, "Use Whisper (79 MB)", then try the same titles
+      again: say which heard you better.
+- [ ] **The pad's system menu:** hold Menu: the system menu opens. Sleep the PC from it, wake it, then hold Menu again
+      and Shut down (after its question). Say whether both did what they said.
+- [ ] **Closing with downloads running:** start a download, close the window: it asks; choose "Keep downloading in
+      the tray": the window goes, the tray icon shows progress, clicking it brings the window back.
+- [ ] **Phase 20 E1, Trakt on your own app**, **Phase 19 E11, leaving the player**, **Phase 7 E7, the VPN** and
+      **Phase 14 E6, every first-run screen**: as in the Phase 20 batch above, still waiting.
