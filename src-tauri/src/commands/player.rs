@@ -509,8 +509,14 @@ pub async fn state_loop(app: AppHandle) {
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(250));
     loop {
         tick.tick().await;
-        if let Some(rt) = app.state::<AppState>().player() {
-            let _ = app.emit("player-state", view(&rt));
+        match app.state::<AppState>().player() {
+            Some(rt) => {
+                // Phase 21: the display kept awake while playing (I18), the media flyout's play state.
+                let s = rt.player.state();
+                crate::commands::desktop::player_tick(!s.idle, s.paused);
+                let _ = app.emit("player-state", view(&rt));
+            }
+            None => crate::commands::desktop::player_tick(false, false),
         }
     }
 }

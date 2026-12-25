@@ -245,6 +245,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::shell::set_shell,
             commands::shell::open_default_apps,
             commands::shell::open_link,
+            commands::desktop::now_playing,
         ])
         // `AssetProgress` travels as an EVENT payload, so no command signature mentions it
         // and specta would not export it. Registered explicitly rather than hand-written in
@@ -300,6 +301,8 @@ pub fn run() {
         .setup(move |app| {
             builder.mount_events(app);
             app.manage(AppState::new());
+            // Phase 21: media keys, the taskbar button, the display request (on the main thread, which owns COM).
+            commands::desktop::setup(app.handle());
             tauri::async_runtime::spawn(commands::torrent::progress_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::player::state_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::library::library_loop(app.handle().clone()));

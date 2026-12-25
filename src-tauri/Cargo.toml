@@ -82,6 +82,7 @@ sinephile-downloads = { path = "../crates/downloads" }
 sinephile-imports = { path = "../crates/imports" }
 sinephile-sync = { path = "../crates/sync" }
 sinephile-shell = { path = "../crates/shell" }
+sinephile-desktop = { path = "../crates/desktop" }
 sinephile-taste = { path = "../crates/taste" }
 notify = { version = "=8.2.0", default-features = false }
 

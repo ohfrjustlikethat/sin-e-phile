@@ -10,7 +10,6 @@ description = "The Windows desktop around the player: display awake, media keys,
 windows = { version = "0.61", features = [
     "Foundation",
     "Media",
-    "Storage",
     "Storage_Streams",
     "Win32_Foundation",
     "Win32_System_Com",

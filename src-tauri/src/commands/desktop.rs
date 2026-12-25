@@ -1,0 +1,186 @@
+//! The desktop around the player (Phase 21, 21.2), wiring only: `crates/desktop` decides what the display, the media
+//! keys' flyout and the taskbar show; this module feeds it the player's and the downloads' state.
+
+use std::sync::{Arc, Mutex};
+
+use serde_json::json;
+use sinephile_desktop::awake::Awake;
+use sinephile_desktop::progress::{self, Bar};
+use sinephile_desktop::{media, win};
+use sinephile_persistence::model::MediaKind;
+use sinephile_persistence::repositories::{episodes::EpisodeRepository, media::MediaRepository};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::state::AppState;
+
+struct Desktop {
+    media: Option<Arc<win::MediaControls>>,
+    taskbar: Option<win::TaskbarProgress>,
+    display: Option<win::DisplayRequest>,
+    awake: Awake,
+    status: Option<win::Status>,
+    bar: Option<Bar>,
+}
+
+static DESKTOP: Mutex<Option<Desktop>> = Mutex::new(None);
+
+/// On the main thread, once the window exists: the media controls, the taskbar button and the display request.
+pub fn setup(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let hwnd = match window.hwnd() {
+        Ok(h) => h.0 as isize,
+        Err(error) => {
+            tracing::warn!(%error, "no window handle; media keys and the taskbar bar are off");
+            return;
+        }
+    };
+    let handle = app.clone();
+    let media = win::MediaControls::for_window(hwnd, move |b| on_button(&handle, b))
+        .inspect_err(|error| tracing::warn!(%error, "media keys unavailable"))
+        .ok()
+        .map(Arc::new);
+    let taskbar = win::TaskbarProgress::for_window(hwnd)
+        .inspect_err(|error| tracing::warn!(%error, "taskbar progress unavailable"))
+        .ok();
+    let display = win::DisplayRequest::new()
+        .inspect_err(|error| tracing::warn!(%error, "display request unavailable"))
+        .ok();
+    *DESKTOP.lock().expect("desktop") = Some(Desktop {
+        media,
+        taskbar,
+        display,
+        awake: Awake::default(),
+        status: None,
+        bar: None,
+    });
+}
+
+/// A media key or flyout button, as the window's own player intent (the keyboard's path), so Stop leaves the player
+/// as Back does rather than stopping it underneath the page.
+fn on_button(app: &AppHandle, button: win::Button) {
+    use win::Button as B;
+    let paused = app
+        .state::<AppState>()
+        .player()
+        .map(|rt| rt.player.state().paused);
+    let intent = match button {
+        B::Play if paused == Some(true) => json!({ "kind": "toggle_pause" }),
+        B::Pause if paused == Some(false) => json!({ "kind": "toggle_pause" }),
+        B::Play | B::Pause => return,
+        B::Stop => json!({ "kind": "back" }),
+        B::Next => json!({ "kind": "episode", "next": true }),
+        B::Previous => json!({ "kind": "episode", "next": false }),
+        B::FastForward => json!({ "kind": "seek", "seconds": 10 }),
+        B::Rewind => json!({ "kind": "seek", "seconds": -10 }),
+    };
+    tracing::debug!(?button, "media key");
+    let _ = app.emit("media-key", intent);
+}
+
+fn now_seconds() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+/// The player's state, a few times a second: the display kept awake or not (I18), the flyout's play state.
+pub fn player_tick(open: bool, paused: bool) {
+    let mut guard = DESKTOP.lock().expect("desktop");
+    let Some(d) = guard.as_mut() else {
+        return;
+    };
+    let awake = d.awake.update(open, paused, now_seconds());
+    if let Some(r) = d.display.as_mut() {
+        if let Err(error) = r.keep_awake(awake) {
+            tracing::warn!(%error, "display request");
+        }
+    }
+    let status = match (open, paused) {
+        (false, _) => win::Status::Closed,
+        (true, true) => win::Status::Paused,
+        (true, false) => win::Status::Playing,
+    };
+    if d.status != Some(status) {
+        d.status = Some(status);
+        if let Some(m) = &d.media {
+            let _ = m.status(status);
+        }
+    }
+}
+
+/// The downloads, as the taskbar button's bar.
+pub fn downloads(items: &[progress::Item]) {
+    let mut guard = DESKTOP.lock().expect("desktop");
+    let Some(d) = guard.as_mut() else {
+        return;
+    };
+    let bar = progress::bar(items);
+    if d.bar != Some(bar) {
+        d.bar = Some(bar);
+        if let Some(t) = &d.taskbar {
+            let _ = t.show(bar);
+        }
+    }
+}
+
+/// What is playing, for the media keys' flyout: the window's title, and the catalogue's year, series, numbers and
+/// poster when it is a catalogue title.
+#[tauri::command]
+#[specta::specta]
+pub async fn now_playing(
+    state: State<'_, AppState>,
+    title: String,
+    media_item_id: Option<i32>,
+) -> Result<(), String> {
+    let mut playing = media::NowPlaying {
+        title,
+        ..Default::default()
+    };
+    let mut art = None;
+    let mut episode = false;
+    if let (Some(id), Some(db)) = (media_item_id, state.db()) {
+        let media_repo = MediaRepository::new(&db);
+        if let Ok(Some(item)) = media_repo.by_id(i64::from(id)).await {
+            playing.year = item.release_year.map(|y| y as i32);
+            if item.kind == MediaKind::Episode {
+                episode = true;
+                playing.title = item.primary_title.clone();
+                if let Ok(Some((series, Some(season), Some(number)))) =
+                    EpisodeRepository::new(&db).placement(item.id).await
+                {
+                    playing.episode = Some((season as u32, number as u32));
+                    playing.series = media_repo
+                        .by_id(series)
+                        .await
+                        .ok()
+                        .flatten()
+                        .map(|s| s.primary_title);
+                }
+            }
+        }
+        art = crate::commands::artwork::poster(state.clone(), id)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|url| sinephile_artwork::posters::data_url_bytes(&url));
+    }
+    let display = media::display(&playing);
+    let controls = DESKTOP
+        .lock()
+        .expect("desktop")
+        .as_ref()
+        .and_then(|d| d.media.clone());
+    if let Some(controls) = controls {
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Err(error) = controls.show(&display, art.as_deref(), episode) {
+                tracing::warn!(%error, "media flyout");
+            }
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}

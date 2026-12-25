@@ -4,6 +4,7 @@ import { PlayerScreen } from "@/features/player/PlayerScreen";
 import { DetailScreen } from "@/features/detail/DetailScreen";
 import { useDropToPlay } from "@/features/player/useDropToPlay";
 import { useLaunches } from "./launches";
+import { useDesktop } from "./desktop";
 import { sendPlayerIntent } from "@/features/player/intentBus";
 import { adjustValue, moveFocus, moveHeld, startGamepad } from "@/lib/gamepad";
 import { LiveScreen } from "@/features/live/LiveScreen";
@@ -87,6 +88,8 @@ export function App() {
   const { destination, settingsOpen, setDestination, setSettingsOpen } =
     useUi();
   const playing = useUi((s) => s.playing);
+  // Phase 21: the media keys' flyout and the media keys themselves.
+  useDesktop(playing);
   const reviewOpen = useUi((s) => s.reviewOpen);
   const tasteOpen = useUi((s) => s.tasteOpen);
   const statsOpen = useUi((s) => s.statsOpen);

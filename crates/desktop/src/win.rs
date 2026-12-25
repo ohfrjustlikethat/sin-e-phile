@@ -2,16 +2,15 @@
 //! System Media Transport Controls (the media keys, the volume flyout, Bluetooth remotes; Phase 21 E2), and the
 //! taskbar button's progress bar.
 
-use std::path::Path;
-
 use windows::core::{factory, Result, HSTRING, PWSTR};
 use windows::Foundation::TypedEventHandler;
 use windows::Media::{
     MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls,
     SystemMediaTransportControlsButton, SystemMediaTransportControlsButtonPressedEventArgs,
 };
-use windows::Storage::StorageFile;
-use windows::Storage::Streams::RandomAccessStreamReference;
+use windows::Storage::Streams::{
+    DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference,
+};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Power::{
@@ -165,11 +164,11 @@ impl MediaControls {
         Ok(MediaControls { controls })
     }
 
-    /// What the flyout shows, and the poster beside it when there is one.
+    /// What the flyout shows, and the poster beside it when there is one (its image bytes).
     pub fn show(
         &self,
         display: &Display,
-        artwork: Option<&Path>,
+        artwork: Option<&[u8]>,
         next_episode: bool,
     ) -> Result<()> {
         let updater = self.controls.DisplayUpdater()?;
@@ -178,10 +177,15 @@ impl MediaControls {
         let video = updater.VideoProperties()?;
         video.SetTitle(&HSTRING::from(display.title.as_str()))?;
         video.SetSubtitle(&HSTRING::from(display.subtitle.as_str()))?;
-        if let Some(path) = artwork.filter(|p| p.exists()) {
-            let file =
-                StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))?.get()?;
-            updater.SetThumbnail(&RandomAccessStreamReference::CreateFromFile(&file)?)?;
+        if let Some(bytes) = artwork.filter(|b| !b.is_empty()) {
+            let stream = InMemoryRandomAccessStream::new()?;
+            let writer = DataWriter::CreateDataWriter(&stream)?;
+            writer.WriteBytes(bytes)?;
+            writer.StoreAsync()?.get()?;
+            writer.FlushAsync()?.get()?;
+            writer.DetachStream()?;
+            stream.Seek(0)?;
+            updater.SetThumbnail(&RandomAccessStreamReference::CreateFromStream(&stream)?)?;
         }
         updater.Update()?;
         self.controls.SetIsNextEnabled(next_episode)?;

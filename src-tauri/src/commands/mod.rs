@@ -9,6 +9,7 @@ pub mod assets;
 pub mod backup;
 pub mod browse;
 pub mod catalogue;
+pub mod desktop;
 pub mod downloads;
 pub mod home;
 pub mod imports;

@@ -675,6 +675,11 @@ export const commands = {
 	 *  on the local stream server, as any stream (ADR-0057: only the watched file is fetched).
 	 */
 	openLink: (link: string) => typedError<OpenedLinkView, string>(__TAURI_INVOKE("open_link", { link })),
+	/**
+	 *  What is playing, for the media keys' flyout: the window's title, and the catalogue's year, series, numbers and
+	 *  poster when it is a catalogue title.
+	 */
+	nowPlaying: (title: string, mediaItemId: number | null) => typedError<null, string>(__TAURI_INVOKE("now_playing", { title, mediaItemId })),
 };
 
 /* Types */

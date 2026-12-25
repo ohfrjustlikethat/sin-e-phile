@@ -68,6 +68,17 @@ pub fn data_url(webp: &[u8]) -> String {
     )
 }
 
+/// The image inside a `data:` URL made by [`data_url`] (or any base64 `data:` URL): the bytes the media keys' flyout
+/// is given (Phase 21). None for anything else.
+pub fn data_url_bytes(url: &str) -> Option<Vec<u8>> {
+    use base64::Engine;
+    let (head, body) = url.strip_prefix("data:")?.split_once(',')?;
+    if !head.ends_with(";base64") {
+        return None;
+    }
+    base64::engine::general_purpose::STANDARD.decode(body).ok()
+}
+
 pub struct Posters {
     cache: Arc<ArtworkCache>,
     client: reqwest::Client,
@@ -178,6 +189,16 @@ mod tests {
             "nothing asked unless chosen"
         );
         assert_eq!(data_url(b"RIFF"), "data:image/webp;base64,UklGRg==");
+        assert_eq!(
+            data_url_bytes(&data_url(b"RIFF")).as_deref(),
+            Some(&b"RIFF"[..])
+        );
+        assert_eq!(
+            data_url_bytes("data:image/jpeg;base64,/9j/"),
+            Some(vec![0xff, 0xd8, 0xff])
+        );
+        assert_eq!(data_url_bytes("data:text/plain,hello"), None);
+        assert_eq!(data_url_bytes("https://example.com/p.jpg"), None);
     }
 
     #[test]

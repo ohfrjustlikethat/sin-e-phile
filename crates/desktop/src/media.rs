@@ -1,7 +1,5 @@
 //! What the media keys' flyout (System Media Transport Controls) shows for what is playing (Phase 21 E2).
 
-use std::path::PathBuf;
-
 /// What is playing, as the window and the catalogue know it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NowPlaying {
@@ -11,8 +9,6 @@ pub struct NowPlaying {
     /// For an episode: the series' title, and its season and episode numbers.
     pub series: Option<String>,
     pub episode: Option<(u32, u32)>,
-    /// A poster on disk, when the catalogue has one.
-    pub artwork: Option<PathBuf>,
 }
 
 /// The flyout's two lines.

@@ -5659,6 +5659,7 @@ dependencies = [
  "serde_json",
  "sinephile-artwork",
  "sinephile-catalogue",
+ "sinephile-desktop",
  "sinephile-downloads",
  "sinephile-embedder",
  "sinephile-embedding",

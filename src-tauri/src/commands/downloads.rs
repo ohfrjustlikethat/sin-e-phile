@@ -240,6 +240,28 @@ pub async fn downloads_loop(app: AppHandle) {
         }
         log.add(&db, m.speed()).await;
         let _ = app.emit("downloads-changed", ());
+        // Phase 21: every download as the taskbar button's one bar.
+        if let Ok(all) = DownloadRepository::new(&db).all().await {
+            use sinephile_desktop::progress::{Item, State};
+            let items: Vec<Item> = all
+                .iter()
+                .filter_map(|d| {
+                    let state = match d.state {
+                        DownloadState::Active => State::Downloading,
+                        DownloadState::Queued | DownloadState::Paused => State::Paused,
+                        DownloadState::Failed => State::Failed,
+                        DownloadState::Done => State::Finished,
+                        DownloadState::Cancelled => return None,
+                    };
+                    Some(Item {
+                        done: d.done_bytes.max(0) as u64,
+                        total: d.total_bytes.map(|t| t.max(0) as u64),
+                        state,
+                    })
+                })
+                .collect();
+            crate::commands::desktop::downloads(&items);
+        }
     }
 }
 
