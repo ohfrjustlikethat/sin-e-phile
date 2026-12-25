@@ -32,8 +32,8 @@
       },
       {
         "id": "22.3",
-        "text": "The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread.",
-        "status": "not_started",
+        "text": "The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread. PROGRESS 2026-12-26: Home's cold first paint 827-860 ms to 499-523 (373ac4b: Home's faces preloaded; the late fonts under font-display: block were the cost, found from the load's own timeline); code splitting measured (650 KB to 305 KB, 10-15 ms, within noise) and not kept. Left: the query plans and index audit; render profiling.",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -2547,8 +2547,8 @@
         },
         {
           "id": "22.3",
-          "text": "The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread.",
-          "status": "not_started",
+          "text": "The database and the frontend: query plans and an index audit, batching, prepared statements; bundle analysis and code splitting, render profiling, memoisation only where measured, image decoding off the main thread. PROGRESS 2026-12-26: Home's cold first paint 827-860 ms to 499-523 (373ac4b: Home's faces preloaded; the late fonts under font-display: block were the cost, found from the load's own timeline); code splitting measured (650 KB to 305 KB, 10-15 ms, within noise) and not kept. Left: the query plans and index audit; render profiling.",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2843,7 +2843,7 @@
       ]
     }
   ],
-  "next_action": "Phase 22: when the soak finishes (about 04:30; C:/Users/hashi/AppData/Local/Temp/claude/cb57a0ecc3f43c1b/5d68e3cc-bfed-4db3-ab40-5481fcfd5f6f/scratchpad/soak-4h-tier0.out), record E2 from tools/perf/soak.py's slope; then verify I85, the search warm-up and the spelling words in a release launch (src-tauri/src/logging.rs, src-tauri/src/commands/search.rs: 'search warmed' logs spelling_words and memory_mb), and continue 22.6 with I20 (a busy sound device must not delay the picture) in crates/player/src/player.rs.",
+  "next_action": "Phase 22: 22.3's query plans and index audit (EXPLAIN QUERY PLAN for every repository read the app runs per page or per keystroke, on the development data's scratch copy, C:/Users/hashi/AppData/Local/Temp/claude/cb57a0ecc3f43c1b/5d68e3cc-bfed-4db3-ab40-5481fcfd5f6f/scratchpad/data), then 22.5: every section 2.3 budget measured inside tools/tier0/launch.py (tools/perf/launches.py --tier0; target/release/eval.exe search in the job; the local first frame with scratchpad/i20/late.py; the swarm first frame from crates/playback/tests/end_to_end.rs in the job).",
   "blockers": [
     {
       "id": "B19",
