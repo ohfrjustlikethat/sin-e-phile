@@ -4123,3 +4123,21 @@ offline. **Synthetic speech**: clear, but an English voice reading Japanese titl
 What still misses: one-word titles heard as everyday words or with "The" in front (Stalker, Alien, Akira, Heat),
 romanised Japanese, and titles read with their punctuation. The title grammar rarely wins over dictation (a grammar
 first pass, and the recogniser's alternatives matched against the catalogue, are D101). Whisper on Tier 2 is 21.3b.
+
+### 21.3: voice search with Whisper on the PC (Tier 2), 2026-12-25, 61badb6
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe voice --whisper <dir>`: the same 53 WAVs (Microsoft David) heard by
+Whisper base.en, quantised, on ONNX Runtime (`crates/whisper`, D100), on the CPU of the Tier 2 dev machine; the model's
+three files as published (pinned SHA-256). No phrase list: Whisper is not given the titles.
+
+| Recogniser | Word accuracy | Exactly right | Titles found first | In the first five | Slowest |
+|---|---|---|---|---|---|
+| Windows' own (above, as shipped) | 58.5% | 26/53 | 26/43 = 60.5% | 28/43 = 65.1% | 327 ms |
+| Whisper base.en, before the loop guard | 72.9% | 35/53 | 33/43 = 76.7% | 35/43 = 81.4% | 571 ms |
+| **Whisper base.en, a phrase said three times cut to once** | **72.9%** | **35/53** | **33/43 = 76.7%** | **35/43 = 81.4%** | **324 ms** |
+
+The 571 ms was "Shichinin no samurai" heard as "Xi Jinping" eleven times over, a greedy decoder's loop; the guard stops
+at the third saying and keeps one. What still misses: titles written unlike they are said ("Se7en" heard "7",
+"WALL-E" "Walling", "8 1/2" "8.5", "Face/Off"), and romanised Japanese read by an English voice (Ikiru, Kimi no Na
+wa, Sen to Chihiro). The model's own speed: `crates/whisper/tests/speech.rs` hears "search for the seventh seal"
+in 863 ms in a debug build after 360 ms to load.
