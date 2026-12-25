@@ -1700,7 +1700,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I23 | Fix a wrong match from the film's own page | 19 | S | 8c1d11b |
 | I24 | Pictures without a key: `poster.jpg`, `folder.jpg` or `fanart.jpg` beside the file, cover art inside the file, else a frame from the film | 19 | M | 5960619 |
 | I25 | Scan progress in the masthead | 19 | S | 5cf73f7 |
-| I26 | `.nfo` files (an IMDb or TMDB id inside) read as the strongest identification signal | 21 | M | |
+| I26 | `.nfo` files (an IMDb or TMDB id inside) read as the strongest identification signal | 21 | M | 01020af |
 | I27 | Library health: duplicates (keep the better copy), episodes missing from a season, files that will not play | 21 | M | |
 | I28 | A drive that is not connected shows its films as "drive not connected", not gone; missing files purged after a quiet period (D74) | 21 | S | 6fb7470 |
 | I29 | A file holding two episodes is offered for both (D73) | 21 | S | 691ce89 |
@@ -1737,7 +1737,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 
 | ID | Improvement | Phase | Size | Done |
 |---|---|---|---|---|
-| I48 | A storage rule: keep downloads under N GB, delete watched first, automatically | 21 | S | |
+| I48 | A storage rule: keep downloads under N GB, delete watched first, automatically | 21 | S | 5c41ac0 |
 | I49 | Seeding rules: by ratio or by time, a default and per download | 21 | S | 9d5323d |
 | I50 | Ask before quitting mid-download; optionally keep downloading in the tray | 21 | M | |
 | I51 | Connection health in Downloads: port reachable, DHT nodes, the bound adapter | 22 | S | |
