@@ -4240,3 +4240,15 @@ step, `sinephile_desktop::win::private_mb`) and a half-second trace:
   back.
 - What is left (173 MB): WebView2's six processes about 105 MB, the app's own process about 68 MB (the database pool,
   the mapped vector index's touched pages, the runtime).
+
+### 22.2: installed size, what can and cannot shrink, 2026-12-26
+
+| Part | Size | Finding |
+|---|---|---|
+| `sin-e-phile.exe`, default release profile | 77.7 MB | `strip = "symbols"` and `lto = "thin"`: **79.7 MB** (symbols live in the .pdb on Windows; LTO's inlining added code); reverted |
+| libmpv-2.dll (D65: to be shipped by the installer) | 115.5 MB | the publisher's builds are all full (30 to 32 MB compressed); no slimmer variant |
+| DirectML.dll | 17.7 MB | not needed: `eval search` runs the model with it moved aside (43/43, the same meaning score); ONNX Runtime loads it only for the GPU provider, and the installer never shipped it |
+| The frontend (embedded) | 3.7 MB | |
+| ONNX Runtime, linked in | from a 325 MB static library | a share of the exe |
+
+An install is about 195 MB against §2.3's 120 MB: **not met**. The decision is the author's (DECISIONS_PENDING P15).

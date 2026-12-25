@@ -14,6 +14,7 @@ removed only when resolved — with a line saying which ADR resolved them.
 | [P1 — Source-only distribution versus Phase 27 packaging](#p1) | Phase 27 | 2026-08-30 |
 | [P5 — Where the review queue's confidence threshold is set](#p5) | Phase 12 | 2026-08-31 |
 | [P6 — Windows Sandbox pass on a genuinely bare machine](#p6) | Phase 27 | 2026-08-31 |
+| [P15 — Installed size: the player alone is near the whole budget](#p15-installed-size-the-player-alone-is-near-the-whole-budget-raised-2026-12-26) | Phase 22's close | 2026-12-26 |
 
 **Resolved:** P2 (ADR-0018), P3 (ADR-0019), P4 (ADR-0017) — see [Resolved](#resolved).
 
@@ -595,3 +596,39 @@ Option 1 in Phase 22; if E3 is still below 0.75 there, it is recorded as not met
 ### Decided 2026-12-24
 
 The author: "your call". The default stands: option 1 in Phase 22, then option 3 if it falls short.
+
+## P15 — Installed size: the player alone is near the whole budget (raised 2026-12-26)
+
+**Decide by:** Phase 22's close · **Raised:** 2026-12-26, Phase 22's baseline (`docs/eval-results.md`, 22.1, 22.2)
+
+### The decision
+
+§2.3 budgets the installed app at under 120 MB, optional downloads excluded. The player it must ship (libmpv, a locked
+technology, D65) is 115.5 MB on its own; with the app's 77.7 MB exe the install is about 195 MB. Is the budget changed,
+or is the player made smaller?
+
+What was measured: the exe does not shrink by profile (stripping removes nothing on Windows, whose symbols live in a
+separate file; thin LTO made it 2 MB larger); ONNX Runtime is linked in from a 325 MB static library; the frontend is
+3.7 MB; `DirectML.dll` (17.7 MB) is not needed and not shipped. The publisher of the libmpv builds offers only full
+builds (30 to 32 MB compressed, about 115 MB unpacked).
+
+### Options
+
+1. **Count the player in a new number** (taken unless you say otherwise): §2.3's row becomes "installed under 200 MB,
+   the player included, optional downloads excluded", with the exe's and the player's sizes tracked in CI so neither
+   grows unseen (22.4). *Cost:* a budget nearly twice the old one; nothing else changes.
+2. **Build a smaller libmpv**: only the decoders, demuxers and protocols the app plays, without Vulkan, shaderc,
+   Lua and JavaScript; built in CI from source and pinned. *Cost:* days of work on a cross-compiled C toolchain, a
+   build to keep working with every mpv release, and the risk of a file that plays here and not on a person's machine;
+   a guess of 50 to 70 MB saved, not measured.
+3. **Leave the budget and record it as not met** in Phase 22's E1, with these numbers.
+
+### Recommendation
+
+Option 1: the player is the app's purpose and a locked choice, and 200 MB is still a small install; option 2's saving is
+a guess bought with permanent maintenance.
+
+### The default if the answer is "your call"
+
+Option 1, with an ADR and the §2.3 amendment; until you answer, E1's installed-size line stays not met, never
+redefined (CLAUDE.md rule 11).
