@@ -346,6 +346,8 @@ pub fn run() {
             tauri::async_runtime::spawn(commands::browse::warm(app.handle().clone()));
             tauri::async_runtime::spawn(commands::search::model_upkeep(app.handle().clone()));
             tauri::async_runtime::spawn(commands::search::warm_after_launch(app.handle().clone()));
+            // Appendix F, I19: which codecs the GPU decodes, asked off the launch path (130 to 440 ms for the driver).
+            crate::tiers::probe_decoders_after(std::time::Duration::from_secs(5));
 
             // THE DATABASE OPENS OFF THE STARTUP PATH, and the catalogue refreshes
             // itself behind it (D37, ADR-0030). Both on a background task, because

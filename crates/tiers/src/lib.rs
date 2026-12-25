@@ -110,6 +110,9 @@ pub struct HardwareProfile {
     pub cpu_brand: String,
     pub gpu_name: Option<String>,
     pub hardware_decode: bool,
+    /// Appendix F, I19 (D67): a display is in HDR mode now (10 ms to ask). Which codecs the GPU decodes takes longer to
+    /// ask and is asked after launch ([`decoders`]).
+    pub hdr_display: bool,
     /// The tier detection arrived at, before any override.
     pub detected_tier: Tier,
     /// The tier actually in force. Differs only when the user has overridden.
@@ -193,7 +196,6 @@ pub fn detect() -> HardwareProfile {
         hardware_decode = false;
     }
     let detected_tier = classify(total_memory_mb, physical_cores, hardware_decode, has_gpu);
-
     HardwareProfile {
         total_memory_mb,
         physical_cores,
@@ -201,6 +203,7 @@ pub fn detect() -> HardwareProfile {
         cpu_brand,
         gpu_name,
         hardware_decode,
+        hdr_display: probe_hdr_display(),
         detected_tier,
         effective_tier: detected_tier,
         overridden: false,
@@ -265,6 +268,132 @@ fn probe_gpu() -> (Option<String>, bool, bool) {
     }
 }
 
+/// The codecs a GPU decodes itself (Appendix F, I19).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Codecs {
+    pub hevc: bool,
+    pub av1: bool,
+}
+
+/// D3D11's decoder profiles, as GUIDs: H.265 Main and Main 10, AV1 Profile 0.
+pub const PROFILE_HEVC_MAIN: u128 = 0x5b11d51b_2f4c_4452_bcc3_09f2a1160cc0;
+pub const PROFILE_HEVC_MAIN10: u128 = 0x107af0e0_ef1a_4d19_aba8_67a163073d13;
+pub const PROFILE_AV1_PROFILE0: u128 = 0xb8be4ccb_cf53_46ba_8d59_d6b8a6da5d2a;
+
+/// What a GPU's decoder profiles say it decodes.
+pub fn codecs_from(profiles: &[u128]) -> Codecs {
+    Codecs {
+        hevc: profiles
+            .iter()
+            .any(|p| *p == PROFILE_HEVC_MAIN || *p == PROFILE_HEVC_MAIN10),
+        av1: profiles.contains(&PROFILE_AV1_PROFILE0),
+    }
+}
+
+static DECODERS: std::sync::OnceLock<Codecs> = std::sync::OnceLock::new();
+
+/// Ask the GPU which codecs it decodes, on a thread of its own, `after` the launch: creating a D3D11 video device loads
+/// the driver's decoder (130 to 440 ms here), which the cold start's budget should not pay. Returns at once.
+pub fn probe_decoders_after(after: std::time::Duration) {
+    let _ = std::thread::Builder::new()
+        .name("decoder-probe".into())
+        .spawn(move || {
+            std::thread::sleep(after);
+            let codecs = if decode_switched_off(std::env::var(HARDWARE_DECODE_ENV).ok().as_deref())
+            {
+                Codecs::default()
+            } else {
+                probe_decoders()
+            };
+            let _ = DECODERS.set(codecs);
+        });
+}
+
+/// What the GPU decodes itself, once asked ([`probe_decoders_after`]); `None` until then.
+pub fn decoders() -> Option<Codecs> {
+    DECODERS.get().copied()
+}
+
+/// The decoder profiles of the default hardware adapter, asked of a D3D11 video device (the one mpv's d3d11va uses).
+#[cfg(windows)]
+pub fn probe_decoders() -> Codecs {
+    use windows::core::Interface;
+    use windows::Win32::Foundation::HMODULE;
+    use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
+    use windows::Win32::Graphics::Direct3D11::{
+        D3D11CreateDevice, ID3D11Device, ID3D11VideoDevice, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+        D3D11_SDK_VERSION,
+    };
+    // SAFETY: a device made, asked and released on this thread; no context is used.
+    unsafe {
+        let mut device: Option<ID3D11Device> = None;
+        if D3D11CreateDevice(
+            None,
+            D3D_DRIVER_TYPE_HARDWARE,
+            HMODULE::default(),
+            D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+            None,
+            D3D11_SDK_VERSION,
+            Some(&mut device),
+            None,
+            None,
+        )
+        .is_err()
+        {
+            return Codecs::default();
+        }
+        let Some(video) = device.and_then(|d| d.cast::<ID3D11VideoDevice>().ok()) else {
+            return Codecs::default();
+        };
+        let profiles: Vec<u128> = (0..video.GetVideoDecoderProfileCount())
+            .filter_map(|i| video.GetVideoDecoderProfile(i).ok())
+            .map(|g| g.to_u128())
+            .collect();
+        codecs_from(&profiles)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn probe_decoders() -> Codecs {
+    Codecs::default()
+}
+
+/// Whether any display is in HDR mode now (Windows' "Use HDR" on): its output's colour space is PQ with BT.2020
+/// primaries. Asked at launch; turning HDR on or off while the app runs is seen at the next launch.
+#[cfg(windows)]
+pub fn probe_hdr_display() -> bool {
+    use windows::core::Interface;
+    use windows::Win32::Graphics::Dxgi::Common::DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput6};
+    // SAFETY: COM objects made and released on this thread; descriptors are returned by value.
+    unsafe {
+        let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() else {
+            return false;
+        };
+        let mut a = 0u32;
+        while let Ok(adapter) = factory.EnumAdapters1(a) {
+            a += 1;
+            let mut o = 0u32;
+            while let Ok(output) = adapter.EnumOutputs(o) {
+                o += 1;
+                let hdr = output
+                    .cast::<IDXGIOutput6>()
+                    .and_then(|out| out.GetDesc1())
+                    .is_ok_and(|d| d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020);
+                if hdr {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+#[cfg(not(windows))]
+pub fn probe_hdr_display() -> bool {
+    false
+}
+
 /// The job's memory limit (MB) and the number of CPUs this process may run on, where either is narrower than the
 /// machine.
 #[cfg(windows)]
@@ -321,6 +450,29 @@ fn probe_gpu() -> (Option<String>, bool, bool) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_gpus_decoder_profiles_say_which_codecs_it_decodes() {
+        use super::{
+            codecs_from, Codecs, PROFILE_AV1_PROFILE0, PROFILE_HEVC_MAIN, PROFILE_HEVC_MAIN10,
+        };
+        let h264_only = 0x1b81be68_a0c7_11d3_b984_00c04f2e73c5;
+        assert_eq!(codecs_from(&[h264_only]), Codecs::default());
+        assert_eq!(
+            codecs_from(&[h264_only, PROFILE_HEVC_MAIN10]),
+            Codecs {
+                hevc: true,
+                av1: false
+            }
+        );
+        assert_eq!(
+            codecs_from(&[PROFILE_HEVC_MAIN, PROFILE_AV1_PROFILE0]),
+            Codecs {
+                hevc: true,
+                av1: true
+            }
+        );
+    }
+
     use super::*;
 
     #[test]

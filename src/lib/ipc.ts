@@ -1172,6 +1172,11 @@ export type HardwareProfile = {
 	cpu_brand: string,
 	gpu_name: string | null,
 	hardware_decode: boolean,
+	/**
+	 *  Appendix F, I19 (D67): a display is in HDR mode now (10 ms to ask). Which codecs the GPU decodes takes longer to
+	 *  ask and is asked after launch ([`decoders`]).
+	 */
+	hdr_display: boolean,
 	/**  The tier detection arrived at, before any override. */
 	detected_tier: Tier,
 	/**  The tier actually in force. Differs only when the user has overridden. */

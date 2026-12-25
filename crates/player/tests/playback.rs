@@ -244,6 +244,88 @@ fn thumbnail_sheets_are_made_from_a_file() {
 }
 
 #[test]
+fn hdr_is_passed_through_on_an_hdr_display_and_tone_mapped_on_sdr() {
+    // Appendix F, I19: the choice, and this libmpv taking both (an unknown option fails Player::new).
+    use sinephile_player::hdr_options;
+    assert_eq!(
+        hdr_options(true, true)[0],
+        ("target-colorspace-hint", "yes")
+    );
+    assert_eq!(
+        hdr_options(false, true)[0],
+        ("target-colorspace-hint", "no")
+    );
+    assert_eq!(
+        hdr_options(false, false)[2],
+        ("hdr-compute-peak", "no"),
+        "Tier 0: no shader every frame"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    // 2 s of 10-bit H.265, PQ transfer and BT.2020 primaries: HDR10 as a film carries it.
+    let hdr = dir.path().join("hdr.mkv");
+    let made = Command::new("ffmpeg")
+        .args([
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=640x360:rate=25:duration=2",
+        ])
+        .args([
+            "-c:v",
+            "libx265",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p10le",
+        ])
+        .args([
+            "-x265-params",
+            "log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc",
+        ])
+        .args([
+            "-color_primaries",
+            "bt2020",
+            "-color_trc",
+            "smpte2084",
+            "-colorspace",
+            "bt2020nc",
+        ])
+        .arg(&hdr)
+        .status()
+        .expect("FFmpeg must be on PATH");
+    assert!(made.success(), "FFmpeg with libx265");
+    for display in [true, false] {
+        let p = Player::new(
+            &dll_path(),
+            &Options {
+                headless: true,
+                hdr_display: display,
+                hdr_peak_detect: !display,
+                ..Default::default()
+            },
+        )
+        .expect("this libmpv takes the HDR options");
+        p.load(hdr.to_str().unwrap(), None).unwrap();
+        p.wait_loaded(Duration::from_secs(10)).unwrap();
+        p.wait_first_frame(Duration::from_secs(10)).unwrap();
+        wait_until("the picture's parameters", || {
+            p.state().video_size.is_some()
+        });
+        assert!(p.video_hdr(), "a PQ film is HDR (HDR display {display})");
+        p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+        p.wait_loaded(Duration::from_secs(10)).unwrap();
+        p.wait_first_frame(Duration::from_secs(10)).unwrap();
+        wait_until("the picture's parameters", || {
+            p.state().video_size.is_some()
+        });
+        assert!(!p.video_hdr(), "an SDR film is not");
+    }
+}
+
+#[test]
 fn sound_off_before_a_film_loads_it_without_audio_and_on_brings_it_back() {
     // Appendix F, I20: what the app does when another app holds the sound device.
     let dir = tempfile::tempdir().unwrap();

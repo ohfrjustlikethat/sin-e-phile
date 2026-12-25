@@ -3545,7 +3545,7 @@
     {
       "id": "D67",
       "phase_raised": 9,
-      "text": "sinephile_playback::machine assumes no AV1 hardware decode and no HDR display (neither is probed), and Context.throughput is None until the torrent engine or HTTP path reports a measured speed. Probe both via DXGI/D3D11 video decoder profiles in crates/tiers and feed a measured speed in 9.4."
+      "text": "NARROWED 2026-12-26 by I19 (Phase 22): an HDR display is probed at launch (DXGI output colour space, 10 ms) and the GPU's H.265 and AV1 decoders after it (D3D11 decoder profiles, 130 to 440 ms, off the launch path: sinephile_tiers::probe_decoders_after), both fed to sinephile_playback::machine. Left: Context.throughput is still None until a measured speed is fed in (9.4). Was: sinephile_playback::machine assumes no AV1 hardware decode and no HDR display (neither is probed), and Context.throughput is None until the torrent engine or HTTP path reports a measured speed. Probe both via DXGI/D3D11 video decoder profiles in crates/tiers and feed a measured speed in 9.4."
     },
     {
       "id": "D68",

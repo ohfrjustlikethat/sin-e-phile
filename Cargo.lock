@@ -5893,6 +5893,7 @@ dependencies = [
  "sinephile-player",
  "sinephile-selection",
  "sinephile-sources",
+ "sinephile-tiers",
  "sinephile-torrent",
  "source-protocol",
  "tempfile",

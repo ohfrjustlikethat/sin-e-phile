@@ -47,6 +47,12 @@ fn runtime(app: &AppHandle, state: &AppState) -> Result<Arc<PlayerRuntime>, Stri
         // decoder); mpv's "auto-safe" falls back to the CPU for any codec the decoder lacks.
         hwdec: state.hardware_profile().hardware_decode,
         cache_dir: Some(crate::logging::data_dir().join("cache").join("mpv")),
+        // Appendix F, I19: HDR passed through to a display in HDR mode, tone-mapped otherwise; measuring each frame's
+        // brightness only where the tier can afford a shader every frame.
+        hdr_display: state.hardware_profile().hdr_display,
+        hdr_peak_detect: state
+            .effective_tier()
+            .allows(crate::tiers::Capability::HighResPlayback),
     };
     let player = Player::new(&sinephile_player::dll_path(), &options).map_err(err)?;
     // Clicks and movement over the picture, a native window above the page: the page
@@ -156,6 +162,7 @@ pub async fn player_open(
                     first_frame_ms = t0.elapsed().as_millis(),
                     backend = %s.backend,
                     skipped = s.failed.len(),
+                    hdr = screen.rt.player.video_hdr(),
                     "first frame"
                 );
                 // Scrub thumbnails for a file on this machine, in the background (Phase 11).

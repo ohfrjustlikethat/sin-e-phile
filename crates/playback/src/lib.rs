@@ -186,19 +186,24 @@ pub async fn resolved(
     Ok((open, stream))
 }
 
-/// What this machine plays well, from what `tiers.rs` permits and found. AV1 decode and
-/// an HDR display are not probed yet, so both are assumed absent: the cautious guess
-/// costs a little ranking, never a stutter.
-pub fn machine(high_res_playback: bool, hardware_decode: bool) -> Machine {
+/// What this machine plays well, from what `tiers.rs` permits and found (Appendix F, I19): the codecs its GPU decodes,
+/// once asked (`decoders`), and whether a display is in HDR mode. Until the decoders are known, the cautious guess:
+/// H.265 with hardware decode, AV1 not, which costs a little ranking, never a stutter.
+pub fn machine(
+    high_res_playback: bool,
+    hardware_decode: bool,
+    decoders: Option<sinephile_tiers::Codecs>,
+    hdr_display: bool,
+) -> Machine {
     Machine {
         max_resolution: if high_res_playback {
             source_protocol::Resolution::Uhd
         } else {
             source_protocol::Resolution::FullHd
         },
-        hevc: hardware_decode,
-        av1: false,
-        hdr_display: false,
+        hevc: decoders.map_or(hardware_decode, |c| c.hevc),
+        av1: decoders.is_some_and(|c| c.av1),
+        hdr_display,
     }
 }
 
@@ -407,9 +412,24 @@ mod tests {
     #[test]
     fn a_machine_without_high_res_playback_tops_out_at_1080p() {
         use source_protocol::Resolution;
-        assert_eq!(machine(false, true).max_resolution, Resolution::FullHd);
-        assert_eq!(machine(true, true).max_resolution, Resolution::Uhd);
-        assert!(!machine(true, false).hevc);
+        assert_eq!(
+            machine(false, true, None, false).max_resolution,
+            Resolution::FullHd
+        );
+        assert_eq!(
+            machine(true, true, None, false).max_resolution,
+            Resolution::Uhd
+        );
+        assert!(!machine(true, false, None, false).hevc);
+        // I19: before the decoders are asked, the cautious guess; after, what the GPU said.
+        let guess = machine(true, true, None, false);
+        assert!(guess.hevc && !guess.av1 && !guess.hdr_display);
+        let gpu = sinephile_tiers::Codecs {
+            hevc: false,
+            av1: true,
+        };
+        let asked = machine(true, true, Some(gpu), true);
+        assert!(!asked.hevc && asked.av1 && asked.hdr_display);
     }
 
     #[test]
