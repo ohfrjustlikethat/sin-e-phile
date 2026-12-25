@@ -26,14 +26,14 @@
       },
       {
         "id": "21.2",
-        "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests). PROGRESS 2026-12-25: crates/desktop (01516ce, 38ee0f8, c154ad7): I18's display request (playing, and ten minutes into a pause), the System Media Transport Controls (title over year, series over season and episode, the poster; media keys back as the player's own intents), the taskbar progress bar, the jump list (Continue watching and Search, Surprise me, Downloads, as launches), Windows notifications (a finished download, list titles newly available) under the installer's AppUserModelID. Left: the thumbnail toolbar; a release build's real-window checks (the media session read back through Windows' session manager for E2).",
-        "status": "in_progress",
-        "commit": null
+        "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests). DONE 2026-12-25 (01516ce, 38ee0f8, c154ad7, 4522dd7): crates/desktop decides, tested and seen to fail: I18's display request (playing, and the first ten minutes of a pause), the media flyout's lines (a film over its year, a series over its season and episode), the taskbar's one bar for downloads, the jump list (Continue watching, Search, Surprise me, Downloads, as launches), toast XML escaped; win.rs carries them out: the System Media Transport Controls with the poster, media keys back as the player's own intents, the thumbnail toolbar and the bar on the window's thread (ITaskbarList3 is apartment-threaded), Windows notifications under the installer's AppUserModelID. Read back in the real window (debug build, scratch data, a silent test pattern): Windows' session manager reported dev.sinephile.app, the title, Playing; play/pause sent through the session paused and resumed the film (status 4, 5, 4). For the author: the flyout with a library film (year, poster), the media keys themselves, the jump list, the toolbar on hover, a notification, powercfg /requests (administrator).",
+        "status": "complete",
+        "commit": "4522dd7"
       },
       {
         "id": "21.3",
         "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -72,7 +72,7 @@
         "id": "E2",
         "text": "Media keys control playback with correct metadata in the Windows volume flyout.",
         "met": false,
-        "evidence": "Measured, not yet met: crates/desktop's media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); the controls wired (38ee0f8). Not yet: read back through Windows' media session manager in a release build, and the author's media keys with the volume flyout."
+        "evidence": "Measured, not yet met: the media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); in the real window (debug build, scratch data, 2026-12-25) `crates/desktop/examples/sessions.rs` read Windows' media session as the flyout does: dev.sinephile.app, title \"Silent Test Pattern (2026)\", Playing; `--toggle` (play/pause through the session, as a media key) paused and resumed the film: status 4, then 5, then 4. Not yet: a library film's year and poster in the flyout, and the media keys pressed, which are the author's (Phase 21's batch)."
       },
       {
         "id": "E3",
@@ -2407,7 +2407,7 @@
           "id": "E2",
           "text": "Media keys control playback with correct metadata in the Windows volume flyout.",
           "met": false,
-          "evidence": "Measured, not yet met: crates/desktop's media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); the controls wired (38ee0f8). Not yet: read back through Windows' media session manager in a release build, and the author's media keys with the volume flyout."
+          "evidence": "Measured, not yet met: the media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); in the real window (debug build, scratch data, 2026-12-25) `crates/desktop/examples/sessions.rs` read Windows' media session as the flyout does: dev.sinephile.app, title \"Silent Test Pattern (2026)\", Playing; `--toggle` (play/pause through the session, as a media key) paused and resumed the film: status 4, then 5, then 4. Not yet: a library film's year and poster in the flyout, and the media keys pressed, which are the author's (Phase 21's batch)."
         },
         {
           "id": "E3",
@@ -2443,14 +2443,14 @@
         },
         {
           "id": "21.2",
-          "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests). PROGRESS 2026-12-25: crates/desktop (01516ce, 38ee0f8, c154ad7): I18's display request (playing, and ten minutes into a pause), the System Media Transport Controls (title over year, series over season and episode, the poster; media keys back as the player's own intents), the taskbar progress bar, the jump list (Continue watching and Search, Surprise me, Downloads, as launches), Windows notifications (a finished download, list titles newly available) under the installer's AppUserModelID. Left: the thumbnail toolbar; a release build's real-window checks (the media session read back through Windows' session manager for E2).",
-          "status": "in_progress",
-          "commit": null
+          "text": "Shell and taskbar (E2): System Media Transport Controls with title, year and artwork (media keys, the volume flyout, Bluetooth remotes); a jump list of Continue watching and quick actions; taskbar progress for downloads; a thumbnail toolbar; notifications for finished downloads and newly available list titles; I18 the display kept awake while playing, allowed to sleep ten minutes into a pause (powercfg /requests). DONE 2026-12-25 (01516ce, 38ee0f8, c154ad7, 4522dd7): crates/desktop decides, tested and seen to fail: I18's display request (playing, and the first ten minutes of a pause), the media flyout's lines (a film over its year, a series over its season and episode), the taskbar's one bar for downloads, the jump list (Continue watching, Search, Surprise me, Downloads, as launches), toast XML escaped; win.rs carries them out: the System Media Transport Controls with the poster, media keys back as the player's own intents, the thumbnail toolbar and the bar on the window's thread (ITaskbarList3 is apartment-threaded), Windows notifications under the installer's AppUserModelID. Read back in the real window (debug build, scratch data, a silent test pattern): Windows' session manager reported dev.sinephile.app, the title, Playing; play/pause sent through the session paused and resumed the film (status 4, 5, 4). For the author: the flyout with a library film (year, poster), the media keys themselves, the jump list, the toolbar on hover, a notification, powercfg /requests (administrator).",
+          "status": "complete",
+          "commit": "4522dd7"
         },
         {
           "id": "21.3",
           "text": "Voice search (ADR-0043): the TV keyboard's voice key with Windows' own offline speech recognition on every tier, Whisper on Tier 2 (tiers.rs), nothing leaving the PC; measured on the search set.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2786,7 +2786,7 @@
       ]
     }
   ],
-  "next_action": "Phase 21, 21.2: the thumbnail toolbar (scratchpad draft glyphs.rs: icons drawn as pixels, tested; win.rs: a window subclass that adds back, play or pause, forward on TaskbarButtonCreated and turns THBN_CLICKED into media-key intents; ITaskbarList3 only on the main thread, as the taskbar bar should be too). Then a release build and crates/desktop/examples/sessions.rs reading the media session back (E2). Check the Installer workflow's run for 85bef3b (E1).",
+  "next_action": "Phase 21, 21.3: voice search on the TV keyboard's voice key: research Windows' offline speech (Windows.Media.SpeechRecognition with the dictation or a list constraint, whether it is offline without the online speech setting; the legacy SAPI engine) and Whisper on Tier 2 through tiers.rs; write the approach into docs/specs/voice-search.md first, then build the backend in a crate. Check the Installer workflow's run 51740799449 (85bef3b's hook, E1).",
   "blockers": [
     {
       "id": "B19",
