@@ -1701,7 +1701,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I24 | Pictures without a key: `poster.jpg`, `folder.jpg` or `fanart.jpg` beside the file, cover art inside the file, else a frame from the film | 19 | M | 5960619 |
 | I25 | Scan progress in the masthead | 19 | S | 5cf73f7 |
 | I26 | `.nfo` files (an IMDb or TMDB id inside) read as the strongest identification signal | 21 | M | 01020af |
-| I27 | Library health: duplicates (keep the better copy), episodes missing from a season, files that will not play | 21 | M | |
+| I27 | Library health: duplicates (keep the better copy), episodes missing from a season, files that will not play | 21 | M | 58b2056 |
 | I28 | A drive that is not connected shows its films as "drive not connected", not gone; missing files purged after a quiet period (D74) | 21 | S | 6fb7470 |
 | I29 | A file holding two episodes is offered for both (D73) | 21 | S | 691ce89 |
 | I30 | A show IMDb splits where others do not (D85), mapped with TMDB's numbering when a key is present | 21 | M | |
@@ -1758,7 +1758,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I61 | A share card: a film with your rating, or your year in film, saved as an image | 20 | S | 8d3cea1 |
 | I62 | Remap keys and pad buttons | 21 | M | |
 | I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | b299c83 |
-| I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | |
+| I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | 57d0d6c |
 | I65 | Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check | 22 | S | |
 | I66 | Text size (90–150%) independent of TV mode; a high-contrast option | 28 | M | |
 | I67 | Copy a diagnostic report (versions, tier, what was found, last errors, no file names); open the log folder | 28 | S | |
