@@ -795,6 +795,68 @@ impl<'a> WorkRepository<'a> {
             .collect())
     }
 
+    /// Every part a profile has read through: its work, itself, and when it last was.
+    pub async fn read_through(&self, profile_id: i64) -> Result<Vec<(i64, i64, String)>, DbError> {
+        Ok(sqlx::query_as(crate::fixed(format!(
+            "SELECT e.series_id, w.media_item_id, MAX(COALESCE(w.ended_at, w.started_at))
+               FROM watch_events w JOIN media_items m ON m.id = w.media_item_id
+               JOIN episodes e ON e.media_item_id = m.id
+              WHERE w.profile_id = ? AND w.completed = 1 AND m.kind IN ({READ})
+              GROUP BY w.media_item_id ORDER BY e.series_id, w.media_item_id"
+        )))
+        .bind(profile_id)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
+    /// Parts read somewhere else, as a service tells of it: read here too, at the time it gives ("2026-12-27 10:00:00").
+    /// `last` is the one they are at. A place kept here since then stands.
+    pub async fn read_elsewhere(
+        &self,
+        profile_id: i64,
+        parts: &[i64],
+        last: Option<i64>,
+        at: &str,
+    ) -> Result<u64, DbError> {
+        let mut tx = self.db.write().await?;
+        let mut read = 0;
+        for part in parts {
+            read += sqlx::query(
+                "INSERT INTO watch_events (profile_id, media_item_id, completed, started_at, ended_at)
+                 SELECT ?1, ?2, 1, ?3, ?3 WHERE NOT EXISTS
+                    (SELECT 1 FROM watch_events WHERE profile_id = ?1 AND media_item_id = ?2 AND completed = 1)",
+            )
+            .bind(profile_id)
+            .bind(part)
+            .bind(at)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+            sqlx::query(
+                "DELETE FROM playback_positions WHERE profile_id = ? AND media_item_id = ? AND updated_at <= ?",
+            )
+            .bind(profile_id)
+            .bind(part)
+            .bind(at)
+            .execute(&mut *tx)
+            .await?;
+        }
+        if let Some(last) = last {
+            // The end of it: what "Keep reading" goes on from.
+            sqlx::query(
+                "INSERT INTO playback_positions (profile_id, media_item_id, position_seconds, duration_seconds, updated_at)
+                 VALUES (?, ?, 1, 1, ?) ON CONFLICT DO NOTHING",
+            )
+            .bind(profile_id)
+            .bind(last)
+            .bind(at)
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(read)
+    }
+
     /// Works with files here, the newest first.
     pub async fn shelf(&self) -> Result<Vec<Shelved>, DbError> {
         let rows: Vec<(i64, i64, String)> = sqlx::query_as(crate::fixed(format!(

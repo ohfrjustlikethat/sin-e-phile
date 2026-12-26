@@ -10,6 +10,7 @@ import { AVATAR_COLOURS, Avatar, colourOf, type AvatarColour } from "@/features/
 import { PROFILES, useProfiles } from "@/features/profiles/useProfiles";
 import { ExportHistory } from "@/features/profiles/ExportHistory";
 import { ImportHistory } from "@/features/profiles/ImportHistory";
+import { AniListSync } from "./AniListSync";
 import { SyncSection } from "./SyncSection";
 import { PrivateToggle } from "@/features/profiles/PrivateSession";
 import { TasteInput } from "@/features/profiles/TasteInput";
@@ -92,6 +93,11 @@ export function ProfilesSection() {
       {active && (
         <div className="mt-10 border-t border-line-subtle pt-8">
           <SyncSection />
+        </div>
+      )}
+      {active && (
+        <div className="mt-10 border-t border-line-subtle pt-8">
+          <AniListSync />
         </div>
       )}
       {active && (

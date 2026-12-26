@@ -35,7 +35,7 @@ globalThis.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 } as unknown as typeof ResizeObserver;
-const { HomeScreen } = await import("./HomeScreen");
+const { HomeScreen, withReading } = await import("./HomeScreen");
 
 describe("Home, first version (Phase 14)", () => {
   it("shows each rail, with a reason, and a card opens its film", async () => {
@@ -150,6 +150,17 @@ describe("what is read, on Home (Phase 26)", () => {
     const rails = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
     expect(rails.filter((r) => names.includes(r ?? ""))).toEqual(names);
     expect(screen.getByRole("button", { name: /^Harbour Lights.*Volume 3/ })).toBeInTheDocument();
+  });
+
+  it("shows no film of it twice", () => {
+    const film = (id: number) => ({ ...card(id, `Film ${id}`), runtime_minutes: 90, is_show: false, kind: "film" as const });
+    const rails = [
+      { key: "continue", title: "Continue watching", items: [film(1)] },
+      { key: "for_you", title: "Where your taste points", items: [film(2)] },
+    ];
+    const made = withReading(rails, [film(1), film(2), film(3)]).find((r) => r.key === "from_reading");
+    expect(made?.items.map((i) => i.id)).toEqual([3]);
+    expect(withReading(rails, [film(1), film(2)])).toBe(rails);
   });
 
   it("is nothing for somebody who reads nothing, and no reason for Home to wait when it fails", async () => {

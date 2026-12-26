@@ -88,7 +88,18 @@ pub async fn being_read(db: &Db, profile: i64, limit: usize) -> Result<Vec<Going
     Ok(out)
 }
 
-/// What to open of one work.
+/// All of it read: from its first part again.
+fn again(work: i64, parts: &[Part]) -> Option<Going> {
+    let part = parts.iter().find(|p| p.file.is_some())?.clone();
+    Some(Going {
+        work,
+        part,
+        begun: false,
+    })
+}
+
+/// What to open of one work: the next of it, or when all that is here was read, its first part again. `None` when none
+/// of it is here.
 pub async fn to_open(db: &Db, profile: i64, work: i64) -> Result<Option<Going>, DbError> {
     let works = WorkRepository::new(db);
     let parts = works.parts(profile, work).await?;
@@ -98,7 +109,7 @@ pub async fn to_open(db: &Db, profile: i64, work: i64) -> Result<Option<Going>, 
         .filter_map(|p| p.place.as_ref().map(|at| (&at.read_at, p.id)))
         .max()
         .map(|(_, id)| id);
-    Ok(next_of(work, &parts, last))
+    Ok(next_of(work, &parts, last).or_else(|| again(work, &parts)))
 }
 
 /// The parts with files before and after one.
@@ -194,6 +205,11 @@ mod tests {
         assert_eq!(opens(&[read(1), away, read(3), new(4)], Some(1)), Some(4));
         assert_eq!(opens(&[read(1), read(2)], Some(2)), None);
         assert_eq!(opens(&[], None), None);
+        // All of it read: the first that is here, again.
+        let gone = part(1, false, None, true);
+        let first = again(9, &[gone.clone(), read(2), read(3)]).unwrap();
+        assert_eq!((first.part.id, first.begun), (2, false));
+        assert_eq!(again(9, &[gone]), None);
         // Being read again is being read.
         let again = part(1, true, Some((5, 200)), true);
         assert_eq!(standing(&again), Standing::Begun);

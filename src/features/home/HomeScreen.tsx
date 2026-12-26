@@ -115,8 +115,13 @@ function FollowingBand({ rails, page }: { rails: RailView[]; page: RefObject<HTM
 
 const MADE = "from_reading";
 
-/** Films of what somebody read are as sure as any reason there is: they go after the first of what is recommended. */
-export function withReading(rails: RailView[], made: RailView["items"]): RailView[] {
+/**
+ * Films of what somebody read are as sure as any reason there is: they go after the first of what is recommended. One
+ * already on a rail (somebody's list, what they are watching, what their taste points at) is not shown twice.
+ */
+export function withReading(rails: RailView[], films: RailView["items"]): RailView[] {
+  const shown = new Set(rails.flatMap((r) => r.items.map((i) => i.id)));
+  const made = films.filter((f) => !shown.has(f.id));
   if (made.length === 0) return rails;
   const at = rails.findIndex((r) => FIRST.includes(r.key));
   const rail: RailView = { key: MADE, title: "From what you read", items: made };

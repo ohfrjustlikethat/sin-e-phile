@@ -6163,6 +6163,7 @@ dependencies = [
  "serde_json",
  "sinephile-metadata-api",
  "sinephile-persistence",
+ "sinephile-works",
  "thiserror 2.0.20",
  "tokio",
 ]

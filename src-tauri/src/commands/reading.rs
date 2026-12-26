@@ -31,6 +31,7 @@ use tauri::http::{Request, Response};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::home::{home_cards, HomeCard};
+use crate::commands::profiles::is_private;
 use crate::state::AppState;
 use crate::tiers::Tier;
 
@@ -818,6 +819,7 @@ pub async fn reading_for(state: State<'_, AppState>, id: i32) -> Result<TitleRea
 #[tauri::command]
 #[specta::specta]
 pub async fn mark_read(
+    app: AppHandle,
     state: State<'_, AppState>,
     id: i32,
     whole: bool,
@@ -835,6 +837,9 @@ pub async fn mark_read(
         .set_watched(me, scope, read)
         .await
         .map_err(text)?;
+    if read {
+        crate::commands::anilist::soon(&app, me);
+    }
     Ok(())
 }
 
@@ -1151,6 +1156,9 @@ pub async fn keep_book_place(
 ) -> Result<(), String> {
     let db = state.db().ok_or("the library is still opening")?;
     let me = state.profile().await?;
+    if is_private(me) {
+        return Ok(());
+    }
     places::keep_place(&db, me, i64::from(part), i64::from(at), i64::from(of))
         .await
         .map_err(text)
@@ -1174,9 +1182,15 @@ pub async fn put_book_down(
         of: i64::from(of),
         read_at: String::new(),
     };
+    if is_private(me) {
+        return Ok(of > 0 && at >= of);
+    }
     let finished = places::put_down(&db, me, i64::from(part), &place, i64::from(seconds))
         .await
         .map_err(text)?;
+    if finished {
+        crate::commands::anilist::soon(&app, me);
+    }
     let _ = app.emit("reading-changed", ());
     Ok(finished)
 }

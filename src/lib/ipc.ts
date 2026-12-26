@@ -864,6 +864,17 @@ export const commands = {
 	 *  failure is logged, never shown, and never waits on the player.
 	 */
 	traktScrobble: (id: number, progress: number | null, moment: string) => typedError<null, string>(__TAURI_INVOKE("trakt_scrobble", { id, progress, moment })),
+	anilistStatus: () => typedError<AniListStatus, string>(__TAURI_INVOKE("anilist_status")),
+	/**  Keep the number of the person's own app, and open the page where they say yes to it. */
+	openAnilistSignIn: (clientId: string) => typedError<null, string>(__TAURI_INVOKE("open_anilist_sign_in", { clientId })),
+	/**  Sign in with the token AniList showed, and sync for the first time in the background. */
+	anilistSignIn: (token: string) => typedError<AniListStatus, string>(__TAURI_INVOKE("anilist_sign_in", { token })),
+	/**  Sync the profile here now, and say what moved. */
+	anilistSyncNow: () => typedError<AniListStatus, string>(__TAURI_INVOKE("anilist_sync_now")),
+	/**  Sign out: the token is forgotten, and with `forget` what was synced is too, so signing in again is a first sync. */
+	anilistSignOut: (forget: boolean) => typedError<null, string>(__TAURI_INVOKE("anilist_sign_out", { forget })),
+	/**  Settle a rating both sides changed: with the one not kept, or as it is. */
+	anilistSettle: (conflict: number, other: boolean) => typedError<null, string>(__TAURI_INVOKE("anilist_settle", { conflict, other })),
 	/**  The profile watching's stats, its `year` in film. */
 	watchStats: (year: number) => typedError<StatsView, string>(__TAURI_INVOKE("watch_stats", { year })),
 	/**
@@ -1066,6 +1077,22 @@ export type AiringView = {
 	episode: number,
 	/**  Unix seconds. */
 	airs_at: number | null,
+};
+
+/**  Settings, Sync: everything the person sees of AniList for the profile here. */
+export type AniListStatus = {
+	client_id: string | null,
+	/**  Where their app comes back to: what to give AniList when making it. */
+	comes_back_to: string,
+	signed_in: boolean,
+	name: string | null,
+	synced_at: string | null,
+	/**  The last sync's report, as JSON. */
+	moved: string | null,
+	conflicts: ConflictView[],
+	/**  Read here, and AniList does not seem to have them. */
+	unplaced: string[],
+	last_error: string | null,
 };
 
 export type ArtworkView = {

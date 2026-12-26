@@ -7,4 +7,4 @@ pub mod browse;
 pub mod genres;
 pub mod index;
 
-pub use index::{Because, Found, Guess, WorkIndex};
+pub use index::{plain, same_person, Because, Found, Guess, WorkIndex};

@@ -615,14 +615,16 @@ impl<'a> ProfileRepository<'a> {
         .await?)
     }
 
-    /// How many titles the profile has rated (a show with rated seasons is one).
+    /// How many films and shows the profile has rated (a show with rated seasons is one). Books are not counted: this
+    /// is how far somebody is through the ratings Home asks for, which are of films.
     pub async fn rated_count(&self, profile_id: i64) -> Result<i64, DbError> {
-        Ok(
-            sqlx::query_scalar("SELECT COUNT(*) FROM title_ratings WHERE profile_id = ?1")
-                .bind(profile_id)
-                .fetch_one(self.db.pool())
-                .await?,
+        Ok(sqlx::query_scalar(
+            "SELECT COUNT(*) FROM title_ratings r JOIN media_items m ON m.id = r.media_item_id
+              WHERE r.profile_id = ?1 AND m.kind NOT IN ('manga_chapter', 'comic_issue')",
         )
+        .bind(profile_id)
+        .fetch_one(self.db.pool())
+        .await?)
     }
 
     /// Remove a film or a show from Continue watching (ADR-0056): hidden, its place kept,

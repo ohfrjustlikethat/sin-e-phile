@@ -59,9 +59,9 @@ export function WorkScreen({ id }: { id: number }) {
 
   const { card, next } = v;
   const here = v.parts.filter((p) => p.here);
-  const finished = v.parts.length > 0 && v.parts.every((p) => p.standing === "finished");
-  const begun = v.parts.find((p) => p.id === next?.part);
-  const left = begun?.standing === "begun" && begun.progress !== null ? Math.max(1, Math.round(begun.progress * 100)) : null;
+  const finished = v.parts.length > 0 && v.parts.every((p) => p.standing === "finished") && !partWay(v);
+  const opens = v.parts.find((p) => p.id === next?.part);
+  const left = opens?.standing === "begun" && opens.progress !== null ? Math.max(1, Math.round(opens.progress * 100)) : null;
   // One file that is the whole of it needs no name of its own.
   const only = v.parts.length === 1;
   const byline = [
@@ -89,11 +89,11 @@ export function WorkScreen({ id }: { id: number }) {
                   className="h-16 w-full text-[17px]"
                   onClick={() => openBook(next.part)}
                 >
-                  {next.begun ? "Go on" : finished ? "Read again" : "Read"}
+                  {next.begun ? "Go on" : opens?.standing === "finished" ? "Read again" : "Read"}
                   {!only && `: ${next.name}`}
                 </Button>
                 <p className="mt-3 text-sm text-ink-muted">
-                  {left !== null ? `${left}% of the way through${only ? "" : ` ${next.name}`}` : whatIsHere(v, here.length)}
+                  {left !== null ? `${left}% of the way through${only ? "" : ` ${next.name}`}` : whatIsHere(v)}
                 </p>
               </>
             ) : (
@@ -171,11 +171,37 @@ export function kindOf(parts: Pick<WorkPart, "name">[]): string {
   return kinds.size === 1 ? [...kinds][0]! : "part";
 }
 
-/** "All 12 volumes on this PC", or that the one file is. */
-function whatIsHere(v: WorkView, here: number): string {
+type Known = Pick<WorkView, "parts" | "volumes" | "chapters">;
+
+/**
+ * The furthest part read that is not on this PC and has nothing read after it: where a list kept elsewhere says
+ * somebody is, or a file since deleted.
+ */
+export function reached(v: Known): WorkPart | null {
+  const last = v.parts.filter((p) => p.standing === "finished").at(-1);
+  return last && !last.here ? last : null;
+}
+
+/** Whether all there is to say of a work is a place in it: chapter 162 read, of a manga that goes on, is not all of it read. */
+export function partWay(v: Known): boolean {
+  const at = reached(v);
+  const said = at && /^(volume|chapter|issue)\s+(\d+)/i.exec(at.name);
+  if (!said) return false;
+  const all = said[1]!.toLowerCase() === "volume" ? v.volumes : v.chapters;
+  return all === null || Number(said[2]) < all;
+}
+
+/** "Chapter 162" in the middle of a sentence; anything else keeps the name it has. */
+const midSentence = (name: string) => name.replace(/^(Volume|Chapter|Issue)\b/, (w) => w.toLowerCase());
+
+/** "All 12 volumes on this PC", or that the one file is; and how far somebody is who read on elsewhere. */
+export function whatIsHere(v: Known): string {
   const all = v.parts.length;
+  const here = v.parts.filter((p) => p.here);
+  const at = reached(v);
   if (all <= 1) return "On this PC";
-  if (here < all) return `${here} of ${count(all, kindOf(v.parts))} on this PC`;
+  if (at) return `${count(here.length, kindOf(here))} on this PC. You have read to ${midSentence(at.name)}.`;
+  if (here.length < all) return `${here.length} of ${count(all, kindOf(v.parts))} on this PC`;
   return `${all === 2 ? "Both" : `All ${all.toLocaleString()}`} ${kindOf(v.parts)}s on this PC`;
 }
 
@@ -189,11 +215,12 @@ function articleName(address: string): string {
 
 /** Nothing of it here: said plainly, with the one thing that helps. The app sells nothing and names no shop. */
 function NotHere({ work, button }: { work: WorkView; button: React.RefObject<HTMLButtonElement | null> }) {
+  const at = reached(work);
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-strong pt-4">
       <p className="min-w-0 flex-1 basis-[280px] text-[15px] leading-relaxed text-ink-muted">
-        {work.parts.length > 0 ? "Its files are not on this PC any more." : "Not on this PC."} When a file of it is in one of
-        your folders, it opens from here.
+        {at ? `You have read ${/^(Volume|Chapter|Issue)/.test(at.name) ? `to ${midSentence(at.name)}` : at.name}. ` : ""}Not on
+        this PC. When a file of it is in one of your folders, it opens from here.
       </p>
       <Button ref={button} variant="secondary" data-pad-down="work-save" onClick={() => openSettingsAt("Library")}>
         Your folders
@@ -245,7 +272,7 @@ function Facts({ v, here }: { v: WorkView; here: number }) {
   if (v.genres.length) rows.push(["Genres", v.genres.join(", ")]);
   if (v.volumes) rows.push(["Volumes", v.volumes.toLocaleString()]);
   if (v.chapters) rows.push(["Chapters", v.chapters.toLocaleString()]);
-  if (here > 0 && here < v.parts.length) rows.push(["On this PC", `${here} of ${v.parts.length}`]);
+  if (here > 0 && here < v.parts.length && !reached(v)) rows.push(["On this PC", `${here} of ${v.parts.length}`]);
   if (rows.length === 0) return null;
   return (
     <dl data-title-facts className="mt-6 grid grid-cols-[96px_1fr] gap-x-4 gap-y-2.5 text-[13px]">
@@ -266,7 +293,7 @@ const COVERS = 60;
 function Parts({ parts, onOpen, onMark }: { parts: WorkPart[]; onOpen: (part: number) => void; onMark: (part: WorkPart) => void }) {
   const covers = parts.length <= COVERS && parts.some((p) => p.cover);
   const said = (p: WorkPart) =>
-    !p.here ? "not on this PC" : p.standing === "finished" ? "read" : p.progress !== null ? `${Math.max(1, Math.round(p.progress * 100))}% read` : "not read";
+    p.standing === "finished" ? "read" : !p.here ? "not on this PC" : p.progress !== null ? `${Math.max(1, Math.round(p.progress * 100))}% read` : "not read";
   const menu = (p: WorkPart) => ({
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();

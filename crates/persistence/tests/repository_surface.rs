@@ -5838,6 +5838,32 @@ async fn work_repository_surface() {
     let shelf = repo.shelf().await.unwrap();
     assert_eq!((shelf.len(), shelf[0].work, shelf[0].files), (1, lights, 1));
 
+    // read_elsewhere, read_through: read at the time a service gives, once, and gone on from its last; a place kept here
+    // since then stands.
+    let long_ago = "2020-05-01 10:00:00";
+    let read = |parts: Vec<i64>, last| {
+        let repo = &repo;
+        async move { repo.read_elsewhere(me, &parts, last, long_ago).await }
+    };
+    assert_eq!(read(vec![first, tenth], Some(tenth)).await.unwrap(), 2);
+    assert_eq!(read(vec![first, tenth], Some(tenth)).await.unwrap(), 0);
+    let through = repo.read_through(me).await.unwrap();
+    let expected = |part| (lights, part, long_ago.to_owned());
+    assert_eq!(through, [expected(tenth), expected(first)]);
+    let parts = repo.parts(me, lights).await.unwrap();
+    let place_of = |i: usize| parts[i].place.as_ref().map(|p| (p.at, p.of));
+    assert_eq!((place_of(0), place_of(1)), (Some((12, 200)), Some((1, 1))));
+    assert_eq!(repo.last_read(me, 9).await.unwrap()[0].part, first);
+    profiles
+        .set_watched(
+            me,
+            sinephile_persistence::repositories::WatchScope::Series(lights),
+            false,
+        )
+        .await
+        .unwrap();
+    assert!(repo.read_through(me).await.unwrap().is_empty());
+
     // files: each with its work and its part
     let files = repo.files().await.unwrap();
     assert_eq!(files.len(), 1);
@@ -6048,4 +6074,8 @@ async fn nothing_to_read_is_among_what_is_watched() {
         .unwrap();
     assert_eq!((saved.len(), saved[0].media_item_id), (1, film));
     assert_eq!((going.len(), going[0].media_item_id), (1, film));
+    for id in [lights, film] {
+        profiles.rate(me, id, Some(9)).await.unwrap();
+    }
+    assert_eq!(profiles.rated_count(me).await.unwrap(), 1);
 }

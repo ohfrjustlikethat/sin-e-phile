@@ -39,6 +39,7 @@ function settle(key: string, client: QueryClient, save: () => Promise<Result<nul
         void client.invalidateQueries({ queryKey: RATED_COUNT });
         // What is recommended follows the taste the rating changed.
         void client.invalidateQueries({ queryKey: ["home"] });
+        void client.invalidateQueries({ queryKey: ["reading"] });
       });
     }, SETTLE_MS),
   );
