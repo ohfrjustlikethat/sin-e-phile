@@ -13,17 +13,26 @@ pub struct Shared {
     pub a: usize,
     pub b: usize,
     pub len: usize,
+    /// How much of it, from its start, agrees about as well as the two do at their best. What follows still agrees, but
+    /// only as music does under someone talking.
+    pub good: usize,
     pub score: i32,
 }
 
-/// Bits of 32 that may differ in a moment of sound before it counts against a match. Unrelated sounds differ in 16.
-const SOUND_ALLOWED: i32 = 12;
+/// The share of the bits both are sure of that may differ, in hundredths, before a moment of sound counts against a
+/// match. Unrelated sounds differ in half of them, and a worn copy of the same one in about a third.
+const SOUND_ALLOWED: i32 = 38;
+/// What sound scores is counted in quarters of a bit.
+const QUARTERS: i32 = 4;
+/// A moment heard in one and not in the other: as four bits against it.
+const ONE_SILENT: i32 = -4 * QUARTERS;
 /// A run of sound ends once it has lost this much since its best: about four seconds of something else.
-const SOUND_DROP: i32 = 160;
+const SOUND_DROP: i32 = 160 * QUARTERS;
 /// Bits of 64 that may differ in a picture before it counts against a match. Unrelated pictures differ in 32.
 const LOOK_ALLOWED: i32 = 16;
 const LOOK_DROP: i32 = 100;
-/// The least a stretch must score: about four seconds in which the sound agrees well.
+/// The least a stretch of sound must score. Between different series the best of some seven hundred pairs scored 122,
+/// and the worst copies of one theme that were measured, 355.
 pub const SOUND_LEAST: i32 = 240;
 /// About five seconds in which the picture does.
 pub const LOOK_LEAST: i32 = 200;
@@ -35,9 +44,13 @@ pub fn heard(a: &[Moment], b: &[Moment], least: i32) -> Vec<Shared> {
     runs(a.len(), b.len(), least, SOUND_DROP, |i, j| {
         let (x, y) = (a[i], b[j]);
         match (x.heard, y.heard) {
-            (true, true) => SOUND_ALLOWED - (x.bits ^ y.bits).count_ones() as i32,
+            (true, true) => {
+                let both = x.sure & y.sure;
+                let differ = ((x.bits ^ y.bits) & both).count_ones() as i32;
+                both.count_ones() as i32 * SOUND_ALLOWED * QUARTERS / 100 - differ * QUARTERS
+            }
             (false, false) => 0,
-            _ => -4,
+            _ => ONE_SILENT,
         }
     })
 }
@@ -90,6 +103,7 @@ fn runs(
                         a: a0 + start,
                         b: b0 + start,
                         len: end - start,
+                        good: end - start,
                         score: best,
                     });
                 }
@@ -99,16 +113,37 @@ fn runs(
     }
     found.sort_by_key(|s| (-s.score, s.a, s.b));
     let mut kept: Vec<Shared> = Vec::new();
-    for s in found {
+    for mut s in found {
         let over = |k: &Shared| {
             let common = (k.a + k.len).min(s.a + s.len).saturating_sub(k.a.max(s.a));
             common * 2 > k.len.min(s.len)
         };
         if !kept.iter().any(over) {
+            s.good = good(s.len, |k| point(s.a + k, s.b + k));
             kept.push(s);
         }
     }
     kept
+}
+
+/// The length at which a run stops agreeing at least half as well, a moment, as it did until then.
+fn good(len: usize, point: impl Fn(usize) -> i32) -> usize {
+    let mut to = len;
+    loop {
+        let score: i64 = (0..to).map(|k| i64::from(point(k))).sum();
+        // Twice the points less the average, so that the average stays a whole number: both sides times `to`.
+        let (mut sum, mut best, mut end) = (0i64, 0i64, 0usize);
+        for k in 0..to {
+            sum += 2 * i64::from(point(k)) * to as i64 - score;
+            if sum > best {
+                (best, end) = (sum, k + 1);
+            }
+        }
+        if end == to || end == 0 {
+            return to;
+        }
+        to = end;
+    }
 }
 
 #[cfg(test)]
@@ -141,6 +176,20 @@ mod tests {
         at.sort_unstable();
         assert_eq!(at.len(), 2, "{at:?}");
         assert!(at[0] <= 5 && at[1].abs_diff(800) <= 10, "{at:?}");
+    }
+
+    #[test]
+    fn what_agrees_far_less_well_is_not_the_good_part() {
+        // Twenty moments that agree well, then forty that agree a little: music under someone talking.
+        let points = |k: usize| if k < 20 { 20 } else { 4 };
+        assert_eq!(good(60, points), 20);
+        // A worn copy agrees a little all through, and all of it is as good as it gets.
+        assert_eq!(good(60, |_| 4), 60);
+        // One bad second is not the end.
+        assert_eq!(
+            good(60, |k| if (30..40).contains(&k) { -10 } else { 20 }),
+            60
+        );
     }
 
     #[test]

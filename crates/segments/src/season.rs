@@ -19,6 +19,18 @@ pub(crate) const SAME_EPISODE: f32 = 240.0;
 const GAP: f32 = 8.0;
 /// A story does not start this soon after the file does: an opening that begins within it begins the file.
 const LEAD_IN: f32 = 6.0;
+/// What the others agree on must be at least this long by itself, before what leads into it is counted.
+const CORE: f32 = 5.0;
+/// Ends this close are the same end.
+const SAME_END: f32 = 1.5;
+/// Two pieces at distances this close, in seconds, are at one place in the other episode.
+const SAME_PLACE: f32 = 20.0;
+/// Episodes each side of one that it is compared with.
+const NEIGHBOURS: usize = 3;
+/// Sound that agrees less than this, a moment, is a worn copy's: a clean one scores 12 to 30.
+const WORN: f32 = 8.0;
+/// Sound that agrees for less than this is an effect from the same library, not a theme.
+const LEAST_HEARD: f32 = 3.0;
 /// Votes are counted this finely, in seconds.
 const STEP: f32 = 0.25;
 
@@ -33,13 +45,19 @@ pub struct Match {
     /// Where the sound stops agreeing, and where the picture does. 0 where that one never agreed.
     pub sound_to: f32,
     pub look_to: f32,
+    /// Where the picture starts to.
+    pub look_from: f32,
+    /// How well the sound agrees, a moment.
+    pub rate: f32,
 }
 
 /// What two episodes share, sound and picture together. Stretches at the same distance are one, if what parts them is
 /// short.
 pub fn matches(a: &Prints, b: &Prints) -> Vec<Match> {
+    let least = (LEAST_HEARD * sound::PER_SECOND as f32) as usize;
     let sounds = heard(&a.sound, &b.sound, SOUND_LEAST)
         .into_iter()
+        .filter(|s| s.len >= least)
         .map(|s| (s, true));
     let looks = seen(&a.looks, &b.looks).into_iter().map(|s| (s, false));
     let mut all: Vec<Match> = sounds
@@ -60,8 +78,10 @@ pub fn matches(a: &Prints, b: &Prints) -> Vec<Match> {
                 later: (s.b as f32 - s.a as f32) / per,
                 heard: only(sound, at.len()),
                 seen: only(!sound, at.len()),
-                sound_to: only(sound, at.to),
+                sound_to: only(sound, (s.a + s.good) as f32 / per),
                 look_to: only(!sound, at.to),
+                look_from: only(!sound, at.from),
+                rate: only(sound, s.score as f32 / s.len as f32),
             }
         })
         .collect();
@@ -74,9 +94,17 @@ pub fn matches(a: &Prints, b: &Prints) -> Vec<Match> {
             Some(o) => {
                 o.at.to = o.at.to.max(m.at.to);
                 o.heard += m.heard;
+                // Music that goes on far weaker is the theme under the story.
+                if m.rate >= o.rate * 0.5 {
+                    o.sound_to = o.sound_to.max(m.sound_to);
+                    o.rate = o.rate.max(m.rate);
+                }
+                if m.seen > 0.0 && o.seen == 0.0 {
+                    (o.look_from, o.look_to) = (m.look_from, m.look_to);
+                } else if m.look_from - o.look_to <= GAP {
+                    o.look_to = o.look_to.max(m.look_to);
+                }
                 o.seen += m.seen;
-                o.sound_to = o.sound_to.max(m.sound_to);
-                o.look_to = o.look_to.max(m.look_to);
             }
             None => out.push(m),
         }
@@ -85,45 +113,134 @@ pub fn matches(a: &Prints, b: &Prints) -> Vec<Match> {
 }
 
 /// Each episode's openings, in order: none, if nothing near its start comes back in the others. Usually one; a file that
-/// holds two episodes, or a compilation, opens more than once.
+/// holds two episodes, or a compilation, opens more than once. Each is compared with the [`NEIGHBOURS`] either side.
 pub fn openings(season: &[Prints]) -> Vec<Vec<Stretch>> {
-    (0..season.len())
+    let near = |i: usize| {
+        (i.saturating_sub(NEIGHBOURS)..season.len().min(i + NEIGHBOURS + 1))
+            .filter(move |&j| j != i)
+    };
+    let pairs: Vec<Vec<(usize, Vec<Match>)>> = (0..season.len())
         .map(|i| {
-            let others = (0..season.len()).filter(|&j| j != i);
-            let pairs: Vec<Vec<Match>> = others.map(|j| matches(&season[i], &season[j])).collect();
-            openings_of(&pairs, &season[i].looks)
+            near(i)
+                .map(|j| (j, matches(&season[i], &season[j])))
+                .collect()
+        })
+        .collect();
+    let own: Vec<Vec<Stretch>> = (pairs.iter().zip(season))
+        .map(|(p, s)| {
+            let pairs: Vec<&[Match]> = p.iter().map(|(_, m)| m.as_slice()).collect();
+            openings_of(&pairs, &s.looks)
+        })
+        .collect();
+    (0..season.len())
+        .map(|i| match borrowed(&pairs[i], &own) {
+            // A worn copy's own word is only where it was too worn to follow.
+            Some(b) if own[i].first().is_none_or(|o| o.meets(&b)) => {
+                let after = own[i].iter().skip(1).filter(|o| !o.meets(&b)).copied();
+                std::iter::once(b).chain(after).collect()
+            }
+            _ => own[i].clone(),
         })
         .collect()
 }
 
+/// The opening of an episode too worn to say for itself where it ends: where the others' openings fall in it, by the part
+/// of them that could still be heard. Only if the others agree.
+fn borrowed(pairs: &[(usize, Vec<Match>)], own: &[Vec<Stretch>]) -> Option<Stretch> {
+    let mut there: Vec<Stretch> = Vec::new();
+    for (j, matches) in pairs {
+        let best = matches
+            .iter()
+            .max_by(|a, b| (a.heard + a.seen).total_cmp(&(b.heard + b.seen)));
+        let Some(m) = best else { continue };
+        if m.seen > 0.0 || m.rate >= WORN {
+            return None;
+        }
+        // Where that stretch is in the other one, and what the other one says it belongs to.
+        let in_other = Stretch {
+            from: m.at.from + m.later,
+            to: m.at.to + m.later,
+        };
+        if let Some(o) = own[*j].iter().find(|o| o.meets(&in_other)) {
+            there.push(Stretch {
+                from: o.from - m.later,
+                to: o.to - m.later,
+            });
+        }
+    }
+    let agree = |s: &Stretch| {
+        there
+            .iter()
+            .filter(|o| (o.to - s.to).abs() <= SAME_END)
+            .count()
+    };
+    let best = there.iter().max_by_key(|s| agree(s)).copied()?;
+    let from = if best.from < LEAD_IN { 0.0 } else { best.from };
+    let found = Stretch { from, to: best.to };
+    (agree(&best) >= 2 && (SHORTEST..=LONGEST).contains(&found.len())).then_some(found)
+}
+
 /// One episode's openings, from what it shares with each of the others, and its own pictures.
-pub fn openings_of(pairs: &[Vec<Match>], own: &[look::Look]) -> Vec<Stretch> {
+fn openings_of(pairs: &[&[Match]], own: &[look::Look]) -> Vec<Stretch> {
     if pairs.is_empty() {
         return Vec::new();
     }
     let need = pairs.len().div_ceil(2);
     let any = votes(pairs, |_| true);
     let fits = |s: &Stretch| (SHORTEST..=LONGEST).contains(&s.len());
-    // Later is less likely to be the opening: half a minute later has to be a second longer.
-    let worth = |s: &Stretch| s.len() - s.from / 30.0;
+    // Later is less likely to be the opening: half a minute later has to be a second longer. Looking the same as well is
+    // worth more than any length: music comes from a shelf, and pictures do not.
+    let worth = |s: &Stretch| {
+        let looks = pairs
+            .iter()
+            .flat_map(|p| p.iter())
+            .any(|m| m.seen >= 5.0 && m.at.meets(s));
+        s.len() - s.from / 30.0 + if looks { LONGEST } else { 0.0 }
+    };
+    let backed = |s: &Stretch| {
+        let by = |p: &&&[Match]| pieces(p, s).map(|m| within(m, s)).sum::<f32>() >= s.len() * 0.5;
+        pairs.iter().filter(by).count() >= need
+    };
+    // What leads into it counts if even one other episode has it: a button early costs nothing.
+    let alone = stretches(&any, 1, 2.0);
+    let led = |mut s: Stretch| {
+        for r in &alone {
+            if r.from < s.from && r.to >= s.from {
+                s.from = r.from;
+            }
+        }
+        if s.from < LEAD_IN {
+            s.from = 0.0;
+        }
+        s
+    };
     let agreed = stretches(&any, need, GAP)
         .into_iter()
+        .filter(|s| s.len() >= CORE && backed(s))
+        .map(led)
         .filter(fits)
         .max_by(|a, b| worth(a).total_cmp(&worth(b)));
-    // A season with more than one opening: one other episode is enough, if it opens both, looking and sounding the same.
+    // A season with more than one opening: one other episode is enough, if it opens both, looking and sounding the same
+    // or looking the same for long.
     let main = agreed.or_else(|| {
         let sure = votes(pairs, |m| {
-            m.at.from < 30.0 && m.at.len() >= 15.0 && m.heard >= 10.0 && m.seen >= 10.0
+            let both = m.at.len() >= 15.0 && m.heard >= 10.0 && m.seen >= 10.0;
+            m.at.from < 30.0 && (both || m.seen >= 20.0)
         });
         stretches(&sure, 1, GAP)
             .into_iter()
+            .map(led)
             .filter(fits)
             .max_by(|a, b| a.len().total_cmp(&b.len()))
     });
     let mut out: Vec<Stretch> = main.into_iter().collect();
     // Anything else two others show again is titles too: a compilation opens once a chapter.
     let again = votes(pairs, |m| m.seen >= 5.0);
-    for s in stretches(&again, need.max(2), GAP).into_iter().filter(fits) {
+    for s in stretches(&again, need.max(2), GAP)
+        .into_iter()
+        .map(led)
+        .filter(fits)
+    {
         if !out.iter().any(|o| o.meets(&s)) {
             out.push(s);
         }
@@ -133,22 +250,13 @@ pub fn openings_of(pairs: &[Vec<Match>], own: &[look::Look]) -> Vec<Stretch> {
             s.to = end;
         }
         s.to = held(own, s.to);
-        // What leads into it counts if even one other episode has it: a button early costs nothing.
-        for r in stretches(&any, 1, 2.0) {
-            if r.from < s.from && r.to >= s.from {
-                s.from = r.from;
-            }
-        }
-        if s.from < LEAD_IN {
-            s.from = 0.0;
-        }
     }
     out.sort_by(|a, b| a.from.total_cmp(&b.from));
     out
 }
 
 /// How many of the others share each moment, a [`STEP`] at a time.
-fn votes(pairs: &[Vec<Match>], ok: impl Fn(&Match) -> bool) -> Vec<usize> {
+fn votes(pairs: &[&[Match]], ok: impl Fn(&Match) -> bool) -> Vec<usize> {
     let mut votes = vec![0usize; (HEAD as f32 / STEP) as usize + 1];
     for pair in pairs {
         let mut mine = vec![false; votes.len()];
@@ -182,49 +290,89 @@ fn stretches(votes: &[usize], need: usize, gap: f32) -> Vec<Stretch> {
         .collect()
 }
 
-/// Where the opening ends: where the most of the others stop agreeing at once, in picture or in sound.
+/// How much of a match is in a stretch, in seconds.
+fn within(m: &Match, s: &Stretch) -> f32 {
+    m.at.to.min(s.to) - m.at.from.max(s.from)
+}
+
+/// What a pair shares of a stretch. One file may be cut or run a little differently from the other, so a pair can agree
+/// in several pieces, but at about one place in the other: a tune that is somewhere else in it is from the shelf, and
+/// not the theme.
+fn pieces<'a>(pair: &'a [Match], s: &'a Stretch) -> impl Iterator<Item = &'a Match> + 'a {
+    let here = move |m: &&Match| m.at.len() <= SAME_EPISODE && m.at.meets(s);
+    let at = move |later: f32| {
+        let same = move |m: &&Match| (m.later - later).abs() <= SAME_PLACE;
+        pair.iter().filter(here).filter(same)
+    };
+    let covers = move |m: &Match| at(m.later).map(|m| within(m, s)).sum::<f32>();
+    let main = (pair.iter().filter(here)).max_by(|a, b| covers(a).total_cmp(&covers(b)));
+    main.into_iter().flat_map(move |main| at(main.later))
+}
+
+/// Where the opening ends: where the most of the others stop agreeing, in picture or in sound.
 ///
 /// A theme that plays on under the story stops agreeing somewhere else in every episode, while the pictures all stop at
 /// the cut; and where the last card is the episode's own, it is the pictures that differ early and the sound that agrees
-/// to the end. With no such place, the lower median: landing late skips the story, landing early shows a little titles.
-fn end_of(pairs: &[Vec<Match>], s: &Stretch) -> Option<f32> {
+/// to the end. With one other episode there is no telling which, so the earlier: landing late skips the story, landing
+/// early shows a little titles.
+fn end_of(pairs: &[&[Match]], s: &Stretch) -> Option<f32> {
     let least = (s.from + s.len() * 0.5).max(s.from + SHORTEST);
-    let ends: Vec<Vec<f32>> = pairs
-        .iter()
-        .map(|p| {
-            p.iter()
-                .filter(|m| m.at.len() <= SAME_EPISODE && m.at.meets(s))
-                // The same pictures under another voice are still the titles, so there the sound's end says nothing.
-                .flat_map(|m| [m.sound_to.max(m.look_to), m.look_to])
-                .filter(|&end| end >= least)
-                .collect()
-        })
-        .collect();
-    let agree = |end: f32| {
-        let near = |p: &&Vec<f32>| p.iter().any(|x| (x - end).abs() <= 1.0);
-        ends.iter().filter(near).count()
-    };
-    let most = ends.iter().flatten().map(|&end| agree(end)).max()?;
-    let mut at: Vec<f32> = if most >= 2 {
-        let top = ends
-            .iter()
-            .flatten()
-            .copied()
-            .filter(|&end| agree(end) == most);
-        top.collect()
-    } else {
-        let each = ends
-            .iter()
-            .filter_map(|p| p.iter().copied().reduce(f32::max));
-        each.collect()
-    };
-    at.sort_by(f32::total_cmp);
-    if most >= 2 {
-        // Of two places as many agree on, the later: the last card is part of the titles.
-        let last = *at.last()?;
-        at.retain(|end| last - end <= 2.0);
+    let mut ends: Vec<Vec<(f32, f32)>> = Vec::new();
+    for pair in pairs {
+        let pieces = || pieces(pair, s);
+        let best = pieces().map(|m| m.rate).fold(0.0, f32::max);
+        let sound = pieces()
+            .filter(|m| m.rate >= best * 0.5)
+            .map(|m| m.sound_to)
+            .fold(0.0, f32::max);
+        // Pictures alike again well after they differed are the story's: the same street, the same house.
+        let look = pieces().filter(|m| m.seen > 0.0).fold(0.0, |to: f32, m| {
+            let on = to == 0.0 || m.look_from - to <= GAP;
+            if on {
+                to.max(m.look_to)
+            } else {
+                to
+            }
+        });
+        // The same pictures under another voice are still the titles, so there the sound's end says less.
+        let said = [
+            (look, 1.0),
+            (sound, if look > sound + 1.0 { 0.4 } else { 1.0 }),
+        ];
+        let said: Vec<(f32, f32)> = said.into_iter().filter(|(end, _)| *end >= least).collect();
+        // A pair lost before halfway was too worn to say.
+        if !said.is_empty() {
+            ends.push(said);
+        }
     }
-    at.get((at.len() - 1) / 2).copied()
+    let all = || ends.iter().flatten().map(|&(end, _)| end);
+    if ends.len() == 1 {
+        return all().reduce(f32::min);
+    }
+    // The votes of the ends in the second and a half up to one, each pair counted once.
+    let votes = |at: f32| -> f32 {
+        let of = |p: &Vec<(f32, f32)>| {
+            let near = p
+                .iter()
+                .filter(|(end, _)| (0.0..=SAME_END).contains(&(at - end)));
+            near.map(|&(_, vote)| vote).fold(0.0, f32::max)
+        };
+        ends.iter().map(of).sum()
+    };
+    // Of two places with as many, the later: the last card is part of the titles.
+    let best = all().max_by(|a, b| votes(*a).total_cmp(&votes(*b)).then(a.total_cmp(b)))?;
+    if votes(best) > 1.0 {
+        return Some(best);
+    }
+    // No two agree: the middle one.
+    let mut sure: Vec<f32> = ends
+        .iter()
+        .flatten()
+        .filter(|e| e.1 == 1.0)
+        .map(|e| e.0)
+        .collect();
+    sure.sort_by(f32::total_cmp);
+    sure.get((sure.len() - 1) / 2).copied()
 }
 
 /// An end inside a picture that is standing still is really where that picture goes: a title card held a little longer
@@ -329,7 +477,98 @@ mod tests {
             seen: (look_to - from).max(0.0),
             sound_to,
             look_to,
+            look_from: from,
+            rate: 20.0,
         }]
+    }
+
+    /// One episode's openings from its pairs alone.
+    fn from(pairs: &[Vec<Match>], own: &[look::Look]) -> Vec<Stretch> {
+        openings_of(&pairs.iter().map(Vec::as_slice).collect::<Vec<_>>(), own)
+    }
+
+    #[test]
+    fn a_file_run_a_little_differently_agrees_in_pieces() {
+        // The second half of the titles is 1.3 s earlier in the other file: still one opening, to its end.
+        let mut two = pair(0.0, 26.6, 0.0);
+        two.extend(pair(26.4, 43.5, 0.0).map_later(-1.3));
+        let found = from(&[two, pair(0.0, 20.5, 0.0)], &[]);
+        assert!(near(found[0].to, 43.5), "{found:?}");
+    }
+
+    #[test]
+    fn music_from_the_shelf_is_no_theme() {
+        // A minute of cues every episode uses, each somewhere else in every other one.
+        let cues = |later: [f32; 3]| -> Vec<Match> {
+            (0..3)
+                .flat_map(|k| {
+                    pair(60.0 + 22.0 * k as f32, 80.0 + 22.0 * k as f32, 0.0).map_later(later[k])
+                })
+                .collect()
+        };
+        let shelf = [cues([350.0, 120.0, -40.0]), cues([90.0, 300.0, 210.0])];
+        assert!(from(&shelf, &[]).is_empty(), "{:?}", from(&shelf, &[]));
+        // And one right after the titles does not lengthen them.
+        let titled = |later: f32| {
+            let mut p = pair(0.0, 41.0, 41.5);
+            p.extend(pair(42.6, 69.0, 0.0).map_later(later));
+            p
+        };
+        let found = from(&[titled(230.0), titled(171.0), titled(500.0)], &[]);
+        assert!(found.len() == 1 && near(found[0].to, 41.5), "{found:?}");
+    }
+
+    #[test]
+    fn the_same_street_again_after_the_titles_is_the_story() {
+        let street = |later: f32| {
+            let mut p = pair(0.0, 67.0, 53.2);
+            p.extend(pair(62.8, 0.0, 67.5).map_later(later));
+            p
+        };
+        let found = from(&[street(1.2), pair(0.0, 60.0, 53.2), street(1.2)], &[]);
+        assert!(near(found[0].to, 53.2), "{found:?}");
+    }
+
+    #[test]
+    fn a_worn_copy_borrows_its_end_and_a_clean_one_does_not() {
+        let theirs = [
+            vec![Stretch {
+                from: 0.0,
+                to: 25.0,
+            }],
+            vec![Stretch {
+                from: 1.0,
+                to: 26.0,
+            }],
+            vec![],
+        ];
+        let worn = |later: f32, rate: f32| {
+            let mut p = pair(8.0, 15.0, 0.0).map_later(later);
+            p[0].rate = rate;
+            p
+        };
+        let pairs = [(0, worn(-1.5, 5.0)), (1, worn(-0.5, 5.0))];
+        let found = borrowed(&pairs, &theirs).expect("both say the same");
+        assert!(found.from == 0.0 && near(found.to, 26.5), "{found:?}");
+        // A clean copy that stops agreeing at 15 has shorter titles.
+        let clean = [(0, worn(-1.5, 20.0)), (1, worn(-0.5, 20.0))];
+        assert_eq!(borrowed(&clean, &theirs), None);
+        // Two that say different things are not believed, nor is one alone.
+        assert_eq!(
+            borrowed(&[(0, worn(-1.5, 5.0)), (1, worn(8.0, 5.0))], &theirs),
+            None
+        );
+        assert_eq!(borrowed(&pairs[..1], &theirs), None);
+    }
+
+    trait Later {
+        fn map_later(self, later: f32) -> Self;
+    }
+    impl Later for Vec<Match> {
+        fn map_later(mut self, later: f32) -> Self {
+            self.iter_mut().for_each(|m| m.later = later);
+            self
+        }
     }
 
     #[test]
@@ -340,7 +579,7 @@ mod tests {
             pair(0.0, 58.0, 53.2),
             pair(0.0, 61.0, 53.5),
         ];
-        let found = openings_of(&pairs, &[]);
+        let found = from(&pairs, &[]);
         assert!(near(found[0].to, 53.2), "{found:?}");
     }
 
@@ -352,7 +591,7 @@ mod tests {
             pair(0.0, 41.2, 20.0),
             pair(0.0, 40.8, 20.2),
         ];
-        let found = openings_of(&pairs, &[]);
+        let found = from(&pairs, &[]);
         assert!(near(found[0].to, 41.0), "{found:?}");
     }
 
@@ -364,7 +603,7 @@ mod tests {
             pair(0.0, 85.6, 106.8),
             pair(0.0, 0.0, 104.0),
         ];
-        let found = openings_of(&pairs, &[]);
+        let found = from(&pairs, &[]);
         assert!(near(found[0].to, 104.0), "{found:?}");
     }
 
@@ -383,9 +622,9 @@ mod tests {
         // The card is up from 0 to 15 s, then the story; the others' cards came down at 12.
         let own = [vec![card; 60], vec![story; 40]].concat();
         let pairs = [pair(0.0, 12.0, 12.0), pair(0.0, 12.0, 12.0)];
-        assert_eq!(openings_of(&pairs, &own)[0].to, 15.0);
+        assert_eq!(from(&pairs, &own)[0].to, 15.0);
         // A picture that never moves on is not a card.
         let still = vec![card; 200];
-        assert!(near(openings_of(&pairs, &still)[0].to, 12.0));
+        assert!(near(from(&pairs, &still)[0].to, 12.0));
     }
 }

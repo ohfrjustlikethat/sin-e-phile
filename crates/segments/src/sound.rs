@@ -3,6 +3,9 @@
 //!
 //! The same recording gives nearly the same bits however it was compressed and however loud it is played. Two different
 //! sounds agree on about half of their bits, as coins would, and that gap is what a comparison rests on.
+//!
+//! A band that hardly moved gives a bit that hiss alone decides, so each moment also says which of its bits are sure.
+//! Comparing only those is what tells a worn copy of the same theme from another theme.
 
 use std::sync::Arc;
 
@@ -21,11 +24,14 @@ const LOW: f32 = 300.0;
 const HIGH: f32 = 3000.0;
 /// The power under which a moment is silence: -55 dB, quieter than the hiss of an old print.
 const SILENCE: f32 = 3.2e-6;
+/// How far a balance must move, in natural logarithms of power, for its bit to be sure: about 2 dB.
+const SURE: f32 = 0.5;
 
 /// One moment: its bits, and whether there was any sound to take them from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Moment {
     pub bits: u32,
+    pub sure: u32,
     pub heard: bool,
 }
 
@@ -78,14 +84,16 @@ impl Printer {
                     let sum: f32 = buf[from..to].iter().map(|c| c.norm_sqr()).sum();
                     *band = (sum / (to - from) as f32 + 1e-9).ln();
                 }
-                let mut bits = 0u32;
+                let (mut bits, mut sure) = (0u32, 0u32);
                 for b in 0..BANDS - 1 {
                     let moved = (bands[b] - bands[b + 1]) - (last[b] - last[b + 1]);
                     bits |= u32::from(moved > 0.0) << b;
+                    sure |= u32::from(moved.abs() > SURE) << b;
                 }
                 last = bands;
                 Moment {
                     bits,
+                    sure,
                     heard: power / WINDOW as f32 > SILENCE,
                 }
             })
@@ -124,10 +132,15 @@ pub(crate) mod tests {
         out
     }
 
+    /// The share of the bits both are sure of that differ.
     fn apart(a: &[Moment], b: &[Moment]) -> f32 {
-        let n = a.len().min(b.len());
-        let far: u32 = (0..n).map(|i| (a[i].bits ^ b[i].bits).count_ones()).sum();
-        far as f32 / n as f32
+        let (mut far, mut of) = (0, 0);
+        for (x, y) in a.iter().zip(b) {
+            let both = x.sure & y.sure;
+            far += ((x.bits ^ y.bits) & both).count_ones();
+            of += both.count_ones();
+        }
+        far as f32 / of as f32
     }
 
     #[test]
@@ -145,9 +158,9 @@ pub(crate) mod tests {
         let (a, b) = (printer.print(&song), printer.print(&copy));
         let other = printer.print(&music(2, 20.0));
         assert_eq!(a.len(), 200);
-        assert!(apart(&a, &b) < 7.0, "a copy: {}", apart(&a, &b));
+        assert!(apart(&a, &b) < 0.15, "a copy: {}", apart(&a, &b));
         assert!(
-            apart(&a, &other) > 13.0,
+            apart(&a, &other) > 0.42,
             "other music: {}",
             apart(&a, &other)
         );

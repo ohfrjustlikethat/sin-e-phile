@@ -12,14 +12,15 @@ use crate::{look, sound, Prints, Stretch};
 /// A recap is over by this many seconds in.
 pub const WITHIN: f32 = 300.0;
 
-/// The least a clip must score: about a second and a half in which the sound agrees well.
-const CLIP: i32 = 70;
-/// How well it must agree, a moment: chance runs that long score under 3.
-const GOOD: i32 = 3;
+/// The least a clip must score: about a second in which the sound agrees well.
+const CLIP: i32 = 150;
+/// How well it must agree, a moment: the clips of a real recap score 11 to 18, and a tune heard again under dialogue 2
+/// to 8.
+const GOOD: i32 = 10;
 /// The fewest clips.
-const CLIPS: usize = 3;
+const CLIPS: usize = 4;
 /// The most between two clips, in seconds: one of them had music over it and did not match.
-const BETWEEN: f32 = 10.0;
+const BETWEEN: f32 = 6.0;
 /// A clip longer than this is a scene or a tune used again.
 const LONGEST_CLIP: f32 = 25.0;
 /// Two clips from nearer than this in the earlier episode are one place.
