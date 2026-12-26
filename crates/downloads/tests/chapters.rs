@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use sinephile_downloads::chapters::{ask, bring, client, Coming, Told, Trouble};
+use sinephile_downloads::chapters::{ask, bring, client, sweep, Coming, Told, Trouble};
 use sinephile_library::books;
 use sinephile_metadata_api::HttpTransport;
 use sinephile_persistence::model::Form;
@@ -365,6 +365,37 @@ async fn a_source_that_does_not_answer_is_named_and_one_for_films_is_not_asked()
     let told = asked(&db, &server.resolver(), work).await;
     assert_eq!((told.asked, told.offered.len()), (1, 0));
     assert_eq!(told.silent, ["addon:com.example.reading"]);
+}
+
+#[tokio::test]
+async fn what_was_half_fetched_when_the_app_closed_does_not_stay_for_ever() {
+    let (dir, db) = (tempfile::tempdir().unwrap(), Db::in_memory().await.unwrap());
+    let work = a_work(&db).await;
+    let part = WorkRepository::new(&db)
+        .part(work, Numbers::default(), "Whole")
+        .await
+        .unwrap();
+    let put = |name: &str| {
+        let path = dir.path().join(name);
+        std::fs::write(&path, vec![0; 100]).unwrap();
+        path
+    };
+    let kept = put(&format!("Whole [{part}].cbz"));
+    books::keep(&db, &kept, part).await.unwrap();
+    let (half, unknown) = (put("7.part"), put("Gone [9].cbz"));
+    let hour = std::time::Duration::from_secs(3600);
+    // One written a moment ago is still coming.
+    assert_eq!(sweep(&db, dir.path(), hour).await.unwrap(), 0);
+    assert_eq!(
+        sweep(&db, dir.path(), std::time::Duration::ZERO)
+            .await
+            .unwrap(),
+        2
+    );
+    assert!(kept.exists() && !half.exists() && !unknown.exists());
+    // Nothing was ever fetched.
+    let none = dir.path().join("none");
+    assert_eq!(sweep(&db, &none, hour).await.unwrap(), 0);
 }
 
 #[tokio::test]

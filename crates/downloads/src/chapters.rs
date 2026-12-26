@@ -4,13 +4,14 @@
 //! What is fetched to be read is a cache, as what is streamed to be watched is (ADR-0057): the chapters least recently
 //! read go first once there are more than [`CAP`] bytes of them, and where somebody was in one is kept.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use futures::StreamExt;
 use sinephile_library::books;
-use sinephile_persistence::repositories::Work;
+use sinephile_persistence::repositories::{Work, WorkRepository, FETCHED};
 use sinephile_persistence::{Db, DbError};
 use sinephile_reading::pack::Pack;
 use sinephile_reading::{archive, Refusal};
@@ -139,6 +140,24 @@ pub async fn bring(
     Ok(path)
 }
 
+/// Delete what is in `dir` and not on the shelf: what was half fetched when the app closed. One written to since
+/// `quiet` ago is still coming. Returns how many went.
+pub async fn sweep(db: &Db, dir: &Path, quiet: Duration) -> Result<usize, DbError> {
+    let files = WorkRepository::new(db).by_last_read(FETCHED).await?;
+    let kept: HashSet<PathBuf> = files.into_iter().map(|(_, f)| f.path.into()).collect();
+    let Ok(all) = std::fs::read_dir(dir) else {
+        return Ok(0);
+    };
+    let left = all.flatten().filter(|file| {
+        let still = file.metadata().and_then(|m| m.modified()).ok();
+        let still = still.and_then(|at| at.elapsed().ok());
+        still.is_some_and(|still| still >= quiet) && !kept.contains(&file.path())
+    });
+    Ok(left
+        .filter(|file| std::fs::remove_file(file.path()).is_ok())
+        .count())
+}
+
 /// What a file that came is called by: what is in it, whatever its address said. One the reader refuses is refused here,
 /// with the reader's words, before it is anywhere on the shelf.
 fn extension(path: &Path, scratch: &Path) -> Result<&'static str, Trouble> {
@@ -215,11 +234,16 @@ async fn pages(
             page
         })
         .buffered(AT_ONCE);
-    let mut at = 0;
+    let (mut at, mut size) = (0, 0u64);
     while let Some(page) = all.next().await {
         at += 1;
         let wrong = |why: String| Trouble::Page { page: at, of, why };
-        if !pack.add(&page.map_err(wrong)?)? {
+        let page = page.map_err(wrong)?;
+        size += page.len() as u64;
+        if size > MOST_OF_A_BOOK {
+            return Err(Refusal::TooLarge.into());
+        }
+        if !pack.add(&page)? {
             return Err(wrong("what came is not a picture".into()));
         }
     }

@@ -297,14 +297,14 @@ pub(super) async fn bring(app: &AppHandle, work: &Work, part: &Part) -> Result<P
             },
         );
     };
-    let cache = crate::logging::data_dir().join("cache").join("reading");
+    let (fetched, looked_at) = kept();
     let started = Instant::now();
     let path = chapters::bring(
         &db,
         &resolver,
         client(),
         (offer, part.id),
-        (&cache.join("fetched"), &cache.join("looked-at")),
+        (&fetched, &looked_at),
         &coming,
     )
     .await
@@ -386,6 +386,12 @@ pub async fn book_around(
     })
 }
 
+/// Where chapters fetched to be read are kept, and where one that has to be unpacked is while it is looked at.
+fn kept() -> (PathBuf, PathBuf) {
+    let here = crate::logging::data_dir().join("cache").join("reading");
+    (here.join("fetched"), here.join("looked-at"))
+}
+
 /// At launch: what was fetched to be read, kept within its bounds, and forgotten where somebody deleted it.
 pub(crate) async fn tidy(app: &AppHandle) {
     let Some(db) = app.state::<AppState>().db() else {
@@ -398,5 +404,12 @@ pub(crate) async fn tidy(app: &AppHandle) {
             changed(app);
         }
         Err(error) => tracing::warn!(%error, "fetched chapters could not be looked through"),
+    }
+    let (fetched, looked_at) = kept();
+    sinephile_reading::archive::sweep(&looked_at);
+    match chapters::sweep(&db, &fetched, Duration::from_secs(3600)).await {
+        Ok(0) => {}
+        Ok(gone) => tracing::info!(gone, "half-fetched chapters deleted"),
+        Err(error) => tracing::warn!(%error, "half-fetched chapters could not be looked for"),
     }
 }
