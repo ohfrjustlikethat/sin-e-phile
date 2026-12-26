@@ -29,6 +29,12 @@ export type Intent =
   | { kind: "mini" }
   | { kind: "audio_delay"; ms: number }
   | { kind: "audio_menu" }
+  /** Phase 24: what the corner of the picture offers, "Skip intro" or the next episode. The pad's A does it too. */
+  | { kind: "skip" }
+  /** Appendix F, I11: the subtitles showing are wrong for this film; the next best, please. */
+  | { kind: "subtitle_next" }
+  /** Appendix F, I09: this part over and over: pressed at its start, at its end, and to stop. */
+  | { kind: "repeat" }
   | { kind: "back" };
 
 /**
@@ -99,6 +105,12 @@ export function keyIntent(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" 
     case "h":
     case "H":
       return { kind: "subtitle_delay", ms: 100 };
+    case "t":
+    case "T":
+      return { kind: "subtitle_next" };
+    case "r":
+    case "R":
+      return { kind: "repeat" };
     // Phase 11: N and P for the next and previous episode.
     case "n":
     case "N":
@@ -120,6 +132,8 @@ export function keyIntent(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" 
       return { kind: "player_menu" };
     case "?":
       return { kind: "shortcuts" };
+    case "Enter":
+      return { kind: "skip" };
     case "Escape":
       return { kind: "back" };
     default:
@@ -183,8 +197,11 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "[ / ]", pad: null, does: "Slower or faster", sample: k("]"), intent: { kind: "speed", faster: true } },
   { keys: "C", pad: "Y", does: "Subtitles", sample: k("c"), intent: { kind: "subtitles_menu" } },
   { keys: "G / H", pad: null, does: "Subtitles earlier or later, remembered (on the pad: Menu, Timing)", sample: k("g"), intent: { kind: "subtitle_delay", ms: -100 } },
+  { keys: "T", pad: null, does: "Try the next subtitles, if these are wrong (on the pad: Y)", sample: k("t"), intent: { kind: "subtitle_next" } },
   { keys: "Ctrl + [ / ]", pad: null, does: "Sound earlier or later", sample: k("[", { ctrlKey: true }), intent: { kind: "audio_delay", ms: -100 } },
   { keys: "N / P", pad: "RB / LB", does: "Next or previous episode", sample: k("n"), intent: { kind: "episode", next: true } },
+  { keys: "Enter", pad: "A", does: "Skip the intro, recap or credits, or play the next episode, when offered", sample: k("Enter"), intent: { kind: "skip" } },
+  { keys: "R", pad: null, does: "Repeat a part: at its start, at its end, and to stop (on the pad: Menu)", sample: k("r"), intent: { kind: "repeat" } },
   { keys: "I", pad: null, does: "Statistics", sample: k("i"), intent: { kind: "stats" } },
   { keys: "Ctrl + M", pad: null, does: "Keep watching in a corner while you browse", sample: k("m", { ctrlKey: true }), intent: { kind: "mini" } },
   { keys: "Ctrl + P", pad: null, does: "Picture in picture, over other windows", sample: k("p", { ctrlKey: true }), intent: { kind: "pip" } },

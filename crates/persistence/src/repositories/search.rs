@@ -101,6 +101,18 @@ const WEIGHT_KEYWORDS: f64 = 1.0;
 /// recall on queries that are already answered.
 const FUZZY_THRESHOLD: usize = 2;
 
+/// D107: a query of more words than this is a description, not a title typed wrongly.
+const MISSPELT_WORDS: usize = 3;
+
+/// D107: a word fewer titles than this use may be another word misspelt ("atack" is in 71).
+const FEW: u32 = 100;
+
+/// D107: a word this many titles use says too little about which one is meant ("night", "love").
+const TOO_COMMON: u32 = 5_000;
+
+/// D107: how many of a description's words are looked for, the rarest first.
+const RAREST_WORDS: usize = 4;
+
 pub struct SearchRepository<'a> {
     db: &'a Db,
 }
@@ -119,7 +131,7 @@ impl<'a> SearchRepository<'a> {
         people: &str,
         keywords: &str,
     ) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
 
         // A contentless FTS5 table cannot UPDATE in place, so re-indexing is a delete
         // and an insert. This is a plain DELETE only because the table declares
@@ -363,10 +375,14 @@ impl<'a> SearchRepository<'a> {
 
     /// Keyword search, BM25-ranked.
     pub async fn keyword(&self, query: &str, limit: i64) -> Result<Vec<Hit>, DbError> {
-        let Some(match_expression) = fts_query(query) else {
-            return Ok(Vec::new());
-        };
+        match fts_query(query) {
+            Some(expression) => self.matching(&expression, limit).await,
+            None => Ok(Vec::new()),
+        }
+    }
 
+    /// What an FTS5 expression matches, BM25-ranked.
+    async fn matching(&self, match_expression: &str, limit: i64) -> Result<Vec<Hit>, DbError> {
         let rows: Vec<(i64, String, Option<i64>, String, f64)> = sqlx::query_as(
             "SELECT m.id, m.primary_title, m.release_year, m.kind,
                     bm25(search_index, ?, ?, ?, ?) AS score
@@ -380,7 +396,7 @@ impl<'a> SearchRepository<'a> {
         .bind(WEIGHT_ALTERNATIVE)
         .bind(WEIGHT_PEOPLE)
         .bind(WEIGHT_KEYWORDS)
-        .bind(&match_expression)
+        .bind(match_expression)
         .bind(limit)
         .fetch_all(self.db.pool())
         .await?;
@@ -396,6 +412,41 @@ impl<'a> SearchRepository<'a> {
                 why: MatchReason::Keyword,
             })
             .collect())
+    }
+
+    /// What comes nearest when no title has every word of the query (D107).
+    ///
+    /// A short query holding a word few titles, names or people use is a title typed wrongly, and is matched by its
+    /// letters ([`Self::fuzzy`]). Any other is a description, and its words are spelt well enough: the answer is the
+    /// titles with the most of its rarest words. The letters of a whole sentence are in every title, so matching those
+    /// read all of them, for a second or more, to say nothing.
+    pub async fn nearest(&self, query: &str, limit: i64) -> Result<Vec<Hit>, DbError> {
+        let mut words: Vec<String> = Vec::new();
+        for word in query.split(|c: char| !c.is_alphanumeric()) {
+            let word = word.to_lowercase();
+            if !word.is_empty() && !words.contains(&word) {
+                words.push(word);
+            }
+        }
+        let counts = self.word_counts(&words, TOO_COMMON).await?;
+        if words.len() <= MISSPELT_WORDS && counts.iter().any(|&count| count < FEW) {
+            return self.fuzzy(query, limit).await;
+        }
+        let mut rare: Vec<(u32, &String)> = counts
+            .into_iter()
+            .zip(&words)
+            .filter(|(count, word)| {
+                // "of" and "my" say nothing; two characters of Japanese are a word.
+                (1..TOO_COMMON).contains(count) && (word.len() > 2 || !word.is_ascii())
+            })
+            .collect();
+        rare.sort();
+        rare.truncate(RAREST_WORDS);
+        if rare.is_empty() {
+            return Ok(Vec::new());
+        }
+        let any: Vec<String> = rare.iter().map(|(_, w)| format!("\"{w}\"")).collect();
+        self.matching(&any.join(" OR "), limit).await
     }
 
     /// Typo-tolerant title matching, by trigram OVERLAP.
@@ -814,7 +865,7 @@ impl<'a> SearchRepository<'a> {
         // never worth a second of latency to pad a page that already answers the
         // question.
         if hits.len() < FUZZY_THRESHOLD {
-            for hit in self.fuzzy(query, limit).await? {
+            for hit in self.nearest(query, limit).await? {
                 if seen.contains(&hit.media_item_id) {
                     continue;
                 }

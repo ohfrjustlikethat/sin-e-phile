@@ -209,6 +209,29 @@ pub(crate) struct Planned {
 
 pub(crate) static PLANNED: Mutex<Option<Planned>> = Mutex::new(None);
 
+/// The next episode's plan, made while this one's credits play (Phase 24): kept apart, because the one playing still
+/// has its own streams to show and to fall back on.
+static NEXT: Mutex<Option<Planned>> = Mutex::new(None);
+
+/// The player closed without going on to the episode made ready: its swarm is paused, so nothing is fetched that nobody
+/// watches. What came stays in the stream cache.
+pub(crate) async fn drop_next(state: &AppState) {
+    let next = NEXT.lock().expect("next").take();
+    if let (Some(next), Some(rt)) = (next, state.torrent_if_started()) {
+        sinephile_torrent::play::abandon(&rt.engine, &rt.server, &next.open).await;
+    }
+}
+
+/// What was planned for `target`, for the player opening it.
+pub(crate) fn planned_for(target: &str) -> Option<Planned> {
+    let is = |p: &mut Planned| p.open == target;
+    let next = NEXT.lock().expect("next").take_if(is);
+    if next.is_some() {
+        return next;
+    }
+    PLANNED.lock().expect("planned").take_if(is)
+}
+
 /// The sources as configured now: the same resolver the plan used.
 pub(crate) async fn resolver(
     state: &AppState,
@@ -238,36 +261,73 @@ pub async fn prepare_play(
     quality: Option<String>,
     preferred: Option<String>,
 ) -> Result<PlayPlanView, String> {
+    let (planned, view) = plan(&state, id, language, quality, preferred).await?;
+    *PLANNED.lock().expect("planned") = Some(planned);
+    Ok(view)
+}
+
+/// Phase 24: the same for the next episode, while this one ends. A torrent starts here, so its first minutes are on
+/// this PC by the time they are wanted.
+#[tauri::command]
+#[specta::specta]
+pub async fn prepare_next(
+    state: State<'_, AppState>,
+    id: i32,
+    language: Option<String>,
+    quality: Option<String>,
+    preferred: Option<String>,
+) -> Result<PlayPlanView, String> {
+    let (planned, view) = plan(&state, id, language, quality, preferred).await?;
+    *NEXT.lock().expect("next") = Some(planned);
+    Ok(view)
+}
+
+/// What this machine plays well and what the viewer asked for: the rules a copy is chosen by, whether it is played or
+/// downloaded.
+pub(crate) fn choice(
+    state: &AppState,
+    language: Option<String>,
+    quality: Option<String>,
+    preferred: Option<String>,
+) -> sinephile_playback::Context {
+    let tier = state.effective_tier();
+    let hardware = state.hardware_profile();
+    let resolution = |code: Option<String>| {
+        code.as_deref()
+            .and_then(sinephile_selection::resolution_from_code)
+    };
+    sinephile_playback::Context {
+        machine: sinephile_playback::machine(
+            tier.allows(crate::tiers::Capability::HighResPlayback),
+            hardware.hardware_decode,
+            sinephile_tiers::decoders(),
+            hardware.hdr_display,
+        ),
+        audio_language: language,
+        wanted: resolution(quality),
+        // Settings → Playback (Phase 16): the healthy copy nearest it wins.
+        preferred: resolution(preferred),
+        ..Default::default()
+    }
+}
+
+async fn plan(
+    state: &AppState,
+    id: i32,
+    language: Option<String>,
+    quality: Option<String>,
+    preferred: Option<String>,
+) -> Result<(Planned, PlayPlanView), String> {
     let db = state.db().ok_or("the library is still opening")?;
-    if !allowed(&state, &db, i64::from(id)).await? {
+    if !allowed(state, &db, i64::from(id)).await? {
         return Err("This isn't available on a kids profile.".into());
     }
-    let (resolver, ctx) = resolver(&state).await?;
+    let (resolver, ctx) = resolver(state).await?;
     // The engine starts here if a swarm might be needed; a failure to start it only
     // means swarms are skipped, not that nothing can play.
     let rt = state.torrent().await.ok();
     let torrent = rt.as_ref().map(|r| (&r.engine, &r.server));
-    let tier = state.effective_tier();
-    let choice = sinephile_playback::Context {
-        machine: {
-            let hardware = state.hardware_profile();
-            sinephile_playback::machine(
-                tier.allows(crate::tiers::Capability::HighResPlayback),
-                hardware.hardware_decode,
-                sinephile_tiers::decoders(),
-                hardware.hdr_display,
-            )
-        },
-        audio_language: language,
-        wanted: quality
-            .as_deref()
-            .and_then(sinephile_selection::resolution_from_code),
-        // Settings → Playback (Phase 16): the healthy copy nearest it wins.
-        preferred: preferred
-            .as_deref()
-            .and_then(sinephile_selection::resolution_from_code),
-        ..Default::default()
-    };
+    let choice = choice(state, language, quality, preferred);
     let profile = state.profile().await?;
     let plan = sinephile_playback::plan_as(
         &db,
@@ -280,7 +340,7 @@ pub async fn prepare_play(
     .await
     .map_err(|e| e.to_string())?;
     let chosen = plan.ranked.get(plan.chosen);
-    *PLANNED.lock().expect("planned") = Some(Planned {
+    let planned = Planned {
         open: plan.open.clone(),
         backend: plan.backend.clone(),
         fallbacks: plan.fallbacks(),
@@ -298,8 +358,8 @@ pub async fn prepare_play(
             .runtime_minutes
             .map(|m| f64::from(m) * 60.0)
             .or_else(|| chosen.and_then(|(c, _)| c.duration_seconds.map(f64::from))),
-    });
-    Ok(PlayPlanView {
+    };
+    let view = PlayPlanView {
         from: overview::display_name(&plan.backend, &ctx.addons),
         title: plan.title,
         open: plan.open,
@@ -358,7 +418,8 @@ pub async fn prepare_play(
             })
             .collect(),
         unmet: plan.score.unmet,
-    })
+    };
+    Ok((planned, view))
 }
 
 /// Play one candidate from the streams panel (Phase 16): it is resolved (a torrent starts
@@ -506,7 +567,11 @@ pub async fn end_viewing(
     // Phase 21: Continue watching changed, and the jump list follows it.
     tauri::async_runtime::spawn(crate::commands::desktop::refresh_jump_list(app.clone()));
     // And the Explorer extension's watched marks.
-    tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(app));
+    tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(app.clone()));
+    // Phase 24 (I13): the next episodes of a show kept on this PC moved on by one.
+    if completed {
+        tauri::async_runtime::spawn(crate::commands::season::top_up(app));
+    }
     Ok(())
 }
 

@@ -565,3 +565,284 @@ fn a_still_frame_can_be_saved_for_the_pause_overlay() {
     assert!(sinephile_player::still::is_complete_jpeg(&jpeg));
     assert!(jpeg.len() > 1000);
 }
+
+#[test]
+fn a_second_language_shows_beside_the_first() {
+    // Appendix F, I06.
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    let file = |name: &str, text: &str| {
+        let path = dir.path().join(name);
+        std::fs::write(&path, format!("1\n00:00:00,000 --> 00:01:00,000\n{text}\n")).unwrap();
+        path.to_str().unwrap().to_string()
+    };
+    p.add_subtitle(&file("a.srt", "Good evening."), "First", Some("en"))
+        .unwrap();
+    p.add_second_subtitle(&file("b.srt", "Bonsoir."), "Second", Some("fr"))
+        .unwrap();
+    wait_until("both to show", || {
+        p.property("sub-text").as_deref() == Some("Good evening.")
+            && p.property("secondary-sub-text").as_deref() == Some("Bonsoir.")
+    });
+    let which = |f: fn(&sinephile_player::Track) -> bool| {
+        let t: Vec<_> = p
+            .tracks()
+            .into_iter()
+            .filter(|t| t.kind == "sub" && f(t))
+            .collect();
+        assert_eq!(t.len(), 1, "{t:?}");
+        t[0].title.clone().unwrap()
+    };
+    assert_eq!(
+        (which(|t| t.selected), which(|t| t.second)),
+        ("First".into(), "Second".into())
+    );
+    p.set_second_subtitles(None).unwrap();
+    wait_until("one again", || p.tracks().iter().all(|t| !t.second));
+    assert_eq!(which(|t| t.selected), "First");
+}
+
+#[test]
+fn a_part_plays_over_and_over_until_it_is_let_go() {
+    // Appendix F, I09.
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    // The end is marked as it plays, so by the time the player hears of it the picture is a little past it.
+    p.seek_to_and_wait(1.8, Duration::from_secs(5)).unwrap();
+    p.set_repeat(Some(1.0), Some(1.6)).unwrap();
+    let mut back = 0;
+    let mut last = 1.8;
+    wait_until("the part to come round twice", || {
+        let at = p.state().position.unwrap_or(last);
+        assert!(at < 2.2, "it ran past the end of the part, to {at}");
+        back += u32::from(at < last - 0.2);
+        last = at;
+        back >= 2
+    });
+    p.set_repeat(None, None).unwrap();
+    wait_until("the film to go on", || {
+        p.state().position.unwrap_or(0.0) > 2.2
+    });
+}
+
+#[test]
+fn interlaced_television_is_deinterlaced_and_a_film_is_left_alone() {
+    // Appendix F, I10. Half the lines are a fiftieth of a second later than the rest: put right, each half becomes a
+    // picture of its own, so 25 frames a second come out as 50.
+    let dir = tempfile::tempdir().unwrap();
+    let tv = dir.path().join("tv.ts");
+    let made = Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+        .arg("testsrc2=size=720x576:rate=50:duration=6,tinterlace=interleave_top,fieldorder=tff")
+        .args(["-c:v", "mpeg2video", "-flags", "+ilme+ildct", "-b:v", "4M"])
+        .arg(&tv)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let rates = |path: &Path| {
+        let p = player();
+        p.load(path.to_str().unwrap(), None).unwrap();
+        p.wait_first_frame(Duration::from_secs(10)).unwrap();
+        let num = |k: &str| p.property(k).and_then(|v| v.parse::<f64>().ok());
+        wait_until("a steady rate", || {
+            num("estimated-vf-fps").is_some_and(|f| f > 1.0)
+                && p.state().position.unwrap_or(0.0) > 1.5
+        });
+        (
+            num("container-fps").unwrap(),
+            num("estimated-vf-fps").unwrap(),
+        )
+    };
+    let (file, shown) = rates(&tv);
+    assert!(
+        (file - 25.0).abs() < 0.1 && (shown - 50.0).abs() < 1.0,
+        "{file} -> {shown}"
+    );
+    let (file, shown) = rates(&clip(dir.path()));
+    assert!(
+        (file - shown).abs() < 1.0,
+        "a film's frames are its own: {file} -> {shown}"
+    );
+}
+
+/// The loudness range (EBU R128, in LU) and the loudness of what comes out of `filter` on a talk beside an explosion.
+fn loudness(filter: &str) -> (f64, f64) {
+    // Speech for eight seconds, then a scene 20 dB louder, four times over.
+    let source = "anoisesrc=color=pink:sample_rate=48000:duration=64:seed=7,volume='if(lt(mod(t,16),8),0.06,0.6)':eval=frame";
+    let out = Command::new("ffmpeg")
+        .args([
+            "-hide_banner",
+            "-nostats",
+            "-f",
+            "lavfi",
+            "-i",
+            source,
+            "-af",
+        ])
+        .arg(format!("{filter}ebur128=framelog=quiet"))
+        .args(["-f", "null", "-"])
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr).into_owned();
+    let summary = &said[said.rfind("Summary:").expect(&said)..];
+    let num = |k: &str| -> f64 {
+        let at = summary.find(k).unwrap() + k.len();
+        summary[at..]
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap()
+    };
+    (num("LRA:"), num("I:"))
+}
+
+#[test]
+fn night_mode_brings_talk_and_explosions_together() {
+    // Appendix F, I04: the filter does it, and mpv takes the filter and lets it go.
+    let night = sinephile_player::NIGHT;
+    let inner = night
+        .strip_prefix("lavfi=[")
+        .and_then(|f| f.strip_suffix(']'))
+        .unwrap();
+    let (day_range, _) = loudness("");
+    let (range, _) = loudness(&format!("{inner},"));
+    assert!(
+        day_range > 15.0,
+        "the test sound is a talk beside an explosion: {day_range} LU"
+    );
+    assert!(range < day_range / 2.0, "{day_range} LU -> {range} LU");
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    p.set_night_mode(true).unwrap();
+    assert!(
+        p.property("af").is_some_and(|f| f.contains("dynaudnorm")),
+        "{:?}",
+        p.property("af")
+    );
+    p.set_night_mode(false).unwrap();
+    assert_eq!(p.property("af").as_deref().unwrap_or(""), "");
+}
+
+#[test]
+fn what_comes_of_a_stream_is_written_while_it_plays_and_its_end_on_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_loaded(Duration::from_secs(10)).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    // From its start, as it comes: finished when asked, whole, and nobody's any more.
+    let start = dir.path().join("start.mkv");
+    wait_until("its start to be held", || p.holds(0.0));
+    p.write_coming(&start, 0.0).unwrap();
+    wait_until("all of it to be here", || all_here(&p));
+    p.stop_writing().unwrap();
+    let long = |path: &Path| {
+        let out = Command::new("ffprobe")
+            .args(["-v", "error", "-show_entries", "format=duration"])
+            .args(["-of", "csv=p=0"])
+            .arg(path)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        said.trim().parse::<f64>().expect(&said)
+    };
+    assert!((long(&start) - 6.0).abs() < 0.3, "{}", long(&start));
+    std::fs::remove_file(&start).unwrap();
+    // The end alone, from the first whole picture after the place asked for.
+    let end = dir.path().join("end.mkv");
+    p.write_coming(&end, 3.0).unwrap();
+    p.stop_writing().unwrap();
+    let end = long(&end);
+    assert!((0.5..4.0).contains(&end), "{end}");
+    // Playing went on.
+    let at = p.state().position.unwrap();
+    wait_until("it to go on", || {
+        p.state().position.unwrap_or(0.0) > at + 0.2
+    });
+}
+
+/// The whole of what is playing is here, to its end.
+fn all_here(p: &Player) -> bool {
+    p.property("demuxer-cache-state")
+        .is_some_and(|s| s.contains("\"eof-cached\":true"))
+}
+
+#[test]
+fn a_slow_streams_opening_is_written_from_its_first_picture() {
+    // Written the moment it played, the opening lacked what was here already, its key frame with it (2026-12-26).
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(&slowly(clip(dir.path()), 1.5), None).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    wait_until("its start to be held", || p.holds(0.0));
+    let start = dir.path().join("start.mkv");
+    p.write_coming(&start, 0.0).unwrap();
+    wait_until("all of it to be here", || all_here(&p));
+    p.stop_writing().unwrap();
+    let out = Command::new("ffprobe")
+        .args(["-v", "error", "-select_streams", "v", "-count_packets"])
+        .args(["-show_entries", "stream=nb_read_packets", "-of", "csv=p=0"])
+        .arg(&start)
+        .output()
+        .unwrap();
+    let pictures: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
+    assert_eq!(pictures, 150);
+}
+
+/// The clip from a server at a share of the speed it plays at, on a port of its own.
+fn slowly(file: PathBuf, share: f64) -> String {
+    use std::io::{Read, Write};
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/clip.mkv", server.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for client in server.incoming() {
+            let (Ok(mut client), Ok(bytes)) = (client, std::fs::read(&file)) else {
+                return;
+            };
+            std::thread::spawn(move || {
+                let _ = client.read(&mut [0; 4096]);
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    bytes.len()
+                );
+                let step = (bytes.len() as f64 / 6.0 * share / 20.0) as usize;
+                let mut sent = client.write_all(head.as_bytes());
+                for part in bytes.chunks(step.max(1)) {
+                    if sent.is_err() {
+                        return;
+                    }
+                    sent = client.write_all(part);
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            });
+        }
+    });
+    address
+}
+
+#[test]
+fn a_film_that_keeps_stopping_gathers_more_before_it_plays_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(&slowly(clip(dir.path()), 0.4), None).unwrap();
+    p.wait_loaded(Duration::from_secs(10)).unwrap();
+    p.wait_first_frame(Duration::from_secs(20)).unwrap();
+    let gathers = || p.property("cache-pause-wait").and_then(|w| w.parse().ok());
+    assert_eq!(gathers(), Some(1.0));
+    // The first stops may be the opening's own; then it is known that this one keeps stopping.
+    wait_until("it to stop again", || {
+        p.state().stall.is_some_and(|s| s.again)
+    });
+    assert!(gathers() >= Some(2.0), "{:?}", gathers());
+    // The next one opened starts afresh.
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    assert_eq!(gathers(), Some(1.0));
+}

@@ -1652,6 +1652,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sinephile-artwork",
+ "sinephile-binge",
  "sinephile-catalogue",
  "sinephile-downloads",
  "sinephile-embedder",
@@ -1664,7 +1665,9 @@ dependencies = [
  "sinephile-playback",
  "sinephile-recommend",
  "sinephile-search-engine",
+ "sinephile-segments",
  "sinephile-sources",
+ "sinephile-subtitles",
  "sinephile-taste",
  "sinephile-torrent",
  "sinephile-vector-index",
@@ -3114,9 +3117,9 @@ dependencies = [
 
 [[package]]
 name = "librqbit"
-version = "9.0.1"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4349c0f35ede576a87cc2881dc6eb286ff7a1c8fc4d1f7fef95b5c5a530a7174"
+checksum = "4e35a06e481e854f69141928d067406397b3ad7a47bfdc095bc31325f44f5d13"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -5600,6 +5603,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sinephile-artwork",
+ "sinephile-binge",
  "sinephile-catalogue",
  "sinephile-desktop",
  "sinephile-downloads",
@@ -5613,6 +5617,7 @@ dependencies = [
  "sinephile-playback",
  "sinephile-player",
  "sinephile-search-engine",
+ "sinephile-segments",
  "sinephile-selection",
  "sinephile-shell",
  "sinephile-sources",
@@ -5654,6 +5659,19 @@ dependencies = [
  "tokio",
  "webp",
  "windows 0.61.3",
+]
+
+[[package]]
+name = "sinephile-binge"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sinephile-persistence",
+ "sinephile-segments",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tracing",
 ]
 
 [[package]]
@@ -5706,6 +5724,7 @@ dependencies = [
  "sinephile-metadata-api",
  "sinephile-persistence",
  "sinephile-torrent",
+ "source-protocol",
  "tempfile",
  "thiserror 2.0.20",
  "tokio",
@@ -5831,6 +5850,7 @@ name = "sinephile-playback"
 version = "0.1.0"
 dependencies = [
  "librqbit",
+ "sinephile-downloads",
  "sinephile-metadata-api",
  "sinephile-persistence",
  "sinephile-player",
@@ -5873,6 +5893,17 @@ dependencies = [
  "sqlx",
  "thiserror 2.0.20",
  "tokio",
+]
+
+[[package]]
+name = "sinephile-segments"
+version = "0.1.0"
+dependencies = [
+ "rustfft",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tracing",
 ]
 
 [[package]]
@@ -6907,7 +6938,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

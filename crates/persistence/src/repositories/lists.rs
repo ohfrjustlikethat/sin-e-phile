@@ -262,7 +262,7 @@ impl<'a> ListRepository<'a> {
         };
         let moved = ids.remove(from);
         ids.insert(to.min(ids.len()), moved);
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         for (place, id) in ids.iter().enumerate() {
             let q = match list {
                 ListRef::Watchlist => sqlx::query(
@@ -326,7 +326,7 @@ impl<'a> ListRepository<'a> {
         media_item_id: i64,
         tags: &[String],
     ) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM title_tags WHERE profile_id = ? AND media_item_id = ?")
             .bind(profile_id)
             .bind(media_item_id)

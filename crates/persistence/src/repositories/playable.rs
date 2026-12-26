@@ -17,7 +17,7 @@ impl<'a> PlayableRepository<'a> {
     /// Replace the list with this refresh's, in rank order (the first most watched). Ids repeated keep their first
     /// place; one transaction, so a reader sees the old list or the new one, never half of each.
     pub async fn replace(&self, ids: &[i64], fetched_at: &str) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM playable_now")
             .execute(&mut *tx)
             .await?;

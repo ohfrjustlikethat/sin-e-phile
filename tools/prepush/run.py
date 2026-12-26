@@ -21,9 +21,11 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 LOGS = os.path.join(tempfile.gettempdir(), "sinephile-prepush")
+PATIENCE = 30.0  # minutes for one check; the longest takes ten. One that was stuck was once waited for without end.
 
 
 def gitleaks() -> list[str] | None:
@@ -83,7 +85,19 @@ def run_stages(selected: list[tuple[str, list[str] | str]]) -> list[str]:
     return failed
 
 
-def run_all(selected: list[tuple[str, list[str] | str]]) -> list[str]:
+def run_one(cmd: list[str] | str, env: dict[str, str], out, minutes: float) -> int | None:
+    """Its exit code, or None if it was stopped, with everything it had started, for taking longer than `minutes`."""
+    check = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT, shell=isinstance(cmd, str))
+    try:
+        return check.wait(minutes * 60)
+    except subprocess.TimeoutExpired:
+        # The test that is stuck is a grandchild: killing Cargo alone would leave it running.
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(check.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        check.wait()
+        return None
+
+
+def run_all(selected: list[tuple[str, list[str] | str]], minutes: float = PATIENCE) -> list[str]:
     """Run each check in turn; return the names that failed."""
     os.makedirs(LOGS, exist_ok=True)
     env = dict(os.environ)
@@ -93,12 +107,12 @@ def run_all(selected: list[tuple[str, list[str] | str]]) -> list[str]:
     for name, cmd in selected:
         log = os.path.join(LOGS, f"{name}.log")
         with open(log, "w", encoding="utf-8", errors="replace") as out:
-            code = subprocess.run(cmd, cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT,
-                                  shell=isinstance(cmd, str)).returncode
+            code = run_one(cmd, env, out, minutes)
         if code == 0:
             print(f"PASS {name}", flush=True)
         else:
-            print(f"FAIL {name}  ({log})", flush=True)
+            stuck = f"stopped after {minutes:g} minutes; " if code is None else ""
+            print(f"FAIL {name}  ({stuck}{log})", flush=True)
             failed.append(name)
     return failed
 
@@ -114,6 +128,14 @@ def selftest() -> int:
     py = sys.executable
     failed = run_all([("ok", [py, "-c", "pass"]), ("bad", [py, "-c", "raise SystemExit(3)"])])
     assert failed == ["bad"], failed
+    # Stuck two processes down, as a test under Cargo is: both must be gone, or the last would still say so.
+    said = os.path.join(LOGS, "stuck.txt")
+    open(said, "w").close()
+    inner = f"import time; time.sleep(4); open({said!r}, 'w').write('still here')"
+    outer = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {inner!r}])"
+    assert run_all([("stuck", [py, "-c", outer])], minutes=1 / 60) == ["stuck"]
+    time.sleep(5)
+    assert os.path.getsize(said) == 0, "what a stopped check had started went on"
     print("prepush: selftest passed")
     return 0
 

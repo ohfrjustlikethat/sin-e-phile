@@ -76,6 +76,18 @@ const commands = {
   seriesDetail: vi.fn(() =>
     ok({ seasons: [{ number: 0, episodes: 1 }, { number: 1, episodes: 2 }, { number: 2, episodes: 1 }], next_airing: { episode: 7, airs_at: 4102444800 }, watched: 1, on_this_pc: 0, also_here: [] as { path: string; season: number | null; episode: number | null; title: string | null }[] }),
   ),
+  // Phase 24: a show's episodes, read when its page is opened and it has none.
+  findEpisodes: vi.fn((_series: number) => ok(0)),
+  // Phase 24: a season fetched in one press, the next few kept, an episode at random.
+  seasonFetch: vi.fn((_series: number) => Promise.resolve<unknown>(null)),
+  downloadSeason: vi.fn((series: number, season: number | null, _audio: string | null, _preferred: string | null) =>
+    ok({ series, season, asked: 2, done: 0, added: 0, missing: [], full: false, running: true, error: null }),
+  ),
+  keepNext: vi.fn((_series: number, _episodes: number, _audio: string | null, _preferred: string | null) => ok(null)),
+  showFollowed: vi.fn((_id: number) => ok(false)),
+  randomEpisode: vi.fn((_series: number, _after: number | null, _here: boolean) =>
+    ok<unknown>({ id: 81, season: 2, episode: 1, title: "May the Giant Be with You", air_date: null, watched: false, on_this_pc: false }),
+  ),
   titleWatched: vi.fn(() => ok(false)),
   titleWatchlisted: vi.fn(() => ok(saved)),
   setWatchlisted: vi.fn((_id: number, on: boolean) => {
@@ -398,6 +410,116 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
         target: "https://films.example/tp-1-2.mp4", title: "Twin Peaks · S1 E2", mediaItemId: 72, start: 76,
       }),
     );
+  });
+
+  it("a show few people voted on has its episodes read when it is opened (Phase 24)", async () => {
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Decoy", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() =>
+      ok({ seasons: [], next_airing: null as never, watched: 0, on_this_pc: 0, also_here: [] }),
+    );
+    let found = (_: unknown) => {};
+    commands.findEpisodes.mockImplementationOnce(() => new Promise((r) => (found = r)) as never);
+    renderIt();
+    expect(await screen.findByText("Reading its episodes from the catalogue…")).toBeInTheDocument();
+    expect(commands.findEpisodes).toHaveBeenCalledWith(7);
+    found({ status: "ok", data: 39 });
+    expect(await screen.findByText("Pilot")).toBeInTheDocument();
+    expect(screen.queryByText(/Reading its episodes/)).not.toBeInTheDocument();
+    expect(commands.findEpisodes).toHaveBeenCalledTimes(1);
+  });
+
+  it("a show the catalogue has no episodes for says so, once it has looked (Phase 24)", async () => {
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Decoy", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() =>
+      ok({ seasons: [], next_airing: null as never, watched: 0, on_this_pc: 0, also_here: [] }),
+    );
+    renderIt();
+    expect(await screen.findByText("The catalogue lists no episodes for this show yet.")).toBeInTheDocument();
+  });
+
+  it("a show not begun has its first episode to press, and says when nothing can play it (Phase 24)", async () => {
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Twin Peaks", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() =>
+      ok({
+        seasons: [{ number: 1, episodes: 2, to_fetch: 0 }], next_airing: null as never, watched: 0, on_this_pc: 0,
+        also_here: [], keep_next: 0, any_will_do: false,
+        up_next: { id: 71, season: 1, episode: 1, line: "S1 E1", progress: null, begins: true },
+      } as never),
+    );
+    renderIt();
+    const start = await screen.findByRole("button", { name: "Play S1 E1" });
+    expect(screen.getByText("The first one you haven't seen")).toBeInTheDocument();
+    // Nothing of it is under way: no episode in the list is "up next".
+    expect(screen.queryByText("Up next")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add a source" })).not.toBeInTheDocument();
+    fireEvent.click(start);
+    resolvePlan({ status: "error", error: "No source has this." });
+    expect(await screen.findByText("No source has this.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a source" })).toBeInTheDocument();
+  });
+
+  it("a season is fetched in one press, and says how it goes (Phase 24, I13)", async () => {
+    const show = (toFetch: number, keep: number) =>
+      ok({
+        seasons: [{ number: 1, episodes: 2, to_fetch: toFetch }], next_airing: null as never, watched: 1, on_this_pc: 0,
+        also_here: [], up_next: null, keep_next: keep, any_will_do: false,
+      } as never);
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Twin Peaks", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() => show(1, 0));
+    usePlaybackChoice.setState({ audio: "en", preferred: "full_hd" });
+    renderIt();
+    // One of the two was seen: the other is what a press fetches.
+    fireEvent.click(await screen.findByRole("button", { name: "Download the one you have not seen" }));
+    await waitFor(() => expect(commands.downloadSeason).toHaveBeenCalledWith(7, 1, "en", "full_hd"));
+    expect(await screen.findByText("Finding episode 1 of 2…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Download the/ })).not.toBeInTheDocument();
+    // Keeping the next few, from now on.
+    commands.seriesDetail.mockImplementationOnce(() => show(1, 3));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Keep here" })).getByRole("radio", { name: "The next 3" }));
+    await waitFor(() => expect(commands.keepNext).toHaveBeenCalledWith(7, 3, "en", "full_hd"));
+    expect(await screen.findByText(/The next 3 episodes are downloaded ahead of you/)).toBeInTheDocument();
+    // A drama half seen is not shuffled.
+    expect(screen.queryByRole("button", { name: "Random episode" })).not.toBeInTheDocument();
+  });
+
+  it("a show whose order does not matter plays any episode, from its start, and another after it (I12)", async () => {
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Twin Peaks", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() =>
+      ok({
+        seasons: [{ number: 1, episodes: 2, to_fetch: 0 }], next_airing: null as never, watched: 0, on_this_pc: 0,
+        also_here: [], up_next: null, keep_next: 0, any_will_do: true,
+      } as never),
+    );
+    renderIt();
+    fireEvent.click(await screen.findByRole("button", { name: "Random episode" }));
+    await waitFor(() => expect(commands.preparePlay).toHaveBeenCalledWith(81, null, null, null));
+    resolvePlan({ status: "ok", data: { ...PLAN, open: "https://films.example/tp-2-1.mp4", start: 900 } });
+    await waitFor(() =>
+      expect(useUi.getState().playing).toEqual({
+        target: "https://films.example/tp-2-1.mp4", title: "Twin Peaks · S2 E1", mediaItemId: 81, start: null, shuffle: true,
+      }),
+    );
+  });
+
+  it("a random episode no source has gives way to one on this PC (I12)", async () => {
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Twin Peaks", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() =>
+      ok({
+        seasons: [{ number: 1, episodes: 2, to_fetch: 0 }], next_airing: null as never, watched: 0, on_this_pc: 1,
+        also_here: [], up_next: null, keep_next: 0, any_will_do: true,
+      } as never),
+    );
+    renderIt();
+    fireEvent.click(await screen.findByRole("button", { name: "Random episode" }));
+    await waitFor(() => expect(commands.preparePlay).toHaveBeenCalledWith(81, null, null, null));
+    commands.randomEpisode.mockImplementationOnce(() =>
+      ok<unknown>({ id: 72, season: 1, episode: 2, title: "Traces to Nowhere", air_date: null, watched: false, on_this_pc: true }),
+    );
+    resolvePlan({ status: "error", error: "none of your sources has this" });
+    await waitFor(() => expect(commands.preparePlay).toHaveBeenCalledWith(72, null, null, null));
+    expect(commands.randomEpisode).toHaveBeenLastCalledWith(7, null, true);
+    resolvePlan({ status: "ok", data: { ...PLAN, open: "D:/TV/tp-1-2.mkv", start: null } });
+    await waitFor(() => expect(useUi.getState().playing?.mediaItemId).toBe(72));
   });
 
   it("a series says what is on this PC, and lists its own files the catalogue cannot place, in order", async () => {

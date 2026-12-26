@@ -19,12 +19,14 @@ mod faces;
 mod film_speech;
 mod identify;
 mod imports;
+mod intros;
 mod modes;
 mod recommend;
 mod relevance;
 mod scan;
 mod search;
 mod subs;
+mod subs_films;
 mod surprise;
 mod switching;
 mod taste;
@@ -100,6 +102,21 @@ async fn main() {
                 (Some(wav), Some(out)) => subs::trace(Path::new(wav), Path::new(out)),
                 _ => Err(error::EvalError::Missing(
                     "eval subs --trace <wav> <out>".into(),
+                )),
+            }
+        }
+        "subs" if args.iter().any(|a| a == "--films") => {
+            let after = |flag: &str| {
+                let i = args.iter().position(|a| a == flag)?;
+                args.get(i + 1)
+            };
+            match after("--films") {
+                Some(folder) => subs_films::run(
+                    Path::new(folder),
+                    after("--seconds").and_then(|s| s.parse().ok()),
+                ),
+                None => Err(error::EvalError::Missing(
+                    "eval subs --films <folder>".into(),
                 )),
             }
         }
@@ -285,6 +302,10 @@ async fn main() {
             )
             .await
         }
+        "intros" => match args.get(1) {
+            Some(folder) => intros::run(Path::new(folder), args.get(2).map(String::as_str)),
+            None => Err(error::EvalError::Missing("the folder of episodes".into())),
+        },
         "modes" => modes::run(Path::new(&data_dir), args.iter().any(|a| a == "--prove")).await,
         "views" => {
             let from = args
@@ -340,6 +361,7 @@ async fn main() {
                  \n  eval scan [--files N]    scan N distinct catalogue films (Phase 12 E3)\
                  \n  eval faces [--report]    who is on screen, over captioned stills (Phase 23)\
                  \n       [--tune]            the rules swept over the tuning set\
+                 \n  eval intros <folder> [set] openings against labels made by eye (Phase 24 E1)\
                  \n  eval all [--report]      every harness that exists\
                  \n\
                  \nReads the catalogue from $SINEPHILE_DATA_DIR, default ./data.\n"

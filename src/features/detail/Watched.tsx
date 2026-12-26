@@ -30,7 +30,7 @@ export function useSetWatched(onDone?: () => void) {
   });
 }
 
-const quiet = "label self-start rounded-sm py-1 text-ink-muted hover:text-ink disabled:opacity-50";
+const quiet = "label rounded-sm py-1 text-ink-muted hover:text-ink disabled:opacity-50";
 
 /** A film's or an episode's own mark. `onChange` lets the page drop a stale "Resume from". */
 export function WatchedToggle({ id, onChange }: { id: number; onChange?: () => void }) {
@@ -41,7 +41,7 @@ export function WatchedToggle({ id, onChange }: { id: number; onChange?: () => v
   return (
     <button
       type="button"
-      className={quiet}
+      className={`${quiet} self-start`}
       disabled={set.isPending}
       aria-pressed={seen}
       onClick={() => set.mutate({ scope: { kind: "title", id }, watched: !seen })}
@@ -66,7 +66,7 @@ export function WatchlistToggle({ id }: { id: number }) {
   if (saved.data === undefined) return null;
   const on = saved.data;
   return (
-    <button type="button" className={quiet} disabled={set.isPending} aria-pressed={on} onClick={() => set.mutate(!on)}>
+    <button type="button" className={`${quiet} self-start`} disabled={set.isPending} aria-pressed={on} onClick={() => set.mutate(!on)}>
       {on ? "On your watchlist · remove" : "Add to watchlist"}
     </button>
   );

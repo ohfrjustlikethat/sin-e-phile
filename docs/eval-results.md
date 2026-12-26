@@ -4659,3 +4659,147 @@ Phase 22's figure, and a refresh of the catalogue moves it by 0.05 points.
 the 347 MB download of ADR-0050), a query written as a sentence matches no title on every word and falls to the trigram
 scan, which reads the whole catalogue: p50 872 ms, p95 1,283 ms against the 80 ms budget, for answers a typo tool gives.
 Older than this phase; to be fixed in Phase 24.
+
+## Phase 24 — Binge Intelligence
+
+E2 and E3 met. E1 and E4 are carried to Phase 28 with what the sealed sets say of them (24.7).
+
+### 24.7 — openings (E1), 2026-12-26
+
+Labels made by eye from pictures every 2 s and every 0.5 s round the edges, before the detector ran on the set. A button is
+right with both edges within 2 s of the label's. Openly licensed or public-domain series, four episodes each.
+
+| Set | Series | Detector | Right | Silent rightly | Missed | Wrong | Series all right |
+|---|---|---|---|---|---|---|---|
+| C, sealed, one run | 10 | first version | 16 | | 13 | 1 | 4 |
+| D, sealed, one run | 21 | `d093d66` | 44 | 15 | 9 | 15 (worst end 77 s) | 8 |
+| A to D, all tuned on by then | 53 | `7454ae8` | 145 | 32 | 19 | 5 (1 late, 4 early) | 42 of those given a button have every one right |
+| E, sealed, one run | 14 | `7454ae8` | 28 | 6 | 8 | 13 (3 late, worst 7.3 s; 4 a second button; 2 early; 4 a wrong start) | 5 |
+| F, sealed, one run | 19 | `94708d0` | 29 | 20 | 3 | 15 (8 late, worst 11.0 s; 6 early; 1 a late start); **8 of 44 buttons skip some of the programme** | 7 |
+| G, sealed, one run | 12 | `5a89cf2` | 17 | 20 | 3 | 6 (2 late, by 220 and 240 s; 3 start 6 s before the titles; 1 early); **3 of 23 buttons skip some of the programme**, a six-second greeting | 4 of the 7 given a button |
+| A to G, all tuned on by then | 98 | `bfb3abb` | 228 | 80 | 33 | 28 (3 late, two of them over a chapter's end card; 3 a second button; 16 early; 6 a late start) | 59 |
+
+**All five sealed runs miss E1.** The third row and the last are not evidence for it: every series in it had been tuned on, and the labels
+of A to C were corrected after output was seen. Set D's faults: a theme under the story taken for titles, and titles longer in
+some episodes than in the rest cut at the shorter length. Set E's (`eval intros <folder> e`, labels committed first,
+`d4e3676`): a frame drawn round the whole programme matches the story after the titles; two seated people look alike in grey;
+a still shot after the end taken for a title card held longer; a logo and the titles joined across a cold open.
+Set F's (`eval intros <folder> f`, labels committed first, `fc218d9`): in seven episodes of two series the theme plays on, the
+same in every one, over clips of the episode or its first shot; a station's advert in the middle; an archive's own card taken
+for the opening, and the titles after the teaser not found.
+Set G's (`eval intros <folder> g`, labels committed first, `0dbee91`, the run at 19:01): a host's greeting before the titles
+counted with them in three episodes; the titles of a compiled cartoon not found, and a button in two of its episodes four
+minutes on. Looked at afterwards, those two lie over one chapter's end card and the next one's titles, which the labels left
+out: they count as wrong, and skip no story (the command says 5 of 23, counting them).
+
+### 24.7 — credits and recaps on whole episodes, 2026-12-26
+
+23 series of the sets above with their whole length on disk, 88 episodes, the fifteen seconds round every start looked at by
+eye. Not sealed: the two rules below were made from what it showed.
+
+| What | Before | After |
+|---|---|---|
+| Credits found | 57 of 88 | 57 of 88 |
+| Their start over the episode | 6 (four 30 to 40 s early, under a host's closing words; two 8 s early) | 0 |
+| Recaps found | the one there is, 32.5 to 60.8 s | |
+| Recaps found where there is none | 0 of the other episodes, each against the rest of its season | |
+
+A closing speech that is the same recording in every episode counts as the credits (two episodes). Where none are found the
+next episode's card comes 30 seconds before the end and waits for it.
+
+Films have no season to compare, so theirs are names on one flat colour or nothing. Nine openly licensed films, whole, by
+eye: *Sintel* (744.1 s) and *Cosmos Laundromat* (604.4) on the first card; *Elephants Dream* had none though its names
+stand on black for 90 seconds, because the long lists after them are less plain than a card; four whose credits run over
+pictures have none, as meant. A run now counts from where twenty seconds of it are cards, and only within two minutes of the
+end. *Elephants Dream*'s are found (564.0), one start of the 88 episodes moved by 2 s on the same card, and a night scene
+three minutes before the end of an old episode, taken for credits before, no longer is. Two features (*Nasty Old People*,
+*Rip!*) have them found only at their last card, 22 and 20 s from the end: long lists are not plain, so a feature's button
+often comes late or not at all, and in none of the nine over the story.
+
+Chapter marks (`chapters.rs`), 17 episodes that had none: 35 marks of 37 asked for, all on a cut. 12 of them started a scene,
+the others fell inside a conversation; 15 do since a cut whose earlier shots come back loses to one where they do not. Most
+of these shows change scene by a dissolve, which is no cut and is not looked for.
+
+### 24.7 — the next episode's first picture (E2), 2026-12-26
+
+The real app (debug build, `3cb6b41`, a scratch copy of the data), from pressing the next-episode card to the first picture;
+the app's own `first_frame_ms` in brackets. Target: under 1,000 ms when made ready.
+
+| Where the next episode is | Made ready | Press to picture |
+|---|---|---|
+| A file on this PC | yes | 62, 74 ms (59, 55) |
+| A file on this PC | no | 174 ms (170) |
+| A web source answering in 80 ms at 4 MB/s | yes | 627, 636, 642 ms (624, 634, 639) |
+| The same, by the N key later in the run | yes | 400, 398 ms |
+
+### 24.7 — reading while a film plays (E3), 2026-12-26
+
+The real app (debug build, `ab30b11`), a 1080p24 H.264 episode at 10.8 Mbit/s, six episodes of its season unread; mpv's
+`frame-drop-count` asked every second from the first picture, `tasklist` every five for the readers.
+
+| What | Read meanwhile | Dropped | Behind the clock |
+|---|---|---|---|
+| a file on this PC, its season being read | 72 of 75 s, six episodes | 0 | 0.1 s |
+| the same, nothing left to read | nothing | 0 in 31 s | 0.0 s |
+| the same, the app and its readers held to four logical processors | all of 70 s | 0 | 0.0 s |
+| a web stream at 6 MB/s, its start written out and read | written throughout, read in three goes of 2 to 4 s | 0 in 75 s | 0.8 s |
+
+The stream's 0.8 s is lost once, before the picture moves: the sound device waking (ADR-0063), the same with no reading at
+all (the tier set to Modest). A PC below that tier does none of this.
+
+### 24.4 — a source slower than its film (I07), 2026-12-26
+
+The same episode from a source giving 0.65 of the 1.35 MB/s it needs. Before: it played and stopped every one to two seconds
+(28 s of film in the first minute) and the player said nothing. Now (`ab30b11`): stopped 3.3 s, played 5.0, stopped 8.8,
+played 9.2, and the note says why from the second stop, five seconds in.
+
+### 24.6 — a sentence searched without the meaning files (D107), 2026-12-26
+
+`SINEPHILE_DATA_DIR=<copy> eval.exe search`, release, `c64dd78`, the meaning files moved away and then back:
+
+| | Phase 23 | Now |
+|---|---|---|
+| words only: meaning queries p50 / p95 | 872 / 1,283 ms | 28.8 / 50.2 ms |
+| words only: typos first / in the first five | 23 / 24 of 26 | the same; p95 604 ms, a short misspelling still goes to the letters |
+| with the meaning files: E2, E3 meaning, typos | 43/43, 0.3276, 24 of 26 | the same; meaning queries p95 18.4 ms |
+
+### The subtitle aligner on real films, 2026-12-26
+
+`eval subs --films <folder>` (`1a879c9`), four openly licensed films, their first ten minutes, each file moved 14 ways:
+28 right, 28 left alone (two films), 0 wrong; another film's subtitles accepted 0 times in 12. A fifth film was left out: its
+subtitles run 1.001 times too long, so one number cannot say where they belong.
+
+### Night mode (I04), 2026-12-26
+
+FFmpeg's `ebur128` on the filter as shipped. *Tears of Steel*: loudness range 20.8 to 7.8 LU, the quiet end -28.2 to -21.4
+LUFS, the loud end -7.4 to -13.6, peak +1.2 to -5.0 dBTP. A 1950s western episode 10.1 to 8.2 LU; a talk show 6.0 to 4.4.
+
+### Regression check before merging Phase 24 (rule 13), 2026-12-26
+
+Every harness, release build of the branch (`86ae285`), a fresh copy of the development data with this phase's migration
+applied, against Phase 23's:
+
+| Harness | Phase 23 | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 10.9 ms, 0.3276; meaning queries p95 15.6 ms | 43/43, 14.0 ms, 0.3276; 16.0 ms |
+| `search` typos | 24 of 26 | 24 of 26 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | the same |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` slowest question | 1.61 ms | 1.61 ms |
+| `switch` p95, empty / 650 films | 1.0 / 1.1 ms | 1.2 / 1.4 ms |
+| `surprise` slowest press | 1.6 ms | 2.2 ms |
+| `taste` as shipped | lift 98x, 1.17x over popularity | the same |
+| `update` slowest | 86.7 ms | 86.5 ms |
+| `import` 600 films | 598 right, 0 wrong | the same |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same |
+| `advise` | 9/10 twice | 10/10 |
+| `modes` | E1 met, purity 96.6% | the same |
+| `recommend` Recall@20 | +74.1% over popularity | the same |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same |
+| `views --from 1150 --ask` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same |
+| `voice` | titles first 26/43, word accuracy 58.5% | the same |
+| `voice --whisper <folder>` | titles first 33/43, word accuracy 72.9% | the same, slowest 334 ms |
+
+No regression. The three that read a little slower (`search`, `switch`, `surprise`) are far inside their budgets and ran
+while films were being downloaded.

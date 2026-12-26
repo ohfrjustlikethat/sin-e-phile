@@ -201,7 +201,7 @@ export const commands = {
 	torrentResume: (id: string) => typedError<null, string>(__TAURI_INVOKE("torrent_resume", { id })),
 	torrentRemove: (id: string, deleteFiles: boolean) => typedError<null, string>(__TAURI_INVOKE("torrent_remove", { id, deleteFiles })),
 	/**  Open something to play: an `http(s)` address or a file path. `start` resumes. */
-	playerOpen: (target: string, start: number | null) => typedError<null, string>(__TAURI_INVOKE("player_open", { target, start })),
+	playerOpen: (target: string, start: number | null, mediaItemId: number | null) => typedError<null, string>(__TAURI_INVOKE("player_open", { target, start, mediaItemId })),
 	/**
 	 *  Appendix F, I20: the sound device asked again, after the person closed what held it ("Try sound again"). True if
 	 *  the film has its sound back.
@@ -233,6 +233,8 @@ export const commands = {
 	/**  Stop and hide the video. */
 	playerClose: () => typedError<null, string>(__TAURI_INVOKE("player_close")),
 	playerState: () => typedError<{
+	/**  Which `player_open` this is about. */
+	open: number,
 	position: number | null,
 	duration: number | null,
 	paused: boolean,
@@ -248,6 +250,8 @@ export const commands = {
 	chapter: number | null,
 	/**  Frames the video output has dropped (the stats overlay; Phase 11 E2). */
 	dropped_frames: number | null,
+	/**  It stopped to wait for more of the film, and why (Appendix F, I07). */
+	stall: StallView | null,
 	tracks: TrackView[],
 } | null, string>(__TAURI_INVOKE("player_state")),
 	/**
@@ -284,6 +288,11 @@ export const commands = {
 	countries: string[],
 } | null, string>(__TAURI_INVOKE("item_detail", { id })),
 	preparePlay: (id: number, language: string | null, quality: string | null, preferred: string | null) => typedError<PlayPlanView, string>(__TAURI_INVOKE("prepare_play", { id, language, quality, preferred })),
+	/**
+	 *  Phase 24: the same for the next episode, while this one ends. A torrent starts here, so its first minutes are on
+	 *  this PC by the time they are wanted.
+	 */
+	prepareNext: (id: number, language: string | null, quality: string | null, preferred: string | null) => typedError<PlayPlanView, string>(__TAURI_INVOKE("prepare_next", { id, language, quality, preferred })),
 	/**
 	 *  Play one candidate from the streams panel (Phase 16): it is resolved (a torrent starts
 	 *  streaming) and becomes what the plan chose, so the player's fallbacks are the honest
@@ -339,6 +348,17 @@ export const commands = {
 	subtitleLoad: () => typedError<string | null, string>(__TAURI_INVOKE("subtitle_load")),
 	/**  Align the showing subtitle file again, from its original. */
 	subtitleRealign: () => typedError<string, string>(__TAURI_INVOKE("subtitle_realign")),
+	/**
+	 *  Appendix F, I11: "Try the next subtitle". The one showing is wrong for this film: it is passed over, and the next
+	 *  best shown in its place, now and whenever this film is opened. Says which it is; `None`: there is no other.
+	 */
+	subtitleNext: () => typedError<{
+	language: string | null,
+	title: string,
+} | null, string>(__TAURI_INVOKE("subtitle_next")),
+	/**  Whether this profile hears films in night mode: quiet speech brought up, loud scenes held down. */
+	nightMode: () => typedError<boolean, string>(__TAURI_INVOKE("night_mode")),
+	setNightMode: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_night_mode", { on })),
 	seriesDetail: (id: number) => typedError<SeriesView, string>(__TAURI_INVOKE("series_detail", { id })),
 	seasonEpisodes: (id: number, season: number | null) => typedError<EpisodeView[], string>(__TAURI_INVOKE("season_episodes", { id, season })),
 	/**
@@ -348,11 +368,21 @@ export const commands = {
 	setWatched: (scope: WatchedScope, watched: boolean) => typedError<number, string>(__TAURI_INVOKE("set_watched", { scope, watched })),
 	/**  Whether this profile has seen a film or an episode through. */
 	titleWatched: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("title_watched", { id })),
-	episodeNeighbours: (id: number) => typedError<Neighbours, string>(__TAURI_INVOKE("episode_neighbours", { id })),
+	episodeNeighbours: (id: number, shuffle: boolean, here: boolean) => typedError<Neighbours, string>(__TAURI_INVOKE("episode_neighbours", { id, shuffle, here })),
 	pauseDetails: (id: number) => typedError<PauseDetails, string>(__TAURI_INVOKE("pause_details", { id })),
 	/**  A cast or crew member's other work, from the overlay. */
 	filmography: (personId: number) => typedError<TitleView[], string>(__TAURI_INVOKE("filmography", { personId })),
 	playerChapters: () => typedError<ChapterView[], string>(__TAURI_INVOKE("player_chapters")),
+	/**
+	 *  The parts of what plays that can be skipped, and what this profile wants done about each. The `player-parts` event
+	 *  says when there is more to know.
+	 */
+	playerParts: () => typedError<PartView[], string>(__TAURI_INVOKE("player_parts")),
+	/**  The button was used, or its part played through without it. Learnt from, except in a private session. */
+	noteSkip: (kind: string, taken: boolean) => typedError<null, string>(__TAURI_INVOKE("note_skip", { kind, taken })),
+	/**  `ask`, `always` or `never`; None to learn from what they do again. */
+	chooseSkip: (kind: string, chosen: string | null) => typedError<null, string>(__TAURI_INVOKE("choose_skip", { kind, chosen })),
+	skipChoices: () => typedError<SkipChoiceView[], string>(__TAURI_INVOKE("skip_choices")),
 	playerStats: () => typedError<StatView[], string>(__TAURI_INVOKE("player_stats")),
 	/**  The playing film's sheets, once made. */
 	scrubThumbs: () => typedError<{
@@ -513,6 +543,11 @@ export const commands = {
 	catalogueStatus: () => typedError<CatalogueStatus, string>(__TAURI_INVOKE("catalogue_status")),
 	/**  "Refresh now": a refresh whatever the publisher says, in the background. */
 	refreshCatalogue: () => typedError<boolean, string>(__TAURI_INVOKE("refresh_catalogue")),
+	/**
+	 *  A show's episodes, read from the catalogue's files when its page is opened and it has none (Phase 24): how many were
+	 *  found. Files of it in the library are given theirs.
+	 */
+	findEpisodes: (series: number) => typedError<number, string>(__TAURI_INVOKE("find_episodes", { series })),
 	/**
 	 *  Each source the app keeps current: when it last updated and what it did
 	 *  (`sinephile_catalogue::current`).
@@ -676,6 +711,36 @@ export const commands = {
 	hideFromHistory: (id: number) => typedError<number, string>(__TAURI_INVOKE("hide_from_history", { id })),
 	/**  Follow a show, or stop (Appendix F, I47). */
 	followShow: (id: number, on: boolean) => typedError<null, string>(__TAURI_INVOKE("follow_show", { id, on })),
+	/**  Queue a season's missing episodes, in the background. Answers as soon as it knows how many there are. */
+	downloadSeason: (series: number, season: number | null, audio: string | null, preferred: string | null) => typedError<SeasonFetchView, string>(__TAURI_INVOKE("download_season", { series, season, audio, preferred })),
+	/**  The season on its way, or the last one asked for, for a page opened again. */
+	seasonFetch: (series: number) => __TAURI_INVOKE<{
+	series: number,
+	season: number | null,
+	asked: number,
+	done: number,
+	added: number,
+	/**  The numbers of the episodes no source has. */
+	missing: number[],
+	/**  It stopped because the next one would not fit. */
+	full: boolean,
+	running: boolean,
+	error: string | null,
+} | null>("season_fetch", { series }),
+	/**  Keep the next `episodes` of a show on this PC; 0 is no longer. */
+	keepNext: (series: number, episodes: number, audio: string | null, preferred: string | null) => typedError<null, string>(__TAURI_INVOKE("keep_next", { series, episodes, audio, preferred })),
+	/**  Any episode of a show, not the one given nor one of the last few played. `here`: any that is on this PC. */
+	randomEpisode: (series: number, after: number | null, here: boolean) => typedError<{
+	id: number,
+	season: number | null,
+	episode: number | null,
+	title: string,
+	air_date: string | null,
+	/**  Seen through by this profile. Only a season's list fills it in. */
+	watched: boolean,
+	/**  A file of this episode is on this PC (Phase 16). */
+	on_this_pc: boolean,
+} | null, string>(__TAURI_INVOKE("random_episode", { series, after, here })),
 	/**  Whether the profile watching follows a show. */
 	showFollowed: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("show_followed", { id })),
 	upcoming: () => typedError<UpcomingView, string>(__TAURI_INVOKE("upcoming")),
@@ -995,8 +1060,10 @@ export type Capability =
  *  heuristics, and a manual nudge that is remembered per file.
  */
 "vad_subtitle_alignment" | 
-/**  Intro/credit detection across a season. Tier 1+. */
+/**  Intro/credit detection across a season. Tier 1+. Below that, what a file's own chapters name. */
 "binge_detection" | 
+/**  The same for every show in the library, not only those being watched, read ahead while nothing plays. Tier 2. */
+"binge_read_ahead" | 
 /**  Playback above 1080p by default. Tier 1+ (users may override). */
 "high_res_playback" | 
 /**  Face recognition in the pause overlay. Tier 2 only. */
@@ -1462,6 +1529,15 @@ export type OptionalAsset = {
 	unusable_reason: string | null,
 };
 
+/**  An opening, a recap or the credits of what plays. */
+export type PartView = {
+	kind: string,
+	from: number | null,
+	/**  None: to the end of the film. Credits that say where they end have something after them. */
+	to: number | null,
+	skip: SkipView,
+};
+
 export type PauseDetails = {
 	/**  For an episode: its show, season and number. */
 	show: ShowPlace | null,
@@ -1528,6 +1604,10 @@ export type PlayPlanView = {
  *  each maps to one `Player` method.
  */
 export type PlayerAction = { kind: "pause"; paused: boolean } | { kind: "seek_to"; seconds: number | null } | { kind: "seek_by"; seconds: number | null } | { kind: "frame_step"; forward: boolean } | { kind: "volume"; percent: number | null } | { kind: "mute"; muted: boolean } | { kind: "speed"; speed: number | null } | { kind: "audio"; id: number } | { kind: "subtitles"; id: number | null } | 
+/**  The second language's subtitles (Appendix F, I06). */
+{ kind: "second_subtitles"; id: number | null } | 
+/**  Appendix F, I09: from `from` to `to`, over and over; either missing plays on. */
+{ kind: "repeat"; from: number | null; to: number | null } | 
 /**  Seconds; positive plays the sound later. */
 { kind: "audio_delay"; seconds: number | null } | 
 /**
@@ -1538,6 +1618,8 @@ export type PlayerAction = { kind: "pause"; paused: boolean } | { kind: "seek_to
 
 /**  The player as the chrome draws it, a few times a second. */
 export type PlayerStateView = {
+	/**  Which `player_open` this is about. */
+	open: number,
 	position: number | null,
 	duration: number | null,
 	paused: boolean,
@@ -1553,6 +1635,8 @@ export type PlayerStateView = {
 	chapter: number | null,
 	/**  Frames the video output has dropped (the stats overlay; Phase 11 E2). */
 	dropped_frames: number | null,
+	/**  It stopped to wait for more of the film, and why (Appendix F, I07). */
+	stall: StallView | null,
 	tracks: TrackView[],
 };
 
@@ -1692,6 +1776,21 @@ export type SearchResponse = {
 	person: string | null,
 };
 
+/**  A season on its way into the queue, for the show's page. */
+export type SeasonFetchView = {
+	series: number,
+	season: number | null,
+	asked: number,
+	done: number,
+	added: number,
+	/**  The numbers of the episodes no source has. */
+	missing: number[],
+	/**  It stopped because the next one would not fit. */
+	full: boolean,
+	running: boolean,
+	error: string | null,
+};
+
 /**  One rated season. */
 export type SeasonRating = {
 	season: number,
@@ -1703,6 +1802,8 @@ export type SeasonView = {
 	/**  `None`: episodes without a season number. */
 	number: number | null,
 	episodes: number,
+	/**  How many a press of Download season would fetch (Appendix F, I13). */
+	to_fetch: number,
 };
 
 export type SeriesView = {
@@ -1722,6 +1823,10 @@ export type SeriesView = {
 	 *  finished: the page's Resume (Phase 16). `None` until one is started.
 	 */
 	up_next: UpNextView | null,
+	/**  How many of its next episodes are kept on this PC; 0 for none (I13). */
+	keep_next: number,
+	/**  Its episodes stand alone, or this profile has seen them all: any will do (I12). */
+	any_will_do: boolean,
 };
 
 export type SheetsView = {
@@ -1803,6 +1908,22 @@ export type ShownView = {
 	closeness: number | null,
 };
 
+/**  One kind of part, for Settings. */
+export type SkipChoiceView = {
+	kind: string,
+	/**  What they chose themselves, if they did. */
+	chosen: string | null,
+	/**  What happens now, chosen or learnt. */
+	now: SkipView,
+};
+
+/**  What the player does when a part comes (`sinephile_binge::habit`). */
+export type SkipView = 
+/**  A button. */
+"ask" | 
+/**  A button, and once it is used, the offer to do it by itself from now on. */
+"ask_always" | "by_itself" | "never";
+
 /**  One row of the Sources list. */
 export type SourceInfo = {
 	id: string,
@@ -1834,6 +1955,16 @@ export type SourcesView = {
 	sources: SourceInfo[],
 	/**  Installed addons whose stored manifest no longer passes the checks. */
 	refused_addons: string[],
+};
+
+/**  Why a stream stopped: what comes against what is needed, in bytes a second, and who sends it. */
+export type StallView = {
+	coming: number | null,
+	needed: number | null,
+	/**  How many are sending it, when it is a torrent. */
+	peers: number | null,
+	/**  It is not the first stop: the film keeps stopping. */
+	again: boolean,
 };
 
 /**  One line of the stats overlay (Phase 11: "statistics for nerds"). */
@@ -1890,12 +2021,20 @@ export type SubtitleModelProgress = {
 	of: number | null,
 };
 
+/**  Subtitles as the player's list names them. */
+export type SubtitleNameView = {
+	language: string | null,
+	title: string,
+};
+
 export type SubtitleOfferView = {
 	file_id: string,
 	language: string,
 	hash_match: boolean,
 	downloads: number,
 	release: string | null,
+	/**  With the sounds described too. */
+	sdh: boolean,
 };
 
 /**  The viewer's subtitle settings, per profile. */
@@ -1912,6 +2051,10 @@ export type SubtitleSettings = {
 	colour?: string,
 	/**  0 … 6 (Phase 16); settings saved before it read as mpv's 3. */
 	outline?: number,
+	/**  A second language shown with the first (Appendix F, I06). */
+	second?: string | null,
+	/**  With the sounds described too, for the deaf and hard of hearing, where there is a choice. */
+	sdh?: boolean,
 };
 
 export type SubtitleSettingsView = {
@@ -2076,6 +2219,11 @@ export type TrackView = {
 	lang: string | null,
 	title: string | null,
 	selected: boolean,
+	/**  The second language's subtitles (I06). */
+	second: boolean,
+	/**  Subtitles of the foreign lines only, and ones that describe the sounds too. */
+	forced: boolean,
+	sdh: boolean,
 };
 
 /**  Settings, Sync: everything the person sees of Trakt for the profile watching. */
@@ -2112,6 +2260,8 @@ export type UpNextView = {
 	line: string,
 	/**  How far into it, 0 to 1; `None` when it starts from the beginning. */
 	progress: number | null,
+	/**  Nothing of the show is under way: this is where it begins (Phase 24). */
+	begins: boolean,
 };
 
 /**  A followed show's next episode, and when it airs. */

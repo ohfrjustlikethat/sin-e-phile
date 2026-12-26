@@ -36,6 +36,7 @@ pub fn of(data: &Path, file_key: &str, languages: &[String]) -> Option<Found> {
             origin: Origin::Made { relative_path },
             language: Some(language.clone()),
             forced: false,
+            sdh: false,
         })
     })
 }

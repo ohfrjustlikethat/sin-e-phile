@@ -455,7 +455,7 @@ impl<'a> SyncRepository<'a> {
 
     /// Forget a profile's sync with a service (signed out and asked to): links, queue, conflicts, unplaced, state.
     pub async fn forget(&self, profile_id: i64, service: &str) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         for table in [
             "sync_links",
             "sync_queue",

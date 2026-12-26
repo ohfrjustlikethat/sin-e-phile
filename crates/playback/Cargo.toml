@@ -13,6 +13,7 @@ description = "From a catalogue item to something playing: query, sources, ranki
 [dependencies]
 sinephile-tiers = { path = "../tiers" }
 sinephile-persistence = { path = "../persistence" }
+sinephile-downloads = { path = "../downloads" }
 sinephile-selection = { path = "../selection" }
 sinephile-sources = { path = "../sources" }
 sinephile-torrent = { path = "../torrent" }
@@ -26,5 +27,5 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 # The end-to-end tests play what the plan opens, headless, and build a swarm to do it.
 sinephile-player = { path = "../player" }
 sinephile-metadata-api = { path = "../metadata-api" }
-librqbit = { version = "=9.0.1", default-features = false, features = ["rust-tls"] }
+librqbit = { version = "=9.1.0", default-features = false, features = ["rust-tls"] }
 tempfile = "3"

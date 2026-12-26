@@ -397,6 +397,117 @@ pub async fn load_seasons(job: &mut Job<'_>) -> Result<(), JobError> {
     Ok(())
 }
 
+/// One show's episodes, read when its page is opened and the catalogue holds none (Phase 24): the scope keeps them out
+/// for a show few people voted on, and its page was a dead end whatever the user's sources had. Reads the files the
+/// last refresh left and downloads nothing; one transaction, so half a show is never stored. Returns how many were
+/// added: 0 when IMDb lists none, when the files are gone, or when it has some already.
+pub async fn load_show(
+    db: &Db,
+    datasets: &std::path::Path,
+    series_id: i64,
+) -> Result<usize, JobError> {
+    let (episodes, basics) = (
+        datasets.join(imdb::TITLE_EPISODE.filename),
+        datasets.join(imdb::TITLE_BASICS.filename),
+    );
+    if !episodes.is_file() || !basics.is_file() || holds_any(db.pool(), series_id).await? {
+        return Ok(0);
+    }
+    let tconst: Option<String> = sqlx::query_scalar(
+        "SELECT external_id FROM external_ids WHERE media_item_id = ? AND source = 'imdb'",
+    )
+    .bind(series_id)
+    .fetch_optional(db.pool())
+    .await?;
+    let Some(tconst) = tconst else {
+        return Ok(0);
+    };
+    let show = SeriesInfo {
+        media_item_id: series_id,
+        is_anime: false,
+        votes: 0,
+    };
+    // Ten million rows and then twelve million: seconds of unpacking, off the async threads.
+    let found = tokio::task::spawn_blocking(move || {
+        let only = HashSet::from([series_id]);
+        let wanted = collect(
+            &episodes,
+            &HashMap::from([(tconst, show)]),
+            EpisodeScope::ANIME_ONLY,
+            &only,
+            &HashSet::new(),
+        )?;
+        titled(&basics, wanted)
+    })
+    .await
+    .map_err(|e| JobError::step("episodes.show", e.to_string()))??;
+    if found.is_empty() {
+        return Ok(0);
+    }
+
+    let mut tx = db.write().await?;
+    // The page opened twice, or a refresh that got there first.
+    if holds_any(&mut *tx, series_id).await? {
+        return Ok(0);
+    }
+    sqlx::query(
+        "INSERT INTO series (media_item_id, total_episodes) VALUES (?1, ?2)
+         ON CONFLICT (media_item_id) DO UPDATE SET total_episodes = excluded.total_episodes",
+    )
+    .bind(series_id)
+    .bind(found.len() as i64)
+    .execute(&mut *tx)
+    .await?;
+    insert(&mut tx, &found).await?;
+    sqlx::query(
+        "INSERT INTO seasons (series_id, season_number, episode_count)
+         SELECT series_id, season_number, COUNT(*) FROM episodes
+          WHERE series_id = ? AND season_number IS NOT NULL
+          GROUP BY season_number
+         ON CONFLICT (series_id, season_number) DO UPDATE SET episode_count = excluded.episode_count",
+    )
+    .bind(series_id)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "UPDATE episodes
+            SET season_id = (SELECT s.id FROM seasons s
+                              WHERE s.series_id = episodes.series_id
+                                AND s.season_number = episodes.season_number)
+          WHERE series_id = ?",
+    )
+    .bind(series_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(found.len())
+}
+
+async fn holds_any(
+    db: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
+    series_id: i64,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM episodes WHERE series_id = ?)")
+        .bind(series_id)
+        .fetch_one(db)
+        .await
+}
+
+/// The episodes wanted, with their titles from `title.basics`; it stops reading at the last of them.
+fn titled(basics: &std::path::Path, wanted: Vec<Wanted>) -> Result<Vec<Episode>, JobError> {
+    let wanted: HashMap<u32, Wanted> = wanted.into_iter().map(|w| (w.tconst, w)).collect();
+    let mut found = Vec::with_capacity(wanted.len());
+    if wanted.is_empty() {
+        return Ok(found);
+    }
+    let mut reader = TsvReader::open(basics)?;
+    imdb::check_columns(&reader, &imdb::TITLE_BASICS)?;
+    while found.len() < wanted.len() && reader.advance()? {
+        found.extend(episode_from(&reader, &wanted));
+    }
+    Ok(found)
+}
+
 /// Fill in `series.total_episodes` from what was actually loaded.
 pub async fn count_episodes(db: &Db) -> Result<(i64, i64), JobError> {
     sqlx::query(

@@ -26,6 +26,8 @@ pub struct Offer {
     pub downloads: i64,
     /// The release it was timed for, for choosing by eye (Phase 16).
     pub release: Option<String>,
+    /// It describes the sounds too, for the deaf and hard of hearing.
+    pub sdh: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,8 +65,8 @@ pub trait Provider {
 }
 
 /// The best offer: the most preferred language, then one timed for this exact file,
-/// then the most downloaded.
-pub fn best<'a>(offers: &'a [Offer], languages: &[String]) -> Option<&'a Offer> {
+/// then the kind asked for (`sdh`: with the sounds described), then the most downloaded.
+pub fn best<'a>(offers: &'a [Offer], languages: &[String], sdh: bool) -> Option<&'a Offer> {
     offers
         .iter()
         .filter_map(|o| {
@@ -73,8 +75,19 @@ pub fn best<'a>(offers: &'a [Offer], languages: &[String]) -> Option<&'a Offer> 
                 .position(|l| l.eq_ignore_ascii_case(&o.language))
                 .map(|p| (p, o))
         })
-        .min_by_key(|(p, o)| (*p, !o.hash_match, -o.downloads))
+        .min_by_key(|(p, o)| (*p, !o.hash_match, o.sdh != sdh, -o.downloads))
         .map(|(_, o)| o)
+}
+
+/// What is asked for: these languages, best first, but none of the ones passed over (`Origin::key`'s names), on this day
+/// of the provider's count.
+#[derive(Debug, Clone, Copy)]
+pub struct Asked<'a> {
+    pub languages: &'a [String],
+    pub rejected: &'a [String],
+    /// With the sounds described too, where there is a choice.
+    pub sdh: bool,
+    pub today: &'a str,
 }
 
 /// The whole chain for one film: what is already here (`local`: embedded tracks, files
@@ -87,37 +100,45 @@ pub async fn pick<P: Provider>(
     data: &Path,
     media_hash: Option<&str>,
     local: Vec<Found>,
-    languages: &[String],
-    today: &str,
+    asked: Asked<'_>,
 ) -> Result<Option<Found>, FetchError> {
+    let languages = asked.languages;
     if !crate::worth_fetching(&local, languages) {
-        return Ok(crate::choose(&local, languages).cloned());
+        return Ok(crate::choose(&local, languages, asked.sdh).cloned());
     }
     if let (Some(p), Some(hash)) = (provider, media_hash) {
-        if let Some(f) = fetch(db, p, data, hash, languages, today).await? {
+        if let Some(f) = fetch(db, p, data, hash, asked).await? {
             return Ok(Some(f));
         }
     }
     // A forced track, or nothing, is still better than an error.
-    Ok(crate::choose(&local, languages).cloned())
+    Ok(crate::choose(&local, languages, asked.sdh).cloned())
 }
 
 /// Find a subtitle for the file with `media_hash` in one of `languages` (preferred
 /// first). `data` is the data folder; files go under `cache/subtitles/`. `today` is the
-/// UTC date, `YYYY-MM-DD`. `Ok(None)`: nothing to be had today.
+/// UTC date, `YYYY-MM-DD`; `rejected` names the ones not to take again. `Ok(None)`: nothing to be had today.
 pub async fn fetch<P: Provider>(
     db: &Db,
     provider: &P,
     data: &Path,
     media_hash: &str,
-    languages: &[String],
-    today: &str,
+    asked: Asked<'_>,
 ) -> Result<Option<Found>, FetchError> {
+    let Asked {
+        languages,
+        rejected,
+        today,
+        ..
+    } = asked;
     let repo = SubtitleRepository::new(db);
     for lang in languages {
         if let Some(c) = repo.cached(media_hash, lang).await? {
-            if data.join(&c.relative_path).is_file() {
-                return Ok(Some(found(c, lang)));
+            let cached = found(c, lang);
+            let here = matches!(&cached.origin, crate::Origin::Downloaded { relative_path, .. }
+                if data.join(relative_path).is_file());
+            if here && !rejected.contains(&cached.origin.key()) {
+                return Ok(Some(cached));
             }
         }
     }
@@ -127,7 +148,7 @@ pub async fn fetch<P: Provider>(
     {
         return Ok(None);
     }
-    match download(&repo, provider, data, media_hash, languages, today).await {
+    match download(&repo, provider, data, media_hash, asked).await {
         Ok(Some(f)) => Ok(Some(f)),
         Ok(None) => {
             repo.release(provider.id(), today).await?;
@@ -199,11 +220,17 @@ async fn download<P: Provider>(
     provider: &P,
     data: &Path,
     media_hash: &str,
-    languages: &[String],
-    today: &str,
+    asked: Asked<'_>,
 ) -> Result<Option<Found>, FetchError> {
-    let offers = provider.search(media_hash, languages).await?;
-    let Some(offer) = best(&offers, languages) else {
+    let Asked {
+        languages,
+        rejected,
+        sdh,
+        today,
+    } = asked;
+    let mut offers = provider.search(media_hash, languages).await?;
+    offers.retain(|o| !rejected.contains(&format!("{}:{}", provider.id(), o.file_id)));
+    let Some(offer) = best(&offers, languages, sdh) else {
         return Ok(None);
     };
     save(repo, provider, data, media_hash, offer, today)
@@ -256,5 +283,6 @@ fn found(c: CachedSubtitle, lang: &str) -> Found {
         },
         language: Some(lang.to_string()),
         forced: false,
+        sdh: false,
     }
 }

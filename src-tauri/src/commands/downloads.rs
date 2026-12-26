@@ -9,16 +9,15 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager as _, State};
 use tokio::sync::Mutex;
 
+use sinephile_downloads::add;
 use sinephile_downloads::advise::{advise, Choice, Inputs, Taste, PLAYER_BUFFER};
-use sinephile_downloads::backend::source_for;
 use sinephile_downloads::qbittorrent::Qbittorrent;
 use sinephile_downloads::{measure, storage};
 use sinephile_downloads::{now_iso, Backend, Direct, Manager, Rqbit};
 use sinephile_library::probe::ffprobe;
 use sinephile_library::scan::Prober;
 use sinephile_persistence::repositories::{
-    CredentialRepository, Download, DownloadRepository, DownloadState, NewDownload,
-    ProfileRepository,
+    CredentialRepository, Download, DownloadRepository, DownloadState, ProfileRepository,
 };
 use source_protocol::PlayableStream;
 
@@ -404,15 +403,23 @@ fn planned_for(id: i64) -> Option<Chosen> {
 }
 
 async fn existing(db: &sinephile_persistence::Db, id: i64) -> Option<Download> {
-    DownloadRepository::new(db)
-        .all()
+    add::existing(db, id).await.ok().flatten()
+}
+
+/// The free space where downloads land, now.
+pub(crate) fn free_disk() -> u64 {
+    measure::free_space(&downloads_dir()).unwrap_or(0)
+}
+
+/// What finished downloads take, and the most they may (Settings, Downloads).
+pub(crate) async fn kept(
+    state: &AppState,
+    db: &sinephile_persistence::Db,
+) -> Result<(u64, Option<u64>), String> {
+    let kept = storage::stored(db, state.profile().await?, unix_now())
         .await
-        .ok()?
-        .into_iter()
-        .find(|d| {
-            d.media_item_id == Some(id)
-                && !matches!(d.state, DownloadState::Cancelled | DownloadState::Failed)
-        })
+        .map_err(|e| e.to_string())?;
+    Ok((kept.iter().map(|s| s.bytes).sum(), budget_bytes(db).await))
 }
 
 fn tonight_iso() -> String {
@@ -438,12 +445,7 @@ pub async fn download_advice(
     let Some(chosen) = planned_for(id) else {
         return Ok(None);
     };
-    let free = measure::free_space(&downloads_dir()).unwrap_or(0);
-    let profile = state.profile().await?;
-    let kept = storage::stored(&db, profile, unix_now())
-        .await
-        .map_err(|e| e.to_string())?;
-    let used = kept.iter().map(|s| s.bytes).sum();
+    let (used, budget) = kept(&state, &db).await?;
     let hourly = measure::from_json(&setting(&db, HOURLY).await.unwrap_or_default());
     let mut inputs = Inputs {
         file_bytes: chosen.size.unwrap_or(0),
@@ -451,7 +453,7 @@ pub async fn download_advice(
         buffer_seconds: PLAYER_BUFFER,
         swarm: None,
         local_copy: chosen.local,
-        free_disk_bytes: storage::room(free, used, budget_bytes(&db).await),
+        free_disk_bytes: storage::room(free_disk(), used, budget),
         hourly: measure::rates(&hourly),
         hour_now: measure::local_hour(unix_now(), measure::utc_offset_seconds()),
         taste: Taste::neutral(),
@@ -566,44 +568,27 @@ pub async fn download_title(
         chosen.stream = Some(stream);
         chosen.size = size;
     }
-    // A torrent goes to the torrent engine (only the source's chosen file); a web address
-    // is fetched directly (Phase 16: the Internet Archive, add-ons that answer with links).
-    let (source, backend, file_index) = match chosen.stream {
-        Some(PlayableStream::Torrent {
-            info_hash,
-            trackers,
-            file_index,
-        }) => (
-            source_for(&info_hash, &trackers),
-            "librqbit",
-            file_index.map(i64::from),
-        ),
-        Some(PlayableStream::Http { url, .. }) => (url, sinephile_downloads::direct::NAME, None),
-        _ => return Err("this copy cannot be downloaded".into()),
+    let stream = chosen.stream.ok_or("this copy cannot be downloaded")?;
+    // An episode says which it is, in the queue and on disk.
+    let title = match sinephile_playback::query_for(&db, id).await {
+        Ok(Some(q)) => sinephile_playback::season::name(&q.title, q.season, q.episode),
+        _ => chosen.title,
     };
     let not_before = tonight.then(tonight_iso);
-    let repo = DownloadRepository::new(&db);
-    let new = repo
-        .add(&NewDownload {
-            media_item_id: Some(id),
-            title: &chosen.title,
-            source: &source,
-            torrent: None,
-            backend,
-            priority: 0,
-            limit_kib: None,
+    add::add(
+        &db,
+        add::Copy {
+            media_item_id: id,
+            title: &title,
+            stream: &stream,
+            size_bytes: chosen.size,
             not_before: not_before.as_deref(),
             reason: reason.as_deref(),
-            // The source's one file (a season pack's episode): only that is fetched.
-            file_index,
-        })
-        .await
-        .map_err(|e| e.to_string())?;
-    repo.get(new)
-        .await
-        .map_err(|e| e.to_string())?
-        .map(DownloadView::from)
-        .ok_or_else(|| "the download was not recorded".into())
+        },
+    )
+    .await
+    .map(DownloadView::from)
+    .map_err(|e| e.to_string())
 }
 
 /// A download's own seeding rule (Appendix F, I49): "stop", "keep", "ratio:<tenths>", "hours:<hours>", or None to

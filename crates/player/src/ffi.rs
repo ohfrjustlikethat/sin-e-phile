@@ -123,6 +123,14 @@ unsafe fn resolve<T: Copy>(lib: &Library, name: &[u8]) -> Result<RawFn<T>, Strin
 unsafe impl Send for Mpv {}
 unsafe impl Sync for Mpv {}
 
+/// The arguments as mpv takes them: C strings, and a null after the last.
+fn with_args<T>(args: &[&str], call: impl FnOnce(*mut *const c_char) -> T) -> T {
+    let owned: Vec<CString> = args.iter().map(|a| CString::new(*a).unwrap()).collect();
+    let mut ptrs: Vec<*const c_char> = owned.iter().map(|c| c.as_ptr()).collect();
+    ptrs.push(std::ptr::null());
+    call(ptrs.as_mut_ptr())
+}
+
 impl Mpv {
     pub fn load(dll: &Path) -> Result<Self, String> {
         unsafe {
@@ -209,11 +217,10 @@ impl Mpv {
     }
 
     pub fn command(&self, args: &[&str]) -> Result<(), String> {
-        let owned: Vec<CString> = args.iter().map(|a| CString::new(*a).unwrap()).collect();
-        let mut ptrs: Vec<*const c_char> = owned.iter().map(|c| c.as_ptr()).collect();
-        ptrs.push(std::ptr::null()); // mpv_command takes a NULL-terminated array
-        let rc = unsafe { (self.command.0)(self.handle, ptrs.as_mut_ptr()) };
-        self.check(rc, &format!("command {args:?}"))
+        with_args(args, |ptrs| {
+            let rc = unsafe { (self.command.0)(self.handle, ptrs) };
+            self.check(rc, &format!("command {args:?}"))
+        })
     }
 
     /// Block up to `timeout` seconds for the next event.

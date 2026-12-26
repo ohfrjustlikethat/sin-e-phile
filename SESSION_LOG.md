@@ -3084,3 +3084,57 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
 - **What was learned**: a check must compare like with like. A regression appeared to come from the branch and came
   from the evaluation data having refreshed itself; a copy made for measuring should not be opened by the app.
 - **Next time**: keep a frozen copy of the data for harnesses, and another for running the app.
+
+## 2026-12-26 — Phase 24, stopped part way (usage limit)
+
+- Done and committed on `phase/24-binge-intelligence` (not pushed): the write lock, D107, episodes placed later, the show page's
+  first episode, subtitle names and choices, the aligner on real films, three new rules for openings.
+- E1 is not met: a second sealed run got 8 of 21 series all right. The rules were then changed, so set D is tuning data now.
+- `eval intros` is written and compiles, and has never been run. E2 and E3 are not measured.
+- Next: `next_action` in `PROJECT_STATE.json`.
+
+### Taken up again the same day
+
+- `eval intros` runs and agrees with the numbers before it. E2 is met (62 to 642 ms, target 1,000).
+- Using the app found three faults the tests had not: the end card offered an episode nothing could play (`c5866f0`); a show
+  under 5,000 votes had no episodes at all, so its page led nowhere (`c0480a9`); an opening was never found in a web stream,
+  only in torrents and files (`3cb6b41`).
+- Set E, labelled and committed before its one run (`d4e3676`): 28 of 41 buttons right. E1 missed for the third time.
+- D106 decided: not built, because it would change what ADR-0064 promises.
+
+## 2026-12-26 (night) — Phase 24: Binge Intelligence, finished
+
+- **Built**: Skip intro, Skip recap and Skip credits, found by comparing a season's episodes, on files, torrents and web
+  streams; the next episode made ready during the credits; a sleep timer; "Still watching?"; Night mode; a show that
+  remembers its tracks; two languages at once; a season in one press; the next few kept on this PC; a random episode;
+  chapters for files with none; stalls that say why and gather more each time.
+- **Numbers**: the next episode's first picture 62 to 74 ms from this PC, 627 to 642 ms from the web (target 1,000); no
+  frame dropped while a season is read. Openings: five sealed sets, 76 series, none passed; the last had 17 of 23 buttons
+  right, 20 of 20 episodes rightly silent, and 3 buttons that skipped a six-second greeting. Credits: 57 of 88 whole
+  episodes, every start on the first card since the last fix; recaps: the one there is, and none where there is none.
+- **E1 and E4 are carried to Phase 28** (section 10.9): "within 2 s on every series" and "never a wrong button" are not what
+  the sealed sets show. A wrong button costs one press of "Go back".
+- **Found by using it**: a film from a slow source stopped every other second and said nothing; a host's closing words were
+  taken for the credits; chapter marks fell inside conversations. All three fixed.
+- **Tests that were not there**: 29 of the 52 rules could be broken without a test failing. Every one that matters now has one.
+- **Decisions**: when unsure, a button comes early or not at all, never late; a host who introduces every episode is the
+  episode; a closing speech that is the same recording each week is the credits; D106 (faces learnt from the film itself)
+  not built, as it would change what ADR-0064 promises. **Spec amendments**: none. **Raised**: D108.
+- **Caught by the last pre-push run**: the torrent engine could stop for good. Choosing other files of a torrent that is
+  still coming (another episode of a season, or a download joining it) and a peer asking for its next piece took the same
+  two locks in opposite orders, inside librqbit 9.0.1. A stuck test showed it; a new test asks for it (2 of 2 runs stopped)
+  and passes with librqbit 9.1.0 (5 of 5), whose authors had met it too. Upgraded for that reason alone (rule 15).
+- **And by the one after it**: a test that failed only on a busy machine was right to. What a web stream brings was asked
+  to be written and to stop by two routes, and the stop could overtake; and mpv counts a passage as here only once the
+  next key frame was read, so a slow stream's opening was written without its first seconds. Both fixed (0 of 12 runs
+  passed under load, then 12 of 12); a real web series still ends its openings at 53.25 and 53.5 s.
+
+### Phase 24 retrospective
+
+- **What worked**: labels committed before the detector ran. Each sealed set found a kind of show the ones before had not,
+  and without them this phase would have claimed 97%.
+- **What did not**: chasing the last tenth of a percentage by fixing the shows that failed. Each round fixed its own set and
+  met new faults in the next: old television is endlessly various.
+- **What was learned**: two series of measurements agree only if both are looked at. The credits had never been checked by
+  eye on whole episodes, and six of fifty-seven were wrong.
+- **Next time**: break every rule once as it is written, not at the end; 29 gaps are a day's work found late.

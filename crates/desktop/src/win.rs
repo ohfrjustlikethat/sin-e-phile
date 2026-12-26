@@ -724,6 +724,15 @@ pub fn shut_down() -> Result<()> {
     }
 }
 
+/// Phase 24 (E3): the calling thread's work goes behind everything else on this PC, the player's above all.
+pub fn behind_everything() {
+    use windows::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_LOWEST,
+    };
+    // SAFETY: the calling thread's own handle; a refusal leaves it as it was.
+    let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST) };
+}
+
 /// Phase 22: this process's private working set in MB (Task Manager's "Memory"), for the log's profile of where
 /// memory goes as the app starts.
 pub fn private_mb() -> f64 {

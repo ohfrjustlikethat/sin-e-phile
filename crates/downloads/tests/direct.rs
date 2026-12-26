@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sinephile_downloads::direct::part_of;
+use sinephile_downloads::direct::{ends, part_of};
 use sinephile_downloads::{Backend, Direct};
 use sinephile_persistence::repositories::{Download, DownloadState};
 use tempfile::TempDir;
@@ -37,7 +37,7 @@ fn server(pace: Duration) -> (String, Arc<Mutex<Vec<String>>>) {
 
 fn serve(mut stream: TcpStream, pace: Duration, seen: &Mutex<Vec<String>>) {
     let mut reader = BufReader::new(stream.try_clone().unwrap());
-    let mut from = 0usize;
+    let (mut from, mut to) = (0usize, LEN - 1);
     loop {
         let mut line = String::new();
         if reader.read_line(&mut line).unwrap_or(0) == 0 || line.trim().is_empty() {
@@ -46,19 +46,16 @@ fn serve(mut stream: TcpStream, pace: Duration, seen: &Mutex<Vec<String>>) {
         if let Some(v) = line.to_ascii_lowercase().strip_prefix("range:") {
             let v = v.trim().to_string();
             seen.lock().unwrap().push(v.clone());
-            from = v
-                .trim_start_matches("bytes=")
-                .trim_end_matches('-')
-                .parse()
-                .unwrap_or(0);
+            let (a, b) = v.trim_start_matches("bytes=").split_once('-').unwrap();
+            from = a.parse().unwrap_or(0);
+            to = b.parse().unwrap_or(LEN - 1);
         }
     }
     let body = bytes();
-    let head = if from > 0 {
+    let head = if from > 0 || to < LEN - 1 {
         format!(
-            "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {from}-{}/{LEN}\r\nConnection: close\r\n\r\n",
-            LEN - from,
-            LEN - 1
+            "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {from}-{to}/{LEN}\r\nConnection: close\r\n\r\n",
+            to + 1 - from
         )
     } else {
         format!("HTTP/1.1 200 OK\r\nContent-Length: {LEN}\r\nConnection: close\r\n\r\n")
@@ -66,7 +63,7 @@ fn serve(mut stream: TcpStream, pace: Duration, seen: &Mutex<Vec<String>>) {
     if stream.write_all(head.as_bytes()).is_err() {
         return;
     }
-    for chunk in body[from..].chunks(CHUNK) {
+    for chunk in body[from..=to].chunks(CHUNK) {
         if stream.write_all(chunk).is_err() {
             return;
         }
@@ -257,4 +254,27 @@ async fn a_torrent_is_not_a_web_address() {
     // Built at run time: the posture guard refuses a literal magnet link.
     d.source = format!("{}:?xt=urn:btih:{}", "magnet", "a".repeat(40));
     assert!(!Direct::new().accepts(&d));
+}
+
+/// Appendix F, I53 (D71): a stream's two ends, and nothing between them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_streams_two_ends_are_fetched_and_nothing_between_them() {
+    let (base, ranges) = server(Duration::ZERO);
+    let wait = Duration::from_secs(5);
+    let (total, head, tail) = ends(&format!("{base}/film.mkv"), wait)
+        .await
+        .expect("both ends");
+    let (all, end) = (bytes(), 64 * 1024);
+    assert_eq!(total, LEN as u64);
+    assert!(head == all[..end] && tail == all[LEN - end..]);
+    let asked = ranges.lock().unwrap().clone();
+    assert_eq!(
+        asked,
+        [
+            format!("bytes=0-{}", end - 1),
+            format!("bytes={}-{}", LEN - end, LEN - 1)
+        ]
+    );
+    // Nobody there: no answer, and no waiting for one.
+    assert_eq!(ends("http://127.0.0.1:9/film.mkv", wait).await, None);
 }

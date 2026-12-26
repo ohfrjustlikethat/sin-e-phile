@@ -86,6 +86,8 @@ sinephile-desktop = { path = "../crates/desktop" }
 sinephile-voice = { path = "../crates/voice" }
 sinephile-whisper = { path = "../crates/whisper" }
 sinephile-faces = { path = "../crates/faces" }
+sinephile-segments = { path = "../crates/segments" }
+sinephile-binge = { path = "../crates/binge" }
 sinephile-taste = { path = "../crates/taste" }
 notify = { version = "=8.2.0", default-features = false }
 

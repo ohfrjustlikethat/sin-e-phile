@@ -168,6 +168,13 @@ impl Db {
         })
     }
 
+    /// A transaction that writes, holding the write lock from its start: another writer is waited for, up to the busy
+    /// timeout. One that only reads first and writes later is refused at once when something else wrote in between, and
+    /// no timeout helps it.
+    pub async fn write(&self) -> Result<sqlx::Transaction<'static, sqlx::Sqlite>, sqlx::Error> {
+        self.pool.begin_with("BEGIN IMMEDIATE").await
+    }
+
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
     }

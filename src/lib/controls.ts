@@ -27,6 +27,8 @@ export type KeyAction =
   | "subtitles"
   | "subs_earlier"
   | "subs_later"
+  | "next_subtitles"
+  | "repeat"
   | "next_episode"
   | "previous_episode"
   | "stats"
@@ -45,6 +47,8 @@ export const KEY_ACTIONS: { id: KeyAction; does: string; key: string; intent: In
   { id: "subtitles", does: "Subtitles", key: "c", intent: { kind: "subtitles_menu" } },
   { id: "subs_earlier", does: "Subtitles earlier", key: "g", intent: { kind: "subtitle_delay", ms: -100 } },
   { id: "subs_later", does: "Subtitles later", key: "h", intent: { kind: "subtitle_delay", ms: 100 } },
+  { id: "next_subtitles", does: "Try the next subtitles", key: "t", intent: { kind: "subtitle_next" } },
+  { id: "repeat", does: "Repeat a part", key: "r", intent: { kind: "repeat" } },
   { id: "next_episode", does: "Next episode", key: "n", intent: { kind: "episode", next: true } },
   { id: "previous_episode", does: "Previous episode", key: "p", intent: { kind: "episode", next: false } },
   { id: "stats", does: "Statistics", key: "i", intent: { kind: "stats" } },

@@ -2,6 +2,8 @@ import { Toggle } from "@/design-system";
 import { qualityLabel, usePlaybackChoice } from "@/lib/playbackChoice";
 import { ChoiceRow } from "@/features/detail/ChoiceRow";
 import { SETTINGS_HEADING } from "./heading";
+import { useNightMode } from "@/lib/night";
+import { SkipSettings } from "./SkipSettings";
 import { SoundOutput } from "./SoundOutput";
 import { WhoIsOnScreen } from "./WhoIsOnScreen";
 
@@ -16,6 +18,7 @@ export function PlaybackSection() {
   const setAutoplay = usePlaybackChoice((s) => s.setAutoplay);
   const preferred = usePlaybackChoice((s) => s.preferred);
   const setPreferred = usePlaybackChoice((s) => s.setPreferred);
+  const night = useNightMode();
   return (
     <section className="mb-9" aria-label="Playback">
       <h2 className={SETTINGS_HEADING}>
@@ -44,8 +47,18 @@ export function PlaybackSection() {
         checked={autoplay}
         onChange={setAutoplay}
         label="Play the next episode automatically"
-        description="A ten-second countdown at the end of an episode; any button stops it."
+        description="Ten seconds into the credits, or at the very end where nothing says where they start. After three episodes nobody touched, it asks first."
       />
+      {/* Phase 24: openings, recaps and credits; night mode (Appendix F, I04). */}
+      <SkipSettings />
+      <div className="mt-5">
+        <Toggle
+          checked={night.on === true}
+          onChange={night.toggle}
+          label="Night mode"
+          description="Quiet speech brought up and loud scenes held down, for this profile. Nothing is passed through to a receiver while it is on. Also in the player, under More."
+        />
+      </div>
       {/* Appendix F, I17: the sound output and passthrough. */}
       <SoundOutput />
       {/* Phase 23, on a PC that runs it. */}

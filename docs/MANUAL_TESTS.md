@@ -185,3 +185,18 @@ have one; otherwise this PC inside that job, started from a terminal in the app'
       highlights, not washed out); with "Use HDR" off, the same film should look natural, not dim or grey.
 - [ ] **Phase 21's E2, E3 and E5**, **Phase 20 E1**, **Phase 19 E11**, **Phase 7 E7** and **Phase 14 E6**: as in the
       Phase 21 batch above, still waiting.
+
+## An evening of episodes (Phase 24)
+
+The author, with a season of a show you have not finished: from your TV folder, or streamed. Every part was built and
+measured without you; what is missing is your own shows, which are newer than anything the detector could be tested on.
+
+- [ ] **Skip intro on your own shows (E1, E4):** play three or four episodes of two or three shows in a row, from the start.
+      From the second episode on, "Skip intro" should come up over the titles, and pressing it (A on the pad, Enter) should
+      land on the first scene. Say which show, which episode and what happened whenever a button came up where there were
+      no titles, or landed past the start of the story. No button at all is allowed; a wrong one is not.
+- [ ] **The next episode:** let one run into its credits. The card should come up as the names do and not over the last
+      scene, and the next one should start at once.
+- [ ] **An evening:** set the sleep timer to the end of the episode; watch in Night mode for a while: is quiet speech
+      clear, are loud scenes calm, does the sound "breathe"?
+- [ ] **D108:** in the first second or two of a film, with the sound up, is there a click or a tiny gap?

@@ -53,7 +53,7 @@ impl<'a> BackfillRepository<'a> {
                 "a backfilled title cannot be empty".into(),
             ));
         }
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         let id: i64 = sqlx::query_scalar(
             "INSERT INTO media_items (kind, primary_title, release_year, backfilled_from)
              VALUES ('film', ?1, ?2, ?3) RETURNING id",

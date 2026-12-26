@@ -1,0 +1,19 @@
+[package]
+name = "sinephile-segments"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "An episode's opening titles, recap, credits and chapters, found by comparing it with its season (SPEC.md Phase 24)."
+
+# No network and no Tauri here. FFmpeg reads the sound and small pictures; everything else is arithmetic on them.
+
+[dependencies]
+# The version subtitle-align and whisper already pin.
+rustfft = "=6.2.0"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+tracing = "0.1"
+
+[dev-dependencies]
+tempfile = "3"

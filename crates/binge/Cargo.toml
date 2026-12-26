@@ -1,0 +1,20 @@
+[package]
+name = "sinephile-binge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "What makes a series run on: which episodes to read for their openings and credits, and what a person wants skipped (SPEC.md Phase 24)."
+
+# No Tauri here (ADR-0022): src-tauri starts the reading and passes on what it finds.
+
+[dependencies]
+sinephile-persistence = { path = "../persistence" }
+sinephile-segments = { path = "../segments" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+
+[dev-dependencies]
+tempfile = "3"

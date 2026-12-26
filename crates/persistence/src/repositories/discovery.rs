@@ -41,7 +41,7 @@ impl<'a> DiscoveryRepository<'a> {
         shown: &[(i64, &str)],
         context: &str,
     ) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         for chunk in shown.chunks(200) {
             let marks = vec!["(?, ?, ?, ?)"; chunk.len()].join(", ");
             let sql = format!(

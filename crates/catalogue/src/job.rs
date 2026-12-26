@@ -286,7 +286,7 @@ impl<'a> Job<'a> {
         .await?;
 
         loop {
-            let mut tx = self.db.pool().begin().await?;
+            let mut tx = self.db.write().await?;
 
             let result = batch(&mut tx, cursor.clone()).await;
             let outcome = match result {

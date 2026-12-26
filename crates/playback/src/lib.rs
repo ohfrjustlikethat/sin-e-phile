@@ -14,6 +14,7 @@
 use std::sync::Arc;
 
 pub mod fallback;
+pub mod season;
 
 use sinephile_persistence::repositories::{
     AvailabilityRepository, EpisodeRepository, MediaRepository, ProfileRepository,
@@ -309,6 +310,47 @@ pub async fn daily_check(
     check_listed(db, resolver, now, CHECK_PER_LAUNCH, pause)
         .await
         .map(Some)
+}
+
+/// The copy a download of `media_item_id` would fetch: the best one that is not a fake and is not on this PC already,
+/// resolved but not opened, so nothing of it moves until its turn in the queue (Appendix F, I13: a season's episodes
+/// are chosen one after another). `None` when no source has one.
+pub async fn copy_for(
+    db: &Db,
+    resolver: &Resolver,
+    media_item_id: i64,
+    mut ctx: Context,
+) -> Result<Option<(SourceCandidate, source_protocol::PlayableStream)>, PlayError> {
+    let query = query_for(db, media_item_id)
+        .await?
+        .ok_or(PlayError::Unknown)?;
+    ctx.runtime_minutes = MediaRepository::new(db)
+        .by_id(media_item_id)
+        .await?
+        .and_then(|i| i.runtime_minutes)
+        .and_then(|m| u32::try_from(m).ok());
+    let found = resolver.find_all(&query).await;
+    registry::record(db, &found.outcomes).await?;
+    AvailabilityRepository::new(db)
+        .record(
+            media_item_id,
+            found.candidates.len() as i64,
+            &iso_of(now_secs()),
+        )
+        .await?;
+    for (candidate, score) in sinephile_selection::rank(found.candidates, &ctx) {
+        if score.sunk.is_some() || candidate.transport == source_protocol::Transport::Local {
+            continue;
+        }
+        match resolver.resolve(&candidate).await {
+            Ok(source_protocol::PlayableStream::File { .. }) => {}
+            Ok(stream) => return Ok(Some((candidate, stream))),
+            Err(error) => {
+                tracing::info!(%error, from = candidate.provenance.backend, "a copy did not resolve")
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// [`plan_with`] on a Tier 0 machine with nothing chosen.

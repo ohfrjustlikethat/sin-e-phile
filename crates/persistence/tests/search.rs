@@ -338,3 +338,43 @@ async fn fuzzy_does_not_error_on_syntax_or_quotes() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_description_is_answered_by_its_rarest_words_not_its_letters() {
+    // D107: no title has every word of a sentence, and matching it by its letters read the whole index (a second or
+    // more over the real catalogue) to answer with whatever shares the most three-letter windows.
+    let (_dir, db) = db().await;
+    let climbing = film(&db, "Climbing", 1953, &[], "", "documentary").await;
+    let both = film(&db, "The Mountain Climbing Club", 1961, &[], "", "").await;
+    // Shares most of the sentence's letters and none of its words.
+    let letters = film(&db, "Documentar Mount Clim Abou Things", 1990, &[], "", "").await;
+    let search = SearchRepository::new(&db);
+
+    let hits = search
+        .search(
+            "documentaries about mountain climbing things nobody films",
+            5,
+        )
+        .await
+        .expect("search");
+    let ids: Vec<i64> = hits.iter().map(|h| h.media_item_id).collect();
+    assert_eq!(ids[0], both, "the most of its words first: {hits:?}");
+    assert!(ids.contains(&climbing));
+    assert!(
+        hits.iter().all(|h| h.why == MatchReason::Keyword),
+        "found by words, and says so: {hits:?}"
+    );
+    // The one word it does share finds it; its letters alone never do.
+    let hits = search
+        .search("documentaries about mountain climbing", 5)
+        .await
+        .expect("search");
+    assert!(hits.iter().all(|h| h.media_item_id != letters), "{hits:?}");
+
+    // Words nothing has, in a query too long to be a title, find nothing rather than something.
+    let hits = search
+        .search("zzqx wwvk qqjz xxyw", 5)
+        .await
+        .expect("search");
+    assert!(hits.is_empty(), "{hits:?}");
+}

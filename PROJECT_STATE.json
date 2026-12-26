@@ -33,37 +33,37 @@
       {
         "id": "24.3",
         "text": "Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71).",
-        "status": "in_progress",
-        "commit": null
+        "status": "complete",
+        "commit": "5cdadf0"
       },
       {
         "id": "24.4",
         "text": "Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10).",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "5cdadf0"
       },
       {
         "id": "24.5",
         "text": "Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13).",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "5cdadf0"
       },
       {
         "id": "24.6",
         "text": "D107 fixed and measured; D106 decided.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "c64dd78"
       },
       {
         "id": "24.7",
-        "text": "The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.",
-        "status": "not_started",
-        "commit": null
+        "text": "The evaluation: sealed sets of series labelled by eye before the detector sees them, one run each of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness. On the way: an episode nothing can play is not offered (c5866f0), a small show's episodes are read when its page opens (c0480a9), web streams get Skip intro (3cb6b41).",
+        "status": "complete",
+        "commit": "bb6d8b2"
       },
       {
         "id": "24.8",
         "text": "docs/specs/binge.md, the learning note, SETUP and the author's page, regression check, close.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       }
     ],
@@ -72,25 +72,29 @@
         "id": "E1",
         "text": "Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures.",
         "met": false,
-        "evidence": null
+        "evidence": "MEASURED, NOT MET: `eval intros <folder> <set>` (fixtures/intros/labels.tsv, labels committed before each set's one run; docs/eval-results.md 24.7). Five sealed sets, 76 series: wrong buttons 1 of 17 (C), 15 of 59 (D), 13 of 41 (E), 15 of 44 (F), 6 of 23 (G, 5a89cf2: 17 right, 20 rightly silent, 3 missed). After each set's faults were fixed, all 98 series, tuned on: 228 right, 28 wrong of 256 (bfb3abb).",
+        "carried_to_phase": 28,
+        "carried_reason": "Section 10.9: five sealed attempts, each after a different fix. The line is every button within 2 s; what is left is mostly buttons that land early (they show some titles, and skip nothing). Phase 28 runs one more sealed set with what real libraries have shown by then, or records it as not met in the case study."
       },
       {
         "id": "E2",
         "text": "Next episode starts in < 1 s when prefetched.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md 24.7 (E2): in the real app (3cb6b41, debug build), press of the next-episode card to the first picture 62 and 74 ms for files on this PC, 627 to 642 ms from a web source answering in 80 ms at 4 MB/s, both made ready; target 1,000 ms."
       },
       {
         "id": "E3",
         "text": "Detection runs in the background without affecting playback.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md 24.7 (E3): in the real app (ab30b11, debug build) a 1080p24 episode dropped 0 frames in 75 s while six episodes of its season were read behind it for 72 of them, 0 in 70 s with the app and its readers held to four logical processors, and 0 in 75 s from a web stream whose start was written out and read; 0 in 31 s with nothing to read. mpv's frame-drop-count, asked every second."
       },
       {
         "id": "E4",
         "text": "Failures are silent — no intro detected means no button, never a wrong button.",
         "met": false,
-        "evidence": null
+        "evidence": "HALF MET: silence holds: on sealed sets F and G, 40 of 40 episodes that owe no button got none; without FFmpeg, on Tier 0 or with a first episode alone there is no button and nothing is said (crates/binge tests). A WRONG BUTTON STILL HAPPENS: sealed set G 3 of 23 skipped a six-second greeting (fixed since, bfb3abb), sealed set F 8 of 44 skipped some of the programme, worst 11 s (fixed in 5a89cf2). A press is undone by 'Go back' on the same button (PlayerScreen.test.tsx).",
+        "carried_to_phase": 28,
+        "carried_reason": "Judged by the same sealed sets as E1: 'never' is not something they show. Carried with it to Phase 28."
       }
     ]
   },
@@ -2671,25 +2675,29 @@
           "id": "E1",
           "text": "Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures.",
           "met": false,
-          "evidence": null
+          "evidence": "MEASURED, NOT MET: `eval intros <folder> <set>` (fixtures/intros/labels.tsv, labels committed before each set's one run; docs/eval-results.md 24.7). Five sealed sets, 76 series: wrong buttons 1 of 17 (C), 15 of 59 (D), 13 of 41 (E), 15 of 44 (F), 6 of 23 (G, 5a89cf2: 17 right, 20 rightly silent, 3 missed). After each set's faults were fixed, all 98 series, tuned on: 228 right, 28 wrong of 256 (bfb3abb).",
+          "carried_to_phase": 28,
+          "carried_reason": "Section 10.9: five sealed attempts, each after a different fix. The line is every button within 2 s; what is left is mostly buttons that land early (they show some titles, and skip nothing). Phase 28 runs one more sealed set with what real libraries have shown by then, or records it as not met in the case study."
         },
         {
           "id": "E2",
           "text": "Next episode starts in < 1 s when prefetched.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md 24.7 (E2): in the real app (3cb6b41, debug build), press of the next-episode card to the first picture 62 and 74 ms for files on this PC, 627 to 642 ms from a web source answering in 80 ms at 4 MB/s, both made ready; target 1,000 ms."
         },
         {
           "id": "E3",
           "text": "Detection runs in the background without affecting playback.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md 24.7 (E3): in the real app (ab30b11, debug build) a 1080p24 episode dropped 0 frames in 75 s while six episodes of its season were read behind it for 72 of them, 0 in 70 s with the app and its readers held to four logical processors, and 0 in 75 s from a web stream whose start was written out and read; 0 in 31 s with nothing to read. mpv's frame-drop-count, asked every second."
         },
         {
           "id": "E4",
           "text": "Failures are silent — no intro detected means no button, never a wrong button.",
           "met": false,
-          "evidence": null
+          "evidence": "HALF MET: silence holds: on sealed sets F and G, 40 of 40 episodes that owe no button got none; without FFmpeg, on Tier 0 or with a first episode alone there is no button and nothing is said (crates/binge tests). A WRONG BUTTON STILL HAPPENS: sealed set G 3 of 23 skipped a six-second greeting (fixed since, bfb3abb), sealed set F 8 of 44 skipped some of the programme, worst 11 s (fixed in 5a89cf2). A press is undone by 'Go back' on the same button (PlayerScreen.test.tsx).",
+          "carried_to_phase": 28,
+          "carried_reason": "Judged by the same sealed sets as E1: 'never' is not something they show. Carried with it to Phase 28."
         }
       ],
       "subtasks": [
@@ -2714,37 +2722,37 @@
         {
           "id": "24.3",
           "text": "Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71).",
-          "status": "in_progress",
-          "commit": null
+          "status": "complete",
+          "commit": "5cdadf0"
         },
         {
           "id": "24.4",
           "text": "Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10).",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "5cdadf0"
         },
         {
           "id": "24.5",
           "text": "Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13).",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "5cdadf0"
         },
         {
           "id": "24.6",
           "text": "D107 fixed and measured; D106 decided.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "c64dd78"
         },
         {
           "id": "24.7",
-          "text": "The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.",
-          "status": "not_started",
-          "commit": null
+          "text": "The evaluation: sealed sets of series labelled by eye before the detector sees them, one run each of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness. On the way: an episode nothing can play is not offered (c5866f0), a small show's episodes are read when its page opens (c0480a9), web streams get Skip intro (3cb6b41).",
+          "status": "complete",
+          "commit": "bb6d8b2"
         },
         {
           "id": "24.8",
           "text": "docs/specs/binge.md, the learning note, SETUP and the author's page, regression check, close.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         }
       ],
@@ -2939,15 +2947,8 @@
       ]
     }
   ],
-  "next_action": "Phase 24, 24.3 (sound and subtitles): on branch phase/24-binge-intelligence finish `crates/subtitles/src/plan.rs` (Before, second, Stream) and its commands in `src-tauri/src/commands/subtitles.rs`, then night mode in `crates/player/src/player.rs`.",
-  "blockers": [
-    {
-      "id": "B22",
-      "raised": "2026-12-26",
-      "needs_user": false,
-      "description": "CI red on two flaky checks, both explained and fixed in 051e243, which this push carries: main's run 51909202760 lost a PIN digit pressed the moment a wrong PIN was answered (a real fault: the pad's busy flag was state; now a ref, with a test), and the Phase 23 branch's run 51909202880 had two stalled frames in the shrink (now done again up to three times; a shrink made slow on purpose still fails). Remove when main's CI is green."
-    }
-  ],
+  "next_action": "Phase 24, 24.8, on branch phase/24-binge-intelligence (never pushed). Built, measured, and compared with Phase 23 (docs/eval-results.md, no regression); E1 and E4 are carried to Phase 28 with their numbers. The first pre-push run found the torrent engine could stop for good (librqbit 9.0.1; fixed by 9.1.0, tested in crates/torrent/tests/swarm.rs) and a test that raced; the second, two faults in how a web stream's opening is written (fixed: Player::holds, write_coming in order). Left: `python tools/prepush/run.py --push phase/24-binge-intelligence` (all checks), merge to main, tag phase-24, `python tools/phasedoc/generate.py --close 24`, then open Phase 25 (Live Channels).",
+  "blockers": [],
   "decisions_pending": [
     {
       "id": "P1",
@@ -3836,12 +3837,17 @@
     {
       "id": "D106",
       "phase_raised": 23,
-      "text": "WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there."
+      "text": "WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there. DECIDED in Phase 24 (2026-12-26): not built there, because keeping face numbers taken from the film's own frames, even in memory, changes what ADR-0064 promises the author; it is on the author's list, with the choice of keeping the promise and the low recall, or allowing it for one sitting."
     },
     {
       "id": "D107",
       "phase_raised": 23,
       "text": "SEARCH WITHOUT THE MEANING FILES IS SLOW FOR A SENTENCE (found by Phase 23's regression check; older than it). A copy with no meaning files (a plain build before ADR-0050's download) answers a descriptive query from the words alone: the keyword half wants every word, finds nothing, and the typo tier (crates/persistence/src/repositories/search.rs, `fuzzy`) ORs every trigram of the sentence over the whole catalogue: p50 872 ms, p95 1,283 ms against E1's 80 ms, and the answers are noise. Plan (Phase 24): the typo tier only for what could be a title (few words), and for a longer query the rarest words by themselves (FTS5 vocabulary counts), so it is fast and says something sensible; measured by `eval search` with the meaning files moved away."
+    },
+    {
+      "id": "D108",
+      "phase_raised": 24,
+      "text": "WASAPI UNDER-RUN 0.8 S AFTER THE SOUND DEVICE WAKES (seen while measuring Phase 24's E3, mpv's log at `v`): once a film, with files on this PC too, not every time, and with nothing being read or written meanwhile. Nobody has heard it: whether it is audible needs ears (docs/MANUAL_TESTS.md). If it is, the lever is a longer first buffer (`audio-buffer`) while the device wakes (ADR-0063)."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."

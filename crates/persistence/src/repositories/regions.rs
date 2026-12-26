@@ -91,7 +91,7 @@ impl<'a> RegionRepository<'a> {
     /// Record what Wikidata said of each title in `answers` (an empty answer included, so it
     /// is not asked again), replacing anything known of it before, in one transaction.
     pub async fn record(&self, answers: &[Regions]) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         for a in answers {
             sqlx::query("DELETE FROM title_regions WHERE media_item_id = ?")
                 .bind(a.media_item_id)

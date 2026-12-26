@@ -45,6 +45,24 @@ pub struct EpisodeRow {
     pub air_date: Option<String>,
 }
 
+/// One episode of a series, with what decides whether to fetch it or to pick it (Phase 24, I12 and I13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunEpisode {
+    pub media_item_id: i64,
+    pub season: Option<i64>,
+    pub number: Option<i64>,
+    /// Not known to be still to come.
+    pub aired: bool,
+    /// This profile saw it through.
+    pub watched: bool,
+    /// When this profile last played it, UTC.
+    pub played_at: Option<String>,
+    /// A file of it is on this PC.
+    pub here: bool,
+    /// The state of its newest download, if it has one.
+    pub download: Option<String>,
+}
+
 pub struct EpisodeRepository<'a> {
     db: &'a Db,
 }
@@ -341,6 +359,57 @@ impl<'a> EpisodeRepository<'a> {
                 air_date: r.get(4),
             })
             .collect())
+    }
+
+    /// A series' episodes in the order they are watched, for one profile: specials and the unnumbered last. An episode
+    /// counts as aired unless something says otherwise: its date, its year, or the schedule of a season still running.
+    pub async fn run(&self, profile_id: i64, series_id: i64) -> Result<Vec<RunEpisode>, DbError> {
+        let rows = sqlx::query(
+            "SELECT e.media_item_id, e.season_number, e.episode_number,
+                    COALESCE(date(e.air_date) <= date('now'), m.release_year <= CAST(strftime('%Y', 'now') AS INTEGER), 1)
+                      AND NOT EXISTS (
+                        SELECT 1 FROM airing_schedule a
+                         WHERE a.series_id = e.series_id AND a.airs_at > CAST(strftime('%s', 'now') AS INTEGER)
+                           AND e.episode_number >= a.episode_number
+                           AND e.season_number = (SELECT MAX(season_number) FROM episodes WHERE series_id = ?2)) AS aired,
+                    EXISTS (SELECT 1 FROM watch_events w
+                             WHERE w.profile_id = ?1 AND w.media_item_id = e.media_item_id AND w.completed = 1)
+                      OR EXISTS (SELECT 1 FROM playback_positions p
+                                  WHERE p.profile_id = ?1 AND p.media_item_id = e.media_item_id
+                                    AND p.duration_seconds IS NOT NULL
+                                    AND p.position_seconds >= (p.duration_seconds * 95 / 100)) AS watched,
+                    (SELECT MAX(w.started_at) FROM watch_events w
+                      WHERE w.profile_id = ?1 AND w.media_item_id = e.media_item_id) AS played_at,
+                    EXISTS (SELECT 1 FROM local_file_matches l JOIN local_files f ON f.id = l.local_file_id
+                             WHERE l.media_item_id = e.media_item_id
+                               AND f.missing_since IS NULL AND f.ignored_at IS NULL
+                               AND (l.is_confirmed = 1 OR l.confidence >= ?3)) AS here,
+                    (SELECT d.state FROM downloads d WHERE d.media_item_id = e.media_item_id
+                      ORDER BY d.id DESC LIMIT 1) AS download
+             FROM episodes e JOIN media_items m ON m.id = e.media_item_id
+             WHERE e.series_id = ?2
+             ORDER BY COALESCE(e.season_number, 0) = 0, e.season_number,
+                      e.episode_number IS NULL, e.episode_number, e.media_item_id",
+        )
+        .bind(profile_id)
+        .bind(series_id)
+        .bind(crate::MATCH_ACCEPTED_AT)
+        .fetch_all(self.db.pool())
+        .await?;
+        rows.iter()
+            .map(|r| {
+                Ok(RunEpisode {
+                    media_item_id: r.try_get("media_item_id")?,
+                    season: r.try_get("season_number")?,
+                    number: r.try_get("episode_number")?,
+                    aired: r.try_get("aired")?,
+                    watched: r.try_get("watched")?,
+                    played_at: r.try_get("played_at")?,
+                    here: r.try_get("here")?,
+                    download: r.try_get("download")?,
+                })
+            })
+            .collect()
     }
 
     /// The episode after this one in the series: the next in its season, else the first

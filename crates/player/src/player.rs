@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::ffi::{self, Mpv};
+use crate::patience::{Patience, FIRST};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayerError {
@@ -72,6 +73,8 @@ struct Seen {
     shutdown: bool,
     /// How many times playback has (re)started: once after load, once after each seek.
     restarts: u64,
+    /// The last stop for want of more was not the first.
+    stops_again: bool,
 }
 
 /// A track as the UI lists it.
@@ -84,9 +87,15 @@ pub struct Track {
     pub title: Option<String>,
     pub codec: Option<String>,
     pub selected: bool,
+    /// Shown as the second language's subtitles, above the picture's own (Appendix F, I06); not `selected` then.
+    #[serde(default)]
+    pub second: bool,
     /// A forced subtitle: only the foreign-language lines.
     #[serde(default)]
     pub forced: bool,
+    /// A subtitle marked as describing the sounds too, for the deaf and hard of hearing.
+    #[serde(default)]
+    pub sdh: bool,
     /// Loaded from a separate file rather than inside the media.
     #[serde(default)]
     pub external: bool,
@@ -160,6 +169,18 @@ pub struct State {
     /// The first frame of what was last loaded is on screen. Until then the screen is
     /// the page's "opening" state, not a black video window.
     pub started: bool,
+    /// Playing stopped to wait for more of the film (Appendix F, I07), and what it needs a second against what it gets.
+    #[serde(default)]
+    pub stall: Option<Stall>,
+}
+
+/// A stop to wait for the film, in bytes a second. Neither number is always known.
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+pub struct Stall {
+    pub coming: Option<f64>,
+    pub needed: Option<f64>,
+    /// It is not the first: the film keeps stopping.
+    pub again: bool,
 }
 
 pub struct Player {
@@ -168,6 +189,9 @@ pub struct Player {
     events: Option<JoinHandle<()>>,
     pointer: Arc<Mutex<Option<PointerHandler>>>,
 }
+
+/// Night mode's filter: `docs/eval-results.md` has what it does to a film's loudness range.
+pub const NIGHT: &str = "lavfi=[dynaudnorm=f=250:g=7:p=0.5:m=8]";
 
 /// What the mouse did over the picture: `"click"` or `"move"`.
 pub type PointerHandler = Box<dyn Fn(&str) + Send + Sync>;
@@ -199,6 +223,8 @@ impl Player {
         set("keep-open", "yes")?;
         set("hr-seek", "yes")?;
         set("cache", "yes")?;
+        // Interlaced television and DVDs, without comb lines (Appendix F, I10): only frames marked interlaced are touched.
+        set("deinterlace", "auto")?;
         // mpv would load a subtitle beside the file by itself, unaligned, and report it as
         // a track. The subtitle chain (crates/subtitles) finds, aligns and loads those.
         set("sub-auto", "no")?;
@@ -373,6 +399,35 @@ impl Player {
         self.prop("pause", if paused { "yes" } else { "no" })
     }
 
+    /// Whether the place `at` seconds in can be written from, or gone back to without asking for it again. mpv counts a
+    /// passage as here only once the key frame after it, or the end, was read, and leaves out what it does not count.
+    pub fn holds(&self, at: f64) -> bool {
+        let state = self.get("demuxer-cache-state").unwrap_or_default();
+        let state: serde_json::Value = serde_json::from_str(&state).unwrap_or_default();
+        let place = |range: &serde_json::Value, side: &str| range.get(side)?.as_f64();
+        let ranges = state["seekable-ranges"].as_array().into_iter().flatten();
+        // The first picture of a film is often a little after its zero.
+        ranges
+            .filter_map(|r| place(r, "start").zip(place(r, "end")))
+            .any(|(from, to)| from <= at + 1.0 && to > at)
+    }
+
+    /// Write what comes of a stream to `path`, from `from` seconds on, once the player [`Player::holds`] it: what is
+    /// here already, and the rest as it comes (Phase 24). Nothing is fetched for it, and what is written can be read
+    /// while it grows. Its own clock starts at zero. One place at a time; it goes on until [`Player::stop_writing`], or
+    /// another film.
+    pub fn write_coming(&self, path: &Path, from: f64) -> Result<(), PlayerError> {
+        let (from, path) = (format!("{from:.3}"), path.to_string_lossy());
+        // Begun before this returns, and left running. Queued instead, a stop right after it could be done first, and
+        // the file was read before it was written (2026-12-26).
+        self.cmd(&["async", "dump-cache", &from, "no", &path])
+    }
+
+    /// Finish what [`Player::write_coming`] writes: when this returns, the file is whole and nobody has it open.
+    pub fn stop_writing(&self) -> Result<(), PlayerError> {
+        self.cmd(&["dump-cache", "0", "no", ""])
+    }
+
     /// Seek to an absolute time, exactly.
     pub fn seek_to(&self, seconds: f64) -> Result<(), PlayerError> {
         self.cmd(&["seek", &format!("{seconds:.3}"), "absolute+exact"])
@@ -423,6 +478,67 @@ impl Player {
     /// Select a subtitle track by id, or `None` for no subtitles.
     pub fn set_subtitles(&self, id: Option<i64>) -> Result<(), PlayerError> {
         self.prop("sid", &id.map_or("no".to_string(), |i| i.to_string()))
+    }
+
+    /// Show a second subtitle track with the first, above the picture's own (Appendix F, I06), or none.
+    pub fn set_second_subtitles(&self, id: Option<i64>) -> Result<(), PlayerError> {
+        self.prop(
+            "secondary-sid",
+            &id.map_or("no".to_string(), |i| i.to_string()),
+        )
+    }
+
+    /// Load a subtitle file and show it as the second language's.
+    pub fn add_second_subtitle(
+        &self,
+        path: &str,
+        title: &str,
+        lang: Option<&str>,
+    ) -> Result<(), PlayerError> {
+        match self.list_subtitle(path, title, lang)? {
+            Some(id) => self.set_second_subtitles(Some(id)),
+            None => Ok(()),
+        }
+    }
+
+    /// Load a subtitle file without showing it: one more in the list. Its track, if there is one now.
+    pub fn list_subtitle(
+        &self,
+        path: &str,
+        title: &str,
+        lang: Option<&str>,
+    ) -> Result<Option<i64>, PlayerError> {
+        let last = |p: &Self| {
+            let tracks = p.tracks();
+            let subs = tracks.iter().filter(|t| t.kind == "sub");
+            subs.map(|t| t.id).max()
+        };
+        let before = last(self);
+        self.cmd(&["sub-add", path, "auto", title, lang.unwrap_or("")])?;
+        Ok(last(self).filter(|now| Some(*now) > before))
+    }
+
+    /// Take a subtitle loaded from a file out of the list.
+    pub fn remove_subtitle(&self, id: i64) -> Result<(), PlayerError> {
+        self.cmd(&["sub-remove", &id.to_string()])
+    }
+
+    /// Appendix F, I09: play the part from `a` to `b` over and over, from its start at once; either `None` clears it.
+    /// mpv only goes round as the picture reaches `b`, and a `b` marked while it plays is already behind the picture.
+    pub fn set_repeat(&self, a: Option<f64>, b: Option<f64>) -> Result<(), PlayerError> {
+        let at = |t: Option<f64>| t.map_or("no".to_string(), |t| format!("{t:.3}"));
+        self.prop("ab-loop-a", &at(a))?;
+        self.prop("ab-loop-b", &at(b))?;
+        match (a, b) {
+            (Some(a), Some(_)) => self.seek_to(a),
+            _ => Ok(()),
+        }
+    }
+
+    /// Appendix F, I04: night mode. Quiet speech brought up and loud scenes held down, for a film heard at a low volume
+    /// with someone asleep. The sound must be decoded here for it, so it wins over passthrough to a receiver.
+    pub fn set_night_mode(&self, on: bool) -> Result<(), PlayerError> {
+        self.prop("af", if on { NIGHT } else { "" })
     }
 
     /// Load a subtitle file and show it (SPEC.md Phase 10).
@@ -623,6 +739,11 @@ impl Player {
             .get("hwdec-current")
             .filter(|v| !v.is_empty() && v != "no");
         let buffered_until = self.num("demuxer-cache-time");
+        // Asked once: inside the struct below, a lock is held until the whole of it is made.
+        let (started, again) = {
+            let seen = self.seen.0.lock().expect("seen");
+            (seen.first_frame_at.is_some(), seen.stops_again)
+        };
         State {
             position: self.num("time-pos"),
             duration: self.num("duration"),
@@ -635,7 +756,12 @@ impl Player {
             idle: self.flag("idle-active"),
             ended: self.flag("eof-reached"),
             seeking: self.flag("seeking"),
-            started: self.seen.0.lock().expect("seen").first_frame_at.is_some(),
+            started,
+            stall: self.flag("paused-for-cache").then(|| Stall {
+                coming: self.num("cache-speed"),
+                needed: self.needed(),
+                again,
+            }),
             chapter: self.num("chapter").filter(|c| *c >= 0.0).map(|c| c as i64),
             dropped_frames: self.num("frame-drop-count").map(|n| n as i64),
             video_size: self
@@ -665,19 +791,39 @@ impl Player {
             .collect()
     }
 
+    /// How much of the film goes by in a second, in bytes: its size over its length, else its streams' bitrates now.
+    fn needed(&self) -> Option<f64> {
+        let speed = self.num("speed").unwrap_or(1.0);
+        let whole = self.num("file-size").zip(self.num("duration"));
+        let rate = match whole.filter(|(size, secs)| *size > 0.0 && *secs > 0.0) {
+            Some((size, secs)) => size / secs,
+            None => {
+                let bits = |k| self.num(k).unwrap_or(0.0);
+                (bits("video-bitrate") + bits("audio-bitrate")) / 8.0
+            }
+        };
+        (rate > 0.0).then_some(rate * speed)
+    }
+
     pub fn tracks(&self) -> Vec<Track> {
         let n = self.num("track-list/count").unwrap_or(0.0) as usize;
+        let second = self.num("secondary-sid").map(|v| v as i64);
         (0..n)
             .map(|i| {
                 let p = |k: &str| self.get(&format!("track-list/{i}/{k}"));
+                let id = p("id").and_then(|v| v.parse().ok()).unwrap_or(0);
+                let kind = p("type").unwrap_or_default();
+                let is_second = kind == "sub" && second == Some(id);
                 Track {
-                    id: p("id").and_then(|v| v.parse().ok()).unwrap_or(0),
-                    kind: p("type").unwrap_or_default(),
+                    id,
+                    kind,
+                    second: is_second,
                     lang: p("lang"),
                     title: p("title"),
                     codec: p("codec"),
-                    selected: p("selected").as_deref() == Some("yes"),
+                    selected: p("selected").as_deref() == Some("yes") && !is_second,
                     forced: p("forced").as_deref() == Some("yes"),
+                    sdh: p("hearing-impaired").as_deref() == Some("yes"),
                     external: p("external").as_deref() == Some("yes"),
                 }
             })
@@ -696,8 +842,28 @@ impl Drop for Player {
 
 /// The one thread that calls `mpv_wait_event`. It records load, first frame and end of
 /// file, wakes anyone waiting, and passes mpv's warnings to the log.
+///
+/// It also asks, a few times a second, whether the film has stopped for want of more of itself, and has mpv gather more
+/// before it plays on if that keeps happening (`patience`).
 fn pump(mpv: &Mpv, seen: &(Mutex<Seen>, Condvar), pointer: &Mutex<Option<PointerHandler>>) {
+    const LOOK: Duration = Duration::from_millis(200);
+    let began = Instant::now();
+    let (mut patience, mut looked, mut waiting) = (Patience::default(), began, false);
+    let gather = |seconds: f64| {
+        if let Err(error) = mpv.set_property("cache-pause-wait", &seconds.to_string()) {
+            tracing::warn!(%error, "how much to gather could not be set");
+        }
+    };
     loop {
+        if looked.elapsed() >= LOOK {
+            looked = Instant::now();
+            let waits = mpv.get_property("paused-for-cache").as_deref() == Some("yes");
+            if waits && !waiting {
+                gather(patience.stopped(began.elapsed().as_secs_f64()));
+                seen.0.lock().expect("seen").stops_again = patience.again;
+            }
+            waiting = waits;
+        }
         let ffi::Event {
             id,
             log: text,
@@ -719,15 +885,26 @@ fn pump(mpv: &Mpv, seen: &(Mutex<Seen>, Condvar), pointer: &Mutex<Option<Pointer
             continue;
         }
         if let Some(t) = text {
-            tracing::warn!(target: "mpv", "{t}");
+            // Writing what comes of a stream always says that it is experimental, and where it begins.
+            if t.starts_with("[recorder]") {
+                tracing::debug!(target: "mpv", "{t}");
+            } else {
+                tracing::warn!(target: "mpv", "{t}");
+            }
         }
         let mut s = seen.0.lock().expect("seen");
         match id {
-            ffi::MPV_EVENT_FILE_LOADED => s.loaded_at = Some(Instant::now()),
+            ffi::MPV_EVENT_FILE_LOADED => {
+                s.loaded_at = Some(Instant::now());
+                patience = Patience::default();
+                patience.jumped(began.elapsed().as_secs_f64());
+                gather(FIRST);
+            }
             // The first "playback restart" after a load is the first frame on screen
             // (or decoded, headless): mpv sends it once playback actually begins.
             ffi::MPV_EVENT_PLAYBACK_RESTART => {
                 s.restarts += 1;
+                patience.jumped(began.elapsed().as_secs_f64());
                 if s.first_frame_at.is_none() && s.loaded_at.is_some() {
                     s.first_frame_at = Some(Instant::now());
                 }

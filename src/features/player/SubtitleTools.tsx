@@ -35,7 +35,7 @@ export function nextFont(font: string): string {
 /** "English · Film.2019.BluRay · timed for this file". */
 export function offerLine(o: SubtitleOfferView): string {
   const lang = new Intl.DisplayNames(undefined, { type: "language" }).of(o.language) ?? o.language;
-  return [lang, o.release, o.hash_match ? "timed for this file" : null].filter(Boolean).join(" · ");
+  return [lang, o.sdh ? "SDH" : null, o.release, o.hash_match ? "timed for this file" : null].filter(Boolean).join(" · ");
 }
 
 const row = "flex w-full items-center justify-between gap-4 rounded-sm px-2 py-1.5 text-left text-[14px] hover:bg-raised";

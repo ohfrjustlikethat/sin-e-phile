@@ -104,7 +104,7 @@ impl<'a> MediaRepository<'a> {
     /// simpler than tolerating the intermediate state everywhere else.
     pub async fn insert(&self, item: &NewMediaItem) -> Result<i64, DbError> {
         let kind = item.kind.unwrap_or(MediaKind::Film);
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
 
         let id: i64 = sqlx::query_scalar(
             "INSERT INTO media_items (
@@ -890,7 +890,7 @@ impl<'a> MediaRepository<'a> {
     /// the inserts: committing per row turns a few seconds into tens of minutes,
     /// because each commit is a durability barrier.
     pub async fn insert_many(&self, items: &[NewMediaItem]) -> Result<Vec<i64>, DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         let mut ids = Vec::with_capacity(items.len());
 
         for item in items {

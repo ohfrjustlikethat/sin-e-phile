@@ -22,6 +22,7 @@ pub mod playable;
 pub mod profiles;
 pub mod regions;
 pub mod search;
+pub mod segments;
 pub mod sources;
 pub mod subtitles;
 pub mod sync;
@@ -37,7 +38,7 @@ pub use catalogue::{
 pub use credentials::{CredentialRepository, TmdbAccess};
 pub use discovery::{DiscoveryRepository, Happened};
 pub use downloads::{Download, DownloadRepository, DownloadState, NewDownload};
-pub use episodes::{EpisodeRepository, EpisodeRow};
+pub use episodes::{EpisodeRepository, EpisodeRow, RunEpisode};
 pub use library::{
     AcceptedFile, Candidate, CandidateFacts, FileMatch, LibraryFolder, LibraryRepository,
     LocalFile, MatchMethod, NewLocalFile, Probe, Upserted,
@@ -50,9 +51,12 @@ pub use media::{
 };
 pub use neighbours::{NeighbourRepository, NeighbourSource};
 pub use playable::PlayableRepository;
-pub use profiles::{NewProfile, Profile, ProfileRepository, Viewing, WatchScope};
+pub use profiles::{KeptShow, NewProfile, Profile, ProfileRepository, Viewing, WatchScope};
 pub use regions::{RegionCounts, RegionRepository, Regions};
 pub use search::{Hit, HitDetail, MatchReason, SearchRepository};
+pub use segments::{
+    LocalTitle, SegmentRead, SegmentRepository, SegmentRow, SeriesPlayback, SkipHabit,
+};
 pub use sources::{
     AddonRow, BackendRow, DirectLinkRepository, DirectLinkRow, Sample, SourceRepository,
 };

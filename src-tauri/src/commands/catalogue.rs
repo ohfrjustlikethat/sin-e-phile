@@ -125,6 +125,44 @@ pub async fn refresh_catalogue(app: AppHandle) -> Result<bool, String> {
     Ok(start(app, true))
 }
 
+/// A show's episodes, read from the catalogue's files when its page is opened and it has none (Phase 24): how many were
+/// found. Files of it in the library are given theirs.
+#[tauri::command]
+#[specta::specta]
+pub async fn find_episodes(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    series: i32,
+) -> Result<i32, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let dir = state.data_dir().ok_or("the data folder is not open")?;
+    if RUNNING.load(Ordering::SeqCst) {
+        return Err(
+            "The catalogue is updating. Its episodes can be looked up when that is done.".into(),
+        );
+    }
+    let started = std::time::Instant::now();
+    let found = sinephile_catalogue::episodes_load::load_show(
+        &db,
+        &dir.join("datasets"),
+        i64::from(series),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    tracing::info!(
+        series,
+        found,
+        ms = started.elapsed().as_millis() as u32,
+        "a show's episodes read"
+    );
+    if found > 0 {
+        tauri::async_runtime::spawn(async move {
+            crate::commands::library::scan_all(&app).await;
+        });
+    }
+    Ok(found as i32)
+}
+
 /// The library's scans that waited for the first build: started once search works, or
 /// when the build stops without it (a machine offline at first run still lists its files).
 fn release_waiting_scans(app: &AppHandle) {
@@ -195,8 +233,9 @@ fn start(app: AppHandle, force: bool) -> bool {
                     crate::commands::assets::build_meaning_when_on_disk(&app);
                     // What it gained gets its meaning (ADR-0054 step 2).
                     crate::commands::assets::extend_meaning(&app);
-                    if r.akas {
-                        // Files named by their romaji or English titles are worth another look.
+                    if r.akas || refreshed {
+                        // Files named by their romaji or English titles are worth another look, and a show in the
+                        // library may have gained its episodes (Phase 24).
                         crate::commands::library::scan_all(&app).await;
                     }
                     // A rebuilt item-item matrix changes what Home recommends (ADR-0054).

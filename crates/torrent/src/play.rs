@@ -84,6 +84,55 @@ pub async fn abandon(engine: &Engine, server: &StreamServer, url: &str) -> bool 
     }
 }
 
+/// The torrent, by its id, and the file in it that `route` streams (`prepare` made the route).
+pub fn streamed(engine: &Engine, route: &str) -> Option<(String, usize)> {
+    let (prefix, file) = route.split_once('-').filter(|(p, _)| p.len() == 16)?;
+    let held = engine
+        .list()
+        .into_iter()
+        .find(|s| s.id.starts_with(prefix))?;
+    Some((held.id, file.parse().ok()?))
+}
+
+/// A subtitle file is text; anything longer than this in a torrent is not one.
+const SUBTITLE_BYTES: u64 = 8 * 1024 * 1024;
+
+/// Appendix F, I53 (D70): a subtitle file of the torrent whose file `film` is being watched, brought to this PC. The
+/// one other file of a stream that is ever fetched (ADR-0057: a few KB, and only when it is the subtitle shown).
+pub async fn beside(
+    engine: &Engine,
+    id: &str,
+    film: usize,
+    index: usize,
+    wait: std::time::Duration,
+) -> Result<std::path::PathBuf, TorrentError> {
+    use tokio::io::AsyncReadExt as _;
+    let missing = || TorrentError::BadInput(format!("the torrent has no subtitle file {index}"));
+    let file = engine
+        .files(id)?
+        .into_iter()
+        .find(|f| f.index == index && f.len <= SUBTITLE_BYTES)
+        .ok_or_else(missing)?;
+    if let Some(mut wanted) = engine.selected_files(id)? {
+        if !wanted.contains(&index) {
+            wanted.push(index);
+            wanted.push(film);
+            engine.select_files(id, &wanted).await?;
+        }
+    }
+    // Read through to its end: every piece of it has then come, been checked and been written.
+    let mut reader = engine.stream(id, index).await?;
+    let mut bytes = Vec::new();
+    let all = tokio::time::timeout(wait, reader.read_to_end(&mut bytes)).await;
+    match all {
+        Ok(Ok(n)) if n as u64 == file.len => engine.file_path(id, &file),
+        Ok(Ok(_)) | Err(_) => Err(TorrentError::BadInput(
+            "the subtitle file did not come in time".into(),
+        )),
+        Ok(Err(e)) => Err(TorrentError::BadInput(e.to_string())),
+    }
+}
+
 /// What the player opens.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {

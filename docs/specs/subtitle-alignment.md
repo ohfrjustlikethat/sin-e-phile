@@ -120,10 +120,17 @@ whose second part landed 156 ms off. The speech detector agrees
 with when lines were really spoken on 93.8–97.9% of frames (recall 89.5–96.1%,
 precision 95.5–99.5%).
 
+**Real films** (Phase 24, `eval subs --films <folder>`): four openly licensed films, their first ten
+minutes, each file moved 14 ways. 28 put right and 28 left alone, none wrong; another film's subtitles
+were accepted 0 times in 12.
+
 ## 7. Known limits
 
-- Synthetic speech is cleaner than a film's mix. Real dialogue under effects and score
-  will produce a noisier trace; the corpus's street and music beds are the stand-in.
+- Real dialogue under effects and score gives a noisier trace than the corpus: two of the four films
+  were left alone every time, which is the refusal working, and still a film whose subtitles stay
+  out of step until someone moves them by hand.
+- A stretch that is no framerate conversion is not looked for: one film's file ran 1.001 times too long,
+  a second and a half by the end of half an hour.
 - Nine-minute films are a *harder* case than full films: the correlation grows with
   length, and a feature has ten times the subtitles.
 - One split at most. A file cut in several places aligns its largest part.

@@ -461,7 +461,7 @@ impl<'a> Archiver<'a> {
         }
 
         let mut summary = ImportSummary::default();
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
 
         for record in &archive.watch_events {
             let Some(id) = resolve(&mut tx, &record.item).await? else {

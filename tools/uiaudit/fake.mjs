@@ -19,6 +19,16 @@ export const FAKE = `(() => {
     // Appendix F, I21: marked by hand, and remembered for the rest of the flow.
     // Phase 16 E3: a film with chapters, for the bumpers.
     player_chapters: () => [{ time: 0, title: "Opening" }, { time: 600, title: "The city" }, { time: 1500, title: null }],
+    // Phase 24: an opening found in the film, offered to be skipped; night mode; the next subtitles.
+    player_parts: () => [{ kind: "opening", from: 2000, to: 2062, skip: "ask" }],
+    note_skip: () => null,
+    skip_choices: () => ["opening", "recap", "credits"].map((kind) => ({ kind, chosen: null, now: "ask" })),
+    choose_skip: () => null,
+    night_mode: () => window.__night === true,
+    set_night_mode: (a) => { window.__night = a.on; return null; },
+    subtitle_next: () => ({ language: "en", title: "SDH · beside the film" }),
+    episode_neighbours: () => ({ previous: null, next: null }),
+    season_fetch: () => null,
     // Appendix F, I39: the watchlist, saved from the film page and read by its own page.
     title_watchlisted: () => window.__saved === true,
     set_watchlisted: (a) => { window.__saved = a.on; return null; },
