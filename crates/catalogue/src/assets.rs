@@ -235,6 +235,30 @@ pub fn speech_assets(data_dir: &Path) -> Vec<Asset> {
         .collect()
 }
 
+/// D100: the model that writes a film's subtitles down from its sound, on Tier 2: fetched once, behind a button that
+/// says its size (ADR-0014), each file checked against its pinned SHA-256 (`sinephile_whisper::film_model::FILES`).
+pub fn film_speech_assets(data_dir: &Path) -> Vec<Asset> {
+    let dir = sinephile_whisper::film_model::dir_in(data_dir);
+    let names = [
+        "Film speech model, listening half",
+        "Film speech model, writing half",
+        "Film speech model's words",
+        "Film speech model's settings",
+    ];
+    sinephile_whisper::film_model::FILES
+        .iter()
+        .zip(names)
+        .map(|((file, bytes, sha256), name)| Asset {
+            name,
+            purpose: "Writes subtitles from a film's own sound, on this PC, when none are found.",
+            url: sinephile_whisper::film_model::url_of(file),
+            path: dir.join(file),
+            bytes: *bytes,
+            sha256: Some(sha256),
+        })
+        .collect()
+}
+
 /// Phase 23: the two models that say who is on screen, on Tier 2: fetched once, behind a button that says their size
 /// (ADR-0014, ADR-0064), each checked against its pinned SHA-256 (`sinephile_faces::FILES`).
 pub fn face_assets(data_dir: &Path) -> Vec<Asset> {
@@ -407,6 +431,29 @@ mod tests {
             .all(|a| a.sha256.is_some_and(|h| h.len() == 64)
                 && a.path.starts_with(data.join("faces"))
                 && a.url.starts_with("https://huggingface.co/opencv/")));
+    }
+
+    #[test]
+    fn the_film_speech_button_says_252_mb_and_every_file_is_pinned() {
+        let data = Path::new(r"D:\sin-e-phile\data");
+        let assets = film_speech_assets(data);
+        assert_eq!(assets.len(), sinephile_whisper::film_model::FILES.len());
+        assert_eq!(
+            total_bytes(&assets),
+            251_590_062,
+            "what the button says: 252 MB"
+        );
+        assert!(assets
+            .iter()
+            .all(|a| a.sha256.is_some_and(|h| h.len() == 64)
+                && a.path.starts_with(data.join("whisper-films"))
+                && a.url
+                    .starts_with("https://huggingface.co/Xenova/whisper-small/")));
+        assert_ne!(
+            assets[0].path,
+            speech_assets(data)[0].path,
+            "the voice key's model is another, with a file of the same name"
+        );
     }
 
     #[test]

@@ -133,7 +133,7 @@ pub async fn plan<P: Provider>(
             .collect();
         local.extend(files::beside(&path.to_string_lossy(), &names));
     }
-    let Some(chosen) = pick(
+    let found = pick(
         db,
         provider,
         data,
@@ -142,9 +142,17 @@ pub async fn plan<P: Provider>(
         &wants.languages,
         today,
     )
-    .await?
-    else {
-        return Ok(off("no subtitles in your languages"));
+    .await;
+    // Ones made on this PC stand in when a person's are not to be had: none found, the provider not answering, or
+    // only a forced track, which is not a film's subtitles.
+    let made = crate::made::of(data, &file_key, &wants.languages);
+    let chosen = match (found, made) {
+        (Ok(Some(f)), _) if !f.forced => f,
+        (_, Some(made)) => made,
+        (found, None) => match found? {
+            Some(f) => f,
+            None => return Ok(off("no subtitles in your languages")),
+        },
     };
     let subtitle_key = chosen.origin.key();
     let nudge_ms = SubtitleRepository::new(db)
@@ -164,6 +172,11 @@ pub async fn plan<P: Provider>(
             &file_key,
             alignment,
         ),
+        Origin::Made { relative_path } => Show::File {
+            path: data.join(relative_path),
+            language: chosen.language.clone(),
+            note: "made on this PC, in step already".into(),
+        },
         Origin::Torrent { .. } => return Ok(off("subtitles in the torrent are not fetched yet")),
     };
     Ok(Plan {
@@ -304,7 +317,8 @@ fn decode(bytes: &[u8]) -> String {
     }
 }
 
-fn primary(l: &str) -> String {
+/// A language as the app names it (`en`), from any of the ways files and players do (`eng`, `en-GB`).
+pub fn primary(l: &str) -> String {
     // mpv reports ISO 639-2 ("eng"); files and prefs use 639-1 ("en").
     let l = l.to_ascii_lowercase();
     let two = match l.as_str() {
@@ -329,20 +343,28 @@ fn same(a: &str, b: &str) -> bool {
     primary(a) == primary(b)
 }
 
-/// The film's speech from FFmpeg: the first `seconds` of the default audio track, 16 kHz
-/// mono, through the speech detector. `None` if FFmpeg cannot read it.
-pub fn ffmpeg_speech(target: &str, seconds: u32) -> Option<Vec<bool>> {
+/// FFmpeg, set to write a film's sound to its output as 16 kHz mono, 16-bit: from `from` to `to` milliseconds of it
+/// (the end, if `None`), of the stream FFmpeg numbers `stream` (its own choice, if `None`).
+pub fn ffmpeg_sound(
+    target: &str,
+    stream: Option<u32>,
+    from: i64,
+    to: Option<i64>,
+) -> std::process::Command {
+    let seconds = |ms: i64| format!("{:.3}", ms as f64 / 1000.0);
     let mut cmd = std::process::Command::new("ffmpeg");
-    cmd.args([
-        "-nostdin",
-        "-v",
-        "error",
-        "-i",
-        target,
-        "-t",
-        &seconds.to_string(),
-    ])
-    .args(["-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]);
+    cmd.args(["-nostdin", "-v", "error"]);
+    if from > 0 {
+        cmd.args(["-ss", &seconds(from)]);
+    }
+    if let Some(to) = to {
+        cmd.args(["-t", &seconds((to - from).max(0))]);
+    }
+    cmd.args(["-i", target]);
+    if let Some(stream) = stream {
+        cmd.args(["-map", &format!("0:{stream}")]);
+    }
+    cmd.args(["-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]);
     // A console program started from the windowed release build opens a console window
     // of its own unless told not to (found in Phase 12; thumbs.rs already did this).
     #[cfg(windows)]
@@ -351,7 +373,15 @@ pub fn ffmpeg_speech(target: &str, seconds: u32) -> Option<Vec<bool>> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    let out = cmd.output().ok()?;
+    cmd
+}
+
+/// The film's speech from FFmpeg: the first `seconds` of the default audio track, 16 kHz
+/// mono, through the speech detector. `None` if FFmpeg cannot read it.
+pub fn ffmpeg_speech(target: &str, seconds: u32) -> Option<Vec<bool>> {
+    let out = ffmpeg_sound(target, None, 0, Some(i64::from(seconds) * 1000))
+        .output()
+        .ok()?;
     if !out.status.success() || out.stdout.is_empty() {
         return None;
     }
