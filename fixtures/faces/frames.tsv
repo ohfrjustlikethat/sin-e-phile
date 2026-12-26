@@ -1,0 +1,460 @@
+# Who is on screen (Phase 23, ADR-0064): captioned film stills on Wikimedia Commons, for `eval faces`.
+#
+# The labels are Commons' own: each still's structured data ("depicts") and its name say who is in it. Nothing here was
+# recognised by eye or by a model. The film is the catalogue's title those people are all credited in and the file's
+# name gives; anyone else of its cast whom the file's name names in full is counted as in it too. No picture is committed; each is fetched from Commons by name when the harness runs.
+#
+#   tune   the rules are chosen on these (`eval faces --tune`)
+#   test   Phase 23's E1, E2 and E3: 50 stills, no film or person of which is in the other two sets
+#   wide   199 more films, no film or person of which is in the tuning set: how often a name is wrong, over many names
+#
+# set	film	year	title	people	file
+test	tt0001118	1910	An Arcadian Maid	nm0784407	An arcadian maid (1910).jpg
+test	tt0183812	1914	Sperduti nel buio	nm0050121	Sperduti nel buio.jpg
+test	tt0005060	1915	Carmen	nm0003124,nm0268125,nm0717468	Carmen, 1915 film still.png
+test	tt0007229	1916	Purity	nm0613242	Audrey Munson in "Purity," Liberty Theatre - Apeda, N.Y. LCCN2016647815.jpg
+test	tt0009968	1919	Broken Blossoms	nm0001932	Gish and Barthelmess Broken Blossoms.jpg
+test	tt0011091	1920	Dangerous Days	nm0125228,nm0783647	Clarissa Selwynne and Lawson Butt in Dangerous Days (2).jpg
+test	tt0015299	1924	A Sainted Devil	nm0194989,nm0884388	Helena D'Algy-Rudolph Valentino in A Sainted Devil.jpg
+test	tt0016420	1925	That Royle Girl	nm0001230	That Royle Girl (1925) - 1.jpg
+test	tt0018674	1928	The Barker	nm0173993,nm0798130	The Barker (SAYRE 14177).jpg
+test	tt0020475	1929	Diary of a Lost Girl	nm0000315	Louise Brooks in Diary of a Lost Girl.jpg
+test	tt0023042	1932	I Am a Fugitive from a Chain Gang	nm0899091	Helen Vinson in I Am a Fugitive from a Chain Gang.jpg
+test	tt0023775	1933	Baby Face	nm0001766	Baby Face Barbara.JPG
+test	tt0024549	1933	She Had to Say Yes	nm0867538	She Had to Say Yes (1933) trailer 2.jpg
+test	tt0025119	1934	The Firebird	nm0853623	Verree Teasdale in The Firebird trailer.jpg
+test	tt0026266	1935	David Copperfield	nm0000861	David Copperfield (1935) - trailer screenshot.jpg
+test	tt0029843	1938	The Adventures of Robin Hood	nm0001224	Errol Flynn in The Adventures of Robin Hood trailer.jpg
+test	tt0031867	1939	The Roaring Twenties	nm0000007,nm0000010,nm0528705	Humphrey Bogart James Cagney Jeffrey Lynn in The Roaring Twenties trailer.jpg
+test	tt0032503	1940	Gallant Sons	nm0695863	June Preisser in Gallant Sons trailer.jpg
+test	tt0033405	1941	Blood and Sand	nm0000028,nm0000061	Rita Hayworth and Tyrone Power in Blood and Sand trailer 2.jpg
+test	tt0035250	1942	Reunion in France	nm0233856	Philip Dorn in Reunion in France trailer.jpg
+test	tt0035770	1943	Cry 'Havoc'	nm0402554	Marsha Hunt in Cry Havoc trailer.jpg
+test	tt0036022	1943	The Human Comedy	nm0185883	James Craig in The Human Comedy trailer.jpg
+test	tt0037408	1944	Two Girls and a Sailor	nm0000742,nm0002038	June Allyson and Gloria DeHaven in Two Girls and a Sailor (1944).png
+test	tt0040746	1948	Rope	nm0171887	Constance Collier in Rope trailer.jpg
+test	tt0042994	1950	Stage Fright	nm0865262	Richard Todd in Stage Fright trailer.jpg
+test	tt0045810	1953	Gentlemen Prefer Blondes	nm0000054,nm0000066	Gentlemen Prefer Blondes Movie Trailer Screenshot (13).jpg
+test	tt0047349	1954	Phffft	nm0001571	Kim Novak is in 'Phffft', 1954.jpg
+test	tt0049933	1956	Walk the Proud Land	nm0236866	Walk the proud Land - Charles Drake.png
+test	tt0050419	1957	Funny Face	nm0000030	Funny Face trailer - Audrey Hepburn (cropped).png
+test	tt0053143	1959	Operation Petticoat	nm0321143	Operation Petticoat trailer 2.jpg
+test	tt0053221	1959	Rio Bravo	nm0000974	Howard Hawks'Rio Bravo trailer (37).jpg
+test	tt0054997	1961	The Hustler	nm0001276	The Hustler 1961 screenshot 11.png
+test	tt0055031	1961	Judgment at Nuremberg	nm0000075	Judgment at Nuremberg-Spencer Tracy.JPG
+test	tt0055718	1962	13 West Street	nm0233828	Dolores Dorn in 13 West Street.jpg
+test	tt0057360	1963	A New Kind of Love	nm0940946	A New Kind of Love trailer.jpg
+test	tt0058329	1964	Marnie	nm0000125	Alfred Hitchcock's Marnie Trailer - Sean Connery (1).png
+test	tt0058390	1964	The Naked Kiss	nm0200599	Michael Dante in The Naked Kiss.jpg
+test	tt0059252	1965	Harlow	nm0004647	Carroll Baker - Harlow.JPG
+test	tt0065073	1970	Taste the Blood of Dracula	nm0000489	Taste The Blood Of Dracula Lee.jpg
+test	tt0066115	1970	Myra Breckinridge	nm0715643	Actor and critic Rex Reed in Myra Breckinridge (1970), Enhanced.jpg
+test	tt0065719	1971	Fiebre	nm0090109,nm0765337	Isabel Sarli y Armando Bó en Fiebre.jpg
+test	tt0066921	1971	A Clockwork Orange	nm0535861	Patrick Magee in "A Clockwork Orange".png
+test	tt0067128	1971	Get Carter	nm0001180	Britt-ekland-get-carter-trailer.jpg
+test	tt0069996	1972	Don't Play Us Cheap	nm0518880	Avon Long in Don't Play Us Cheap trailer.jpg
+test	tt0073697	1975	'Sheba, Baby'	nm0552121	Sheba, Baby (1975) trailer 1.jpg
+test	tt0078059	1978	The Lion's Share	nm0208674	The Lion's Share film still.jpg
+test	tt0081383	1980	Prom Night	nm0000130,nm0646964	Jamie Lee Curtis, Pita Oliver, and Joy Thompson in Prom Night.png
+test	tt0198786	1981	Las mujeres son cosa de guapos	nm0691672	Las mujeres son cosa de guapos 1981.jpg
+test	tt1441368	2011	The Exchange	nm4059450	Sharon Tal in The Exchange film by Eran Kolirin one.jpg
+test	tt34331904	2025	IUS of Time	nm13120952	IUS of Time (IUS del tiempo) Official Film Still 5 (dir. Roberto F. Canuto & Xu Xiaoxi).jpg
+tune	tt0004566	1914	The Sea Nymphs	nm0000779,nm0635667	The Sea Nymphs 1914.jpg
+tune	tt0963313	1918	La moglie di Claudio	nm0579618	La moglie di Claudio.jpg
+tune	tt0192409	1919	Out Yonder	nm0859310	Out Yonder (1919) - 5.jpg
+tune	tt0011841	1920	Way Down East	nm0001273,nm0115524	Lillian Gish and Kate Bruce in Way Down East.jpg
+tune	tt0011909	1921	The Affairs of Anatol	nm0841797	Gloria Swanson in The Affairs of Anatol.jpg
+tune	tt0011912	1921	After the Show	nm0497759	After the Show (1921) - 3.jpg
+tune	tt0013556	1922	Robin Hood	nm0523229	William Lowery in Robin Hood.jpg
+tune	tt0013766	1922	Wild Honey	nm0001935	Wild Honey (1922) - 6.jpg
+tune	tt0016084	1925	Manasse	nm1650056,nm11531398	Scene from Manasse, 1925.png
+tune	tt0016812	1926	The Duchess of Buffalo	nm0848226	The Duchess of Buffalo (1926) - 5.jpg
+tune	tt0018179	1927	Mr. Wu	nm0151606	Lon Chaney as Mr Wu.png
+tune	tt0020502	1929	Tide of Empire	nm0012395,nm0171873	Renée Adorée and William Collier Jr. in Tide of Empire.jpg
+tune	tt0021079	1931	Little Caesar	nm0276354	Stanley Fields in Little Caesar trailer.jpg
+tune	tt0021636	1931	Bad Sister	nm0000012	Bette davis bad sister.jpg
+tune	tt0021814	1931	Dracula	nm0888000	Dracula 1931 photo.jpg
+tune	tt0022331	1931	The Ruling Voice	nm0404158,nm0448987	Doris Kenyon-Walter Huston in The Ruling Voice trailer.jpg
+tune	tt0022792	1932	The Crowd Roars	nm0245304	The Crowd Roars (1932) trailer 2.jpg
+tune	tt0022827	1932	Doctor X	nm0073595	Harry Beresford in Doctor X trailer.jpg
+tune	tt0022833	1932	Down to Earth	nm0517131,nm0723658,nm0737259	Irene Rich Will Rogers Theodore Lodi Down to Earth.jpg
+tune	tt0023590	1932	Three on a Match	nm0000012	Bette Davis in Three on a Match trailer.jpg
+tune	tt0023856	1933	Bureau of Missing Persons	nm0268225	Bureau of Missing Persons (1933).jpg
+tune	tt0024211	1933	The Keyhole	nm0420765	Allen Jenkins in The Keyhole trailer.jpg
+tune	tt0024264	1933	Little Women	nm0000910	Joan Bennett in Little Women 1933.JPG
+tune	tt0024537	1933	The Secret of Madame Blanche	nm0041172	The Secret of Madame Blanche (1933) trailer 1.jpg
+tune	tt0025028	1934	Dames	nm0000951	Joan Blondell in Dames trailer.jpg
+tune	tt0025301	1934	Imitation of Life	nm0064792	Imitation of Life (1934)--Louise Beavers2.JPG
+tune	tt0025493	1934	The Merry Widow	nm0531776	The Merry Widow (1934) trailer 2.jpg
+tune	tt0025878	1934	The Thin Man	nm0326809	Minna Gombell in The Thin Man trailer.jpg
+tune	tt0026420	1935	Going Highbrow	nm0908063	Going Highbrow trailer 2.jpg
+tune	tt0026609	1935	Last of the Pagans	nm0154868	Last of the Pagans (1935) trailer 1.jpg
+tune	tt0026955	1935	Ruggles of Red Gap	nm0686032	ZaSu Pitts in Ruggles of Red Gap trailer.jpg
+tune	tt0027227	1935	Woman Wanted	nm0566948	Joel McCrea in Woman Wanted trailer.jpg
+tune	tt0027445	1936	China Clipper	nm0018717	Ross Alexander in China Clipper trailer.jpg
+tune	tt0027630	1936	Follow the Fleet	nm0021667	Astrid Allwyn in Follow the Fleet trailer.jpg
+tune	tt0027656	1936	The Garden Murder Case	nm0671738	Nat Pendleton in The Garden Murder Case trailer.jpg
+tune	tt0027698	1936	The Great Ziegfeld	nm0604656	Frank Morgan in The Great Ziegfeld trailer.jpg
+tune	tt0028096	1936	The Petrified Forest	nm0285264	Dick Foran in The Petrified Forest film trailer.jpg
+tune	tt0028144	1936	Public Enemy's Wife	nm0512267	Margaret Lindsay in Public Enemy's Wife.JPG
+tune	tt0029581	1936	Smart Blonde	nm0268225	Glenda Farrell in Smart Blonde trailer.jpg
+tune	tt0028944	1937	The Good Earth	nm0521300	Tilly Losch in The Good Earth trailer.jpg
+tune	tt0029071	1937	Jungle Menace	nm0377766	Charlotte Henry Jungle Menace (1937) film still (cropped).jpg
+tune	tt0029120	1937	The Last of Mrs. Cheyney	nm0115558	Nigel Bruce in The Last of Mrs Cheyney trailer.jpg
+tune	tt0029159	1937	London by Night	nm0614278	George Murphy in London By Night.JPG
+tune	tt0029322	1937	Nothing Sacred	nm0001479,nm0545298	Carole Lombard and Fredric March on plane in Nothing Sacred.jpg
+tune	tt0029527	1937	Sea Devils	nm0288003	Preston Foster in Sea Devils trailer.jpg
+tune	tt0029660	1937	Think Fast, Mr. Moto	nm0000048	Think Fast, Mr. Moto trailer.png
+tune	tt0029947	1938	Bringing Up Baby	nm0146185	Walter Catlett Bringing Up Baby (1938).jpg
+tune	tt0029992	1938	A Christmas Carol	nm0516876	Gene Lockhart in A Christmas Carol trailer.jpg
+tune	tt0030019	1938	Cowboy from Brooklyn	nm0204898	Johnnie Davis in Cowboy From Brooklyn trailer.jpg
+tune	tt0030149	1938	Four Daughters	nm0285264	Dick Foran in Four Daughters trailer.jpg
+tune	tt0030287	1938	Jezebel	nm0000012,nm0000020	Henry Fonda and Bette Davis in Jezebel trailer.jpg
+tune	tt0030817	1938	Sweethearts	nm0248904,nm0531776	Nelson Eddy and Jeanette MacDonald in Sweethearts trailer.jpg
+tune	tt0030867	1938	Three Loves Has Nancy	nm0310980	Janet Gaynor in Three Loves Has Nancy by Richard Thorpe (1938).png
+tune	tt0194514	1938	La vuelta al nido	nm0070327,nm1093795	José Gola y Amelia Bence en La vuelta al nido.jpg
+tune	tt0031066	1939	Babes in Arms	nm0000023,nm0001682	Mickey Rooney and Judy Garland in Babes in Arms trailer.jpg
+tune	tt0031120	1939	Bridal Suite	nm0001870	Robert Young in Bridal Suite trailer.jpg
+tune	tt0031210	1939	Dark Victory	nm0107575	George Brent in Dark Victory trailer.jpg
+tune	tt0031398	1939	Gunga Din	nm0572142	Gunga Din (1939) trailer 1.jpg
+tune	tt0031482	1939	Indianapolis Speedway	nm0792130	Ann Sheridan in Indianapolis Speedway trailer.jpg
+tune	tt0031971	1939	Stagecoach	nm0686883	Stagecoach-03 - Louise Platt.jpg
+tune	tt0032007	1939	Tarzan Finds a Son!	nm0928295	Henry Wilcoxon in Tarzan Finds a Son! (1939).png
+tune	tt0032636	1939	Invisible Stripes	nm0000034,nm0706368	William Holden and George Raft in Invisible Stripes trailer.jpg
+tune	tt0029284	1940	My Favorite Wife	nm0060912	Granville Bates in My Favorite Wife trailer.jpg
+tune	tt0032215	1940	The Ape	nm0942979	The Ape (1940 film) still 1.jpg
+tune	tt0032410	1940	Down Argentine Way	nm0000544	Carmen Miranda in Down Argentine Way, 1940.jpg
+tune	tt0032484	1940	Foreign Correspondent	nm0070361	Foreign Correspondent trailer 22.jpg
+tune	tt0033153	1940	Third Finger, Left Hand	nm0906940	Raymond Walburn in Third Finger, Left Hand trailer.jpg
+tune	tt0033238	1940	Waterloo Bridge	nm0807580	C Aubrey Smith in Waterloo Bridge trailer.jpg
+tune	tt0033467	1941	Citizen Kane	nm0913095	Citizen-Kane-Warrick-Bupp.jpg
+tune	tt0033525	1941	Design for Scandal	nm0400794	Mary Beth Hughes in Design for Scandal trailer.jpg
+tune	tt0034110	1941	Ringside Maisie	nm0706533	Rags Ragland in Ringside Maisie trailer.jpg
+tune	tt0034172	1941	Shadow of the Thin Man	nm0001485,nm0001635	William Powell and Myrna Loy in Shadow of The Thin Man trailer 3.jpg
+tune	tt0034184	1941	Shining Victory	nm0827263	James Stephenson in Shining Victory trailer.jpg
+tune	tt0034266	1941	Tarzan's Secret Treasure	nm0919321	Tarzan's Secret Treasure trailer 2.jpg
+tune	tt0034273	1941	That Night in Rio	nm0000544	That Night in Rio (1941).jpg
+tune	tt0034303	1941	Topper Returns	nm0484808	Carole Landis in Topper Returns.jpg
+tune	tt0034379	1941	Week-End in Havana	nm0000544	Carmen Miranda in Week-End in Havana, 1941.jpg
+tune	tt0034881	1942	I Married a Witch	nm0001333	Susan Hayward I Married a Witch.jpg
+tune	tt0034919	1942	Joan of Paris	nm0006807	Michele Morgan in Joan of Paris 9.jpg
+tune	tt0035639	1942	Apache Trail	nm0526485	William Lundigan in Apache Trail (1942).png
+tune	tt0034828	1943	The Hard Way	nm0526946	Ida Lupino in The Hard Way trailer.jpg
+tune	tt0035675	1943	Best Foot Forward	nm0310730	William Gaxton in Best Foot Forward trailer.jpg
+tune	tt0036210	1943	O noapte furtunoasa	nm0067871,nm0218512,nm0321296	Dumitrache (Alexandru Giugaru) at Iunion, scene from Jean Georgescu's O noapte furtunoasă.png
+tune	tt0036275	1943	Presenting Lily Mars	nm0250964	Marta Eggert - Presenting Lily Mars.jpg
+tune	tt0036433	1943	Three Hearts for Julia	nm0002048	Melvyn Douglas in Three Hearts for Julia (1943) 02.png
+tune	tt0036969	1943	Jane Eyre	nm0000021	Jane Eyre-Joan Fontaine-2.jpg
+tune	tt0036711	1944	Christmas Holiday	nm0362869	Dean Harens in Christmas Holiday (1944) trailer.jpg
+tune	tt0036716	1944	Cobra Woman	nm0057422	Edgar Barrier in Cobra Woman trailer.jpg
+tune	tt0036807	1944	Experiment Perilous	nm0001443,nm0107575	George Brent and Hedy Lamarr in Experiment Perilous trailer.JPG
+tune	tt0037008	1944	Laura	nm0001637	Laura (1944) trailer 9.jpg
+tune	tt0037059	1944	Meet Me in St. Louis	nm0000802	Mary Astor in Meet Me in St Louis trailer.jpg
+tune	tt0037280	1944	Since You Went Away	nm0001055,nm0001072	Joseph Cotten & Claudette Colbert Since You Went Away.jpg
+tune	tt0037343	1944	Tall in the Saddle	nm0000078,nm0905505	John Wayne and Russell Wade in Tall in the Saddle.png
+tune	tt0186493	1944	Reward Unlimited	nm0533956	Reward-Unlimited-McGuire-MacMahon.jpg
+tune	tt0037848	1945	Kiss and Tell	nm0000073,nm0183857	Shirley Temple and Jerome Courtland in 'Kiss And Tell', 1945.jpg
+tune	tt0038091	1945	Sing Your Way Home	nm0420331	Sing Your Way Home (1945) trailer 1.jpg
+tune	tt0038197	1945	Twice Blessed	nm0527996	Jimmy Lydon in Twice Blessed trailer.jpg
+tune	tt0038419	1946	Cluny Brown	nm0000964,nm0428354	Jennifer Jones-Charles Boyer in Cluny Brown trailer.jpg
+tune	tt0038927	1946	Shadow of a Woman	nm0200626	Helmut Dantine in Shadow of a Woman trailer.jpg
+tune	tt0039302	1947	Dark Passage	nm0195235	Tom D'Andrea in Dark Passage trailer.jpg
+tune	tt0039416	1947	Gentleman's Agreement	nm0002092	John Garfield in Gentleman's Agreement trailer cropped.jpg
+tune	tt0039461	1947	High Barbaree	nm0593775	Thomas Mitchell in High Barbaree trailer.jpg
+tune	tt0040202	1948	Call Northside 777	nm0907785	Helen Walker in Call Northside 777 trailer.jpg
+tune	tt0040257	1948	Cry of the City	nm0656428	Debra Paget in Cry of the City trailer.jpg
+tune	tt0040271	1948	A Date with Judy	nm0191265	Xavier Cugat - A Date with Judy (1948).jpg
+tune	tt0040495	1948	Johnny Belinda	nm0943837	Jane Wyman in Johnny Belinda trailer.jpg
+tune	tt0040875	1948	Three Daring Daughters	nm0007225	Jane Powell in Three Daring Daughters trailer.jpg
+tune	tt0040963	1948	Whiplash	nm0807252	Alexis Smith in Whiplash trailer.jpg
+tune	tt0041149	1949	Bagdad	nm0000058,nm0001637	Vincent Price-Maureen O'Hara in Bagdad trailer.jpg
+tune	tt0041386	1949	The Fountainhead	nm0000011,nm0623658	Gary Cooper and Patricia Neal The Fountainhead 1949.jpg
+tune	tt0041487	1949	House of Strangers	nm0591034	Esther Minciotti in House of Strangers trailer.jpg
+tune	tt0041530	1949	Jolson Sings Again	nm0232213,nm0790175	Ludwig Donath-Tamara Shayne in Jolson Sings Again trailer.jpg
+tune	tt0041594	1949	Little Women	nm0001463	Janet Leigh in Little Women 1949 trailer.JPG
+tune	tt0041838	1949	Samson and Delilah	nm0001443,nm0001514	Hedy Lamarr and Victor Mature in Samson and Delilah trailer (1).jpg
+tune	tt0042200	1950	Annie Get Your Gun	nm0444476	Howard Keel in Annie Get Your Gun trailer.jpg
+tune	tt0042544	1950	Harriet Craig	nm0828523	K. T. Stevens in Harriet Craig trailer.jpg
+tune	tt0042593	1950	In a Lonely Place	nm0522481	In a Lonely Place - trailer - 06.png
+tune	tt0042664	1950	A Lady Without Passport	nm0388303	John Hodiak in A Lady Without Passport trailer.JPG
+tune	tt0042735	1950	The Miniver Story	nm0654239	Reginald Owen in The Miniver Story.JPG
+tune	tt0042790	1950	No Sad Songs for Me	nm0837925	Margaret Sullavan in No Sad Songs for Me trailer 2.JPG
+tune	tt0042792	1950	No Way Out	nm0725897	Stanley Ridges in No Way Out trailer 2.jpg
+tune	tt0042998	1950	Stars in My Crown	nm0001777	Dean Stockwell in Stars in My Crown trailer.jpg
+tune	tt0043041	1950	Three Came Home	nm0001055,nm0461549	Claudette Colbert-Patric Knowles in Three Came Home (cropped).jpg
+tune	tt0043053	1950	The Toast of New Orleans	nm0337113	Kathryn Grayson in The Toast of New Orleans trailer.jpg
+tune	tt0043090	1950	Union Station	nm0647970	Nancy Olson in Union Station trailer.JPG
+tune	tt0043262	1951	Across the Wide Missouri	nm0549773	María Elena Marqués in Across the Wide Missouri.jpg
+tune	tt0043299	1951	As Young as You Feel	nm0676492	As Young as You Feel trailer 1.jpg
+tune	tt0043465	1951	Detective Story	nm0573024	Horace McMahon in Detective Story.jpg
+tune	tt0043643	1951	His Kind of Woman	nm0569902	Charles McGraw in His Kind of Woman trailer.jpg
+tune	tt0043778	1951	The Man from Planet X	nm0275992	Margaret Field in The Man from Planet X trailer.jpg
+tune	tt0043828	1951	My Forbidden Past	nm0141681	Janis Carter in My Forbidden Past trailer (2).jpg
+tune	tt0043887	1951	Operation Pacific	nm0000078,nm0623658	Operation Pacific-Patricia Neal & John Wayne.JPG
+tune	tt0043949	1951	Quo Vadis	nm0312890	Screenshot of Leo Genn from Quo Vadis trailer.jpg
+tune	tt0044079	1951	Strangers on a Train	nm0908153	Strangers on a Train - In the dining car.png
+tune	tt0044186	1951	Vengeance Valley	nm0908153	Robert Walker in Vengeance Valley trailer.jpg
+tune	tt0044357	1952	Angel Face	nm0001739	Jean Simmons in Angel Face trailer.jpg
+tune	tt0044431	1952	Bloodhounds of Broadway	nm0103722	Scott Brady in Bloodhounds of Broadway (1952) trailer.jpg
+tune	tt0044672	1952	The Greatest Show on Earth	nm0664273	Cornel Wilde in The Greatest Show on Earth trailer 1.jpg
+tune	tt0044706	1952	High Noon	nm0531756	Ian MacDonald in High Noon.jpg
+tune	tt0044997	1952	One Minute to Zero	nm0848251	William Talman in One Minute to Zero trailer.jpg
+tune	tt0045125	1952	Scaramouche	nm0928295	Scaramouche (1952) trailer 2.jpg
+tune	tt0045537	1953	The Band Wagon	nm0505157	The Band Wagon (1953) trailer 3.jpg
+tune	tt0045670	1953	Dangerous When Wet	nm0930565	Esther Williams in Dangerous When Wet trailer.jpg
+tune	tt0045793	1953	From Here to Eternity	nm0000039,nm0000044	Burt Lancaster and Deborah Kerr in From Here to Eternity trailer.jpg
+tune	tt0045897	1953	I Confess	nm0001500	Karl Malden in I Confess trailer.jpg
+tune	tt0045941	1953	The Juggler	nm0899890	Milly Vitale in The Juggler (1953) trailer.jpg
+tune	tt0046172	1953	Pekka Puupää	nm0657088	Esa Pakarinen Pekka Puupää.jpg
+tune	tt0046896	1954	Deep in My Heart	nm0001207	Jose Ferrer in Deep In My Heart "Deep In My Heart" (1954).png
+tune	tt0046928	1954	Down Three Dark Streets	nm0426954	William Johnstone Down Three Dark Streets.png
+tune	tt0046935	1954	Drive a Crooked Road	nm0287769	Dianne Foster in Drive a Crooked Road trailer.jpg
+tune	tt0047162	1954	The Last Time I Saw Paris	nm0000072	Elizabeth Taylor in The Last Time I Saw Paris trailer.JPG
+tune	tt0047334	1954	Passion	nm0664273	Passion-02.jpg
+tune	tt0047501	1954	Sitting Bull	nm0448004	Sitting Bull 05 - Douglas Kennedy.png
+tune	tt0048055	1954	The Far Country	nm0738746	Ruth Roman in The Far Country trailer.jpg
+tune	tt0047811	1955	All That Heaven Allows	nm0943837	All That Heaven Allows (1955) trailer 1.jpg
+tune	tt0048028	1955	East of Eden	nm0000015	James Dean in East of Eden trailer 3.jpg
+tune	tt0048171	1955	Hit the Deck	nm0001666,nm0007225,nm0587900	Ann Miller Debbie Reynolds and Jane Powell in Hit The Deck (Trailer).png
+tune	tt0048673	1955	Summertime	nm0000031	Hepburn Summertime.jpg
+tune	tt0048966	1956	Attack	nm0000734	Aldrich Attack movie trailer screenshot (14).jpg
+tune	tt0049038	1956	Bus Stop	nm0275897	Bus Stop trailer screenshot 4.jpg
+tune	tt0049340	1956	The Houston Story	nm0354853	Barbara Hale in The Houston Story trailer.jpg
+tune	tt0049363	1956	Indestructible Man	nm0795289	Max Showalter in Indestructible Man (1956).jpg
+tune	tt0049434	1956	The Last Wagon	nm0011244	The Last Wagon 10 Nick Adams.jpg
+tune	tt0049639	1956	The Proud Ones	nm0010240	The Proud Ones -09 - Rodolfo Acosta.png
+tune	tt0049833	1956	The Ten Commandments	nm0362567	Sir Cedric Hardwicke in The Ten Commandments trailer.jpg
+tune	tt0050085	1957	The 27th Day	nm0294227	Valerie French in The 27th Day trailer.jpg
+tune	tt0050171	1957	Battle Hymn	nm0405054	Martha Hyer in Battle Hymn trailer.jpg
+tune	tt0050839	1957	Peyton Place	nm0486136	Hope Lange in Peyton Place.jpg
+tune	tt0050899	1957	The Ride Back	nm0002016	The Ride Back (1957) trailer 1.jpg
+tune	tt0051136	1957	The Unholy Wife	nm0874502	Tom Tryon in The Unholy Wife trailer.jpg
+tune	tt0051179	1957	War Drums	nm0000851	War Drums-02.jpg
+tune	tt0051337	1958	The 7th Voyage of Sinbad	nm0440661,nm0558663	Harold Kasket-Kerwin Mathews in The 7th Voyage of Sinbad.jpg
+tune	tt0051459	1958	Cat on a Hot Tin Roof	nm0412322	Burl Ives (Cat on a Hot Tin Roof) 1958.jpg
+tune	tt0051878	1958	The Long, Hot Summer	nm0000080	Orson Welles - The Long Hot Summer (1958) - cropped.JPG
+tune	tt0051946	1958	Money, Women and Guns	nm0001033	Money, Women and Guns - 09 - Lon Chaney Jr.jpg
+tune	tt0052311	1958	Touch of Evil	nm0848667	Touch of Evil-Akim Tamiroff2.JPG
+tune	tt0051688	1959	The Gunfight at Dodge City	nm0566948	The Gunfight at Dodge City-02.jpg
+tune	tt0052617	1959	Beloved Infidel	nm0000039,nm0000060	Beloved Infidel film still.jpg
+tune	tt0052618	1959	Ben-Hur	nm0341518	Hugh Griffith in Ben Hur trailer.jpg
+tune	tt0052918	1959	Imitation of Life	nm0463435	Imitation of Life-Susan Kohner.JPG
+tune	tt0053125	1959	North by Northwest	nm0000051	North by Northwest movie trailer screenshot (36).jpg
+tune	tt0053363	1959	The Tingler	nm0194036	Patricia Cutts in The Tingler trailer.jpg
+tune	tt0054022	1960	Let's Make Love	nm0405035	Wilfrid Hyde-White in Let's Make Love.jpg
+tune	tt0054354	1960	Sunrise at Campobello	nm0794700	Ann Shoemaker in Sunrise at Campobello.JPG
+tune	tt0054615	1961	All in a Night's Work	nm0000511	All in a Night's Work (1961) trailer 1.jpg
+tune	tt0054866	1961	Fanny	nm0001989	Leslie Caron in Fanny trailer.jpg
+tune	tt0055069	1961	The Ladies Man	nm0293466	The Ladies Man trailer.jpg
+tune	tt0055294	1961	The Phantom Planet	nm0292841	Dean Fredericks in The Phantom Planet.jpg
+tune	tt0055312	1961	Pocketful of Miracles	nm0486136	Hope Lange in Pocketful of Miracles.jpg
+tune	tt0056370	1962	Pressure Point	nm0048147	Richard Bakalyan in Pressure Point trailer.jpg
+tune	tt0056937	1963	Cleopatra	nm0445139	Andrew Keir in Cleopatra still.jpg
+tune	tt0057298	1963	McLintock!	nm0694619	Stefanie Powers Mclintock 01.jpg
+tune	tt0058296	1964	The Lively Set	nm0732626	Frances Robinson in The Lively Set.jpg
+tune	tt0058756	1964	The World of Henry Orient	nm0696038	The World of Henry Orient (1964) trailer 1.jpg
+tune	tt0061107	1966	Torn Curtain	nm0000056,nm0278920	Gisela Fischer and Paul Newman (Torn Curtain).jpg
+tune	tt0061634	1966	Eye of the Devil	nm0001790	Sharon Tate in Eye of the Devil trailer 2.jpg
+tune	tt0062380	1967	Tony Rome	nm0001762	Jill St. John - Tony Rome, 1967.jpg
+tune	tt0063557	1968	The Scalphunters	nm0000044,nm0001115	The Scalphunters (1968) trailer 2.jpg
+tune	tt0063090	1969	Night of the Bloody Apes	nm0148385	Gerardo Zepeda in Night of the Bloody Apes (1969) 1.jpg
+tune	tt0064381	1969	Goodbye, Columbus	nm0000907,nm0532298	Ali MacGraw-Richard Benjamin in Goodbye, Columbus trailer.jpg
+wide	tt0006605	1916	The Dream Girl	nm0615141	The Dream Girl.jpg
+wide	tt0007360	1916	The Smugglers	nm0854374	The Smugglers still.jpg
+wide	tt0009086	1918	The Forbidden City	nm0848232	The Forbidden City (1918) - 4.jpg
+wide	tt0186344	1918	Men Who Have Made Love to Me	nm0533695	Men Who Have Made Love to Me (1918) - 3.jpg
+wide	tt0010540	1919	Out of the Inkwell	nm0281502	Out-of-the-inkwell.jpg
+wide	tt0150388	1919	The Dragon Painter	nm0031834	Tsuru Aoki in The Dragon Painter.jpg
+wide	tt0011133	1920	Drag Harlan	nm0267912	Drag Harlan (1920) - Farnum & Saunders.jpg
+wide	tt0012520	1921	The Old Swimmin' Hole	nm0712776	The Old Swimmin' Hole - Exhibitor's Herald, February 19, 1921 01.jpg
+wide	tt0012642	1921	A Sailor-Made Man	nm0205192,nm0516001	Harold Lloyd Smoking a Hookah with Mildred Davis in A Sailor-Made Man.jpg
+wide	tt0012675	1921	The Sheik	nm0043969	The Sheik - A History of the Movies.jpg
+wide	tt0013084	1921	Doubling for Romeo	nm0106442	Doubling for Romeo (1921) - 5.jpg
+wide	tt0013140	1922	Foolish Wives	nm0243323	Foolish Wives (1922) 1.jpg
+wide	tt0013472	1922	Our Gang	nm0425409	Our Gang - Masters and Masterpieces of the Screen.jpg
+wide	tt0014602	1923	While Paris Sleeps	nm0543342	While Paris Sleeps (1923) - 9.jpg
+wide	tt0014615	1923	Wild Bill Hickok	nm0640405	Wild Bill Hickok (1923 film) still 1.jpg
+wide	tt0015881	1924	Greed	nm0380965	Greed, 1924, 19 epilogo.jpg
+wide	tt0235373	1924	Every Man for Himself	nm0396012	Silent film juvenile Farina in "Every Man for Himself" (SAYRE 535).jpg
+wide	tt0015727	1925	The Dancers	nm0747884	Film still from The Dancers (1925).jpg
+wide	tt0015864	1925	The Gold Rush	nm0354913	The gold rush 18.jpg
+wide	tt0018524	1927	Uncle Tom's Cabin	nm0522962	James B. Lowe - Uncle Tom's Cabin 03.jpg
+wide	tt0019154	1928	Me, Gangster	nm0855969	Me, Gangster film still.jpg
+wide	tt0019679	1929	Battle of Paris	nm0492775	Battle of Paris still 1929.jpg
+wide	tt0019711	1929	Border Romance	nm0035467	Border Romance film still.jpg
+wide	tt0019936	1929	Gold Diggers of Broadway	nm0524249	Color still Gold Diggers of Broadway.jpg
+wide	tt0019959	1929	Hallelujah	nm0371438,nm0571904	Hallelujah (1929) trailer 2.jpg
+wide	tt0023848	1933	Broadway to Hollywood	nm0002051	Jimmy Durante in Broadway to Hollywood trailer.jpg
+wide	tt0023969	1933	Duck Soup	nm0000050,nm0241669	Groucho Marx-Margaret Dumont in Duck Soup trailer.jpg
+wide	tt0024092	1933	Havana Widows	nm0847939	Lyle Talbot in Havana Widows trailer.jpg
+wide	tt0024166	1933	I'm No Angel	nm0922213	Mae West in I'm No Angel 3.jpg
+wide	tt0024481	1933	Queen Christina	nm0001256	Greta Garbo in Queen Christina.jpg
+wide	tt0025219	1934	Happiness Ahead	nm0404360	Josephine Hutchinson in Happiness Ahead trailer.jpg
+wide	tt0026046	1935	Ah Wilderness!	nm0511599	Ah, Wilderness! (1935) trailer 1.jpg
+wide	tt0026117	1935	Biography of a Bachelor Girl	nm0580916	Una Merkel in Biography of a Bachelor Girl trailer.jpg
+wide	tt0026139	1935	Bright Lights	nm0113873	Joe E Brown in Bright Lights trailer.jpg
+wide	tt0026249	1935	The Crusades	nm0445246	Ian Keith in The Crusades (1935) trailer.jpg
+wide	tt0026261	1935	Dangerous	nm0867144	Franchot Tone in Dangerous trailer.JPG
+wide	tt0026523	1935	In Caliente	nm0003123	Dolores Del Rio in - In Caliente.jpg
+wide	tt0026534	1935	The Irish in Us	nm0330435	Mary Gordon in The Irish in Us trailer.jpg
+wide	tt0026901	1935	Pursuit	nm0251755	Sally Eilers in Pursuit trailer.jpg
+wide	tt0027884	1936	Libeled Lady	nm0175369	Walter Connolly in Libeled Lady trailer.jpg
+wide	tt0028052	1936	Oboroyo no onna	nm0407376,nm0865799	Toshiko Iizuka and Shin Tokudaiji in Oboroyo no onna, 1936.jpg
+wide	tt0028345	1936	Tarzan Escapes	nm0612743	Herbert Mundin in Tarzan Escapes trailer.jpg
+wide	tt0028398	1936	Tough Guy	nm0178114,nm0380965	Tough-Guy-Cooper-Calleia-4.jpg
+wide	tt0028850	1937	A Family Affair	nm0511599	A Family Affair (1937) trailer 3.jpg
+wide	tt0028950	1937	Grand Illusion	nm0294382	Grand-Illusion-1937.jpg
+wide	tt0029030	1937	The Hurricane	nm0355755	The Hurricane Trailer screenshot Jon Hall.jpg
+wide	tt0029146	1937	The Life of Emile Zola	nm0639895	Erin O'Brien-Moore in The Life of Emile Zola trailer.jpg
+wide	tt0029196	1937	Mama Steps Out	nm0299026	Betty Furness in Mama Steps Out trailer.jpg
+wide	tt0029395	1937	Personal Property	nm0001318,nm0001791	Jean Harlow & Robert Taylor Personal Property Still.jpg
+wide	tt0029606	1937	A Star Is Born	nm0448012	Edgar Kennedy in A Star Is Born trailer.jpg
+wide	tt0029685	1937	Tovarich	nm0178259	Melville Cooper in Tovarich trailer.jpg
+wide	tt0029906	1938	The Beloved Brat	nm0335748	Bonita Granville in The Beloved Brat trailer.jpg
+wide	tt0030386	1938	Love Finds Andy Hardy	nm0751946	Ann Rutherford in Love Finds Andy Hardy trailer 2.JPG
+wide	tt0030418	1938	Marie Antoinette	nm0790454	Norma Shearer in Marie Antoinette trailer.jpg
+wide	tt0031012	1939	On Dress Parade	nm0858833	Frankie Thomas in On Dress Parade 1939.jpg
+wide	tt0031020	1939	The Adventures of Huckleberry Finn	nm0728230	Elisabeth Risdon in The Adventures of Huckleberry Finn (1939).png
+wide	tt0031074	1939	Balalaika	nm0557314	Ilona Massey in Balalaika (1939) trailer.jpg
+wide	tt0031121	1939	Broadway Serenade	nm0426089	Rita Johnson in Broadway Serenade trailer.jpg
+wide	tt0031336	1939	Four Wives	nm0485439,nm0485537,nm0656175	Priscilla, Rosemary and Lola Lane with Gale Page in Four Wives trailer.jpg
+wide	tt0031532	1939	The Kid from Texas	nm0641454	Dennis okeefe the kid from texas.jpg
+wide	tt0031679	1939	Mr. Smith Goes to Washington	nm0000071,nm0000795	James Stewart and Jean Arthur in Mr. Smith Goes to Washington trailer.JPG
+wide	tt0031721	1939	Nick Carter, Master Detective	nm0426089	Rita Johnson in Nick Carter, Master Detective trailer 2.JPG
+wide	tt0031988	1939	Stronger Than Desire	nm0426089	Stronger Than Desire 1939.JPG
+wide	tt0032143	1939	The Women	nm0790454	Norma Shearer in The Women trailer 2.jpg
+wide	tt0032194	1940	All This, and Heaven Too	nm0641966	Barbara O'Neil in All This and Heaven Too trailer.JPG
+wide	tt0032349	1940	Comrade X	nm0000781	Eve Arden in Comrade X trailer.jpg
+wide	tt0032477	1940	Flight Command	nm0404046	Ruth Hussey in Flight Command trailer 2.jpg
+wide	tt0032553	1940	The Great Dictator	nm0000122,nm0002104	Charlie Chaplin and Paulette Goddard in The Great Dictator trailer 2.JPG
+wide	tt0032554	1940	The Great McGinty	nm0029746	The Great McGinty trailer.jpg
+wide	tt0032671	1940	Kitty Foyle	nm0001677	Ginger Rogers in Kitty Foyle trailer.jpg
+wide	tt0032701	1940	The Letter	nm0814216	Gale Sondergaard in The Letter trailer.jpg
+wide	tt0032904	1940	The Philadelphia Story	nm0404046	Ruth Hussey in The Philadelphia Story trailer.jpg
+wide	tt0033221	1940	Vigil in the Night	nm0794297	Anne Shirley in Vigil in the Night trailer.jpg
+wide	tt0033276	1940	Wyoming	nm0140504	Leo Carrillo in Wyoming (1940).png
+wide	tt0033378	1941	Barnacle Bill	nm0140504	Leo Carrillo in Barnacle Bill (1941).png
+wide	tt0033596	1941	The Feminine Touch	nm0290215	Kay Francis in The Feminine Touch trailer.jpg
+wide	tt0034242	1941	Sundown	nm0000074	Gene Tierney-Jester Hairston in Sundown.jpg
+wide	tt0034370	1941	The Wagons Roll at Night	nm0796662	Sylvia Sidney in The Wagons Roll At Night trailer.JPG
+wide	tt0034587	1942	Cat People	nm0709905	Cat People trailer.jpg
+wide	tt0034808	1942	Grand Central Murder	nm0007218	Tom Conway in Grand Central Murder trailer.jpg
+wide	tt0034923	1942	Journey for Margaret	nm0639684	Margaret O'Brien in Journey for Margaret trailer 2.jpg
+wide	tt0035140	1942	Now, Voyager	nm0153772	Ilka Chase in Now Voyager trailer.jpg
+wide	tt0035238	1942	Random Harvest	nm0172903	Ronald Colman in Random Harvest trailer.jpg
+wide	tt0035279	1942	Saboteur	nm0191950	Robert Cummings in Saboteur.jpg
+wide	tt0036386	1942	Stand by for Action	nm0932629	Chill Wills in Stand By for Action trailer.jpg
+wide	tt0035916	1943	The Gang's All Here	nm0329015	Benny Goodman in The Gang's All Here trailer.jpg
+wide	tt0035959	1943	A Guy Named Joe	nm0000955	Ward Bond in A Guy Named Joe trailer.jpg
+wide	tt0036027	1943	I Walked with a Zombie	nm0365382	Theresa Harris in I Walked with a Zombie trailer.jpg
+wide	tt0036439	1943	Tiger Fangs	nm0786811	Tiger Fangs (1943) film still 04.jpg
+wide	tt0037295	1944	Something for the Boys	nm0173908	Perry Como in Something for the Boys.jpg
+wide	tt0037644	1945	Dillinger	nm0862937	Lawrence Tierney in Dillinger trailer (1945) (cropped).jpg
+wide	tt0037832	1945	Johnny Angel	nm0368516	Signe Hasso in Johnny Angel trailer.jpg
+wide	tt0037913	1945	Mildred Pierce	nm0007217	Jack Carson in Mildred Pierce trailer.jpg
+wide	tt0037988	1945	The Picture of Dorian Gray	nm0492444	Peter Lawford in The Picture of Dorian Gray trailer.jpg
+wide	tt0038108	1945	The Spanish Main	nm0001931	Binnie Barnes in The Spanish Main trailer.jpg
+wide	tt0038116	1945	State Fair	nm0371376	Dick Haymes in State Fair trailer.jpg
+wide	tt0038409	1946	The Chase	nm0591615	Alexis Minotis in The Chase.jpg
+wide	tt0038787	1946	Notorious	nm0465369	Alfred Hitchcock's Notorious screenshot.png
+wide	tt0038854	1946	The Postman Always Rings Twice	nm0000748	Leon Ames in The Postman Always Rings Twice trailer.jpg
+wide	tt0038934	1946	She-Wolf of London	nm0692093	Don Porter in She-Wolf of London trailer.jpg
+wide	tt0039545	1946	Lady in the Lake	nm0869429	Lady-in-the-Lake-trailer-mirror.jpg
+wide	tt0038279	1947	13 Rue Madeleine	nm0008496	Walter Abel in 13 Rue Madeleine trailer.jpg
+wide	tt0040525	1947	The Lady from Shanghai	nm0771696	Gus Schilling in The Lady from Shanghai trailer.jpg
+wide	tt0040087	1948	All My Sons	nm0160130	Mady Christians in All My Sons trailer.jpg
+wide	tt0040765	1948	The Search	nm0179819	Wendell Corey in The Search trailer (cropped).jpg
+wide	tt0040868	1948	Texas, Brooklyn & Heaven	nm0060904	Florence Bates in Texas, Brooklyn and Heaven.jpg
+wide	tt0041154	1949	Late Spring	nm0361697	Setsuko Hara in Late Spring 6.jpg
+wide	tt0041555	1949	Knock on Any Door	nm0001135,nm0461658	Mickey Knox-John Derek in Knock on Any Door.jpg
+wide	tt0041866	1949	She Wore a Yellow Ribbon	nm0639563	George O'Brien in She Wore a Yellow Ribbon (1949) trailer.jpg
+wide	tt0040300	1950	Doña Diabla	nm0013440,nm0432466	Publicidad para Doña Diabla (1950).webp
+wide	tt0042192	1950	All About Eve	nm0581282	Gary Merrill in All About Eve trailer.jpg
+wide	tt0042287	1950	Buccaneer's Girl	nm0295546	Philip Friend in Buccaneer's Girl trailer.jpg
+wide	tt0042546	1950	Harvey	nm0401449	Harvey trailer Stewart Dow.png
+wide	tt0042677	1950	A Life of Her Own	nm0001537	Ray Milland in A Life of Her Own trailer.JPG
+wide	tt0043117	1950	Wagon Master	nm0424565	Wagon Master - Ben Johnson.png
+wide	tt0043153	1950	Young Man with a Horn	nm0000018	Kirk douglas - young man with a horn - el station.jpg
+wide	tt0043455	1951	David and Bathsheba	nm0601476	Kieron Moore in David and Bathsheba (1951) trailer.jpg
+wide	tt0043456	1951	The Day the Earth Stood Still	nm0415488	Sam Jaffe The Day the Earth Stood Still photo.jpg
+wide	tt0043747	1951	Little Big Horn	nm0352914	Little Big Horn-05 - Reed Hadley.jpg
+wide	tt0043859	1951	No Highway in the Sky	nm0000017,nm0000071	Marlene Dietrich and James Stewart in No Highway in the Sky 1.jpg
+wide	tt0043879	1951	On Dangerous Ground	nm0752813,nm0771696	Robert Ryan-Gus Schilling On Dangerous Ground.jpg
+wide	tt0043968	1951	Rich, Young and Pretty	nm0201638	Danielle Darrieux in Rich, Young and Pretty trailer.jpg
+wide	tt0044070	1951	Starlift	nm0000013	Starlift DorisDay and GordonMacRae.jpg
+wide	tt0044128	1951	Thunder on the Hill	nm0295546	Philip Friend in Thunder on the Hill trailer.jpg
+wide	tt0044133	1951	Tokyo File 212	nm0549337	Tokyo File 212 screen5.jpeg
+wide	tt0044683	1952	Hangman's Knot	nm0001656,nm0418741	Hangman's Knot trailer 1.jpg
+wide	tt0044750	1952	Invasion, U.S.A.	nm0145312	Peggie Castle in Invasion U.S.A. trailer.jpg
+wide	tt0045016	1952	Paula	nm0461594	Alexander Knox in Paula (1952) trailer.jpg
+wide	tt0045053	1952	The Prisoner of Zenda	nm0129894	Louis Calhern in The Prisoner of Zenda (1952 film).png
+wide	tt0045094	1952	Road to Bali	nm0001078,nm0001362,nm0483787	Dorothy Lamour, Bing Crosby and Bob Hope in Road to Bali.jpg
+wide	tt0044953	1953	The Naked Spur	nm0576127	The Naked Spur-Ralph Meeker.JPG
+wide	tt0045891	1953	How to Marry a Millionaire	nm0002107	Betty Grable in How to Marry a Millionaire trailer 1.jpg
+wide	tt0045899	1953	I Love Melvin	nm0027323	Richard Anderson in I Love Melvin trailer.jpg
+wide	tt0046000	1953	Lili	nm0001922	Jean Pierre Aumont in Lili trailer.jpg
+wide	tt0046247	1953	The Robe	nm0719692	The Robe 1953 Trailer Screenshot 10.png
+wide	tt0046353	1953	Split Second	nm0573640	Stephen McNally in Split Second trailer.jpg
+wide	tt0046515	1953	Vicki	nm0195422	Alexander D'Arcy in Vicki trailer.jpg
+wide	tt0046552	1953	Wings of the Hawk	nm0797974	Wings of the Hawk (1953) trailer 1.jpg
+wide	tt0046807	1954	Brigadoon	nm0654286	Tudor Owen in Brigadoon trailer.jpg
+wide	tt0046912	1954	Dial M for Murder	nm0001537	Dial M for Murder (1954) trailer 4.jpg
+wide	tt0047537	1954	The Student Prince	nm0259152	John Ericson in The Student Prince trailer.jpg
+wide	tt0047566	1954	Tennessee Champ	nm0552185	Dewey Martin in Tennessee Champ trailer.jpg
+wide	tt0047673	1954	White Christmas	nm0001078,nm0001414	Bing Crosby and Danny Kaye in White Christmas trailer.jpg
+wide	tt0047969	1955	Daddy Long Legs	nm0321469	Daddy Long Legs (1955) trailer 5.jpg
+wide	tt0048215	1955	It Came from Beneath the Sea	nm0864851	It Came from Beneath the Sea (1955) trailer 1.jpg
+wide	tt0048312	1955	The Long Gray Line	nm0290295	Robert Francis in The Long Gray Line.jpg
+wide	tt0048356	1955	Marty	nm0000308,nm0086198	Ernest Borgnine-Betsy Blair in Marty trailer.jpg
+wide	tt0048605	1955	The Seven Year Itch	nm0263885	Ewell dances in his boxers in The Seven Year Itch trailer 1.jpg
+wide	tt0048750	1955	The Trouble with Harry	nm0001234	John Forsythe in The Trouble With Harry trailer.jpg
+wide	tt0049646	1955	The Quatermass Xperiment	nm0212869,nm0941416	The Quatermass Xperiment (1955) trailer - Margia Dean & Richard Wordsworth.png
+wide	tt0048973	1956	Baby Doll	nm0908919	Eli Wallach in Baby Doll trailer.jpg
+wide	tt0048975	1956	Back from Eternity	nm0001768	Rod Steiger Back From Eternity 1.jpg
+wide	tt0049006	1956	Beyond a Reasonable Doubt	nm0100109	Philip Bourneuf in Beyond a Reasonable Doubt trailer.jpg
+wide	tt0049007	1956	Bhowani Junction	nm0001289	Stewart Granger in Bhowani Junction trailer.jpg
+wide	tt0049010	1956	Bigger Than Life	nm0750640	Bigger Than Life trailer screenshot - Barbara Rush.jpg
+wide	tt0049366	1956	Invasion of the Body Snatchers	nm0944073	Invasion of the Body Snatchers (1956) trailer 5.jpg
+wide	tt0051207	1956	The Wrong Man	nm0587256	Vera Miles in The Wrong Man trailer.jpg
+wide	tt1042390	1956	Tiga Dara	nm1260439,nm2668413	Indriati Iskak, Chitra Dewi, and Mieke Widjaja in Tiga Dara, Peran Pemuda dalam Kebangkitan Film Indonesia, p151.jpg
+wide	tt0050099	1957	Action of the Tiger	nm0138987	Martine Carol in Action of the Tiger trailer 3.jpg
+wide	tt0050306	1957	Designing Woman	nm0336576	Dolores Gray in Designing Woman trailer.jpg
+wide	tt0050524	1957	Hot Summer Night	nm0078940	Hot Summer Night (1957) trailer 2.jpg
+wide	tt0050556	1957	Jailhouse Rock	nm0878849	Judy Tyler in Jailhouse Rock trailer.jpg
+wide	tt0051083	1957	Time Limit	nm0584335	Dolores Michaels in Time Limit trailer.jpg
+wide	tt0051516	1958	Damn Yankees	nm0002147	Tab Hunter in Damn Yankees trailer.jpg
+wide	tt0051581	1958	Enchanted Island	nm0496428	Friedrich von Ledebur in Enchanted Island trailer.jpg
+wide	tt0051866	1958	The Lineup	nm0908919	The Lineup (1958) trailer 1.jpg
+wide	tt0052148	1958	The Roots of Heaven	nm0496428	The Roots of Heaven (1958) trailer 1.jpg
+wide	tt0052168	1958	Screaming Mimi	nm0497346	Screaming Mimi (1958) trailer 1.jpg
+wide	tt0052296	1958	A Time to Love and a Time to Die	nm0001260	A Time to Love and a Time to Die (1958) trailer 3.jpg
+wide	tt0052794	1959	Face of a Fugitive	nm0337802,nm0534045	Dorothy Green-Fred MacMurray in Face of a Fugitive.jpg
+wide	tt0052847	1959	Gidget	nm0000364	Gidget (1959) trailer 1.jpg
+wide	tt0053290	1959	Solomon and Sheba	nm0000989	Solomon and Sheba-Yul Brynner.jpg
+wide	tt0053677	1960	The Brides of Dracula	nm0670226	David peel the brides of dracula (2).jpg
+wide	tt0053848	1960	G.I. Blues	nm0699120	G.I. Blues (1960) trailer 1.jpg
+wide	tt0053946	1960	Inherit the Wind	nm0177642	Philip Coolidge-Florence Eldridge in Inherit the Wind trailer.jpg
+wide	tt0054127	1960	North to Alaska	nm0001010	North to Alaska -03 - Capucine.jpg
+wide	tt0054353	1960	The Sundowners	nm0424318	Glynis Johns, The Sundowners.png
+wide	tt0054483	1960	The World of Suzie Wong	nm0477088	Nancy Kwan's screen test in The World of Suzie Wong.jpg
+wide	tt0055383	1961	Romanoff and Juliet	nm0680515,nm0848315	John Phillips-Alix Talton in Romanoff and Juliet trailer.jpg
+wide	tt0055781	1962	Beauty and the Beast	nm0121900	Walter Burke in Beauty and the Beast trailer.jpg
+wide	tt0055998	1962	Freud	nm0001050,nm0948772	Susannah York-Montgomery Clift in Freud (1962) trailer.jpg
+wide	tt0056089	1962	I Thank a Fool	nm0162283	Diane Cilento in I Thank a Fool trailer.jpg
+wide	tt0056112	1962	Jack the Giant Killer	nm0445868	Jack the Giant Killer (1962) trailer 3.jpg
+wide	tt0056903	1963	Captain Newman, M.D.	nm0504064	Captain Newman, M.D. (1963) trailer 1.jpg
+wide	tt0056923	1963	Charade	nm0547462	Jacques Marin in Charade 05.png
+wide	tt0056943	1963	The Comedy of Terrors	nm0417055	Joyce Jameson in The Comedy of Terrors trailer.jpg
+wide	tt0057413	1963	The Pink Panther	nm0001010	Capucine (screencap - The Pink Panther trailer).png
+wide	tt0945496	1963	Kancher Deyal	nm2159698	Kancher Deyal.jpg
+wide	tt0178335	1964	Circe	nm0096559	Graciela Borges en Circe.jpg
+wide	tt0058997	1965	Bunny Lake Is Missing	nm0528595	Carol Lynley Bunny Lake is Missing 3.jpg
+wide	tt0059113	1965	Doctor Zhivago	nm0001046	Julie Christie in Doctor Zhivago 5.jpg
+wide	tt0059183	1965	The Flight of the Phoenix	nm0000277,nm0473228	Attenborough, Stewart & Krüger The Flight of the Phoenix Still.jpg
+wide	tt0059297	1965	I Saw What You Did	nm0002063	Leif Erickson in I Saw What You Did trailer.jpg
+wide	tt0060818	1966	Penelope	nm0000081	Natalie Wood-Penelope.JPG
+wide	tt0062425	1967	Up the Down Staircase	nm0006800	Up the Down Staircase (1967) trailer 1.jpg
+wide	tt0281341	1967	La Venus maldita	nm0495720	Leblanc y Murray en La Venus maldita.jpg
+wide	tt0063128	1968	The Impossible Years	nm0065975	The Impossible Years (1968) trailer 1.jpg
+wide	tt0064627	1969	The Maltese Bippy	nm0528595	Carol Lynley The Maltese Bippy 2.jpg
+wide	tt0065112	1969	Topaz	nm0415283	Claude Jade Topaz.jpg
