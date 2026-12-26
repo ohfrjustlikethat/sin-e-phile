@@ -914,7 +914,12 @@ try {
   const styled = (await calls("set_subtitle_settings")).at(-1);
   check(styled.settings.size === 50, `A on 'Larger subtitles' sets the style for this profile (size 46 -> ${styled.settings.size})`);
   // D100: subtitles made here. One row: A fetches the model and makes them, and A again, on the same row, stops.
-  await steerToButton("Make them on this PC");
+  let onMake = false;
+  for (let i = 0; i < 20 && !onMake; i++) {
+    await press(B.UP);
+    onMake = ((await active())?.text ?? "").startsWith("Make them on this PC");
+  }
+  check(onMake, "the D-pad reaches 'Make them on this PC' in the panel");
   await press(B.A);
   await waitFor(() => evalJs(`document.body.textContent.includes("Making subtitles")`), "subtitles being made", 25);
   const fetched = (await calls("subtitles_get_model")).length;
