@@ -515,6 +515,26 @@ impl<'a> MediaRepository<'a> {
             .collect())
     }
 
+    /// The genres of each of these; one with none is left out.
+    pub async fn genres_of(&self, ids: &[i64]) -> Result<HashMap<i64, Vec<String>>, DbError> {
+        let mut out: HashMap<i64, Vec<String>> = HashMap::new();
+        for chunk in ids.chunks(500) {
+            let marks = vec!["?"; chunk.len()].join(",");
+            let sql = format!(
+                "SELECT t.media_item_id, g.name FROM media_genres t JOIN genres g ON g.id = t.genre_id
+                  WHERE t.media_item_id IN ({marks}) ORDER BY t.media_item_id, g.name"
+            );
+            let mut q = sqlx::query_as::<_, (i64, String)>(crate::fixed(&sql));
+            for id in chunk {
+                q = q.bind(id);
+            }
+            for (id, genre) in q.fetch_all(self.db.pool()).await? {
+                out.entry(id).or_default().push(genre);
+            }
+        }
+        Ok(out)
+    }
+
     /// How many IMDb votes each of `ids` has, those with any: how widely seen, for search by
     /// meaning's popularity prior (Phase 18). One query per 500.
     pub async fn votes_of(&self, ids: &[i64]) -> Result<HashMap<i64, i64>, DbError> {

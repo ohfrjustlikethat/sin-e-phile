@@ -186,6 +186,9 @@ async fn media_repository_surface() {
         vec!["Animation", "Children", "Comedy"]
     );
     assert!(repo.genres(film).await.unwrap().is_empty());
+    let of = repo.genres_of(&[film, toy]).await.unwrap();
+    assert_eq!(of.len(), 1);
+    assert_eq!(of[&toy], repo.genres(toy).await.unwrap());
 
     // titles_released_between — films and series only, every name, in the years given
     let near = repo

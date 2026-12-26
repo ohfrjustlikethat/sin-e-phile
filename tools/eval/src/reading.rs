@@ -16,7 +16,7 @@ use sinephile_persistence::repositories::{
 };
 use sinephile_persistence::Db;
 use sinephile_search_engine::Semantic;
-use sinephile_taste::reading::{near, seen_near, works_near, Library, KNOWN, SEEN};
+use sinephile_taste::reading::{near, seen_near, works_near, Library, Told, Weights, WEIGHTS};
 use sinephile_works::index::plain;
 use sinephile_works::WorkIndex;
 
@@ -124,19 +124,28 @@ pub async fn run(data_dir: &Path, sweep: bool, unnamed: bool) -> Result<bool, Ev
         if unnamed { " and other names" } else { "" }
     );
 
-    let priors: &[f64] = if sweep {
-        &[0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4]
+    let genres = MediaRepository::new(&db)
+        .genres_of(&from.keys().copied().collect::<Vec<_>>())
+        .await?;
+    let all: Vec<Weights> = if sweep {
+        let knowns = [0.0, 0.05, 0.1, 0.15].map(|known| Weights { known, kinds: 0.0 });
+        let kinds = [0.02, 0.05, 0.08, 0.12, 0.2].map(|kinds| Weights { kinds, ..WEIGHTS });
+        knowns.into_iter().chain(kinds).collect()
     } else {
-        &[SEEN]
+        vec![WEIGHTS]
     };
-    for prior in priors {
+    for weights in &all {
         let mut by_form: Vec<(Form, Score)> = Vec::new();
         for (work, titles) in &made {
             let Some(told) = index.get(*work).filter(|w| w.known >= ASKED) else {
                 continue;
             };
             let vector = semantic.vector(*work).unwrap_or_default();
-            let near = seen_near(&db, semantic, &vector, *prior, &HashSet::new(), DEEP).await?;
+            let this = Told {
+                vector: &vector,
+                genres: &told.genres,
+            };
+            let near = seen_near(&db, semantic, this, *weights, &HashSet::new(), 0, DEEP).await?;
             let rank = near.iter().position(|id| titles.contains(id));
             match by_form.iter_mut().find(|(f, _)| *f == told.form) {
                 Some((_, score)) => score.add(rank),
@@ -148,7 +157,7 @@ pub async fn run(data_dir: &Path, sweep: bool, unnamed: bool) -> Result<bool, Ev
             }
         }
         by_form.sort_by_key(|(f, _)| word(*f));
-        println!("\n  from a work to its film or show, prior {prior}");
+        println!("\n  from a work to its film or show, {weights:?}");
         for (form, score) in &by_form {
             println!("    {:<12} {}", word(*form), score.line());
         }
@@ -156,18 +165,21 @@ pub async fn run(data_dir: &Path, sweep: bool, unnamed: bool) -> Result<bool, Ev
     let votes = MediaRepository::new(&db)
         .votes_of(&from.keys().copied().collect::<Vec<_>>())
         .await?;
-    let priors: &[f64] = if sweep { priors } else { &[KNOWN] };
-    for prior in priors {
+    for weights in &all {
         let mut score = Score::default();
         for (title, theirs) in &from {
             if votes.get(title).copied().unwrap_or(0) < 5_000 {
                 continue;
             }
             let vector = semantic.vector(*title).unwrap_or_default();
-            let near = works_near(&semantic.reading, &index, &vector, *prior, |_| true, DEEP);
+            let this = Told {
+                vector: &vector,
+                genres: genres.get(title).map_or(&[], Vec::as_slice),
+            };
+            let near = works_near(&semantic.reading, &index, this, *weights, |_| true, DEEP);
             score.add(near.iter().position(|id| theirs.contains(id)));
         }
-        println!("\n  from a film or show to its work, prior {prior}");
+        println!("\n  from a film or show to its work, {weights:?}");
         println!("    {:<12} {}", "", score.line());
     }
     Ok(true)

@@ -20,50 +20,110 @@ use sinephile_works::WorkIndex;
 
 use crate::modes::{interleave_by_weight, Mode};
 
-/// How much being widely known counts beside being near, among works and among films (`eval reading`).
-pub const KNOWN: f64 = 0.05;
-pub const SEEN: f64 = 0.05;
-/// The nearest looked at before the widely known among them are put first.
-const POOL: usize = 200;
+/// How much being widely known, and being of the same kinds, count beside being near (`eval reading --sweep`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Weights {
+    pub known: f64,
+    pub kinds: f64,
+}
 
-/// Works near a meaning, of those `wanted`, the best first.
+pub const WEIGHTS: Weights = Weights {
+    known: 0.05,
+    kinds: 0.03,
+};
+/// The nearest looked at before the best among them are put first.
+const POOL: usize = 200;
+/// Among films, where nearly everything near is something nobody has seen.
+const FILMS: usize = 600;
+/// Films with fewer votes, and works fewer encyclopaedias tell of, are not anybody's next one.
+const VOTES: i64 = 1_000;
+const KNOWN_IN: i64 = 5;
+
+/// What is asked about: where it lies, and its kinds.
+#[derive(Debug, Clone, Copy)]
+pub struct Told<'a> {
+    pub vector: &'a [i8],
+    pub genres: &'a [String],
+}
+
+/// Kinds that say what something is like. That it is drama, or drawn, says nothing.
+fn telling(genres: &[String]) -> Vec<&str> {
+    let says = |g: &&str| !matches!(*g, "Drama" | "Animation" | "Children");
+    let mut out: Vec<&str> = genres.iter().map(String::as_str).filter(says).collect();
+    if out.iter().all(|g| *g != "Family") && genres.iter().any(|g| g == "Children") {
+        out.push("Family");
+    }
+    out
+}
+
+/// How far two are of the same kinds, 0 to 1; between the two where either says nothing.
+fn agree(a: &[String], b: &[String]) -> f64 {
+    let (a, b) = (telling(a), telling(b));
+    if a.is_empty() || b.is_empty() {
+        return 0.5;
+    }
+    let both = a.iter().filter(|g| b.contains(g)).count();
+    both as f64 / ((a.len() * b.len()) as f64).sqrt()
+}
+
+/// Works near something, of those `wanted`, the best first.
 pub fn works_near(
     reading: &Flat,
     index: &WorkIndex,
-    vector: &[i8],
-    prior: f64,
+    told: Told<'_>,
+    weights: Weights,
     wanted: impl Fn(&WorkNames) -> bool,
     k: usize,
 ) -> Vec<i64> {
-    let near = reading.nearest(vector, POOL.max(k), |id| index.get(id).is_some_and(&wanted));
+    let near = reading.nearest(told.vector, POOL.max(k), |id| {
+        index.get(id).is_some_and(&wanted)
+    });
     let near: Vec<(i64, f32)> = near.iter().map(|n| (n.media_item_id, n.distance)).collect();
-    let known: HashMap<i64, i64> = near
-        .iter()
-        .filter_map(|(id, _)| Some((*id, index.get(*id)?.known)))
-        .collect();
-    ranked(&near, &known, prior, &HashMap::new(), k)
+    let (mut known, mut apart) = (HashMap::new(), HashMap::new());
+    for work in near.iter().filter_map(|(id, _)| index.get(*id)) {
+        known.insert(work.id, work.known);
+        apart.insert(
+            work.id,
+            weights.kinds * (1.0 - agree(told.genres, &work.genres)),
+        );
+    }
+    ranked(&near, &known, weights.known, &apart, k)
 }
 
-/// Films and shows near a meaning, none of `but`, the best first.
+/// Films and shows near something, none of `but` and none with fewer votes than `least`, the best first.
 pub async fn seen_near(
     db: &Db,
     semantic: &Semantic,
-    vector: &[i8],
-    prior: f64,
+    told: Told<'_>,
+    weights: Weights,
     but: &HashSet<i64>,
+    least: i64,
     k: usize,
 ) -> Result<Vec<i64>, DbError> {
     let near: Vec<(i64, f32)> = semantic
         .index
-        .search(vector, POOL.max(k) + but.len().min(POOL))
+        .search(told.vector, FILMS.max(k))
         .unwrap_or_default()
         .iter()
         .map(|n| (n.media_item_id, n.distance))
         .filter(|(id, _)| !but.contains(id))
         .collect();
     let ids: Vec<i64> = near.iter().map(|(id, _)| *id).collect();
-    let votes = MediaRepository::new(db).votes_of(&ids).await?;
-    Ok(ranked(&near, &votes, prior, &HashMap::new(), k))
+    let mut votes = MediaRepository::new(db).votes_of(&ids).await?;
+    votes.retain(|_, votes| *votes >= least);
+    let near: Vec<(i64, f32)> = near
+        .into_iter()
+        .filter(|(id, _)| least == 0 || votes.contains_key(id))
+        .take(POOL.max(k))
+        .collect();
+    let ids: Vec<i64> = near.iter().map(|(id, _)| *id).collect();
+    let apart = MediaRepository::new(db)
+        .genres_of(&ids)
+        .await?
+        .into_iter()
+        .map(|(id, genres)| (id, weights.kinds * (1.0 - agree(told.genres, &genres))))
+        .collect();
+    Ok(ranked(&near, &votes, weights.known, &apart, k))
 }
 
 /// Ranks this far down are worth half the first when two lists are made one.
@@ -164,10 +224,21 @@ pub async fn near(
     });
     let (mut told, mut told_works) = (Vec::new(), Vec::new());
     if let Some(vector) = semantic.vector(id) {
-        told = seen_near(db, semantic, &vector, SEEN, &kin, POOL).await?;
+        let genres = match index.get(id) {
+            Some(work) => work.genres.clone(),
+            None => {
+                let mut of = MediaRepository::new(db).genres_of(&[id]).await?;
+                of.remove(&id).unwrap_or_default()
+            }
+        };
+        let this = Told {
+            vector: &vector,
+            genres: &genres,
+        };
+        told = seen_near(db, semantic, this, WEIGHTS, &kin, VOTES, POOL).await?;
         if let Some(reading) = library.reading {
-            let fits = |w: &WorkNames| !kin.contains(&w.id) && wanted(w);
-            told_works = works_near(reading, index, &vector, KNOWN, fits, POOL);
+            let fits = |w: &WorkNames| !kin.contains(&w.id) && w.known >= KNOWN_IN && wanted(w);
+            told_works = works_near(reading, index, this, WEIGHTS, fits, POOL);
         }
     }
     Ok(Near {
@@ -228,7 +299,12 @@ impl Library<'_> {
         let read = pages_of(self.pairs, &loved, fits);
         let towards = quantise(&mode.direction).values;
         let told = self.reading.map_or_else(Vec::new, |reading| {
-            works_near(reading, self.index, &towards, KNOWN, &wanted, POOL)
+            let taste = Told {
+                vector: &towards,
+                // A taste is not of a kind.
+                genres: &[],
+            };
+            works_near(reading, self.index, taste, WEIGHTS, &wanted, POOL)
         });
         together(&[&told, &read], PER_RAIL)
     }
@@ -392,6 +468,39 @@ mod tests {
             title: 100 + n,
         });
         (WorkIndex::new(works), flat, pairs.collect())
+    }
+
+    #[test]
+    fn kinds_say_what_is_alike_and_drama_does_not() {
+        let of = |genres: &[&str]| -> Vec<String> { genres.iter().map(|g| (*g).into()).collect() };
+        let dark = of(&["Drama", "Horror", "Crime"]);
+        assert_eq!(agree(&dark, &of(&["Crime", "Horror"])), 1.0);
+        assert_eq!(agree(&dark, &of(&["Drama", "Romance"])), 0.0);
+        assert_eq!(agree(&dark, &of(&["Crime", "Romance"])), 0.5);
+        assert_eq!(agree(&dark, &of(&["Drama", "Animation"])), 0.5);
+        assert_eq!(agree(&of(&["Children"]), &of(&["Family"])), 1.0);
+
+        // Of two as near, the one of its kinds.
+        let index = WorkIndex::new(vec![
+            work(1, Form::Manga, 9, &["Romance"]),
+            work(2, Form::Manga, 9, &["Crime", "Horror"]),
+        ]);
+        let mut flat = Flat::new(2);
+        flat.insert(1, &[100, 1]).unwrap();
+        flat.insert(2, &[100, 2]).unwrap();
+        let told = Told {
+            vector: &[100, 0],
+            genres: &dark,
+        };
+        assert_eq!(
+            works_near(&flat, &index, told, WEIGHTS, |_| true, 9),
+            [2, 1]
+        );
+        let blind = Weights {
+            known: 0.05,
+            kinds: 0.0,
+        };
+        assert_eq!(works_near(&flat, &index, told, blind, |_| true, 9), [1, 2]);
     }
 
     fn ids(rail: &Rail) -> Vec<i64> {
