@@ -451,6 +451,7 @@ version = "0.1.0"
 dependencies = [
  "filename-parser",
  "sinephile-library",
+ "sinephile-live",
  "sinephile-persistence",
  "sinephile-search-engine",
  "sqlx",
@@ -3955,6 +3956,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "num_threads"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cabcc654086861f9e1bc5115258de62ef92c79b20f4615a1b0cc57c4e82027d4"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "numkong"
 version = "7.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5600,6 +5610,7 @@ name = "sin-e-phile"
 version = "0.1.0"
 dependencies = [
  "notify",
+ "reqwest 0.12.24",
  "serde",
  "serde_json",
  "sinephile-artwork",
@@ -5612,6 +5623,7 @@ dependencies = [
  "sinephile-faces",
  "sinephile-imports",
  "sinephile-library",
+ "sinephile-live",
  "sinephile-metadata-api",
  "sinephile-persistence",
  "sinephile-playback",
@@ -5811,6 +5823,27 @@ dependencies = [
  "tempfile",
  "tokio",
  "walkdir",
+]
+
+[[package]]
+name = "sinephile-live"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "futures-util",
+ "quick-xml",
+ "reqwest 0.12.24",
+ "serde",
+ "serde_json",
+ "sinephile-library",
+ "sinephile-persistence",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.20",
+ "time",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]
@@ -7032,7 +7065,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134"
 dependencies = [
  "deranged",
+ "libc",
  "num-conv",
+ "num_threads",
  "powerfmt",
  "serde_core",
  "time-core",

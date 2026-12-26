@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { commands, type ChapterView, type StatView, type TrackView } from "@/lib/ipc";
-import { clock, SHORTCUTS } from "./intents";
+import { clock, SHORTCUTS, type Shortcut } from "./intents";
 import { changes, useControls } from "@/lib/controls";
 import { trackLabel } from "./trackLabel";
 import { SubtitleTools } from "./SubtitleTools";
@@ -346,7 +346,11 @@ export const StatsPanel = forwardRef<HTMLDivElement, object>(function StatsPanel
   );
 });
 
-export const ShortcutsPanel = forwardRef<HTMLDivElement, { onClose: () => void }>(function ShortcutsPanel({ onClose }, ref) {
+/** What the keys and buttons do: a film's, unless told of others (a channel's, Phase 25). */
+export const ShortcutsPanel = forwardRef<
+  HTMLDivElement,
+  { onClose: () => void; of?: Pick<Shortcut, "keys" | "pad" | "does">[] }
+>(function ShortcutsPanel({ onClose, of = SHORTCUTS }, ref) {
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => close.current?.focus(), []);
   return (
@@ -372,7 +376,7 @@ export const ShortcutsPanel = forwardRef<HTMLDivElement, { onClose: () => void }
           </tr>
         </thead>
         <tbody>
-          {SHORTCUTS.map((s) => (
+          {of.map((s) => (
             <tr key={s.does} className="border-t border-line-subtle">
               <td className="py-1.5 pr-4 text-ink">{s.keys || "—"}</td>
               <td className="py-1.5 pr-4 text-ink">{s.pad ?? "—"}</td>

@@ -203,6 +203,30 @@ async fn catalogue() -> Db {
     db
 }
 
+/// A playlist and its guide, as services write them.
+fn television() -> (String, String) {
+    let mut list = String::from("#EXTM3U\n");
+    let mut guide = String::from("<tv>");
+    for i in 0..5_000usize {
+        let name = title(i);
+        list += &format!(
+            "#EXTINF:-1 tvg-id=\"c{i}\" tvg-chno=\"{i}\" group-title=\"UK | Films\",UK: {name} FHD\nhttp://tv.example/live/{i}.ts\n"
+        );
+        guide += &format!("<channel id=\"c{i}\"><display-name>{name}</display-name></channel>");
+    }
+    for i in 0..50_000usize {
+        let (channel, hour) = (i / 10, i % 10 + 10);
+        guide += &format!(
+            "<programme start=\"20261226{hour}0000 +0000\" stop=\"20261226{}0000 +0000\" channel=\"c{channel}\"><title>{}</title><desc>What it is about.</desc><category>Film</category><date>19{}</date></programme>",
+            hour + 1,
+            title(i * 7),
+            20 + i % 80
+        );
+    }
+    guide += "</tv>";
+    (list, guide)
+}
+
 fn main() {
     let mut out: Vec<(String, u64)> = Vec::new();
     let mut record = |name: &str, (allocs, bytes): (u64, u64)| {
@@ -241,6 +265,24 @@ fn main() {
     let at = start();
     let found = browse_queries(&index);
     record("browse_queries", since(at));
+
+    // Live television (Phase 25): a list of 5,000 channels, and a guide of 50,000 programmes read as it comes.
+    let (list, guide) = television();
+    let at = start();
+    let channels = sinephile_live::m3u::read(&list, None)
+        .expect("a list")
+        .channels
+        .len();
+    record("live_list", since(at));
+    let days = sinephile_live::xmltv::Days {
+        from: 0,
+        until: i64::MAX,
+    };
+    let at = start();
+    let mut programmes = 0;
+    sinephile_live::xmltv::read(guide.as_bytes(), days, |_| true, |_| programmes += 1)
+        .expect("a guide");
+    record("live_guide", since(at));
 
     // Search and identification over a catalogue, on one thread.
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -284,6 +326,7 @@ fn main() {
     let fields: Vec<String> = out.iter().map(|(k, v)| format!("  \"{k}\": {v}")).collect();
     println!("{{\n{}\n}}", fields.join(",\n"));
     eprintln!(
-        "bench: {parsed} names with a year, {found} browse results, {searched} search hits, {identified} identified"
+        "bench: {parsed} names with a year, {found} browse results, {searched} search hits, {identified} identified, \
+         {channels} channels, {programmes} programmes"
     );
 }

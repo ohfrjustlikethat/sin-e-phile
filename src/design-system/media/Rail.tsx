@@ -52,6 +52,8 @@ interface Props<T> {
   actions?: ReactNode;
   /** Its place on the page (ADR-0058): "01", set in the index column beside the rail's name. */
   number?: number;
+  /** Within a page that already has its index column (Live Channels): no column and no margins of its own. */
+  within?: boolean;
 }
 
 export function Rail<T>({
@@ -66,6 +68,7 @@ export function Rail<T>({
   onSeeAll,
   actions,
   number,
+  within = false,
 }: Props<T>) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -182,24 +185,26 @@ export function Rail<T>({
   const slice = items.slice(first, last);
 
   return (
-    <section className="border-b border-line-subtle">
+    <section className={within ? "" : "border-b border-line-subtle"}>
       {/* The index column is a layout invariant (ADR-0024): every surface sits in
           a 96px | 1fr grid, and the hairline running down it is the spine of the
           whole design. Breaking it on one screen breaks the vertical rule. */}
-      <div className="grid" style={{ gridTemplateColumns: "var(--index-col) 1fr" }}>
-        <div className="border-r border-line-subtle pt-8 pr-4 text-right">
-          {number !== undefined && (
-            <span data-rail-number className="font-mono text-[12px] text-oxblood-text">
-              {String(number).padStart(2, "0")}
-            </span>
-          )}
-        </div>
+      <div className="grid" style={{ gridTemplateColumns: within ? "minmax(0, 1fr)" : "var(--index-col) 1fr" }}>
+        {!within && (
+          <div className="border-r border-line-subtle pt-8 pr-4 text-right">
+            {number !== undefined && (
+              <span data-rail-number className="font-mono text-[12px] text-oxblood-text">
+                {String(number).padStart(2, "0")}
+              </span>
+            )}
+          </div>
+        )}
         {/* min-w-0 is load-bearing. A grid item defaults to `min-width: auto`,
             which refuses to shrink below its content — so the 97,060px-wide
             virtualisation track pushed this `1fr` column to 97,060px, the page
             scrolled sideways, and the ResizeObserver reported a viewport wide
             enough to mount all 500 cards. Virtualisation silently did nothing. */}
-        <div className="min-w-0 py-8 pl-8 pr-14">
+        <div className={within ? "min-w-0 py-6" : "min-w-0 py-8 pl-8 pr-14"}>
           <header className="mb-5">
             <div className="flex items-baseline gap-4">
               <h2 className="font-display text-[15px] font-extrabold uppercase tracking-[-0.01em] text-ink">

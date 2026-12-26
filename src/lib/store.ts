@@ -1,12 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { forgetScroll } from "./scrollMemory";
-import type { BrowseSort, RailView } from "./ipc";
+import { forgetFocus, forgetScroll } from "./scrollMemory";
+import type { BrowseSort, LiveAsk, RailView } from "./ipc";
 
 /**
- * The five top-level surfaces from SPEC.md §3.1. Live Channels exists from
- * Phase 18 with an honest empty state and becomes real in Phase 24; it is here
- * from the start so the navigation shape never changes under the user.
+ * The five top-level surfaces from SPEC.md §3.1. Live Channels was here from the
+ * start, empty until Phase 25, so the navigation shape never changed under the user.
  */
 export const DESTINATIONS = ["home", "films", "tv", "watchlist", "live"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
@@ -79,7 +78,20 @@ export interface Playing {
   follows?: boolean;
   /** Picked at random from its show (Phase 24, I12): another at random comes after it. */
   shuffle?: boolean;
+  /** The live channel it is (Phase 25). The live player shows it, and takes the player over from a film. */
+  channel?: number;
 }
+
+/** Live Channels' own pages, and which of its channels are shown (Phase 25). Kept, as the rest of a tab is. */
+export type LiveTab = "channels" | "guide" | "recordings" | "playlists";
+export const EVERY_CHANNEL: LiveAsk = {
+  of: "all",
+  category: null,
+  country: null,
+  source_id: null,
+  text: null,
+  hide_dead: false,
+};
 
 interface UiState {
   /** The Settings section shown beside the side list. */
@@ -132,6 +144,12 @@ interface UiState {
   /** The Films and TV Shows indexes' filters. */
   browse: { films: BrowseFilter; tv: BrowseFilter };
   setBrowse: (kind: "films" | "tv", filter: BrowseFilter) => void;
+  liveTab: LiveTab;
+  setLiveTab: (tab: LiveTab) => void;
+  liveAsk: LiveAsk;
+  /** The channel just watched, for the page that comes back to land on: with channels changed, rarely where it began. */
+  liveLeft: number | null;
+  setLiveAsk: (ask: LiveAsk) => void;
   /** A rail shown whole as a grid: its "See all" when no filter says the same (Phase 19, E3). */
   railOpen: RailView | null;
   /** A rail's "See all": the index with its filter, the watchlist's page, or the rail as a grid. */
@@ -190,6 +208,11 @@ export const useUi = create<UiState>()(
       panelBack: null,
       browse: { films: NO_FILTER, tv: NO_FILTER },
       setBrowse: (kind, filter) => set((s) => ({ browse: { ...s.browse, [kind]: filter } })),
+      liveTab: "channels",
+      setLiveTab: (liveTab) => set({ liveTab }),
+      liveAsk: EVERY_CHANNEL,
+      liveLeft: null,
+      setLiveAsk: (liveAsk) => set({ liveAsk }),
       railOpen: null,
       seeAll: (rail, shows = false) => {
         const filter = SEE_ALL[rail.key];
@@ -225,7 +248,9 @@ export const useUi = create<UiState>()(
             navSeq: s.navSeq + 1,
           };
         }),
-      searchNow: () =>
+      searchNow: () => {
+        // Asked for by its key: the field, not the result that was looked at before.
+        forgetFocus("search|");
         set((s) => ({
           tab: "search",
           trails: { ...s.trails, search: [] },
@@ -237,7 +262,8 @@ export const useUi = create<UiState>()(
           statsOpen: false,
           rateOpen: false,
           navSeq: s.navSeq + 1,
-        })),
+        }));
+      },
       back: () => {
         const s = get();
         const step = { navSeq: s.navSeq + 1 };
@@ -262,10 +288,10 @@ export const useUi = create<UiState>()(
       setReviewOpen: (reviewOpen) => set({ reviewOpen }),
       tasteOpen: false,
       setTasteOpen: (tasteOpen) =>
-        set(tasteOpen ? { tasteOpen, statsOpen: false, settingsOpen: true, reviewOpen: false, downloadsOpen: false, detail: null } : { tasteOpen }),
+        set(tasteOpen ? { tasteOpen, statsOpen: false, settingsOpen: true, reviewOpen: false, downloadsOpen: false } : { tasteOpen }),
       statsOpen: false,
       setStatsOpen: (statsOpen) =>
-        set(statsOpen ? { statsOpen, tasteOpen: false, settingsOpen: true, reviewOpen: false, downloadsOpen: false, detail: null } : { statsOpen }),
+        set(statsOpen ? { statsOpen, tasteOpen: false, settingsOpen: true, reviewOpen: false, downloadsOpen: false } : { statsOpen }),
       downloadsOpen: false,
       rateOpen: false,
       setRateOpen: (rateOpen) => set({ rateOpen }),
@@ -275,12 +301,12 @@ export const useUi = create<UiState>()(
       setDownloadsOpen: (downloadsOpen) =>
         set(
           downloadsOpen
-            ? { downloadsOpen, settingsOpen: false, reviewOpen: false, tasteOpen: false, statsOpen: false, rateOpen: false, detail: null }
+            ? { downloadsOpen, settingsOpen: false, reviewOpen: false, tasteOpen: false, statsOpen: false, rateOpen: false }
             : { downloadsOpen },
         ),
       playing: null,
       mini: false,
-      setMini: (mini) => set({ mini }),
+      setMini: (mini) => set((s) => ({ mini, liveLeft: mini ? (s.playing?.channel ?? null) : s.liveLeft })),
       detail: null,
       setDestination: (destination) => get().goTab(destination),
       setSettingsOpen: (settingsOpen) =>
@@ -326,7 +352,8 @@ export const useUi = create<UiState>()(
           const trail = s.trails[s.tab].slice(0, -1);
           return { trails: { ...s.trails, [s.tab]: trail }, detail: last(trail), navSeq: s.navSeq + 1 };
         }),
-      stopPlaying: () => set({ playing: null, mini: false }),
+      // Stopped in the corner of a page, the page is already there and keeps its place.
+      stopPlaying: () => set((s) => ({ playing: null, mini: false, liveLeft: (!s.mini && s.playing?.channel) || null })),
     }),
     {
       name: "sin-e-phile.ui",
@@ -338,6 +365,7 @@ export const useUi = create<UiState>()(
         tab: s.tab,
         trails: s.trails,
         browse: s.browse,
+        liveTab: s.liveTab,
         personNames: s.personNames,
         searchQuery: s.searchQuery,
       }),
@@ -355,6 +383,7 @@ export const useUi = create<UiState>()(
           browse: { ...current.browse, ...(s.browse ?? {}) },
           personNames: { ...current.personNames, ...(s.personNames ?? {}) },
           searchQuery: s.searchQuery ?? current.searchQuery,
+          liveTab: s.liveTab ?? current.liveTab,
         };
       },
     },

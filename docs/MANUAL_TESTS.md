@@ -200,3 +200,16 @@ measured without you; what is missing is your own shows, which are newer than an
 - [ ] **An evening:** set the sleep timer to the end of the episode; watch in Night mode for a while: is quiet speech
       clear, are loud scenes calm, does the sound "breathe"?
 - [ ] **D108:** in the first second or two of a film, with the sound up, is there a click or a tiny gap?
+
+## Live channels (Phase 25)
+
+Only if you have a playlist of your own. Everything was built and measured against channels invented on this PC, which
+behave better than a real service does.
+
+- [ ] **Add it** (Live, by address, file or sign-in): do the names, categories and guide look right? Say which are odd:
+      real lists are untidier than any I could invent.
+- [ ] **Watch for half an hour**, changing channel often: how long until the picture (under 3 seconds)? Does one that does
+      not come say why? Pause for five minutes and go on.
+- [ ] **Record** something an hour ahead, put the PC to sleep, and see whether it wakes and the recording is in your
+      library afterwards.
+- [ ] **By pad, on the television:** the list, the guide, channel up and down, Y and X.

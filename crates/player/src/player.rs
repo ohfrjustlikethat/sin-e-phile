@@ -329,20 +329,34 @@ impl Player {
 
     /// Open a URL or a path, optionally starting at `start` seconds (position resume).
     pub fn load(&self, target: &str, start: Option<f64>) -> Result<(), PlayerError> {
-        {
-            let mut s = self.seen.0.lock().expect("seen");
-            *s = Seen {
-                started_at: Some(Instant::now()),
-                ..Default::default()
-            };
+        let start = start.filter(|s| *s > 0.0);
+        let options = start.map_or(String::new(), |t| format!("start={t:.3}"));
+        self.load_with(target, &options)
+    }
+
+    /// Open `target` with options for this file alone, as `loadfile` takes them.
+    pub(crate) fn load_with(&self, target: &str, options: &str) -> Result<(), PlayerError> {
+        *self.seen.0.lock().expect("seen") = Seen {
+            started_at: Some(Instant::now()),
+            ..Default::default()
+        };
+        if options.is_empty() {
+            return self.cmd(&["loadfile", target, "replace"]);
         }
-        match start.filter(|s| *s > 0.0) {
-            Some(t) => {
-                let opt = format!("start={t:.3}");
-                self.cmd(&["loadfile", target, "replace", "-1", &opt])
-            }
-            None => self.cmd(&["loadfile", target, "replace"]),
-        }
+        self.cmd(&["loadfile", target, "replace", "-1", options])
+    }
+
+    /// Why what was opened last could not be played, or broke off.
+    pub fn failed(&self) -> Option<String> {
+        let seen = self.seen.0.lock().expect("seen");
+        let ended = seen.ended.as_ref().filter(|(reason, _)| *reason == 4);
+        ended.map(|(_, why)| why.clone())
+    }
+
+    /// What the player holds of what it plays, as mpv describes it.
+    pub(crate) fn cached(&self) -> serde_json::Value {
+        let state = self.get("demuxer-cache-state").unwrap_or_default();
+        serde_json::from_str(&state).unwrap_or_default()
     }
 
     /// Wait for the file to load, or for it to fail with mpv's reason.
@@ -402,8 +416,7 @@ impl Player {
     /// Whether the place `at` seconds in can be written from, or gone back to without asking for it again. mpv counts a
     /// passage as here only once the key frame after it, or the end, was read, and leaves out what it does not count.
     pub fn holds(&self, at: f64) -> bool {
-        let state = self.get("demuxer-cache-state").unwrap_or_default();
-        let state: serde_json::Value = serde_json::from_str(&state).unwrap_or_default();
+        let state = self.cached();
         let place = |range: &serde_json::Value, side: &str| range.get(side)?.as_f64();
         let ranges = state["seekable-ranges"].as_array().into_iter().flatten();
         // The first picture of a film is often a little after its zero.
@@ -884,7 +897,7 @@ fn pump(mpv: &Mpv, seen: &(Mutex<Seen>, Condvar), pointer: &Mutex<Option<Pointer
             }
             continue;
         }
-        if let Some(t) = text {
+        if let Some(t) = text.map(|t| crate::quiet::quiet(&t)) {
             // Writing what comes of a stream always says that it is experimental, and where it begins.
             if t.starts_with("[recorder]") {
                 tracing::debug!(target: "mpv", "{t}");

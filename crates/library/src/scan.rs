@@ -232,6 +232,37 @@ pub async fn record(
     Ok((up, None))
 }
 
+/// File one the app made itself, a download or a recording: its folder is a library folder, and the file is recorded
+/// like any other. When it is known which title it is, that is its match, confirmed; otherwise it is identified by its
+/// name, as a scan would.
+pub async fn keep_file(
+    db: &Db,
+    dir: &Path,
+    file: &Path,
+    title: Option<i64>,
+    probe: Prober,
+) -> Result<(), DbError> {
+    let library = LibraryRepository::new(db);
+    let folder_id = library.add_folder(&path_text(dir)).await?;
+    let Some(found) = on_disk(file) else {
+        return Ok(());
+    };
+    let (up, _) = record(db, folder_id, &found).await?;
+    if let Some(media_item_id) = title {
+        let known = FileMatch {
+            media_item_id,
+            confidence: 1.0,
+            method: MatchMethod::Metadata,
+            covers: 1,
+            confirmed: true,
+        };
+        library.set_match(up.id(), &known).await?;
+    } else if let Some(f) = library.file(up.id()).await? {
+        identify_file(db, dir, &f, probe, &Cache::default()).await?;
+    }
+    Ok(())
+}
+
 /// What to store for an identification: a match with its confidence (the best guess even
 /// when unsure, so the queue can show it), and the candidates when it must be asked.
 pub async fn store(

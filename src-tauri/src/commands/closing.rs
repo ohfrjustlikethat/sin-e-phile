@@ -1,13 +1,14 @@
 //! Appendix F, I50: closing the window while downloads run. The decision is `sinephile_downloads::closing`; this is
-//! the window's close, the question to the frontend, and the tray that keeps downloading.
+//! the window's close, the question to the frontend, and the tray that keeps downloading, and recording (Phase 25).
 
 use std::sync::Mutex;
 
+use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use sinephile_downloads::closing::{closing, running, tray_line, Closing, OnClose};
+use sinephile_downloads::closing::{closing, running, tray_line, Closing, OnClose, Work};
 use sinephile_persistence::repositories::{DownloadRepository, ProfileRepository};
 
 use crate::state::AppState;
@@ -17,6 +18,14 @@ pub const ON_CLOSE: &str = "downloads.on_close";
 
 /// The tray icon, while the window is hidden and downloads carry on.
 static TRAY: Mutex<Option<TrayIcon>> = Mutex::new(None);
+/// What its tooltip says goes on, and how far the downloads are.
+static GOES_ON: Mutex<(Work, Option<f64>)> = Mutex::new((
+    Work {
+        downloads: 0,
+        recordings: 0,
+    },
+    None,
+));
 
 async fn choice(app: &AppHandle) -> OnClose {
     let Some(db) = app.state::<AppState>().db() else {
@@ -32,28 +41,38 @@ async fn choice(app: &AppHandle) -> OnClose {
     )
 }
 
-async fn running_now(app: &AppHandle) -> usize {
+async fn running_now(app: &AppHandle) -> Work {
     let Some(db) = app.state::<AppState>().db() else {
-        return 0;
+        return Work::default();
     };
-    running(
-        &DownloadRepository::new(&db)
-            .open()
-            .await
-            .unwrap_or_default(),
-    )
+    let open = DownloadRepository::new(&db).open().await;
+    Work {
+        downloads: running(&open.unwrap_or_default()),
+        recordings: super::live::recordings_due(&db).await,
+    }
+}
+
+/// What the page asks about before the app closes.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct StillRunning {
+    pub downloads: i32,
+    pub recordings: i32,
 }
 
 /// The window asked to close, or the pad's system menu chose Exit: quit, ask, or go to the tray.
 pub fn request_quit(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let n = running_now(&app).await;
-        match closing(n, choice(&app).await) {
+        let work = running_now(&app).await;
+        match closing(work, choice(&app).await) {
             Closing::Quit => app.exit(0),
-            Closing::Ask { running } => {
+            Closing::Ask(work) => {
                 // The window may be minimised; the question must be seen.
                 show(&app);
-                let _ = app.emit("quit-asked", running as i32);
+                let asked = StillRunning {
+                    downloads: work.downloads as i32,
+                    recordings: work.recordings as i32,
+                };
+                let _ = app.emit("quit-asked", asked);
             }
             Closing::Tray => to_tray(&app),
         }
@@ -80,10 +99,10 @@ fn from_tray(app: &AppHandle) {
 fn to_tray(app: &AppHandle) {
     let made = (|| -> tauri::Result<TrayIcon> {
         let open = MenuItem::with_id(app, "open", "Open sin·e·phile", true, None::<&str>)?;
-        let quit = MenuItem::with_id(app, "quit", "Quit and stop downloads", true, None::<&str>)?;
+        let quit = MenuItem::with_id(app, "quit", "Quit and stop everything", true, None::<&str>)?;
         let menu = Menu::with_items(app, &[&open, &quit])?;
         let mut tray = TrayIconBuilder::with_id("downloads")
-            .tooltip("sin·e·phile: downloading")
+            .tooltip(tooltip())
             .menu(&menu)
             .show_menu_on_left_click(false)
             .on_menu_event(|app, event| match event.id().as_ref() {
@@ -121,10 +140,30 @@ fn to_tray(app: &AppHandle) {
 }
 
 /// The tray's tooltip, from the downloads loop: how many and how far.
-pub fn tray_progress(running: usize, fraction: Option<f64>) {
+pub fn tray_progress(downloads: usize, fraction: Option<f64>) {
+    {
+        let mut on = GOES_ON.lock().expect("goes on");
+        on.0.downloads = downloads;
+        on.1 = fraction;
+    }
+    retell();
+}
+
+/// The same, from the recordings loop: how many are running or due.
+pub fn tray_recordings(recordings: usize) {
+    GOES_ON.lock().expect("goes on").0.recordings = recordings;
+    retell();
+}
+
+fn tooltip() -> String {
+    let on = GOES_ON.lock().expect("goes on");
+    tray_line(on.0, on.1)
+}
+
+fn retell() {
     if let Ok(t) = TRAY.lock() {
         if let Some(tray) = t.as_ref() {
-            let _ = tray.set_tooltip(Some(tray_line(running, fraction)));
+            let _ = tray.set_tooltip(Some(tooltip()));
         }
     }
 }

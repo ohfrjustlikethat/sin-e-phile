@@ -38,6 +38,37 @@ use tauri_specta::{collect_commands, Builder};
 fn ipc_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
+            commands::live::live_sources,
+            commands::live::live_add,
+            commands::live::live_rename,
+            commands::live::live_set_guide,
+            commands::live::live_sign_in_again,
+            commands::live::live_remove,
+            commands::live::live_refresh,
+            commands::live::live_pick_file,
+            commands::live::live_page,
+            commands::live::live_counts,
+            commands::live::live_guide,
+            commands::live::live_channel,
+            commands::live::live_beside,
+            commands::live::live_place,
+            commands::live::live_number,
+            commands::live::live_favourite,
+            commands::live::live_order_favourites,
+            commands::live::live_logo,
+            commands::live::live_open,
+            commands::live::live_seek,
+            commands::live::live_pause,
+            commands::live::live_quality,
+            commands::live::live_check_one,
+            commands::live::live_check,
+            commands::live::live_check_stop,
+            commands::live::live_watched,
+            commands::live::live_record,
+            commands::live::live_recordings,
+            commands::live::live_stop_recording,
+            commands::live::live_remove_recording,
+            commands::live::live_tonight,
             commands::system::get_hardware_profile,
             commands::browse::browse,
             commands::browse::browse_facets,
@@ -305,6 +336,9 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::made::SubtitleModelProgress>()
         .typ::<commands::made::SubtitlesMade>()
         .typ::<commands::faces::FacesModelProgress>()
+        .typ::<commands::live::LiveStateView>()
+        .typ::<commands::live::LiveCheckView>()
+        .typ::<commands::closing::StillRunning>()
 }
 
 pub fn run() {
@@ -372,6 +406,8 @@ pub fn run() {
             commands::binge::start(app.handle().clone());
             tauri::async_runtime::spawn(commands::downloads::downloads_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::season::top_up_loop(app.handle().clone()));
+            tauri::async_runtime::spawn(commands::live::recordings_loop(app.handle().clone()));
+            tauri::async_runtime::spawn(commands::live::keep_current(app.handle().clone()));
             tauri::async_runtime::spawn(commands::home::warm_models(app.handle().clone()));
             tauri::async_runtime::spawn(commands::browse::warm(app.handle().clone()));
             tauri::async_runtime::spawn(commands::search::model_upkeep(app.handle().clone()));
@@ -463,6 +499,7 @@ pub fn run() {
         .run(|app, event| {
             // Appendix F, I65: the database's upkeep as the app closes (statistics, the log folded in).
             if let tauri::RunEvent::Exit = event {
+                commands::live::close();
                 if let Some(db) = app.state::<state::AppState>().db() {
                     match tauri::async_runtime::block_on(db.care_at_exit()) {
                         Ok(()) => tracing::info!("database cared for at exit"),

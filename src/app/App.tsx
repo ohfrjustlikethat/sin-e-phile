@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Masthead } from "@/app/Masthead";
 import { PlayerScreen } from "@/features/player/PlayerScreen";
 import { DetailScreen } from "@/features/detail/DetailScreen";
@@ -6,8 +6,8 @@ import { useDropToPlay } from "@/features/player/useDropToPlay";
 import { useLaunches } from "./launches";
 import { useDesktop, useTvStart } from "./desktop";
 import { sendPlayerIntent } from "@/features/player/intentBus";
-import { adjustValue, moveFocus, moveHeld, startGamepad } from "@/lib/gamepad";
-import { LiveScreen } from "@/features/live/LiveScreen";
+import { adjustValue, moveFocus, moveHeld, pressMenuKey, startGamepad } from "@/lib/gamepad";
+import { LiveNotices } from "@/features/live/LiveNotices";
 import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
 import { PadPicker, closePadPicker, openPadPicker } from "@/app/PadPicker";
 import { SystemMenu, closeSystemMenu, openSystemMenu } from "@/app/SystemMenu";
@@ -50,6 +50,11 @@ import { BackBar, usePageName } from "./BackBar";
 import { handleBack } from "./backKey";
 import { surpriseMe } from "@/features/home/surprise";
 
+// Live is a tenth of the app's script, and many people have no channels: it is read when it is first opened.
+const live = () => import("@/features/live");
+const LiveScreen = lazy(() => live().then((m) => ({ default: m.LiveScreen })));
+const LivePlayer = lazy(() => live().then((m) => ({ default: m.LivePlayer })));
+
 /** Full screen for the whole app window (ADR-0042: View, or picking the pad up), from any window state. */
 async function fullscreen(on?: boolean) {
   await setWindowFullscreen(on);
@@ -64,6 +69,15 @@ function jumpInGrid(by: "letter" | "page", next: boolean): boolean {
   if (!grid) return false;
   grid.dispatchEvent(new CustomEvent("pad-jump", { detail: { by, next } }));
   return true;
+}
+
+/**
+ * A step within a part of the page that knows its own way better than the nearest box does (the guide, Phase 25: down
+ * is what is on there at the same hour): sent to it as `pad-move`, and true if it took it.
+ */
+function moveWithin(direction: string): boolean {
+  const own = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-pad-own]");
+  return !!own && !own.dispatchEvent(new CustomEvent("pad-move", { detail: direction, cancelable: true }));
 }
 
 /** The focused tile, if focus is on one (ADR-0042's tilt and press apply to tiles only). */
@@ -202,6 +216,10 @@ export function App() {
                 play("move");
                 break;
               }
+              if (moveWithin(action.direction)) {
+                play("move");
+                break;
+              }
               // Left and Right set a focused slider rather than leave it (Phase 16).
               const adjusted = adjustValue(action.direction);
               if (adjusted) play(adjusted === "changed" ? "move" : "edge");
@@ -260,11 +278,9 @@ export function App() {
               jumpInGrid("page", action.next);
               break;
             case "options":
-              // What the keyboard's context-menu key does, sent to whatever has focus: a
-              // recommended card opens "not for me" (Phase 18); anything else ignores it.
-              document.activeElement?.dispatchEvent(
-                new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true, cancelable: true }),
-              );
+              // To whatever has focus: a card opens its menu (Phase 18), a programme its panel (Phase 25);
+              // anything else ignores it.
+              pressMenuKey(document.activeElement);
               break;
           }
         },
@@ -418,7 +434,9 @@ export function App() {
             ) : destination === "films" || destination === "tv" ? (
               <LibraryShelf shows={destination === "tv"} />
             ) : (
-              <LiveScreen />
+              <Suspense>
+                <LiveScreen />
+              </Suspense>
             )}
             </div>
           </main>
@@ -435,6 +453,7 @@ export function App() {
         </div>
       )}
       <DownloadNotices />
+      <LiveNotices />
       <MadeNotices />
       <Toaster />
       {onboarding && !full && <Onboarding onDone={() => setOnboarding(false)} />}
@@ -451,7 +470,7 @@ export function App() {
           }
           data-no-focus-ring
         >
-          <PlayerScreen mini={mini} />
+          {playing.channel === undefined ? <PlayerScreen mini={mini} /> : <Suspense><LivePlayer mini={mini} /></Suspense>}
           {full && <FocusLayer />}
         </div>
       )}
@@ -466,9 +485,11 @@ function MadeNotices() {
   return null;
 }
 
-/** Every add, save and connect, said where focus went (src/lib/toast.ts). */
+/** Every add, save and connect, said where focus went (src/lib/toast.ts). Over a film the player says them. */
 function Toaster() {
   const toasts = useToasts((s) => s.toasts);
   const dismiss = useToasts((s) => s.dismiss);
+  const watching = useUi((s) => !!s.playing && !s.mini);
+  if (watching) return null;
   return <ToastStack toasts={toasts} onDismiss={dismiss} />;
 }

@@ -4,7 +4,7 @@
 standing rules. `SPEC.md` is the constitution, but you do *not* re-read it end to
 end — see the session start ritual below.**
 
-*Synced against `SPEC.md` spec_version **4.12.0**. When `SPEC.md` is amended, resync
+*Synced against `SPEC.md` spec_version **4.13.0**. When `SPEC.md` is amended, resync
 this file in the same commit; a stale line here is worse than a stale line anywhere
 else, because this one loads into every session.*
 
@@ -336,6 +336,11 @@ their films, best known first.
 **Who is on screen** (ADR-0064, Tier 2): YuNet and SFace (openly licensed) behind a button with their size; cast photos by
 IMDb id from Wikidata and Commons with no key, and TMDB with one. Only the film's listed cast is ever compared, the frame
 is never kept or sent, only the numbers of published photos are kept, and it never runs on a person's own pictures.
+
+**Live channels come from the person** (ADR-0065, ADR-0066): a playlist by address, file or sign-in; no service is built
+in and none is named, because the free ones' terms forbid it. A channel's address is a password: kept wrapped for this
+Windows account, never logged. The app chooses an HLS channel's size, bounds what a pause keeps (12 GB), gives up after
+ten seconds and says why; a recording is a player of its own and lands in the library.
 
 **TMDB is optional, and no key ever ships** (ADR-0013, ADR-0027). The app is fully
 functional on the offline IMDb + MovieLens catalogue with no key. Each user supplies

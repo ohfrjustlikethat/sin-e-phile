@@ -15,7 +15,10 @@ use crate::state::AppState;
 
 struct Desktop {
     media: Option<Arc<win::MediaControls>>,
-    display: Option<win::DisplayRequest>,
+    display: Option<win::KeepAwake>,
+    /// The PC itself, while a channel is recorded; and what wakes it for the next recording.
+    recording: Option<win::KeepAwake>,
+    alarm: Option<win::Alarm>,
     awake: Awake,
     status: Option<win::Status>,
     bar: Option<Bar>,
@@ -45,12 +48,22 @@ pub fn setup(app: &AppHandle) {
     if let Err(error) = win::taskbar::install(hwnd, move |id| on_toolbar(&toolbar, id)) {
         tracing::warn!(%error, "taskbar toolbar unavailable");
     }
-    let display = win::DisplayRequest::new()
+    let display = win::KeepAwake::display()
         .inspect_err(|error| tracing::warn!(%error, "display request unavailable"))
+        .ok();
+    let recording = win::KeepAwake::system()
+        .inspect_err(|error| tracing::warn!(%error, "system request unavailable"))
+        .ok();
+    let alarm = win::Alarm::new()
+        .inspect_err(
+            |error| tracing::warn!(%error, "no timer; this PC is not woken for a recording"),
+        )
         .ok();
     *DESKTOP.lock().expect("desktop") = Some(Desktop {
         media,
         display,
+        recording,
+        alarm,
         awake: Awake::default(),
         status: None,
         bar: None,
@@ -121,6 +134,34 @@ pub fn player_tick(app: &AppHandle, open: bool, paused: bool) {
         }
         let _ = app.run_on_main_thread(move || win::taskbar::playing(status));
     }
+}
+
+/// Phase 25: the PC kept from sleeping while something records.
+pub fn recording(running: bool) {
+    let mut guard = DESKTOP.lock().expect("desktop");
+    if let Some(r) = guard.as_mut().and_then(|d| d.recording.as_mut()) {
+        if let Err(error) = r.keep_awake(running) {
+            tracing::warn!(%error, "system request");
+        }
+    }
+}
+
+/// Phase 25: the PC woken at a moment (seconds since 1970) for a recording, or at none.
+pub fn wake_at(at: Option<i64>) {
+    let guard = DESKTOP.lock().expect("desktop");
+    if let Some(alarm) = guard.as_ref().and_then(|d| d.alarm.as_ref()) {
+        match alarm.set(at) {
+            Ok(()) => tracing::debug!(?at, "the next recording"),
+            Err(error) => tracing::warn!(%error, "this PC is not woken for the next recording"),
+        }
+    }
+}
+
+/// The screen's height in pixels: a picture taller than that is work nobody sees.
+pub fn screen_height(app: &AppHandle) -> Option<u32> {
+    let window = app.get_webview_window("main")?;
+    let monitor = window.current_monitor().ok().flatten()?;
+    Some(monitor.size().height)
 }
 
 /// The downloads, as the taskbar button's bar.

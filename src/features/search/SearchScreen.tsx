@@ -6,6 +6,7 @@ import { Skeleton, EmptyState } from "@/design-system";
 import { TitleCard } from "@/features/home/TitleCard";
 import { moveFocus, type Direction } from "@/lib/gamepad";
 import { MeaningDownload } from "./MeaningDownload";
+import { keepsFocus } from "@/lib/scrollMemory";
 import { useUi } from "@/lib/store";
 
 /**
@@ -177,6 +178,8 @@ export function SearchScreen() {
   }, []);
   // Kept while away: search keeps its words and its trail like a tab (Phase 16).
   const [query, setQuery] = useState(() => useUi.getState().searchQuery);
+  // Back from a result, the focus is that result's; the field taking it would open the pad's keyboard over them all.
+  const [returned] = useState(() => query !== "" && keepsFocus("search|"));
   useEffect(() => useUi.getState().setSearchQuery(query), [query]);
   const [response, setResponse] = useState<SearchResponse | null>(null);
   const [searching, setSearching] = useState(false);
@@ -291,7 +294,7 @@ export function SearchScreen() {
         article under it (§9.0, the MUBI reference).
       */}
       <input
-        autoFocus
+        autoFocus={!returned}
         value={query}
         onChange={(e) => setQuery(e.currentTarget.value)}
         onKeyDown={onKeyDown}

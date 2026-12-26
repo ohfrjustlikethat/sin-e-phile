@@ -5211,3 +5211,341 @@ async fn segment_repository_surface() {
     repo.set_playback(viewer, series, &chosen).await.unwrap();
     assert_eq!(repo.playback_of(viewer, series).await.unwrap(), chosen);
 }
+
+#[tokio::test]
+async fn live_repository_surface() {
+    // Phase 25 (migration 0052): playlists, channels, the guide, favourites, what was watched, recordings.
+    use sinephile_persistence::repositories::live::{
+        ChannelsAsked, ChannelsOf, GuideName, ListedChannel, LiveProgramme, LiveRepository,
+        NewLiveSource, NewRecording, OnAir,
+    };
+    use std::collections::{HashMap, HashSet};
+    let db = Db::in_memory().await.expect("open");
+    let repo = LiveRepository::new(&db);
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.create("One", true).await.unwrap();
+    let them = profiles.create("Two", false).await.unwrap();
+    let film = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+
+    // add_source, sources, rename_source, set_guide, move_source, set_standing, set_trouble
+    let secret: &[u8] = b"wrapped";
+    let source = repo
+        .add_source(&NewLiveSource {
+            kind: "account",
+            name: "Mine",
+            address: None,
+            secret: Some(secret),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let other = repo
+        .add_source(&NewLiveSource {
+            kind: "file",
+            name: "A file",
+            address: Some("C:/tv.m3u"),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    repo.rename_source(source, "Ours").await.unwrap();
+    repo.set_guide(source, Some("https://tv.example/guide.xml"), None)
+        .await
+        .unwrap();
+    repo.set_guide(other, None, Some(secret)).await.unwrap();
+    repo.move_source(other, Some("D:/tv.m3u"), None)
+        .await
+        .unwrap();
+    repo.set_standing(source, Some(1), Some(9_000))
+        .await
+        .unwrap();
+    repo.set_trouble(source, false, Some("It did not answer."))
+        .await
+        .unwrap();
+    repo.set_trouble(source, true, Some("No guide."))
+        .await
+        .unwrap();
+    let all = repo.sources().await.unwrap();
+    assert_eq!(all.len(), 2);
+    assert_eq!(all[0].name, "Ours");
+    assert_eq!(all[0].secret.as_deref(), Some(secret));
+    assert_eq!(
+        all[0].guide.as_deref(),
+        Some("https://tv.example/guide.xml")
+    );
+    assert_eq!(all[1].guide_secret.as_deref(), Some(secret));
+    assert_eq!((all[0].at_once, all[0].ends), (Some(1), Some(9_000)));
+    assert_eq!(all[0].trouble.as_deref(), Some("It did not answer."));
+    assert_eq!(all[0].guide_trouble.as_deref(), Some("No guide."));
+    assert_eq!(all[1].address.as_deref(), Some("D:/tv.m3u"));
+    assert_eq!(repo.plays(source).await.unwrap(), None);
+
+    // replace_channels, plays, to_match
+    let listed = |name: &str, number: i64| ListedChannel {
+        known_by: format!("{name}|"),
+        name: name.into(),
+        number: Some(number),
+        category: Some(if number < 3 { "News" } else { "Films" }.into()),
+        country: Some("GB".into()),
+        given_id: Some(format!("{name}.uk")),
+        kept_days: number,
+        ..Default::default()
+    };
+    let first = [
+        listed("Alpha", 1),
+        listed("Beta 100%", 2),
+        listed("Gamma", 3),
+    ];
+    repo.replace_channels(source, &first, b"plays", 100)
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.plays(source).await.unwrap().as_deref(),
+        Some(&b"plays"[..])
+    );
+    let matched = repo.to_match(source).await.unwrap();
+    assert_eq!(matched.len(), 3);
+    assert_eq!(
+        (matched[1].name.as_str(), matched[1].kept_days),
+        ("Beta 100%", 2)
+    );
+    let (alpha, beta, gamma) = (matched[0].id, matched[1].id, matched[2].id);
+    let mine = &repo.sources().await.unwrap()[0];
+    assert_eq!(
+        (mine.channels, mine.read_at, mine.trouble.as_deref()),
+        (3, Some(100), None)
+    );
+
+    // add_programmes, finish_guide, programmes: a missing end, one no longer said, one long over
+    let on = |guide: &str, start: i64, stop: i64, title: &str| LiveProgramme {
+        guide_id: guide.into(),
+        start,
+        stop,
+        title: title.into(),
+        ..Default::default()
+    };
+    repo.add_programmes(
+        source,
+        &[
+            on("g1", 100, 200, "Long over"),
+            on("g1", 1_000, 0, "Sunrise"),
+            on("g1", 2_000, 0, "The News"),
+            on("g1", 3_000, 4_000, "Taken out"),
+            LiveProgramme {
+                category: Some("film".into()),
+                year: Some(1927),
+                ..on("g3", 1_500, 7_500, "Sunrise")
+            },
+        ],
+    )
+    .await
+    .unwrap();
+    let starts = HashMap::from([
+        ("g1".to_owned(), HashSet::from([100, 1_000, 2_000])),
+        ("g3".to_owned(), HashSet::from([1_500])),
+    ]);
+    let known = [(alpha, "g1".to_owned()), (gamma, "g3".to_owned())];
+    repo.finish_guide(source, &known, &starts, 500, 600)
+        .await
+        .unwrap();
+    let g1 = ["g1".to_owned()];
+    let shown = repo.programmes(source, &g1, 0, 10_000).await.unwrap();
+    let times: Vec<_> = shown.iter().map(|p| (p.start, p.stop)).collect();
+    assert_eq!(times, [(1_000, 2_000), (2_000, 5_600)]);
+    assert_eq!(
+        repo.programmes(source, &g1, 2_000, 2_001)
+            .await
+            .unwrap()
+            .len(),
+        1,
+        "only what is still on"
+    );
+    let mine = &repo.sources().await.unwrap()[0];
+    assert_eq!(
+        (
+            mine.guide_read_at,
+            mine.guide_until,
+            mine.guide_trouble.as_deref()
+        ),
+        (Some(600), Some(7_500), None)
+    );
+
+    // unplaced, place, on_air; and a programme that changes its name is nobody's film any more
+    let mut names = repo.unplaced(1_200).await.unwrap();
+    names.sort_by_key(|n| (n.title.clone(), n.year));
+    assert_eq!(names.len(), 3, "the year tells two of one name apart");
+    assert_eq!(
+        names[1],
+        GuideName {
+            title: "Sunrise".into(),
+            year: Some(1927),
+            category: Some("film".into()),
+            episodic: false,
+            seconds: 6_000,
+        }
+    );
+    repo.place(&[("Sunrise".into(), Some(1927), film)])
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.on_air(1_600, 9_000).await.unwrap(),
+        [OnAir {
+            media_item_id: film,
+            channel_id: gamma,
+            channel: "Gamma".into(),
+            start: 1_500,
+            stop: 7_500,
+        }]
+    );
+    repo.add_programmes(source, &[on("g3", 1_500, 7_500, "Sunset")])
+        .await
+        .unwrap();
+    assert_eq!(repo.on_air(1_600, 9_000).await.unwrap(), []);
+
+    // set_favourite, order_favourites, watched, mark, channel, channels, channel_order, channel_counts
+    for id in [alpha, gamma, beta] {
+        repo.set_favourite(me, id, true).await.unwrap();
+    }
+    repo.set_favourite(me, beta, false).await.unwrap();
+    repo.set_favourite(me, beta, true).await.unwrap();
+    repo.order_favourites(me, &[gamma, beta]).await.unwrap();
+    repo.watched(me, beta, 50).await.unwrap();
+    repo.watched(me, alpha, 60).await.unwrap();
+    repo.mark(beta, Some(("It is not there.", 5_000)))
+        .await
+        .unwrap();
+    let everything = ChannelsAsked {
+        profile_id: me,
+        now: 1_200,
+        ..Default::default()
+    };
+    let ids = |r: (
+        i64,
+        Vec<sinephile_persistence::repositories::live::LiveChannel>,
+    )| { (r.0, r.1.iter().map(|c| c.id).collect::<Vec<_>>()) };
+    let asked = |of, text| ChannelsAsked {
+        of,
+        text,
+        ..everything.clone()
+    };
+    let favourites = asked(ChannelsOf::Favourites, None);
+    assert_eq!(
+        ids(repo.channels(&favourites, 0, 9).await.unwrap()),
+        (3, vec![gamma, beta, alpha])
+    );
+    let theirs = ChannelsAsked {
+        profile_id: them,
+        ..favourites.clone()
+    };
+    assert_eq!(repo.channels(&theirs, 0, 9).await.unwrap().0, 0);
+    let recent = asked(ChannelsOf::Recent, None);
+    assert_eq!(
+        ids(repo.channels(&recent, 0, 9).await.unwrap()),
+        (2, vec![alpha, beta])
+    );
+    assert_eq!(
+        ids(repo.channels(&everything, 1, 1).await.unwrap()),
+        (3, vec![beta])
+    );
+    for (text, found) in [
+        ("0%", vec![beta]),
+        ("sunset", vec![gamma]),
+        ("_", vec![]),
+        (" ", vec![alpha, beta, gamma]),
+    ] {
+        let asked = asked(ChannelsOf::All, Some(text));
+        assert_eq!(
+            ids(repo.channels(&asked, 0, 9).await.unwrap()).1,
+            found,
+            "{text}"
+        );
+    }
+    let narrowed = ChannelsAsked {
+        category: Some("News"),
+        country: Some("GB"),
+        source_id: Some(source),
+        hide_dead_since: Some(4_000),
+        ..everything.clone()
+    };
+    assert_eq!(
+        repo.channel_order(&narrowed).await.unwrap(),
+        [(alpha, Some(1))]
+    );
+    let one = repo.channel(me, beta).await.unwrap().unwrap();
+    assert!(one.favourite && one.dead_why.as_deref() == Some("It is not there."));
+    assert!(!repo.channel(them, beta).await.unwrap().unwrap().favourite);
+    repo.mark(beta, None).await.unwrap();
+    assert_eq!(repo.channel(me, beta).await.unwrap().unwrap().dead_at, None);
+    let counts = repo.channel_counts(me).await.unwrap();
+    assert_eq!((counts.all, counts.favourites, counts.recent), (3, 3, 2));
+    assert_eq!(
+        counts.categories,
+        [("News".to_owned(), 2), ("Films".to_owned(), 1)]
+    );
+    assert_eq!(counts.countries, [("GB".to_owned(), 3)]);
+    assert_eq!((counts.kept_days, counts.guide_until), (3, Some(7_500)));
+
+    // A new reading: Alpha moved, Beta went but was chosen, Gamma went and was let go.
+    repo.set_favourite(me, gamma, false).await.unwrap();
+    repo.replace_channels(
+        source,
+        &[listed("Delta", 1), listed("Alpha", 7)],
+        b"again",
+        200,
+    )
+    .await
+    .unwrap();
+    let (total, now) = repo.channels(&everything, 0, 9).await.unwrap();
+    assert_eq!((total, now[1].id, now[1].number), (2, alpha, Some(7)));
+    assert!(now[1].favourite, "a favourite stays one");
+    assert!(repo.channel(me, beta).await.unwrap().unwrap().gone);
+    assert!(repo.channel(me, gamma).await.unwrap().is_none());
+    repo.set_favourite(me, beta, false).await.unwrap();
+    assert!(
+        repo.channel(me, beta).await.unwrap().is_none(),
+        "it was only there because it was chosen"
+    );
+
+    // add_recording, recordings, recording, note_recording, move_recording, remove_recording
+    let new = |title: &str, start: i64| NewRecording {
+        channel_id: alpha,
+        title: title.into(),
+        media_item_id: Some(film),
+        start,
+        stop: start + 100,
+        ..Default::default()
+    };
+    let later = repo.add_recording(&new("Later", 9_000)).await.unwrap();
+    let over = repo.add_recording(&new("Over", 1_000)).await.unwrap();
+    let soon = repo.add_recording(&new("Soon", 5_000)).await.unwrap();
+    assert!(repo
+        .add_recording(&NewRecording {
+            channel_id: gamma,
+            ..new("Nowhere", 1)
+        })
+        .await
+        .is_err());
+    let files = ["C:/a.mkv".to_owned(), "C:/a 2.mkv".to_owned()];
+    repo.note_recording(over, "short", Some("The channel broke off."), &files, 77)
+        .await
+        .unwrap();
+    repo.move_recording(later, 9_100, 9_300).await.unwrap();
+    let list = repo.recordings().await.unwrap();
+    let titles: Vec<_> = list.iter().map(|r| r.what.title.as_str()).collect();
+    assert_eq!(titles, ["Soon", "Later", "Over"]);
+    assert_eq!(list[2].files, files);
+    assert_eq!((list[2].bytes, list[2].state.as_str()), (77, "short"));
+    assert_eq!((list[1].what.start, list[1].what.stop), (9_100, 9_300));
+    repo.remove_recording(soon).await.unwrap();
+    assert!(repo.recording(soon).await.unwrap().is_none());
+
+    // remove_source: its channels go, what was recorded from them stays under their name.
+    repo.remove_source(source).await.unwrap();
+    assert_eq!(repo.sources().await.unwrap().len(), 1);
+    let kept = repo.recording(over).await.unwrap().unwrap();
+    assert_eq!((kept.channel_id, kept.channel.as_str()), (None, "Alpha"));
+    assert_eq!(repo.channel_counts(me).await.unwrap().all, 0);
+}

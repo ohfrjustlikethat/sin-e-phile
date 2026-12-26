@@ -253,11 +253,9 @@ textarea,
   user-select: text;
 }
 
-/* Scrollbars, so a rail does not get a light-grey system bar across it. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
-}
+/* Scrollbars: a thin mark with no track and no arrows. `scrollbar-width` and `scrollbar-color` stay unset here: where
+ * they are set Chromium draws Windows' own bar, arrows and all, and lets none of these rules or a rail's "none" apply
+ * (Phase 25, seen in the real window; the audits hide every scroll bar). */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -266,11 +264,15 @@ textarea,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border: 3px solid var(--base);
+  background: var(--line-strong) content-box;
+  border: 3px solid transparent;
+  border-radius: 5px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--line-interactive);
+  background-color: var(--line-interactive);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 /* ─── The two typographic primitives §9.0 requires ────────────────────────────

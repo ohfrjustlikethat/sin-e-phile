@@ -19,6 +19,7 @@ pub mod imports;
 pub mod library;
 pub mod library_health;
 pub mod lists;
+pub mod live;
 pub mod made;
 pub mod overlay;
 pub mod playback;

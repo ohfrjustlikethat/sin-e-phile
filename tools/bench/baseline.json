@@ -5,11 +5,15 @@
   "browse_queries_bytes": 13500184,
   "filenames_parse_allocs": 531656,
   "filenames_parse_bytes": 41747572,
-  "frontend_css_bytes": 56704,
-  "frontend_js_bytes": 668497,
-  "frontend_largest_script_bytes": 651940,
-  "identify_allocs": 153077,
-  "identify_bytes": 17420688,
-  "search_keyword_allocs": 6683,
-  "search_keyword_bytes": 1133760
+  "frontend_css_bytes": 58932,
+  "frontend_js_bytes": 779839,
+  "frontend_largest_script_bytes": 690406,
+  "identify_allocs": 153204,
+  "identify_bytes": 17505792,
+  "live_guide_allocs": 1190026,
+  "live_guide_bytes": 26473895,
+  "live_list_allocs": 85012,
+  "live_list_bytes": 6565273,
+  "search_keyword_allocs": 6681,
+  "search_keyword_bytes": 1129536
 }

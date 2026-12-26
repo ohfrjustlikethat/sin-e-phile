@@ -3138,3 +3138,33 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
 - **What was learned**: two series of measurements agree only if both are looked at. The credits had never been checked by
   eye on whole episodes, and six of fifty-seven were wrong.
 - **Next time**: break every rule once as it is written, not at the end; 29 gaps are a day's work found late.
+
+## 2026-12-27 — Phase 25: Live Channels, closed
+
+- **Built**: Live as a real tab. A playlist by address, file or sign-in; 5,000 channels on the screen half a second after
+  Add; a guide as a timeline; favourites, recents, countries and kinds; what is on tonight, from the person's taste;
+  channel up and down, digits, the channel list and the last channel; pausing and going back in a channel; recording now or
+  from the guide, the PC woken for it, the file landing in the library as the film it is; dead channels said, dimmed and
+  passed over.
+- **Numbers**: 0.56 to 1.48 s from the key to the picture (target 3), 2.3 s for the first after launch, 2.85 s for a plain
+  transport stream; a guide of 502,247 programmes in 21.5 s behind the list; no frame over 25 ms in the timeline.
+- **Spec amendments**: A51 (ADR-0065): no live service is built in or named, because the free ones' terms do not allow
+  another app to use them. ADR-0066: how a channel is played, kept and given up.
+- **Decisions**: a channel's address is a password, kept wrapped for this Windows account and never logged; the app picks the
+  size of an HLS channel because mpv does not; a pause keeps at most 12 GB; a recording is a player of its own and closing
+  the window asks about it; checking a whole list only when asked, four at a time.
+- **Found by using it**: the pad left TV mode on B; a line that recovered never got its picture back; Back from Downloads
+  lost the title it came from. All fixed.
+- **Regression**: every harness equal to Phase 24's (docs/eval-results.md).
+
+### Phase 25 retrospective
+
+- **What worked**: a made-up service on this PC, with four channels FFmpeg draws as they are watched. Everything a real one
+  does wrong could be asked for by name: silence, a refusal, a web page, a line cut to a quarter.
+- **What did not**: 14 rounds of breaking rules on purpose, most of which found chosen numbers rather than faults. The list
+  of what is left uncaught on purpose is in the learning note; the next phase should stop at the first round that finds
+  only those.
+- **What was learned**: reading the terms before writing the code. The three services SPEC named would have been built,
+  and then removed.
+- **Next time**: the author's own list, on the author's own line, is still the only real test. It is in the batch of
+  manual checks (docs/MANUAL_TESTS.md, Live).

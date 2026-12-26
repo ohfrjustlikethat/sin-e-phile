@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   adjustValue, moveHeld, BUTTON, FOLLOW_GRACE_MS, HOLD_MS, holdStep, type Hold, noteFocus, rescueFocus, heldDirections, moveFocus, navAction, nearest, nearestBox,
-  nearestInRegion, newlyPressed, onScreen, playerIntent, scrollByStick, scrollSpeed, SCROLL_MAX,
+  nearestInRegion, newlyPressed, onScreen, playerIntent, pressMenuKey, scrollByStick, scrollSpeed, SCROLL_MAX,
   shouldRepeat, startGamepad, tiltFor, TILT_MAX, type Box, type PadFrame,
 } from "./gamepad";
 
@@ -251,6 +251,47 @@ describe("startGamepad, with a simulated pad", () => {
     expect(h.pickup).toHaveBeenCalledTimes(1);
     stop();
   });
+
+  it("the keys B and X are sent on as do not end TV mode, as a real one does (Phase 25)", () => {
+    const pad = { connected: true, buttons: Array(17).fill({ pressed: true, value: 1 }), axes: [0, 0] };
+    vi.stubGlobal("navigator", { getGamepads: () => [pad] });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const stop = startGamepad({ player: () => true, nav: vi.fn() });
+    frames.shift()?.(16);
+    expect(document.documentElement.dataset.input).toBe("pad");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    expect(document.documentElement.dataset.input).toBe("pad");
+    // A person's key: the browser says so, which a script's event cannot.
+    const real = new KeyboardEvent("keydown", { key: "Escape" });
+    const add = vi.spyOn(window, "addEventListener");
+    stop();
+    const again = startGamepad({ player: () => true, nav: vi.fn() });
+    frames.pop()?.(32);
+    const heard = add.mock.calls.find(([name]) => name === "keydown")?.[1] as (e: unknown) => void;
+    heard({ ...real, isTrusted: true });
+    expect(document.documentElement.dataset.input).toBeUndefined();
+    add.mockRestore();
+    again();
+  });
+
+  it("X is the menu key and then the menu event, unless the key was taken (Phase 25)", () => {
+    const el = document.body.appendChild(document.createElement("button"));
+    const heard: string[] = [];
+    let takes = false;
+    el.addEventListener("keydown", (e) => {
+      heard.push(e.key);
+      if (takes) e.preventDefault();
+    });
+    document.body.addEventListener("contextmenu", () => heard.push("menu"), { once: true });
+    pressMenuKey(el);
+    takes = true;
+    pressMenuKey(el);
+    expect(heard).toEqual(["ContextMenu", "menu", "ContextMenu"]);
+    pressMenuKey(null);
+    el.remove();
+  });
 });
 
 describe("nearest, wide targets (Phase 9)", () => {
@@ -368,6 +409,37 @@ describe("focus and the right stick, on a page (Phase 16)", () => {
     place(byId("first"), 0, 0, 0, 0);
     moveFocus("down");
     expect(document.activeElement?.id).toBe("middle");
+  });
+
+  it("with nothing focused, the first press goes into the page, and Up into the masthead (Phase 25)", () => {
+    document.body.innerHTML =
+      '<header><button id="brand">sin·e·phile</button></header><main><button id="above">scrolled past</button>' +
+      '<button id="shown">a film</button></main>';
+    place(document.querySelector("main")!, 0, 60, 800, 600);
+    document.querySelector("main")!.style.overflowY = "auto";
+    place(byId("brand"), 0, 0, 100, 40);
+    place(byId("above"), 0, -300, 100, 40);
+    place(byId("shown"), 0, 100, 100, 40);
+    for (const [direction, id] of [["down", "shown"], ["right", "shown"], ["up", "brand"]] as const) {
+      (document.activeElement as HTMLElement).blur();
+      expect(moveFocus(direction)).toBe(true);
+      expect(document.activeElement?.id).toBe(id);
+    }
+  });
+
+  it("something that walks itself is entered at the place it gives, not at its nearest (Phase 25)", () => {
+    document.body.innerHTML =
+      '<main><button id="days">Now</button><div data-pad-own><button id="name" tabindex="-1">a channel</button>' +
+      '<button id="on" tabindex="0">what is on</button></div></main>';
+    place(byId("days"), 0, 0, 100, 30);
+    place(byId("name"), 0, 60, 200, 60);
+    place(byId("on"), 400, 60, 200, 60);
+    byId("days").focus();
+    moveFocus("down");
+    expect(document.activeElement?.id).toBe("on");
+    // From inside it, the nearest is the nearest.
+    moveFocus("left");
+    expect(document.activeElement?.id).toBe("name");
   });
 
   it("a dialog holds the D-pad: Down at its foot stays in it, where a plain group lets go", () => {

@@ -103,18 +103,31 @@ The catalogue knows each film's year; TMDB knows what is in cinemas and on the a
   never reads its search plugins, feeds or tracker lists.
 - **Get qBittorrent:** from its official website (search for "qBittorrent download").
 
-### 10. A VPN (optional, recommended for torrents)
+### 10. Live channels (optional)
+
+Television from a playlist **you** have: from your internet or television provider, a service you subscribe to, or your
+own tuner's software. **The app comes with none and suggests none.**
+
+- **Add it to the app:** **Live**, then paste the playlist's address, choose the file, or sign in with the server, name
+  and password you were given. A programme guide comes with most lists; if yours has a separate one, its address goes
+  in the same place.
+- **It is kept like a password.** A playlist's address usually has your sign-in in it, so it is stored encrypted for
+  your Windows account, and never written to a log. On another PC you will be asked for it again.
+- **Recordings** go to `Recordings` in the app's data folder and are in your library when they are over. The PC wakes
+  for one; it cannot if it is switched off.
+
+### 11. A VPN (optional, recommended for torrents)
 
 - **Add it to the app:** **Settings → Network**: choose your VPN's network adapter. Torrent
   traffic is then bound to it, and **stops if the VPN drops** rather than leaving by your ordinary
   connection.
 
-### 11. An Xbox controller (optional)
+### 12. An Xbox controller (optional)
 
 - **Add it:** connect it (USB or Bluetooth). The whole app works with it: the D-pad and left stick
   move, **A** chooses, **B** goes back, the **right stick scrolls**. In the player, **↑ ↓** volume,
   **← →** seek, **Y** subtitles, **X** sound, **LB / RB** previous and next episode, **Menu** the
-  full panel.
+  full panel. On a channel, **↑ ↓** and **LB / RB** change channel, **Y** lists the channels and **X** records.
 
 ---
 

@@ -827,20 +827,70 @@ fn slowly(file: PathBuf, share: f64) -> String {
     address
 }
 
+/// Twenty seconds of film from a server that sends no more than `here` hundredths of it: a test that needs a film to run
+/// out says when, whatever the speed of the machine it runs on.
+fn as_far_as(dir: &Path, here: std::sync::Arc<std::sync::atomic::AtomicUsize>) -> String {
+    use std::io::{Read, Write};
+    let file = dir.join("twenty.ts");
+    let made = Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+        .arg("testsrc2=size=320x180:rate=25:duration=20")
+        .args(["-c:v", "libx264", "-preset", "ultrafast", "-g", "25"])
+        .args(["-b:v", "400k", "-minrate", "400k", "-maxrate", "400k"])
+        .args(["-bufsize", "100k", "-nal-hrd", "cbr", "-f", "mpegts"])
+        .arg(&file)
+        .status();
+    assert!(made.expect("FFmpeg must be on PATH").success());
+    let bytes = std::fs::read(&file).unwrap();
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/twenty.ts", server.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for client in server.incoming() {
+            let (Ok(mut client), bytes, here) = (client, bytes.clone(), here.clone()) else {
+                return;
+            };
+            std::thread::spawn(move || {
+                let _ = client.read(&mut [0; 4096]);
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", bytes.len());
+                let (mut sent, mut at) = (client.write_all(head.as_bytes()), 0);
+                while sent.is_ok() && at < bytes.len() {
+                    let to = bytes.len() * here.load(std::sync::atomic::Ordering::SeqCst) / 100;
+                    if to > at {
+                        sent = client.write_all(&bytes[at..to]);
+                        at = to;
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            });
+        }
+    });
+    address
+}
+
 #[test]
 fn a_film_that_keeps_stopping_gathers_more_before_it_plays_on() {
     let dir = tempfile::tempdir().unwrap();
     let p = player();
-    p.load(&slowly(clip(dir.path()), 0.4), None).unwrap();
-    p.wait_loaded(Duration::from_secs(10)).unwrap();
+    // A quarter of it, five seconds: past where a stop still counts as the opening's own.
+    let here = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(25));
+    let more = |to| here.store(to, std::sync::atomic::Ordering::SeqCst);
+    p.load(&as_far_as(dir.path(), here.clone()), None).unwrap();
     p.wait_first_frame(Duration::from_secs(20)).unwrap();
     let gathers = || p.property("cache-pause-wait").and_then(|w| w.parse().ok());
-    assert_eq!(gathers(), Some(1.0));
-    // The first stops may be the opening's own; then it is known that this one keeps stopping.
-    wait_until("it to stop again", || {
+    wait_until("it to stop", || p.state().stall.is_some());
+    // Stopped long enough to be a stop: it is looked at a few times a second.
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(
+        (gathers(), p.state().stall.unwrap().again),
+        (Some(1.0), false)
+    );
+    more(40);
+    wait_until("it to play on", || p.state().stall.is_none());
+    wait_until("it to stop again", || p.state().stall.is_some());
+    wait_until("it to be known as one that keeps stopping", || {
         p.state().stall.is_some_and(|s| s.again)
     });
-    assert!(gathers() >= Some(2.0), "{:?}", gathers());
+    assert_eq!(gathers(), Some(2.0));
     // The next one opened starts afresh.
     p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
     p.wait_first_frame(Duration::from_secs(10)).unwrap();

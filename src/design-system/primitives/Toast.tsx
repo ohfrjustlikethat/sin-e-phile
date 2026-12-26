@@ -14,25 +14,31 @@ export interface ToastMessage {
  * it without interrupting.
  */
 export function ToastStack({
-  toasts, onDismiss,
+  toasts, onDismiss, over = false,
 }: {
   toasts: ToastMessage[];
   onDismiss: (id: string) => void;
+  /** Over a film: at the top, and each cut out of the video (`data-cutout`, src/features/player/shell.ts). */
+  over?: boolean;
 }) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed bottom-6 right-6 z-50 flex flex-col gap-2"
+      data-toasts={over ? undefined : ""}
+      className={[
+        "pointer-events-none z-50 flex flex-col gap-2",
+        over ? "absolute top-[72px] left-1/2 w-max max-w-[60%] -translate-x-1/2 items-center" : "fixed bottom-6 right-6",
+      ].join(" ")}
     >
       {toasts.map((t) => (
-        <Toast key={t.id} toast={t} onDismiss={onDismiss} />
+        <Toast key={t.id} toast={t} onDismiss={onDismiss} over={over} />
       ))}
     </div>
   );
 }
 
-function Toast({ toast, onDismiss }: { toast: ToastMessage; onDismiss: (id: string) => void }) {
+function Toast({ toast, onDismiss, over }: { toast: ToastMessage; onDismiss: (id: string) => void; over: boolean }) {
   useEffect(() => {
     const t = window.setTimeout(() => onDismiss(toast.id), 5000);
     return () => window.clearTimeout(t);
@@ -45,9 +51,11 @@ function Toast({ toast, onDismiss }: { toast: ToastMessage; onDismiss: (id: stri
 
   return (
     <div
+      data-cutout={over ? "" : undefined}
       className={[
         "pointer-events-auto min-w-[260px] rounded-sm border border-line border-l-2 bg-overlay",
-        "px-4 py-3 font-ui text-[12.5px] text-ink",
+        "px-4 py-3 font-ui text-ink",
+        over ? "text-[14px]" : "text-[12.5px]",
         accent,
       ].join(" ")}
     >

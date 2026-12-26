@@ -49,6 +49,12 @@ export function forgetScroll(prefix: string): void {
   keep();
 }
 
+/** Whether a page has something to give the focus back to, and so must not take it for itself as it opens. */
+export const keepsFocus = (key: string): boolean => focused.has(key);
+export function forgetFocus(key: string): void {
+  if (focused.delete(key)) keep();
+}
+
 /** Focus the element marked `focusKey` inside `root` (its own focusable, or the first one in it). */
 function refocus(root: HTMLElement, focusKey: string): boolean {
   const marked = root.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`);

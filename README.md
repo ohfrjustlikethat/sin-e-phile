@@ -4,8 +4,8 @@
 local film library behind one semantic search engine and a discovery-first
 recommender.**
 
-> **Status: Phases 0–20 of 29 closed — Tier A complete; of Tier B, Phases 22 and 28 remain; of Tier C, Phases 21
-> and 24.** The
+> **Status: Phases 0–25 of 29 closed: Tiers A and C complete, and all of Tier B but the last, Phase 28; of Tier D,
+> Phases 26 and 27 remain.** The
 > catalogue is real: 2.7 million titles ingested offline from public datasets, with no
 > API key of any kind, searchable by title, person, filter and meaning. And now it plays:
 > search, open a film, press Play, and it streams — from the Internet Archive's
@@ -402,6 +402,12 @@ Honestly:
   about 0.6 s for a web source; a show that remembers its sound, subtitles and their shift; night mode, two subtitle
   languages at once, a repeated part, a sleep timer, "Still watching?", and a stall that says why; a whole season in one
   press, or the next few episodes kept on the PC.
+- ✅ **Live channels** (Phase 25): television from a playlist **you** supply, by address, file or sign-in; none is built
+  in and none is named. 5,000 channels are on the screen 0.5 s after they are added, with a guide of 430,000 programmes
+  read behind them, walked by pad as a list or by the hour; a channel changes in under a second, can be paused and gone
+  back in, drops to a smaller picture when the line is slow and comes back when it is not, and one that does not come is
+  given up in ten seconds, marked, and says why. A recording goes on while you watch something else, wakes the PC for
+  itself, and is in the library afterwards as the film it is. What is on tonight is picked by your taste.
 - ⬜ Everything else described above this section
 
 ---

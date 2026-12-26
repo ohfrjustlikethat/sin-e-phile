@@ -1,5 +1,8 @@
 //! Appendix F, I50: what closing the window does while downloads run. With none running, it quits. Otherwise it asks
 //! (the default), or does what the person chose to do every time: keep downloading in the tray, or stop them and quit.
+//!
+//! A recording of a channel (Phase 25) keeps the app open too, and is asked about even by those who chose to quit: a
+//! download goes on where it stopped the next time, and what a channel showed is gone.
 
 use sinephile_persistence::repositories::{Download, DownloadState};
 
@@ -30,11 +33,18 @@ impl OnClose {
     }
 }
 
+/// What goes on, and would stop with the app: downloads, and recordings running or due.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Work {
+    pub downloads: usize,
+    pub recordings: usize,
+}
+
 /// What closing does now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Closing {
     Quit,
-    Ask { running: usize },
+    Ask(Work),
     Tray,
 }
 
@@ -46,46 +56,70 @@ pub fn running(open: &[Download]) -> usize {
         .count()
 }
 
-pub fn closing(running: usize, choice: OnClose) -> Closing {
-    match (running, choice) {
-        (0, _) | (_, OnClose::Quit) => Closing::Quit,
-        (n, OnClose::Ask) => Closing::Ask { running: n },
-        (_, OnClose::Tray) => Closing::Tray,
+/// How far ahead a recording keeps the app open: past that, whoever asked for it will have opened it again.
+pub const DUE: i64 = 24 * 3600;
+
+pub fn closing(work: Work, choice: OnClose) -> Closing {
+    match choice {
+        _ if work == Work::default() => Closing::Quit,
+        OnClose::Tray => Closing::Tray,
+        OnClose::Quit if work.recordings == 0 => Closing::Quit,
+        OnClose::Ask | OnClose::Quit => Closing::Ask(work),
     }
 }
 
-/// The tray's tooltip while it downloads: "sin·e·phile: 2 downloads, 43%".
-pub fn tray_line(running: usize, fraction: Option<f64>) -> String {
-    let what = match running {
-        0 => return "sin·e·phile: downloads finished".into(),
-        1 => "1 download".to_string(),
-        n => format!("{n} downloads"),
+/// The tray's tooltip while the window is closed: "sin·e·phile: 2 downloads, 43%, 1 recording".
+pub fn tray_line(work: Work, fraction: Option<f64>) -> String {
+    let some = |n: usize, what: &str| match n {
+        0 => None,
+        1 => Some(format!("1 {what}")),
+        n => Some(format!("{n} {what}s")),
     };
-    match fraction {
-        Some(f) => format!(
-            "sin·e·phile: {what}, {:.0}%",
-            (f.clamp(0.0, 1.0) * 100.0).floor()
-        ),
-        None => format!("sin·e·phile: {what}"),
+    let far = fraction.map(|f| format!("{:.0}%", (f.clamp(0.0, 1.0) * 100.0).floor()));
+    let downloads = some(work.downloads, "download");
+    let far = far.filter(|_| downloads.is_some());
+    let said: Vec<String> = [downloads, far, some(work.recordings, "recording")]
+        .into_iter()
+        .flatten()
+        .collect();
+    if said.is_empty() {
+        return "sin·e·phile: finished".into();
     }
+    format!("sin·e·phile: {}", said.join(", "))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn work(downloads: usize, recordings: usize) -> Work {
+        Work {
+            downloads,
+            recordings,
+        }
+    }
+
     #[test]
     fn with_nothing_running_closing_quits_whatever_was_chosen() {
         for choice in [OnClose::Ask, OnClose::Tray, OnClose::Quit] {
-            assert_eq!(closing(0, choice), Closing::Quit);
+            assert_eq!(closing(Work::default(), choice), Closing::Quit);
         }
     }
 
     #[test]
     fn with_downloads_running_it_asks_unless_told_once_for_all() {
-        assert_eq!(closing(2, OnClose::Ask), Closing::Ask { running: 2 });
-        assert_eq!(closing(2, OnClose::Tray), Closing::Tray);
-        assert_eq!(closing(2, OnClose::Quit), Closing::Quit);
+        let two = work(2, 0);
+        assert_eq!(closing(two, OnClose::Ask), Closing::Ask(two));
+        assert_eq!(closing(two, OnClose::Tray), Closing::Tray);
+        assert_eq!(closing(two, OnClose::Quit), Closing::Quit);
+    }
+
+    #[test]
+    fn a_recording_is_asked_about_even_by_those_who_chose_to_quit() {
+        for w in [work(0, 1), work(3, 1)] {
+            assert_eq!(closing(w, OnClose::Quit), Closing::Ask(w));
+            assert_eq!(closing(w, OnClose::Tray), Closing::Tray);
+        }
     }
 
     #[test]
@@ -99,9 +133,15 @@ mod tests {
 
     #[test]
     fn the_tray_says_how_many_and_how_far() {
-        assert_eq!(tray_line(2, Some(0.437)), "sin·e·phile: 2 downloads, 43%");
-        assert_eq!(tray_line(1, None), "sin·e·phile: 1 download");
-        assert_eq!(tray_line(0, Some(1.0)), "sin·e·phile: downloads finished");
+        let line = |downloads, recordings, f| tray_line(work(downloads, recordings), f);
+        assert_eq!(line(2, 0, Some(0.437)), "sin·e·phile: 2 downloads, 43%");
+        assert_eq!(line(1, 0, None), "sin·e·phile: 1 download");
+        assert_eq!(line(0, 2, Some(1.0)), "sin·e·phile: 2 recordings");
+        assert_eq!(
+            line(1, 1, Some(0.5)),
+            "sin·e·phile: 1 download, 50%, 1 recording"
+        );
+        assert_eq!(line(0, 0, Some(1.0)), "sin·e·phile: finished");
     }
 
     #[test]

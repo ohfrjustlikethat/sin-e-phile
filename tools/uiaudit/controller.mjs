@@ -14,7 +14,8 @@
  * on-screen keyboard, A on the result, A on Play, A to pause, RT to seek, B to leave.
  * Each step asserts what the app did, and a screenshot of it is written to --out.
  *
- * Usage:  node tools/uiaudit/controller.mjs [--out <dir>]
+ * Usage:  node tools/uiaudit/controller.mjs [--out <dir>] [--live]
+ *         --live runs only Live Channels (live.mjs), for working on it.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
@@ -24,8 +25,10 @@ import { createServer as createHttpServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { FAKE } from "./fake.mjs";
+import { liveByPad } from "./live.mjs";
 
 const ARGS = process.argv.slice(2);
+const ONLY_LIVE = ARGS.includes("--live");
 const OUT = ARGS.includes("--out") ? ARGS[ARGS.indexOf("--out") + 1] : "tools/uiaudit/out/controller";
 
 const freePort = () =>
@@ -124,7 +127,7 @@ const server = createHttpServer((req, res) => {
     return;
   }
   let body = readFileSync(file);
-  if (file.endsWith("index.html")) body = body.toString().replace("<head>", `<head><script>${FAKE}</script>`);
+  if (file.endsWith("index.html")) body = body.toString().replace("<head>", `<head><script>${FAKE}${ONLY_LIVE ? ";window.__onboarded = true; window.__profiles = [window.__profiles[0]];" : ""}</script>`);
   res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);
 });
 await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
@@ -421,8 +424,26 @@ const fillByPad = async (label, text) => {
   return evalJs(`${fieldByLabel(label)}()?.value`);
 };
 
+/** A real key, as the keyboard beside the pad sends it. */
+const key = async (k) => {
+  const code = { Enter: 13 }[k] ?? k.toUpperCase().charCodeAt(0);
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: k, windowsVirtualKeyCode: code, ...(k.length === 1 ? { text: k } : {}) });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: k });
+  await sleep(90);
+};
+const KIT = { B, press, key, evalJs, waitFor, check, active, lands, calls, steerToButton, steerToEl, fillByPad, shoot, layoutAtSizes, sleep };
+
 // ── the flow ────────────────────────────────────────────────────────────────
-try {
+flow: try {
+  if (ONLY_LIVE) {
+    const live = `[...document.querySelectorAll("header nav button")].find((b) => b.textContent.trim() === "Live")`;
+    await waitFor(() => evalJs(`!!${live}`), "the masthead", 40);
+    await evalJs(`${live}.focus()`);
+    await press(B.A);
+    await waitFor(() => evalJs(`!!document.querySelector('section[aria-label="Live Channels"]')`), "Live", 25);
+    await liveByPad(KIT);
+    break flow;
+  }
   // Phase 14: first run is the wizard, by pad: a name field first, Continue, a title card
   // picked with A, Continue, then Start watching.
   await waitFor(() => evalJs(`document.body.textContent.includes("Who's this for?")`), "the first-run wizard", 40);
@@ -1087,7 +1108,7 @@ try {
   check(await onWatchlist(), "RB reaches the Watchlist tab, and it is a page, not a placeholder");
   check(await evalJs(`document.querySelector('section[aria-label="Watchlist"]').textContent.includes("Sunrise")`),
     "the film saved from its page is on it");
-  // The first press lands in the masthead (nothing had focus after the tab changed).
+  // Nothing had focus after the tab changed: the first press goes into the page.
   for (let i = 0; i < 5 && !((await active())?.text ?? "").includes("Sunrise"); i++) await press(B.DOWN);
   check(((await active())?.text ?? "").includes("Sunrise"), `the D-pad reaches the saved film (${(await active())?.text})`);
   await shoot("07e-watchlist");
@@ -1341,12 +1362,7 @@ try {
   check(await goTab("TV Shows"), "Up leaves the grid for the masthead, and RB reaches TV Shows");
   await waitFor(() => cardIn("[data-pad-grid]", "Sunrise"), "the TV Shows index", 25);
   check(await goTab("Live"), "RB reaches Live");
-  check(
-    await evalJs(`document.querySelector('section[aria-label="Live Channels"] h1')?.textContent === "Live Channels"`),
-    "Live is a designed page that says it is not built yet, not a placeholder",
-  );
-  await press(B.DOWN);
-  check(await evalJs(`!!document.activeElement?.closest("header")`), "on Live, with nothing to reach, focus stays in the masthead");
+  await liveByPad(KIT);
   check(await goTab("Home"), "LB walks back to Home");
 
   // Reduced motion: every transform goes, the ring stops gliding.

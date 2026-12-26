@@ -1466,7 +1466,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 
 **Goal.** The fifth tab becomes real.
 
-**Deliverables.** M3U and M3U8 playlist import from a user-supplied URL or file; Xtream Codes credential support. XMLTV EPG parsing with a full programme guide UI — a proper timeline grid, not a list. Channel logos, categories, country grouping, and search. Free legal FAST services as built-in options the user can enable: Pluto TV, Samsung TV Plus and Plex FAST — offered as *choices*, never defaults, and each added to `tools/guard/allowlist.txt` with its own justification and ADR (ADR-0010). **The `iptv-org` index is not bundled**: it is a URL the user pastes like any other, which is cleaner and consistent with §2.1's rule that no default URL ships. HLS playback through libmpv with adaptive bitrate. Channel favourites and recents. Recording to disk with scheduling from the EPG. Time-shift and pause-live where the stream supports it. Integration with the taste model so live content participates in recommendations where metadata allows.
+**Deliverables.** M3U and M3U8 playlist import from a user-supplied URL or file; Xtream Codes credential support. XMLTV EPG parsing with a full programme guide UI — a proper timeline grid, not a list. Channel logos, categories, country grouping, and search. **No live service is built in** (ADR-0065): the three free ones once planned here (Pluto TV, Samsung TV Plus, Plex) do not allow another app to use them, so the page starts empty and adding a playlist is one field. One that publishes a way in for other apps can be added by an ADR that quotes it (ADR-0010). **The `iptv-org` index is not bundled**: it is a URL the user pastes like any other, which is cleaner and consistent with §2.1's rule that no default URL ships. HLS playback through libmpv with adaptive bitrate, the app choosing the size because mpv does not (ADR-0066). Channel favourites and recents. Recording to disk with scheduling from the EPG. Time-shift and pause-live where the stream supports it. Integration with the taste model so live content participates in recommendations where metadata allows.
 
 **Exit criteria.**
 - [ ] A user-supplied M3U with 5,000 channels imports and browses smoothly.
@@ -1796,6 +1796,14 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 ## Amendments
 
 Every change to this document is recorded here: date, section, what changed, ADR.
+
+### spec_version 4.13.0 — 2026-12-26 (no live service is built in)
+
+Minor: one deliverable of Phase 25 is withdrawn, on the careful side of §2.1; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A51 | §15 Phase 25 | **Pluto TV, Samsung TV Plus and Plex are not built in, not even as choices.** Their terms were read before building: the first forbids any interface but its own, the second anything not expressly permitted, the third would not show its terms; none publishes a way in for other apps. Live Channels starts empty, and nothing is added to the allowlist. The app also chooses an HLS channel's size itself, which mpv cannot do. | [0065](docs/adr/0065-no-built-in-live-services.md), [0066](docs/adr/0066-how-live-television-plays.md) |
 
 ### spec_version 4.12.0 — 2026-12-26 (who is on screen, without a key)
 

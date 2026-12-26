@@ -360,3 +360,17 @@ nothing more; its search plugins, feeds and tracker lists are never read.
 **Portrait (P18)** *(Phase 23)* — Wikidata's one picture of a person, on Wikimedia Commons; what a film's cast is compared with when there is no TMDB key.
 
 **Timestamp token** *(D100)* — One of Whisper's words that is not a word but a time, in steps of 0.02 s, which is how a line of speech says when it starts and ends.
+
+**M3U** *(Phase 25)* — A text file listing channels or tracks, each with a line about it and an address; never standardised, so readers must be forgiving.
+
+**XMLTV** *(Phase 25)* — The XML format television guides are published in: channels, then programmes with a start, an end and a title.
+
+**HLS** *(Phase 25)* — Video sent as a growing list of short files over ordinary HTTP; a master list names the same channel in several sizes.
+
+**Adaptive bitrate** *(Phase 25)* — Choosing among those sizes by what the line can carry, and changing as it changes.
+
+**Xtream Codes API** *(Phase 25)* — The way most subscription services answer a sign-in with their channels; an address, a name and a password.
+
+**Catch-up** *(Phase 25)* — A service keeping what a channel showed for some days, so that a programme can be played from its start afterwards.
+
+**Zapping** *(Phase 25)* — Going through channels with up and down; the app says each name at once and opens only the one stopped at.

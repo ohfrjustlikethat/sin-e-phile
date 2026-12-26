@@ -4,7 +4,7 @@
 > `python tools/state/validate_state.py --progress` (`SPEC.md` §10.1, so the two
 > can never disagree). Edit the state file, then regenerate.
 
-**Spec version 4.12.0** · 23 session(s) completed · last updated 2026-12-26
+**Spec version 4.13.0** · 23 session(s) completed · last updated 2026-12-27
 
 ---
 
@@ -12,31 +12,36 @@
 
 **Phase 25 — Live Channels** (`in_progress`, branch `phase/25-live-channels`)
 
-0 of 5 exit criteria met with evidence.
+5 of 5 exit criteria met with evidence.
 
 > The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch is carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. The free live services SPEC named are not built in: their terms forbid it, and naming them breaks section 2.1 (SPEC A51, ADR-0065, on the phase's branch).
 
-### Subtasks — 0/5 complete
+### Subtasks — 5/5 complete
 
-- [~] **25.0** crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the guide's films found in the catalogue, what to do about a channel that stops, recording. Migration 0052 and its repository. The player: a channel kept on the disk as it comes, a recording as a player of its own.
-- [ ] **25.1** The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing question, what is over played from the service.
-- [ ] **25.2** The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the player over a channel; all of it by mouse, keyboard and pad.
-- [ ] **25.3** Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run.
-- [ ] **25.4** docs/specs/live.md, the learning note, SETUP and the documents, regression check, close.
+- [x] **25.0** crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the guide's films found in the catalogue, what to do about a channel that stops, recording. Migration 0052 and its repository. The player: a channel kept on the disk as it comes, a recording as a player of its own. · `cebdb73`
+- [x] **25.1** The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing question, what is over played from the service. · `e483e54`
+- [x] **25.2** The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the player over a channel; all of it by mouse, keyboard and pad. · `51743aa`
+- [x] **25.3** Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run. · `841d92e`
+- [x] **25.4** docs/specs/live.md, the learning note, SETUP and the documents, regression check, close. · `841d92e`
 
 ### Exit criteria
 
-- [ ] **E1** A user-supplied M3U with 5,000 channels imports and browses smoothly.
-- [ ] **E2** EPG parses and displays correctly with a usable timeline.
-- [ ] **E3** Channel switching takes < 3 s.
-- [ ] **E4** Recording works and produces a file the local library correctly identifies.
-- [ ] **E5** Dead channels are detected and marked rather than hanging.
+- [x] **E1** A user-supplied M3U with 5,000 channels imports and browses smoothly.
+      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): on the screen 0.50 s after Add; 300 frames of scrolling, median 4.1 ms, 99th 7.2 ms, one over 25 ms; 32 lines in the page. Tests: `five_thousand` (crates/live), `tools/uiaudit/live.mjs` (0 of 149 frames over 25 ms by pad).
+- [x] **E2** EPG parses and displays correctly with a usable timeline.
+      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 502,247 programmes read in 21.5 s behind the list; the timeline drawn in 60 ms, scrolled both ways with no frame over 25 ms. Tests: `src/features/live/LiveScreen.test.tsx`, `tools/uiaudit/live.mjs`.
+- [x] **E3** Channel switching takes < 3 s.
+      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 0.56 to 1.48 s from the key to the picture, 2.3 s for the first after launch, 2.85 s for a plain transport stream.
+- [x] **E4** Recording works and produces a file the local library correctly identifies.
+      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): `Metropolis (1927).mkv` recorded while another channel was watched, attached to the 1927 film. Tests: crates/live/tests/desk.rs.
+- [x] **E5** Dead channels are detected and marked rather than hanging.
+      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): a silent channel given up after 10.3 s, a refused one in 1.3 s, a web page in 0.56 s, each marked with its reason and passed over. Tests: `one_that_never_shows_a_picture_is_given_up_in_ten_seconds`, crates/live/src/zap.rs.
 
 ---
 
 ## What's next
 
-Phase 25 on branch phase/25-live-channels. 25.0 is committed there (cebdb73: crates/live, migration 0052, crates/player/src/live.rs; cb71e29: SPEC 4.13.0, ADR-0065, ADR-0066). Next, 25.1: src-tauri/src/commands/live.rs over sinephile_live, with player::begin_channel, a recordings loop, sinephile_desktop::win::wake_at, and closing.rs counting recordings; then the screens in src/features/live/. After Phase 26, report to the author.
+Phase 25 is checked and written up on branch phase/25-live-channels. Run `python tools/prepush/run.py --push phase/25-live-channels` on a quiet machine, merge to main, tag phase-25, and see CI on main turn green. Then bring phase/26-manga (worktree, reading already built there) up to main and open Phase 26.
 
 ---
 
@@ -77,7 +82,7 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 3/5 |
 | [x] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
 | [x] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 2/4 |
-| [~] | 25 | Live Channels | D | 19 | 2 | 0/5 |
+| [~] | 25 | Live Channels | D | 19 | 2 | 5/5 |
 | [ ] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 0/8 |
 | [ ] | 27 | Connected Playback | D | 11 | 2 | 0/5 |
 | [ ] | 28 | Hardening, Packaging, and Portfolio Finalisation | B | everything | 2–3 | 0/6 |
