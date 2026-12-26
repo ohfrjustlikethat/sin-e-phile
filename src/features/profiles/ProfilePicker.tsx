@@ -136,13 +136,15 @@ export function PinPad({
 }) {
   const [pin, setPin] = useState("");
   const [wrong, setWrong] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Not state: the window's key listener is renewed a moment after the page is, and a digit pressed in that moment met
+  // the old one, still busy, and was lost (CI found it twice).
+  const busy = useRef(false);
   const firstKey = useRef<HTMLButtonElement>(null);
 
   useEffect(() => firstKey.current?.focus(), []);
 
   const press = (k: string) => {
-    if (busy) return;
+    if (busy.current) return;
     setWrong(null);
     if (k === "⌫") setPin((p) => p.slice(0, -1));
     else if (/^\d$/.test(k)) setPin((p) => (p.length < 4 ? p + k : p));
@@ -151,15 +153,15 @@ export function PinPad({
   // Four digits: try them.
   useEffect(() => {
     if (pin.length !== 4) return;
-    setBusy(true);
-    // The error, the cleared digits and the pad taking keys again land in ONE update: as
-    // separate ones, a digit pressed between them was swallowed (CI found it, 2026-11-17).
+    busy.current = true;
     onEnter(pin).then(
-      () => setBusy(false),
+      () => {
+        busy.current = false;
+      },
       (e: Error) => {
+        busy.current = false;
         setWrong(e.message);
         setPin("");
-        setBusy(false);
       },
     );
   }, [pin]);

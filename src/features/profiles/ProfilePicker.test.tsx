@@ -62,6 +62,24 @@ describe("Who's watching? (Phase 14)", () => {
     await waitFor(() => expect(done).toHaveBeenCalled());
   });
 
+  it("loses no digit pressed the moment a wrong PIN is answered", async () => {
+    renderIt();
+    fireEvent.click(await screen.findByRole("button", { name: "Jon, PIN" }));
+    await screen.findByText("Jon's PIN");
+    let answer: (value: { status: "error"; error: string }) => void = () => {};
+    commands.switchProfile.mockImplementationOnce(
+      () => new Promise<{ status: "error"; error: string }>((r) => (answer = r)),
+    );
+    for (const d of "1111") fireEvent.click(screen.getByRole("button", { name: d }));
+    // Inside one act the answer is in and the page is not yet drawn again, as it is not for a moment in the app.
+    await act(async () => {
+      answer({ status: "error", error: "that PIN is not right" });
+      await new Promise((r) => setTimeout(r, 0));
+      for (const k of "2468") window.dispatchEvent(new KeyboardEvent("keydown", { key: k }));
+    });
+    await waitFor(() => expect(commands.switchProfile).toHaveBeenLastCalledWith(1, "2468"));
+  });
+
   it("Escape keeps whoever is watching; Manage profiles opens Settings", async () => {
     const done = renderIt();
     await screen.findByRole("button", { name: "Mina, kids" });
