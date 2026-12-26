@@ -15,6 +15,7 @@ pub mod downloads;
 pub mod episodes;
 pub mod library;
 pub mod lists;
+pub mod live;
 pub mod meaning;
 pub mod media;
 pub mod neighbours;
@@ -44,6 +45,7 @@ pub use library::{
     LocalFile, MatchMethod, NewLocalFile, Probe, Upserted,
 };
 pub use lists::{ListEntry, ListRef, ListRepository, ListSummary, TOP_PRIORITY};
+pub use live::LiveRepository;
 pub use meaning::{Awaiting, MeaningCounts, MeaningRepository, Retry};
 pub use media::{
     Appearance, CardFacts, Credit, Facts, MediaRepository, KIDS_EXCLUDED_GENRES, KIDS_GENRES,

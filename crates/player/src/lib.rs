@@ -8,19 +8,24 @@ pub mod audio_out;
 mod ffi;
 #[cfg(windows)]
 pub mod host;
+pub mod live;
 mod patience;
 pub mod player;
 pub mod preview;
+mod quiet;
 pub mod screenshot;
 pub mod still;
 pub mod thumbs;
 
 #[cfg(windows)]
 pub use host::{Cutout, Placement, VideoHost};
+pub use live::{Channel, Recorder, Window};
 pub use player::{
     hdr_options, Chapter, Options, Player, PlayerError, Stall, State, SubtitleStyle, Track,
     ASPECTS, NIGHT,
 };
+
+pub use quiet::quiet;
 
 /// Where libmpv is: `SINEPHILE_LIBMPV` if set, else `lib/libmpv-2.dll` beside the
 /// executable, else the repository's `lib/` (development and tests).

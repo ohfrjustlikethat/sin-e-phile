@@ -10,11 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use sinephile_library::identify::Cache;
-use sinephile_library::scan::{identify_file, on_disk, record, Prober};
-use sinephile_persistence::repositories::{
-    Download, DownloadRepository, DownloadState, FileMatch, LibraryRepository, MatchMethod,
-};
+use sinephile_library::scan::{keep_file, Prober};
+use sinephile_persistence::repositories::{Download, DownloadRepository, DownloadState};
 use sinephile_persistence::{Db, DbError};
 
 use crate::backend::{Backend, BackendError, Progress};
@@ -280,36 +277,11 @@ impl Manager {
     /// folder, so the file is recorded like any other, and when the download knew what it
     /// was, the match is that, confirmed (E6: no user action).
     async fn file(&self, d: &Download, file: &Path) -> Result<(), ManagerError> {
-        let repo = DownloadRepository::new(&self.db);
-        let library = LibraryRepository::new(&self.db);
-        let path = file.to_string_lossy().into_owned();
-        repo.finish(d.id, &path).await?;
-        let folder_id = library.add_folder(&self.dir.to_string_lossy()).await?;
-        let Some(found) = on_disk(file) else {
-            return Ok(());
-        };
-        let (up, _) = record(&self.db, folder_id, &found).await?;
-        match d.media_item_id {
-            Some(item) => {
-                library
-                    .set_match(
-                        up.id(),
-                        &FileMatch {
-                            media_item_id: item,
-                            confidence: 1.0,
-                            method: MatchMethod::Metadata,
-                            covers: 1,
-                            confirmed: true,
-                        },
-                    )
-                    .await?;
-            }
-            None => {
-                if let Some(f) = library.file(up.id()).await? {
-                    identify_file(&self.db, &self.dir, &f, self.probe, &Cache::default()).await?;
-                }
-            }
-        }
+        let path = file.to_string_lossy();
+        DownloadRepository::new(&self.db)
+            .finish(d.id, &path)
+            .await?;
+        keep_file(&self.db, &self.dir, file, d.media_item_id, self.probe).await?;
         Ok(())
     }
 

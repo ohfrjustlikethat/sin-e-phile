@@ -61,6 +61,11 @@ impl MediaKind {
             Self::Film | Self::Episode | Self::AnimeFilm | Self::LiveChannel
         )
     }
+
+    /// Whether it is one film, not a series or a part of one.
+    pub fn is_film(self) -> bool {
+        matches!(self, Self::Film | Self::AnimeFilm)
+    }
 }
 
 /// Where an external identifier came from.
