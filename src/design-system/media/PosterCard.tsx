@@ -35,7 +35,9 @@ export interface PosterFilm {
   /** A quieter line beside it: why a search result matched, when the card does not show it. */
   note?: string | undefined;
   /** What kind of title: a typographic card takes its kind's flat tone (Appendix F, I76; ADR-0058). */
-  kind?: "film" | "series" | "anime" | undefined;
+  kind?: "film" | "series" | "anime" | "work" | undefined;
+  /** What a work to read is (Phase 26): "Manga", "Light novel". Said on the card, as a series' kind is. */
+  form?: string | undefined;
 }
 
 /** Each kind's tone for a typographic card (I76): flat, close in value, told apart by hue. */
@@ -43,6 +45,7 @@ const TONE: Record<NonNullable<PosterFilm["kind"]>, string> = {
   film: "var(--tone-film)",
   series: "var(--tone-series)",
   anime: "var(--tone-anime)",
+  work: "var(--tone-page)",
 };
 
 /** `fill` takes its cell's width: the search grid (round 9), where the columns set the size. */
@@ -90,7 +93,7 @@ export function PosterCard({
         onMouseLeave={() => setHovered(false)}
         onFocus={() => setHovered(true)}
         onBlur={() => setHovered(false)}
-        aria-label={[film.title, film.director || null, film.year || null, film.tag || null, film.note || null]
+        aria-label={[film.title, film.director || null, film.year || null, film.form || null, film.tag || null, film.note || null]
           .filter(Boolean)
           .join(", ")}
         className={[
@@ -158,7 +161,7 @@ export function PosterCard({
             <h3 className="font-serif text-[17px] leading-[1.12] text-ink">{film.title}</h3>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-[10px] uppercase tracking-[0.08em] text-ink-faint">
-                {byline(film)}
+                {[byline(film), film.form].filter(Boolean).join(" · ")}
               </span>
             </div>
           </>
@@ -209,7 +212,7 @@ export function TypographicCard({
       {/* The kind in words too, never the tone alone (WCAG 1.4.1): a film needs no mark. */}
       {film.kind && film.kind !== "film" && (
         <span className="absolute right-3.5 top-4 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-faint">
-          {film.kind}
+          {film.form ?? film.kind}
         </span>
       )}
       <span

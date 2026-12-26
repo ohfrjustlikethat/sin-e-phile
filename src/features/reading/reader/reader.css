@@ -1,0 +1,260 @@
+/* The reader (Phase 26): what a page does as it is turned to, Guided View's camera, and how a book of words is set. */
+
+/* While a book is open the pad's 125% is off, as it is for the player: a page has the whole screen. What is said over
+ * it is scaled by itself (`data-reader-bars`). */
+html[data-reading] .hints-bar {
+  display: none;
+}
+html[data-reading][data-reader-bars] .hints-bar {
+  display: flex;
+}
+html[data-input="pad"] [data-reader-chrome] {
+  zoom: 1.25;
+}
+
+@keyframes from-right {
+  from {
+    transform: translateX(28px);
+    opacity: 0.35;
+  }
+}
+@keyframes from-left {
+  from {
+    transform: translateX(-28px);
+    opacity: 0.35;
+  }
+}
+.page-from-right {
+  animation: from-right var(--dur-standard) var(--ease-standard);
+}
+.page-from-left {
+  animation: from-left var(--dur-standard) var(--ease-standard);
+}
+@keyframes page-fade {
+  from {
+    opacity: 0.2;
+  }
+}
+.page-fade {
+  animation: page-fade var(--dur-standard) var(--ease-standard);
+}
+
+/* Guided View: the page moves and the light moves with it, over the same time and at the same pace. */
+.guided {
+  transition: transform 420ms var(--ease-standard);
+}
+.guided-panel {
+  transition: clip-path 420ms var(--ease-standard);
+}
+
+/* ── Papers ─────────────────────────────────────────────────────────────────── */
+.paper {
+  --sheet: var(--paper-dark);
+  --sheet-ink: var(--paper-dark-ink);
+  --sheet-faint: var(--paper-dark-faint);
+  background: var(--sheet);
+  color: var(--sheet-ink);
+}
+[data-paper="night"] {
+  --sheet: var(--paper-night);
+  --sheet-ink: var(--paper-night-ink);
+  --sheet-faint: var(--paper-night-faint);
+}
+[data-paper="sepia"] {
+  --sheet: var(--paper-sepia);
+  --sheet-ink: var(--paper-sepia-ink);
+  --sheet-faint: var(--paper-sepia-faint);
+}
+[data-paper="paper"] {
+  --sheet: var(--paper-paper);
+  --sheet-ink: var(--paper-paper-ink);
+  --sheet-faint: var(--paper-paper-faint);
+}
+/* A note lies on the page it is called from: its paper, not the default one's. */
+.paper .paper {
+  --sheet: inherit;
+  --sheet-ink: inherit;
+  --sheet-faint: inherit;
+}
+.paper-note {
+  border: 1px solid var(--sheet-faint);
+  border-radius: var(--radius-sm);
+}
+.paper-button {
+  border: 1px solid var(--sheet-faint);
+  border-radius: var(--radius-sm);
+  padding: 7px 16px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--sheet-ink);
+}
+.paper-button:hover {
+  border-color: var(--sheet-ink);
+}
+
+/* ── Words ──────────────────────────────────────────────────────────────────── */
+/* A page is clipped a little outside its columns, so that a letter leaning over the edge is whole. */
+.words-page {
+  overflow: clip;
+  overflow-clip-margin: 10px;
+}
+.words {
+  overflow-wrap: break-word;
+  hyphens: manual;
+  orphans: 2;
+  widows: 2;
+  font-variant-numeric: normal;
+  user-select: text;
+}
+.words-justified {
+  text-align: justify;
+  hyphens: auto;
+}
+.words p {
+  text-indent: 1.4em;
+}
+/* What opens a chapter, or comes after a break or a picture, is not set in. */
+.words :is(h1, h2, h3, h4, h5, h6, hr, figure, img, blockquote, ul, ol, table) + p,
+.words p:first-child,
+.words [data-s~="n"],
+.words [data-s~="c"],
+.words [data-s~="r"],
+.words :is(li, td, th, dd, figcaption, blockquote) > p:first-child {
+  text-indent: 0;
+}
+.words :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  line-height: 1.22;
+  text-align: center;
+  hyphens: manual;
+  break-after: avoid;
+  break-inside: avoid;
+  margin: 1.6em 0 1em;
+  text-wrap: balance;
+}
+.words h1 {
+  font-size: 1.7em;
+}
+.words h2 {
+  font-size: 1.42em;
+}
+.words h3 {
+  font-size: 1.18em;
+}
+.words :is(h4, h5, h6) {
+  font-size: 1em;
+}
+.words blockquote {
+  margin: 1em 1.7em;
+}
+.words :is(ul, ol) {
+  margin: 0.8em 0;
+  padding-inline-start: 1.7em;
+}
+.words ul {
+  list-style: disc;
+}
+.words ol {
+  list-style: decimal;
+}
+.words dd {
+  margin-inline-start: 1.7em;
+}
+.words pre {
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+.words hr {
+  width: 4.5em;
+  margin: 1.5em auto;
+  border: 0;
+  border-top: 1px solid var(--sheet-faint);
+}
+/* A picture keeps the size its file has, as far as there is room; its room is known before it comes. */
+.words img {
+  display: inline-block;
+  max-width: 100%;
+  max-height: var(--column);
+  height: auto;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.words :is(figure, div, p):has(> img:only-child) {
+  text-align: center;
+  text-indent: 0;
+  break-inside: avoid;
+}
+.words table {
+  max-width: 100%;
+  margin: 1em 0;
+  font-size: 0.9em;
+  border-collapse: collapse;
+}
+.words :is(td, th) {
+  padding: 0.25em 0.7em;
+  vertical-align: top;
+  text-align: start;
+}
+.words figcaption,
+.words caption {
+  font-size: 0.85em;
+  color: var(--sheet-faint);
+}
+.words :is(sup, sub) {
+  font-size: 0.7em;
+  line-height: 0;
+}
+.words rt {
+  font-size: 0.5em;
+}
+.words a[data-to] {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--sheet-faint);
+}
+/* What the publisher said that means something (`clean.rs`). */
+.words [data-s~="i"] {
+  font-style: italic;
+}
+.words :is(em, i, cite) {
+  font-style: italic;
+}
+/* Italic within italic is said by standing up. */
+.words [data-s~="i"] :is(em, i, cite) {
+  font-style: normal;
+}
+.words [data-s~="b"],
+.words :is(b, strong) {
+  font-weight: 600;
+}
+.words [data-s~="c"] {
+  text-align: center;
+}
+.words [data-s~="r"] {
+  text-align: end;
+}
+.words [data-s~="k"] {
+  font-variant-caps: small-caps;
+}
+.words [data-s~="u"],
+.words u {
+  text-decoration: underline;
+}
+.words [data-s~="x"],
+.words s {
+  text-decoration: line-through;
+}
+.words [data-s~="p"] {
+  vertical-align: super;
+  font-size: 0.7em;
+  line-height: 0;
+}
+.words [data-s~="d"] {
+  vertical-align: sub;
+  font-size: 0.7em;
+  line-height: 0;
+}

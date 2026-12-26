@@ -2074,7 +2074,7 @@ export type ReaderLook = {
 
 /**  How a book of words is set, for every one of them. */
 export type ReaderType = {
-	/**  "serif", "sans", "readable" or "own". */
+	/**  "serif", "old", "sans" or "readable". */
 	face?: string,
 	/**  Pixels. */
 	size?: number,
@@ -2820,7 +2820,10 @@ export type WorkAsk = {
 	here: boolean,
 	/**  "known", "newest" or "title". */
 	order: string,
-	skip: number,
+	/**  The page this letter begins on ("A" to "Z", or "#"), in order of title. */
+	letter: string | null,
+	/**  From 0. */
+	page: number,
 };
 
 /**  A work as a shelf shows it. */
@@ -2850,6 +2853,12 @@ export type WorkForm = "manga" | "webtoon" | "light_novel" | "comic" | "book";
 export type WorkList = {
 	works: WorkCard[],
 	total: number,
+	page: number,
+	pages: number,
+	/**  The letters some work found begins with. */
+	letters: string[],
+	/**  Asked for by a letter: where on the page its first work is. */
+	focus: number | null,
 	genres: WorkChoice[],
 	audiences: WorkChoice[],
 	decades: WorkChoice[],

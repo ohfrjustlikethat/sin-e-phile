@@ -1,0 +1,416 @@
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button, EmptyState, Skeleton, TypographicCard } from "@/design-system";
+import { POSTER } from "@/design-system/focus/transition";
+import { ListsAction } from "@/features/detail/ListsAction";
+import { ICONS, RoundAction } from "@/features/detail/RoundAction";
+import { TitleRail } from "@/features/home/TitleRail";
+import { RateRow } from "@/features/ratings/TitleRating";
+import { commands, type WorkCard, type WorkPart, type WorkView } from "@/lib/ipc";
+import { openSettingsAt } from "@/lib/openSettings";
+import { toast } from "@/lib/toast";
+import { useUi } from "@/lib/store";
+import { FORM_NAMES, ok, READING, useReadingChanges, useWork } from "./data";
+import { audienceSaid } from "./WorkIndex";
+import { WorkRail } from "./WorkRail";
+
+/**
+ * A work's page (Phase 26), in the form of a film's: what it is, one wide button that opens it where it was left, its
+ * parts, and what goes with it: the films and shows made from it, what is like it to watch and to read.
+ */
+export function WorkScreen({ id }: { id: number }) {
+  useReadingChanges();
+  const work = useWork(id);
+  const client = useQueryClient();
+  const openBook = useUi((s) => s.openBook);
+  const v = work.data ?? null;
+
+  // As on a film's page: the wide button has the focus as the page opens, unless something else has it.
+  const main = useRef<HTMLButtonElement>(null);
+  const loaded = v !== null;
+  useEffect(() => {
+    const at = document.activeElement;
+    if (loaded && (!at || at === document.body)) main.current?.focus();
+  }, [loaded, id]);
+
+  const again = () => {
+    for (const key of [READING, ["watchlisted", id], ["watchlist"], ["home"], ["watch-stats"]]) {
+      void client.invalidateQueries({ queryKey: key });
+    }
+  };
+  const save = useMutation({ mutationFn: (on: boolean) => ok(commands.setWatchlisted(id, on)), onSettled: again });
+  const mark = useMutation({
+    mutationFn: ({ part, read }: { part: number | null; read: boolean }) => ok(commands.markRead(part ?? id, part === null, read)),
+    onSettled: again,
+    onError: (e) => toast(`Not marked: ${e.message}`, "danger"),
+  });
+
+  if (work.isPending) {
+    return (
+      <div className="flex items-start gap-14 px-16 pt-14">
+        <Skeleton className="h-14 flex-1" />
+        <div className="hidden w-[300px] shrink-0 lg:block" style={{ viewTransitionName: POSTER }}>
+          <div className="aspect-[3/4] rounded-sm border border-line-subtle bg-surface" />
+        </div>
+      </div>
+    );
+  }
+  if (!v) return <EmptyState title="Not found" body={work.error?.message ?? "This work is no longer in the catalogue."} />;
+
+  const { card, next } = v;
+  const here = v.parts.filter((p) => p.here);
+  const finished = v.parts.length > 0 && v.parts.every((p) => p.standing === "finished");
+  const begun = v.parts.find((p) => p.id === next?.part);
+  const left = begun?.standing === "begun" && begun.progress !== null ? Math.max(1, Math.round(begun.progress * 100)) : null;
+  // One file that is the whole of it needs no name of its own.
+  const only = v.parts.length === 1;
+  const byline = [
+    v.makers.map((m) => m.name).join(", ") || null,
+    card.year ? (v.ended && v.ended !== card.year ? `${card.year}–${v.ended}` : card.year) : null,
+    FORM_NAMES[card.form],
+  ].filter(Boolean);
+
+  return (
+    <article className="relative">
+      <div className="relative flex items-start gap-14 px-16 pt-6 pb-20">
+        <div className="min-w-0 max-w-[1100px] flex-1">
+          <h1 className="font-serif text-[64px] leading-[0.98] tracking-[-0.015em] text-ink">{card.title}</h1>
+          <p className="label mt-5">{byline.join(" · ")}</p>
+          <RateRow id={id} />
+
+          <div className="mt-10 max-w-[560px]">
+            {next ? (
+              <>
+                <Button
+                  ref={main}
+                  variant="primary"
+                  size="lg"
+                  data-pad-down="work-save"
+                  className="h-16 w-full text-[17px]"
+                  onClick={() => openBook(next.part)}
+                >
+                  {next.begun ? "Go on" : finished ? "Read again" : "Read"}
+                  {!only && `: ${next.name}`}
+                </Button>
+                <p className="mt-3 text-sm text-ink-muted">
+                  {left !== null ? `${left}% of the way through${only ? "" : ` ${next.name}`}` : whatIsHere(v, here.length)}
+                </p>
+              </>
+            ) : (
+              <NotHere work={v} button={main} />
+            )}
+          </div>
+
+          <div className="mt-8 flex flex-wrap gap-6" aria-label="Actions">
+            <RoundAction
+              id="work-save"
+              label={v.saved ? "Saved to read" : "Save to read"}
+              icon={ICONS.watchlist(v.saved)}
+              on={v.saved}
+              pressed={v.saved}
+              disabled={save.isPending}
+              onClick={() => save.mutate(!v.saved)}
+            />
+            <ListsAction id={id} />
+            {v.parts.length > 0 && (
+              <RoundAction
+                label={finished ? "Read" : "Mark as read"}
+                icon={ICONS.watched}
+                on={finished}
+                pressed={finished}
+                disabled={mark.isPending}
+                onClick={() => mark.mutate({ part: null, read: !finished })}
+              />
+            )}
+          </div>
+
+          {v.about && (
+            <div className="mt-12 max-w-[68ch]">
+              <p className="text-[17px] leading-[1.65] text-ink-muted">{v.about}</p>
+              {v.article && (
+                // The licence asks for the source to be named with the words (CC BY-SA 4.0).
+                <p className="mt-3 text-[12px] text-ink-faint">
+                  From “{articleName(v.article)}” on Wikipedia, by its writers, under CC BY-SA 4.0
+                </p>
+              )}
+            </div>
+          )}
+
+          {!only && v.parts.length > 0 && (
+            <Parts
+              parts={v.parts}
+              onOpen={openBook}
+              onMark={(part) => mark.mutate({ part: part.id, read: part.standing !== "finished" })}
+            />
+          )}
+          {here.length > 0 && <FixWork id={id} title={card.title} files={here.length} />}
+        </div>
+        <aside className="hidden w-[300px] shrink-0 lg:block">
+          <Cover card={card} />
+          <Facts v={v} here={here.length} />
+        </aside>
+      </div>
+      <div className="flex flex-col pb-16">
+        {v.on_screen.length > 0 && (
+          <TitleRail rail={{ key: "on_screen", title: "On the screen", items: v.on_screen }} lead={false} why="Made from it" whole />
+        )}
+        {v.to_watch.length > 0 && (
+          <TitleRail rail={{ key: "like_to_watch", title: "Like it, to watch", items: v.to_watch }} lead={false} why="Close in what it is about" whole />
+        )}
+        {v.to_read.length > 0 && <WorkRail name="Like it, to read" why="Close in what it is about" works={v.to_read} />}
+      </div>
+    </article>
+  );
+}
+
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** "12 volumes on this PC", or that the one file is. */
+function whatIsHere(v: WorkView, here: number): string {
+  return v.parts.length <= 1 ? "On this PC" : `${here} of ${count(v.parts.length, "part")} on this PC`;
+}
+
+function articleName(address: string): string {
+  try {
+    return decodeURIComponent(new URL(address).pathname.split("/").at(-1) ?? "").replaceAll("_", " ");
+  } catch {
+    return "the article";
+  }
+}
+
+/** Nothing of it here: said plainly, with the one thing that helps. The app sells nothing and names no shop. */
+function NotHere({ work, button }: { work: WorkView; button: React.RefObject<HTMLButtonElement | null> }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-strong pt-4">
+      <p className="min-w-0 flex-1 basis-[280px] text-[15px] leading-relaxed text-ink-muted">
+        {work.parts.length > 0 ? "Its files are not on this PC any more." : "Not on this PC."} When a file of it is in one of
+        your folders, it opens from here.
+      </p>
+      <Button ref={button} variant="secondary" data-pad-down="work-save" onClick={() => openSettingsAt("Library")}>
+        Your folders
+      </Button>
+    </div>
+  );
+}
+
+function Cover({ card }: { card: WorkCard }) {
+  return (
+    <div aria-hidden className="pt-2" style={{ viewTransitionName: POSTER }}>
+      {card.cover ? (
+        <img src={card.cover} alt="" className="block w-full rounded-sm border border-line-subtle" />
+      ) : (
+        <div className="aspect-[3/4] overflow-hidden rounded-sm border border-line-subtle bg-surface">
+          <TypographicCard
+            size="lead"
+            film={{ id: String(card.id), title: card.title, year: card.year ?? 0, director: card.made_by ?? "", kind: "work", form: FORM_NAMES[card.form] }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Facts({ v, here }: { v: WorkView; here: number }) {
+  const openSearch = (name: string) => {
+    const ui = useUi.getState();
+    ui.setSearchQuery(name);
+    ui.searchNow();
+  };
+  const plain = v.makers.filter((m) => !m.did);
+  const rows: [string, React.ReactNode][] = [];
+  const names = (makers: WorkView["makers"]) =>
+    makers.map((m, i) => (
+      <span key={m.name}>
+        {i > 0 && ", "}
+        <button type="button" className="text-left hover:underline" onClick={() => openSearch(m.name)}>
+          {m.name}
+        </button>
+      </span>
+    ));
+  for (const did of ["Story", "Art"]) {
+    const who = v.makers.filter((m) => m.did === did);
+    if (who.length) rows.push([did, names(who)]);
+  }
+  if (plain.length) rows.push(["By", names(plain)]);
+  if (v.audience) rows.push(["Written for", audienceSaid(v.audience)]);
+  if (v.genres.length) rows.push(["Genres", v.genres.join(", ")]);
+  if (v.volumes) rows.push(["Volumes", v.volumes.toLocaleString()]);
+  if (v.chapters) rows.push(["Chapters", v.chapters.toLocaleString()]);
+  if (here > 0 && v.parts.length > 1) rows.push(["On this PC", `${here} of ${v.parts.length}`]);
+  if (rows.length === 0) return null;
+  return (
+    <dl data-title-facts className="mt-6 grid grid-cols-[96px_1fr] gap-x-4 gap-y-2.5 text-[13px]">
+      {rows.map(([k, said]) => (
+        <div key={k} className="contents">
+          <dt className="text-ink-faint">{k}</dt>
+          <dd className="text-ink">{said}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** More than this and covers are a wall: a list of names, in columns, says more. */
+const COVERS = 60;
+
+/** Its volumes or chapters, each with how far it was read. X on a pad (or a right click) marks one read. */
+function Parts({ parts, onOpen, onMark }: { parts: WorkPart[]; onOpen: (part: number) => void; onMark: (part: WorkPart) => void }) {
+  const covers = parts.length <= COVERS && parts.some((p) => p.cover);
+  const said = (p: WorkPart) =>
+    !p.here ? "not on this PC" : p.standing === "finished" ? "read" : p.progress !== null ? `${Math.max(1, Math.round(p.progress * 100))}% read` : "not read";
+  const menu = (p: WorkPart) => ({
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      onMark(p);
+    },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+        e.preventDefault();
+        onMark(p);
+      }
+    },
+  });
+  return (
+    <section className="mt-14" aria-label="Parts">
+      <div className="mb-5 flex items-baseline justify-between border-t border-line-strong pt-3">
+        <h2 className="label">{count(parts.length, "part")}</h2>
+        <span className="text-[12px] text-ink-faint">Right click, or X on a controller, marks one read or not</span>
+      </div>
+      {covers ? (
+        <ul className="grid gap-x-4 gap-y-6" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(118px, 1fr))" }}>
+          {parts.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                data-focus-key={`part-${p.id}`}
+                aria-disabled={!p.here}
+                aria-label={`${p.name}, ${said(p)}`}
+                onClick={() => p.here && onOpen(p.id)}
+                className={`group block w-full text-left ${p.here ? "" : "opacity-45"}`}
+                {...menu(p)}
+              >
+                <span className="relative block aspect-[2/3] overflow-hidden rounded-sm border border-line-subtle bg-surface group-hover:border-line-strong">
+                  {p.cover ? (
+                    <img
+                      src={p.cover}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className={`h-full w-full object-cover ${p.standing === "finished" ? "opacity-50" : ""}`}
+                    />
+                  ) : (
+                    <span className="grid h-full place-items-center p-3 text-center font-serif text-[18px] leading-tight text-ink">{p.name}</span>
+                  )}
+                  {p.progress !== null && (
+                    <span className="absolute inset-x-0 bottom-0 h-[3px] bg-line">
+                      <span className="block h-full bg-oxblood-bright" style={{ width: `${p.progress * 100}%` }} />
+                    </span>
+                  )}
+                </span>
+                <span className="mt-2 block truncate text-[13px] text-ink">{p.name}</span>
+                <span className="block text-[11.5px] text-ink-faint">{said(p)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ol className="gap-x-10 [column-width:300px]">
+          {parts.map((p) => (
+            <li key={p.id} className="break-inside-avoid">
+              <button
+                type="button"
+                data-focus-key={`part-${p.id}`}
+                aria-disabled={!p.here}
+                onClick={() => p.here && onOpen(p.id)}
+                className={`flex w-full items-baseline justify-between gap-4 border-b border-line-subtle py-2 text-left text-[14px] ${
+                  p.here ? (p.standing === "finished" ? "text-ink-faint" : "text-ink-muted hover:text-ink") : "text-ink-faint opacity-60"
+                }`}
+                {...menu(p)}
+              >
+                <span className="truncate">{p.name}</span>
+                <span className="shrink-0 text-[12px] text-ink-faint">{said(p)}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/** "Wrong work?": what the files are of, chosen by name, or something of their own that no list tells of. */
+function FixWork({ id, title, files }: { id: number; title: string; files: number }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [found, setFound] = useState<WorkCard[]>([]);
+  const field = useRef<HTMLInputElement>(null);
+  const client = useQueryClient();
+  useEffect(() => {
+    if (open) field.current?.focus();
+  }, [open]);
+  useEffect(() => {
+    const words = text.trim();
+    if (words.length < 2) return setFound([]);
+    let live = true;
+    const t = window.setTimeout(() => {
+      void commands.searchWorks(words).then((r) => {
+        if (live && r.status === "ok") setFound(r.data.filter((w) => w.id !== id).slice(0, 8));
+      });
+    }, 150);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [text, id]);
+  const choose = async (to: WorkCard | null) => {
+    const r = await commands.chooseWork(id, to?.id ?? null);
+    if (r.status === "error") return void toast(`Not changed: ${r.error}`, "danger");
+    void client.invalidateQueries({ queryKey: READING });
+    toast(to ? `Taken to be ${to.title}` : "Kept as a work of its own, by its name", "neutral");
+    setOpen(false);
+    if (r.data !== id) useUi.getState().openDetail(r.data);
+  };
+  if (!open) {
+    return (
+      <section aria-label="Fix the match" className="mt-12">
+        <button type="button" className="label hover:text-ink" onClick={() => setOpen(true)}>
+          {count(files, "file")} on this PC · wrong {title}? Fix the match
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Fix the match" className="mt-12 max-w-[640px] border-t border-line-strong pt-3">
+      <h2 className="label mb-3">What are these files of?</h2>
+      <input
+        ref={field}
+        type="text"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Search for the right work"
+        aria-label="Search for the right work"
+        className="h-[38px] w-full rounded-sm border border-line-interactive bg-transparent px-3 text-[14px] text-ink placeholder:text-ink-faint"
+      />
+      <ul aria-label="Works it could be" className="mt-2">
+        {found.map((w) => (
+          <li key={w.id}>
+            <button type="button" className="w-full py-2 text-left text-[14px] text-ink-muted hover:text-ink" onClick={() => void choose(w)}>
+              {w.title}
+              <span className="text-ink-faint">
+                {[w.year, w.made_by, FORM_NAMES[w.form]].filter(Boolean).map((x) => ` · ${x}`)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex gap-3">
+        <Button variant="secondary" size="sm" onClick={() => void choose(null)}>
+          None of these: keep them as their own
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </section>
+  );
+}

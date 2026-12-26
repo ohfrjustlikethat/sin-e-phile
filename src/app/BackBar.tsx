@@ -19,6 +19,7 @@ export const PAGE_NAMES: Record<Destination | "search", string> = {
   tv: "TV Shows",
   watchlist: "Watchlist",
   live: "Live Channels",
+  reading: "Reading",
   search: "Search results",
 };
 

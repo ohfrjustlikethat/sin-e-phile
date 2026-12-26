@@ -86,7 +86,7 @@ html[data-focus-visible="true"] [data-focus-tile]:focus::after {
  * scales lengths but not percentages, so #root keeps width and height 100% and still
  * fills the window exactly; the 4vw/4vh padding is scaled by the zoom to 5%. Off while
  * the player is open: it positions a native window from page coordinates. */
-html[data-input="pad"]:not([data-playing]) #root {
+html[data-input="pad"]:not([data-playing], [data-reading]) #root {
   zoom: 1.25;
   padding: 4vh 4vw;
 }

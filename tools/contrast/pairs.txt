@@ -22,6 +22,17 @@
 --oxblood-text    | --tone-film   | body  | spine number on a film's typographic card (I76)
 --oxblood-text    | --tone-series | body  | spine number on a series' typographic card (I76)
 --oxblood-text    | --tone-anime  | body  | spine number on an anime's typographic card (I76)
+--ink-faint       | --tone-page   | body  | byline and form on the typographic card of what is read (Phase 26)
+--ink             | --tone-page   | large | title on the typographic card of what is read (Phase 26)
+--oxblood-text    | --tone-page   | body  | spine number on the typographic card of what is read (Phase 26)
+--paper-dark-ink | --paper-dark | body | a book of words on the dark paper (Phase 26)
+--paper-dark-faint | --paper-dark | body | what is not the book, on the dark paper (Phase 26)
+--paper-night-ink | --paper-night | body | a book of words on the night paper (Phase 26)
+--paper-night-faint | --paper-night | body | what is not the book, on the night paper (Phase 26)
+--paper-sepia-ink | --paper-sepia | body | a book of words on the sepia paper (Phase 26)
+--paper-sepia-faint | --paper-sepia | body | what is not the book, on the sepia paper (Phase 26)
+--paper-paper-ink | --paper-paper | body | a book of words on the paper paper (Phase 26)
+--paper-paper-faint | --paper-paper | body | what is not the book, on the paper paper (Phase 26)
 --ink-faint       | --base      | body  | metadata on the app ground
 --ink-faint       | --raised    | body  | metadata on a hovered card
 --ink-faint       | --overlay   | body  | secondary text in menus and popovers

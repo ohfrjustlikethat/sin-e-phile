@@ -1,17 +1,16 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { forgetFocus, forgetScroll } from "./scrollMemory";
-import type { BrowseSort, LiveAsk, RailView } from "./ipc";
+import type { BrowseSort, LiveAsk, RailView, WorkAsk } from "./ipc";
 
 /**
- * The five top-level surfaces from SPEC.md §3.1. Live Channels was here from the
- * start, empty until Phase 25, so the navigation shape never changed under the user.
+ * The six top-level surfaces from SPEC.md §3.1. Reading (Phase 26) is the last, so that no other changed its place.
  */
-export const DESTINATIONS = ["home", "films", "tv", "watchlist", "live"] as const;
+export const DESTINATIONS = ["home", "films", "tv", "watchlist", "live", "reading"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
 /**
- * Where the main area is: one of the five destinations, or search. Search stays a mode in the masthead
+ * Where the main area is: one of the destinations, or search. Search stays a mode in the masthead
  * (§3.1: the navigation shape never changes), but like each destination it keeps its own trail
  * (Phase 16, the author: "each tab remembers its place").
  */
@@ -93,6 +92,12 @@ export const EVERY_CHANNEL: LiveAsk = {
   hide_dead: false,
 };
 
+/** What the list of works shows (Phase 26). Kept, as the rest of a tab is. */
+export type WorkFilter = Omit<WorkAsk, "letter">;
+export const EVERY_WORK: WorkFilter = { forms: [], genre: null, audience: null, decade: null, here: false, order: "known", page: 0 };
+/** Reading's own two pages: what is for this person, and everything there is. */
+export type ReadingTab = "you" | "all";
+
 interface UiState {
   /** The Settings section shown beside the side list. */
   settingsSection: SettingsSection;
@@ -150,6 +155,14 @@ interface UiState {
   /** The channel just watched, for the page that comes back to land on: with channels changed, rarely where it began. */
   liveLeft: number | null;
   setLiveAsk: (ask: LiveAsk) => void;
+  readingTab: ReadingTab;
+  setReadingTab: (tab: ReadingTab) => void;
+  works: WorkFilter;
+  setWorks: (works: WorkFilter) => void;
+  /** The part of a work open in the reader (Phase 26), which is over everything, as the player is. */
+  book: number | null;
+  openBook: (part: number) => void;
+  closeBook: () => void;
   /** A rail shown whole as a grid: its "See all" when no filter says the same (Phase 19, E3). */
   railOpen: RailView | null;
   /** A rail's "See all": the index with its filter, the watchlist's page, or the rail as a grid. */
@@ -213,6 +226,13 @@ export const useUi = create<UiState>()(
       liveAsk: EVERY_CHANNEL,
       liveLeft: null,
       setLiveAsk: (liveAsk) => set({ liveAsk }),
+      readingTab: "you",
+      setReadingTab: (readingTab) => set({ readingTab }),
+      works: EVERY_WORK,
+      setWorks: (works) => set({ works }),
+      book: null,
+      openBook: (book) => set({ book }),
+      closeBook: () => set((s) => ({ book: null, navSeq: s.navSeq + 1 })),
       railOpen: null,
       seeAll: (rail, shows = false) => {
         const filter = SEE_ALL[rail.key];
@@ -245,6 +265,7 @@ export const useUi = create<UiState>()(
             statsOpen: false,
             rateOpen: false,
             railOpen: null,
+            book: null,
             navSeq: s.navSeq + 1,
           };
         }),
@@ -261,6 +282,7 @@ export const useUi = create<UiState>()(
           tasteOpen: false,
           statsOpen: false,
           rateOpen: false,
+          book: null,
           navSeq: s.navSeq + 1,
         }));
       },
@@ -268,6 +290,7 @@ export const useUi = create<UiState>()(
         const s = get();
         const step = { navSeq: s.navSeq + 1 };
         if (s.panelBack) s.panelBack();
+        else if (s.book !== null) s.closeBook();
         else if (s.rateOpen) set({ ...step, rateOpen: false });
         else if (s.reviewOpen) set({ ...step, reviewOpen: false });
         else if (s.tasteOpen) set({ ...step, tasteOpen: false });
@@ -301,7 +324,7 @@ export const useUi = create<UiState>()(
       setDownloadsOpen: (downloadsOpen) =>
         set(
           downloadsOpen
-            ? { downloadsOpen, settingsOpen: false, reviewOpen: false, tasteOpen: false, statsOpen: false, rateOpen: false }
+            ? { downloadsOpen, book: null, settingsOpen: false, reviewOpen: false, tasteOpen: false, statsOpen: false, rateOpen: false }
             : { downloadsOpen },
         ),
       playing: null,
@@ -312,10 +335,10 @@ export const useUi = create<UiState>()(
       setSettingsOpen: (settingsOpen) =>
         set(
           settingsOpen
-            ? { settingsOpen, reviewOpen: false, tasteOpen: false, statsOpen: false, downloadsOpen: false, rateOpen: false }
+            ? { settingsOpen, book: null, reviewOpen: false, tasteOpen: false, statsOpen: false, downloadsOpen: false, rateOpen: false }
             : { settingsOpen, reviewOpen: false, tasteOpen: false, statsOpen: false },
         ),
-      play: (playing) => set({ playing }),
+      play: (playing) => set({ playing, book: null }),
       playOnOpen: null,
       ambient: false,
       setAmbient: (ambient) => set({ ambient }),
@@ -343,6 +366,7 @@ export const useUi = create<UiState>()(
             tasteOpen: false,
             statsOpen: false,
             rateOpen: false,
+            book: null,
             navSeq: s.navSeq + 1,
           };
         }),
@@ -366,6 +390,8 @@ export const useUi = create<UiState>()(
         trails: s.trails,
         browse: s.browse,
         liveTab: s.liveTab,
+        readingTab: s.readingTab,
+        works: s.works,
         personNames: s.personNames,
         searchQuery: s.searchQuery,
       }),
@@ -384,6 +410,8 @@ export const useUi = create<UiState>()(
           personNames: { ...current.personNames, ...(s.personNames ?? {}) },
           searchQuery: s.searchQuery ?? current.searchQuery,
           liveTab: s.liveTab ?? current.liveTab,
+          readingTab: s.readingTab ?? current.readingTab,
+          works: { ...current.works, ...(s.works ?? {}) },
         };
       },
     },

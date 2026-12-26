@@ -405,7 +405,10 @@ pub struct WorkAsk {
     pub here: bool,
     /// "known", "newest" or "title".
     pub order: String,
-    pub skip: i32,
+    /// The page this letter begins on ("A" to "Z", or "#"), in order of title.
+    pub letter: Option<String>,
+    /// From 0.
+    pub page: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -418,6 +421,12 @@ pub struct WorkChoice {
 pub struct WorkList {
     pub works: Vec<WorkCard>,
     pub total: i32,
+    pub page: i32,
+    pub pages: i32,
+    /// The letters some work found begins with.
+    pub letters: Vec<String>,
+    /// Asked for by a letter: where on the page its first work is.
+    pub focus: Option<i32>,
     pub genres: Vec<WorkChoice>,
     pub audiences: Vec<WorkChoice>,
     pub decades: Vec<WorkChoice>,
@@ -440,11 +449,12 @@ pub async fn browse_works(state: State<'_, AppState>, ask: WorkAsk) -> Result<Wo
             "title" => Order::Title,
             _ => Order::Known,
         },
+        letter: ask.letter.and_then(|l| l.chars().next()),
     };
     let page = browse(
         &shelves.index,
         &ask_for,
-        usize::try_from(ask.skip).unwrap_or(0),
+        usize::try_from(ask.page).unwrap_or(0),
         A_PAGE,
     );
     let choice = |(name, works): (String, usize)| WorkChoice {
@@ -454,6 +464,10 @@ pub async fn browse_works(state: State<'_, AppState>, ask: WorkAsk) -> Result<Wo
     Ok(WorkList {
         works: shelves.cards(&page.ids, false),
         total: page.total as i32,
+        page: page.page as i32,
+        pages: page.pages as i32,
+        letters: page.letters.iter().map(char::to_string).collect(),
+        focus: page.focus.map(|at| at as i32),
         genres: page.genres.into_iter().map(choice).collect(),
         audiences: page.audiences.into_iter().map(choice).collect(),
         decades: page
@@ -1125,7 +1139,7 @@ pub struct ReaderLook {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(default)]
 pub struct ReaderType {
-    /// "serif", "sans", "readable" or "own".
+    /// "serif", "old", "sans" or "readable".
     pub face: String,
     /// Pixels.
     pub size: u8,

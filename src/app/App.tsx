@@ -35,6 +35,7 @@ import { RailGrid } from "@/features/home/RailGrid";
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { WatchlistScreen } from "@/features/watchlist/WatchlistScreen";
 import { LibraryShelf } from "@/features/library/LibraryShelf";
+import { useQuery } from "@tanstack/react-query";
 import { commands as ipc } from "@/lib/ipc";
 import { useProfileSync, useProfiles } from "@/features/profiles/useProfiles";
 import { SearchScreen } from "@/features/search/SearchScreen";
@@ -54,6 +55,32 @@ import { surpriseMe } from "@/features/home/surprise";
 const live = () => import("@/features/live");
 const LiveScreen = lazy(() => live().then((m) => ({ default: m.LiveScreen })));
 const LivePlayer = lazy(() => live().then((m) => ({ default: m.LivePlayer })));
+// So is Reading (Phase 26).
+const reading = () => import("@/features/reading");
+const ReadingScreen = lazy(() => reading().then((m) => ({ default: m.ReadingScreen })));
+const WorkScreen = lazy(() => reading().then((m) => ({ default: m.WorkScreen })));
+const Reader = lazy(() => reading().then((m) => ({ default: m.Reader })));
+
+/** The kinds that are read (`MediaKind::is_reading`): their page is a work's. */
+const READ = new Set(["manga_chapter", "comic_issue"]);
+
+/** A title's page: a film's or a show's, or a work's. The kind is what the page asks first in any case. */
+function TitlePage({ id }: { id: number }) {
+  const item = useQuery({
+    queryKey: ["item", id],
+    queryFn: async () => {
+      const r = await ipc.itemDetail(id);
+      if (r.status === "error") throw new Error(r.error);
+      return r.data;
+    },
+  });
+  if (!READ.has(item.data?.kind ?? "")) return <DetailScreen />;
+  return (
+    <Suspense>
+      <WorkScreen id={id} />
+    </Suspense>
+  );
+}
 
 /** Full screen for the whole app window (ADR-0042: View, or picking the pad up), from any window state. */
 async function fullscreen(on?: boolean) {
@@ -99,6 +126,7 @@ const LABELS: Record<Destination, string> = {
   tv: "TV Shows",
   watchlist: "Watchlist",
   live: "Live Channels",
+  reading: "Reading",
 };
 
 export function App() {
@@ -142,6 +170,7 @@ export function App() {
   const pageName = usePageName();
   const mini = useUi((s) => s.mini);
   const detail = useUi((s) => s.detail);
+  const book = useUi((s) => s.book);
   // Seamless resume (ADR-0044, E12): what the last run left, read once; a crash said once; the film playing kept as it
   // changes; a clean close recorded, so the next launch knows it was not a crash.
   const [resumed] = useState(startSession);
@@ -323,7 +352,8 @@ export function App() {
 
       // One step back (Phase 16): Escape, Backspace outside a field, and the pad's B. See backKey.ts.
       if (handleBack(event, blocking.current)) return;
-      if (typing) return;
+      // The reader has its own keys, and nothing of the page is under it.
+      if (typing || useUi.getState().book !== null) return;
       if (
         event.key === "/" ||
         (event.key.toLowerCase() === "f" && event.ctrlKey)
@@ -391,9 +421,19 @@ export function App() {
   // The mini player (ADR-0043) keeps the SAME PlayerScreen mounted in a corner over the
   // app: the slot below never moves, so shrinking or expanding does not reopen the film.
   const full = playing !== null && !mini;
+  // A book open in the reader has the window as a film does; a film in the corner goes on over it.
+  const read = !full && book !== null;
   return (
     <>
-      {!full && (
+      {read && (
+        <div className="fixed inset-0 bg-void text-ink">
+          <Suspense>
+            <Reader key={book} part={book} />
+          </Suspense>
+          <FocusLayer />
+        </div>
+      )}
+      {!full && !read && (
         <div className="relative flex h-full flex-col bg-base text-ink">
           <Masthead />
           {/* Panels that slide over the page (the streams panel) render here: inside the app's frame and under
@@ -420,7 +460,7 @@ export function App() {
             ) : detail !== null && detail < 0 ? (
               <PersonScreen />
             ) : detail !== null ? (
-              <DetailScreen />
+              <TitlePage id={detail} />
             ) : railOpen ? (
               <RailGrid />
             ) : !build.ready && (searching || ["home", "films", "tv"].includes(destination)) ? (
@@ -434,9 +474,7 @@ export function App() {
             ) : destination === "films" || destination === "tv" ? (
               <LibraryShelf shows={destination === "tv"} />
             ) : (
-              <Suspense>
-                <LiveScreen />
-              </Suspense>
+              <Suspense>{destination === "live" ? <LiveScreen /> : <ReadingScreen />}</Suspense>
             )}
             </div>
           </main>
@@ -456,7 +494,7 @@ export function App() {
       <LiveNotices />
       <MadeNotices />
       <Toaster />
-      {onboarding && !full && <Onboarding onDone={() => setOnboarding(false)} />}
+      {onboarding && !full && !read && <Onboarding onDone={() => setOnboarding(false)} />}
       {again.open && !onboarding && !full && <Onboarding onDone={() => again.set(false)} onLeave={() => again.set(false)} />}
       {pickerOpen && !onboarding && !full && (
         <ProfilePicker back={pickerAtLaunch ? null : pageName} onDone={() => setPickerOpen(false)} />

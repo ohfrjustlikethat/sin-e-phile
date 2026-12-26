@@ -1,6 +1,6 @@
 //! Every work, a page of cards at a time, by what is asked of them: a kind of thing to read, a genre, whom it is for.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use sinephile_persistence::model::Form;
 use sinephile_persistence::repositories::WorkNames;
@@ -39,6 +39,8 @@ pub struct Ask {
     /// Only these.
     pub among: Option<HashSet<i64>>,
     pub order: Order,
+    /// The page this letter begins on ('A' to 'Z', or '#' for anything else), in order of title.
+    pub letter: Option<char>,
 }
 
 /// A choice, and how many there are with it as well as what is asked already.
@@ -48,6 +50,13 @@ pub type Choice = (String, usize);
 pub struct Page {
     pub ids: Vec<i64>,
     pub total: usize,
+    /// Which page this is, from 0, and how many there are.
+    pub page: usize,
+    pub pages: usize,
+    /// The letters something found begins with.
+    pub letters: Vec<char>,
+    /// Asked for by a letter: where on the page its first title is.
+    pub focus: Option<usize>,
     pub genres: Vec<Choice>,
     pub audiences: Vec<Choice>,
     pub decades: Vec<(i64, usize)>,
@@ -58,8 +67,8 @@ fn decade(year: i64) -> i64 {
     year - year.rem_euclid(10)
 }
 
-/// The works asked for, from the `skip`th, at most `take`.
-pub fn browse(index: &WorkIndex, ask: &Ask, skip: usize, take: usize) -> Page {
+/// The works asked for, a page of `take` of them.
+pub fn browse(index: &WorkIndex, ask: &Ask, page: usize, take: usize) -> Page {
     let wanted = |w: &WorkNames, but: &str| {
         (ask.forms.is_empty() || ask.forms.contains(&w.form))
             && ask.among.as_ref().is_none_or(|a| a.contains(&w.id))
@@ -93,7 +102,11 @@ pub fn browse(index: &WorkIndex, ask: &Ask, skip: usize, take: usize) -> Page {
             }
         }
     }
-    match ask.order {
+    let order = match ask.letter {
+        Some(_) => Order::Title,
+        None => ask.order,
+    };
+    match order {
         Order::Known => all.sort_by_key(|w| (std::cmp::Reverse(w.known), w.id)),
         Order::Newest => all.sort_by_key(|w| {
             (
@@ -112,12 +125,48 @@ pub fn browse(index: &WorkIndex, ask: &Ask, skip: usize, take: usize) -> Page {
         counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         counts
     };
+    let letters: BTreeSet<char> = all.iter().map(|w| letter_of(&w.title)).collect();
+    let pages = all.len().div_ceil(take).max(1);
+    // A letter nothing begins with is where it would be: at the next there is.
+    let first = ask.letter.map(|letter| {
+        let after = |w: &&WorkNames| rank(letter_of(&w.title)) >= rank(letter);
+        all.iter()
+            .position(after)
+            .unwrap_or(all.len().saturating_sub(1))
+    });
+    let page = first.map_or(page.min(pages - 1), |at| at / take);
     Page {
         total: all.len(),
-        ids: all.iter().skip(skip).take(take).map(|w| w.id).collect(),
+        ids: all
+            .iter()
+            .skip(page * take)
+            .take(take)
+            .map(|w| w.id)
+            .collect(),
+        page,
+        pages,
+        letters: letters.into_iter().collect(),
+        focus: first.map(|at| at % take),
         genres: most(genres),
         audiences: most(audiences),
         decades: decades.into_iter().rev().collect(),
+    }
+}
+
+/// Whatever is no letter comes first, as it does in `sorted_as`.
+fn rank(letter: char) -> u32 {
+    if letter == '#' {
+        0
+    } else {
+        letter as u32
+    }
+}
+
+/// The letter a title is under.
+fn letter_of(title: &str) -> char {
+    match sorted_as(title).chars().next() {
+        Some(c) if c.is_ascii_alphabetic() => c.to_ascii_uppercase(),
+        _ => '#',
     }
 }
 
@@ -206,6 +255,28 @@ mod tests {
             ..Ask::default()
         };
         assert_eq!(ids(&drama), [3, 2]);
+    }
+
+    #[test]
+    fn a_letter_is_the_page_it_begins_on() {
+        let index = index();
+        let at = |letter| {
+            let ask = Ask {
+                letter: Some(letter),
+                ..Ask::default()
+            };
+            let page = browse(&index, &ask, 0, 2);
+            (page.ids, page.page, page.focus)
+        };
+        // Ferry, Harbour | Lamps, Night: an article is not what a title is under.
+        assert_eq!(at('H'), (vec![2, 1], 0, Some(1)));
+        assert_eq!(at('N'), (vec![3, 4], 1, Some(1)));
+        // None under J: the next there is; none after Z: the last.
+        assert_eq!(at('J'), (vec![3, 4], 1, Some(0)));
+        assert_eq!(at('Z'), (vec![3, 4], 1, Some(1)));
+        let page = browse(&index, &Ask::default(), 9, 2);
+        assert_eq!((page.page, page.pages, page.focus), (1, 2, None));
+        assert_eq!(page.letters, ['F', 'H', 'L', 'N']);
     }
 
     #[test]

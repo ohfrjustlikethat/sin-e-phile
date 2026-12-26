@@ -5,7 +5,7 @@ import { backLabel, hereLabel } from "./BackBar";
 import { forgetScroll, useScrollMemory } from "@/lib/scrollMemory";
 import type { Tab } from "@/lib/store";
 
-const empty = { home: [], films: [], tv: [], watchlist: [], live: [], search: [] } as Record<Tab, number[]>;
+const empty = { home: [], films: [], tv: [], watchlist: [], live: [], reading: [], search: [] } as Record<Tab, number[]>;
 const base = {
   tab: "home" as Tab,
   destination: "home" as const,

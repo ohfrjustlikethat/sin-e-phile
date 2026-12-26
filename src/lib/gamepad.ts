@@ -662,6 +662,36 @@ function frameOf(pad: Gamepad): PadFrame {
   };
 }
 
+/** Both sticks as they are held, -1 to 1 each way, nothing inside a resting thumb's range. */
+export interface Sticks {
+  left: { x: number; y: number };
+  right: { x: number; y: number };
+}
+
+/** Which of them somebody took: the rest keep what they always do. */
+export type Taken = { left: boolean; right: boolean };
+
+/** How far a stick is pushed past where a thumb rests, rising with the square so that a little is a little. */
+export function pushed(x: number, y: number): { x: number; y: number } {
+  const m = Math.hypot(x, y);
+  if (m <= SCROLL_FROM) return { x: 0, y: 0 };
+  const t = Math.min(1, (m - SCROLL_FROM) / (1 - SCROLL_FROM));
+  return { x: (x / m) * t * t || 0, y: (y / m) * t * t || 0 };
+}
+
+let sticks: ((held: Sticks, dtMs: number) => Taken) | null = null;
+
+/**
+ * Take the sticks as they are, every frame (Phase 26: the reader moves a page and a strip by how far they are pushed,
+ * not a step at a time). `fn` says which it took; a stick taken neither moves focus nor scrolls. Returns the release.
+ */
+export function claimSticks(fn: (held: Sticks, dtMs: number) => Taken): () => void {
+  sticks = fn;
+  return () => {
+    if (sticks === fn) sticks = null;
+  };
+}
+
 let claim: ((button: number) => boolean) | null = null;
 
 /** Take buttons before the player and navigation do; `fn` returns true for each it
@@ -699,12 +729,15 @@ export function startGamepad(handlers: GamepadHandlers): () => void {
     if (pad) {
       const frame = frameOf(pad);
       const pressed = newlyPressed(prev, frame).filter((b) => b < BUTTON.UP || b > BUTTON.RIGHT);
-      const dirs = heldDirections(frame);
-      const tilt = tiltFor(frame.stickX, frame.stickY);
       const rx = frame.rightX ?? 0;
       const ry = frame.rightY ?? 0;
-      const scrolling = scrollSpeed(rx) !== 0 || scrollSpeed(ry) !== 0;
-      const active = pressed.length > 0 || dirs.size > 0 || tilt.rx !== 0 || tilt.ry !== 0 || scrolling;
+      const thumbs = { left: pushed(frame.stickX, frame.stickY), right: pushed(rx, ry) };
+      const taken = sticks?.(thumbs, Math.min(50, lastTick ? now - lastTick : 16));
+      const moving = Object.values(thumbs).some((s) => s.x !== 0 || s.y !== 0);
+      const dirs = heldDirections(taken?.left ? { ...frame, stickX: 0, stickY: 0 } : frame);
+      const tilt = taken?.left ? { rx: 0, ry: 0 } : tiltFor(frame.stickX, frame.stickY);
+      const scrolling = !taken?.right && (scrollSpeed(rx) !== 0 || scrollSpeed(ry) !== 0);
+      const active = pressed.length > 0 || dirs.size > 0 || tilt.rx !== 0 || tilt.ry !== 0 || moving;
       if (active) {
         travel = 0;
         setPadMode(true);

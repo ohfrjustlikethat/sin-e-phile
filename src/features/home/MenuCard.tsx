@@ -5,6 +5,7 @@ import { commands, type Dismissal } from "@/lib/ipc";
 import { toast } from "@/lib/toast";
 import { useUi } from "@/lib/store";
 import { useTitleRating } from "@/features/ratings/useRating";
+import { CardMenu, MENU_ITEM, useCardMenu } from "./cardMenu";
 import { TitleCard, useLibraryIds } from "./TitleCard";
 import { useSetWatched } from "@/features/detail/Watched";
 
@@ -38,35 +39,15 @@ export function MenuCard({ isShow, dismissible = false, continuing = false, ...p
   const { id, title } = props;
   const client = useQueryClient();
   const local = useLibraryIds().has(id);
-  const [menu, setMenu] = useState(false);
   const [gone, setGone] = useState<Dismissal | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const { open: menu, setOpen: setMenu, panel, refocus, holds } = useCardMenu(box);
   const undo = useRef<HTMLButtonElement>(null);
 
-  // Focus follows what is on screen: into the menu, onto Undo, back to the card.
-  useEffect(() => {
-    if (menu) panel.current?.querySelector<HTMLElement>("input, button")?.focus();
-  }, [menu]);
+  // Focus follows what is on screen: onto Undo, and back to the card.
   useEffect(() => {
     if (gone) undo.current?.focus();
   }, [gone]);
-  const refocus = () =>
-    requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("[data-focus-tile]")?.focus());
-
-  // B on a pad arrives at the window, not at the menu: close the menu, and keep Back from also
-  // leaving the page beneath it.
-  useEffect(() => {
-    if (!menu) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      setMenu(false);
-      refocus();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [menu]);
 
   const choose = async (kind: Dismissal) => {
     setMenu(false);
@@ -131,25 +112,12 @@ export function MenuCard({ isShow, dismissible = false, continuing = false, ...p
     );
   }
 
-  const item = "px-3 py-2 text-left font-ui text-[13px] text-ink hover:bg-raised focus-visible:bg-raised";
+  const item = MENU_ITEM;
   return (
     <div
       ref={box}
       className="group/card relative"
-      onKeyDown={(e) => {
-        if (menu && e.key === "Escape") {
-          e.preventDefault();
-          setMenu(false);
-          refocus();
-        } else if (!menu && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
-          e.preventDefault();
-          setMenu(true);
-        }
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        setMenu(true);
-      }}
+      {...holds}
     >
       <TitleCard {...props} />
       {continuing && !menu && (
@@ -170,12 +138,7 @@ export function MenuCard({ isShow, dismissible = false, continuing = false, ...p
         </button>
       )}
       {menu && (
-        <div
-          ref={panel}
-          role="dialog"
-          aria-label={`${title}: options`}
-          className="absolute left-2 right-2 top-2 z-40 flex flex-col rounded-sm border border-line bg-overlay py-1.5"
-        >
+        <CardMenu title={title} panel={panel}>
           {isShow ? (
             <button
               type="button"
@@ -256,7 +219,7 @@ export function MenuCard({ isShow, dismissible = false, continuing = false, ...p
               Fix the match
             </button>
           )}
-        </div>
+        </CardMenu>
       )}
     </div>
   );
@@ -301,7 +264,7 @@ function MenuWatched({ id, done, className }: { id: number; done: () => void; cl
 }
 
 /** A film's stars in its card's menu. */
-function MenuStars({ id }: { id: number }) {
+export function MenuStars({ id }: { id: number }) {
   const { halves, set } = useTitleRating(id);
   return (
     <div className="flex items-center gap-3 px-3 py-2">

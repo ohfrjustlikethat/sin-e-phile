@@ -1,0 +1,78 @@
+import { useEffect } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { commands, type WorkForm } from "@/lib/ipc";
+import { onEvent } from "@/lib/events";
+import { useUi, type WorkFilter } from "@/lib/store";
+
+/** What the Reading screens ask for, in one place, so that a change anywhere refreshes all of it. */
+
+export async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "error"; error: string }>) {
+  const r = await p;
+  if (r.status === "error") throw new Error(r.error);
+  return r.data;
+}
+
+export const READING = ["reading"] as const;
+
+/** Read everything of Reading's again when the backend says that something changed, wherever it is shown. */
+export function useReadingChanges() {
+  const client = useQueryClient();
+  useEffect(() => {
+    let queued = 0;
+    const off = onEvent("reading-changed", () => {
+      window.clearTimeout(queued);
+      queued = window.setTimeout(() => void client.invalidateQueries({ queryKey: READING }), 250);
+    });
+    return () => {
+      window.clearTimeout(queued);
+      off();
+    };
+  }, [client]);
+}
+
+export const useReadingHome = () =>
+  useQuery({
+    queryKey: [...READING, "home"],
+    queryFn: () => ok(commands.readingHome()),
+    // While the list of works is being asked for, what there is grows.
+    refetchInterval: (q) => (q.state.data?.asking ? 15_000 : false),
+  });
+
+export const useBeingRead = () => useQuery({ queryKey: [...READING, "going"], queryFn: () => ok(commands.beingRead()) });
+
+/** How many works are on a page of the list (`A_PAGE` in commands/reading.rs). */
+export const A_PAGE = 60;
+
+export const useWorks = (filter: WorkFilter, letter: string | null) =>
+  useQuery({
+    queryKey: [...READING, "works", filter, letter],
+    queryFn: () => ok(commands.browseWorks({ ...filter, letter })),
+    placeholderData: keepPreviousData,
+  });
+
+export const useWork = (id: number) => useQuery({ queryKey: [...READING, "work", id], queryFn: () => ok(commands.work(id)) });
+
+/** What a work is called on its card. */
+export const FORM_NAMES: Record<WorkForm, string> = {
+  manga: "Manga",
+  webtoon: "Webtoon",
+  comic: "Comic",
+  light_novel: "Light novel",
+  book: "Book",
+};
+/** The forms, as the list names them. */
+export const FORMS: [WorkForm, string][] = [
+  ["manga", "Manga"],
+  ["webtoon", "Webtoons"],
+  ["comic", "Comics"],
+  ["light_novel", "Light novels"],
+  ["book", "Books"],
+];
+
+/** Open the part a work is at, without going by its page. */
+export async function goOn(work: number): Promise<void> {
+  const found = await commands.work(work);
+  const next = found.status === "ok" ? found.data?.next : null;
+  if (next) useUi.getState().openBook(next.part);
+  else useUi.getState().openDetail(work);
+}

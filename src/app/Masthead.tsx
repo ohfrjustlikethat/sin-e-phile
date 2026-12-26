@@ -34,6 +34,7 @@ export const LABELS: Record<Destination, string> = {
   tv: "TV Shows",
   watchlist: "Watchlist",
   live: "Live",
+  reading: "Reading",
 };
 
 /** True only inside the Tauri shell. See the note on `useWindowControls`. */
