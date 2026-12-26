@@ -64,6 +64,8 @@ pub struct ScanReport {
     /// Identified, but below the threshold: in the review queue.
     pub asked: usize,
     pub probed: usize,
+    /// Files already known to be a show's, given their episode now that the catalogue lists it (Phase 24).
+    pub placed: usize,
     /// A release's extras given to their title (Appendix F, I15).
     pub extras: usize,
     pub elapsed_ms: u128,
@@ -286,15 +288,7 @@ pub async fn identify_file(
     cache: &Cache,
 ) -> Result<(bool, bool), DbError> {
     let path = PathBuf::from(&file.path);
-    let mut evidence = Evidence {
-        name: path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
-        folders: folders_between(root, &path),
-        duration_minutes: file.duration_seconds.map(|s| s as f64 / 60.0),
-        ids: crate::nfo::find(root, &path),
-    };
+    let mut evidence = evidence_of(root, file);
     let mut id = identify_with(db, &evidence, Some(cache)).await?;
     let mut probed = false;
     if id.confidence < ACCEPT_AT && !file.probed && id.best().is_some() {
@@ -316,6 +310,48 @@ pub async fn identify_file(
     }
     let accepted = store(db, file.id, &id, probed).await?;
     Ok((accepted, probed))
+}
+
+/// What a stored file says of itself, without opening it.
+fn evidence_of(root: &Path, file: &LocalFile) -> Evidence {
+    let path = PathBuf::from(&file.path);
+    Evidence {
+        name: path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        folders: folders_between(root, &path),
+        duration_minutes: file.duration_seconds.map(|s| s as f64 / 60.0),
+        ids: crate::nfo::find(root, &path),
+    }
+}
+
+/// Give a show's files their episodes, once the catalogue lists them (Phase 24): the show stays the one accepted or
+/// chosen, and only its episode is added. Returns how many were given one.
+async fn place_episodes(db: &Db, folder_id: i64, root: &Path) -> Result<usize, DbError> {
+    let repo = LibraryRepository::new(db);
+    let cache = Cache::default();
+    let mut placed = 0;
+    for (file, series) in repo.waiting_for_episodes(folder_id).await? {
+        let id = identify_with(db, &evidence_of(root, &file), Some(&cache)).await?;
+        let (Some(best), Some(episode)) = (id.best(), id.episode) else {
+            continue;
+        };
+        if best.media_item_id != series {
+            continue;
+        }
+        let Some(known) = repo.match_of(file.id).await? else {
+            continue;
+        };
+        let known = FileMatch {
+            media_item_id: episode.episode_id,
+            covers: episode.covers,
+            ..known
+        };
+        repo.set_match(file.id, &known).await?;
+        placed += 1;
+    }
+    Ok(placed)
 }
 
 /// Scan one library folder. `probe` is FFprobe in the app and a stand-in in tests.
@@ -415,6 +451,7 @@ pub async fn scan(
         report.probed += usize::from(probed);
     }
 
+    report.placed = place_episodes(db, folder_id, root).await?;
     report.extras = keep_extras(db, folder_id, root, &extras).await?;
     repo.mark_folder_scanned(folder_id).await?;
     report.elapsed_ms = started.elapsed().as_millis();

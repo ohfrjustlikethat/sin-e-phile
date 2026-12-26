@@ -195,8 +195,9 @@ fn start(app: AppHandle, force: bool) -> bool {
                     crate::commands::assets::build_meaning_when_on_disk(&app);
                     // What it gained gets its meaning (ADR-0054 step 2).
                     crate::commands::assets::extend_meaning(&app);
-                    if r.akas {
-                        // Files named by their romaji or English titles are worth another look.
+                    if r.akas || refreshed {
+                        // Files named by their romaji or English titles are worth another look, and a show in the
+                        // library may have gained its episodes (Phase 24).
                         crate::commands::library::scan_all(&app).await;
                     }
                     // A rebuilt item-item matrix changes what Home recommends (ADR-0054).

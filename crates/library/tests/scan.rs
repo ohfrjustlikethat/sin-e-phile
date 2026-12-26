@@ -9,7 +9,7 @@ use sinephile_library::identify::Cache;
 use sinephile_library::scan::{scan, Progress};
 use sinephile_library::watch::{apply, watch, Applied, Change, Quieten};
 use sinephile_persistence::repositories::{
-    LibraryRepository, MediaRepository, Probe, SearchRepository,
+    EpisodeRepository, LibraryRepository, MediaRepository, Probe, SearchRepository,
 };
 use sinephile_persistence::{Db, MediaKind, NewMediaItem};
 
@@ -463,4 +463,56 @@ async fn a_films_extras_are_kept_with_it_and_never_searched_for() {
         .unwrap();
     assert_eq!(r.extras, 1);
     assert_eq!(repo.extras_of(heat).await.unwrap().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shows_files_get_their_episodes_once_the_catalogue_lists_them() {
+    // Found in the real app (Phase 24): a show too small for the first load has no episodes until a refresh, and its
+    // files, accepted as the show's, were never looked at again.
+    let db = Db::in_memory().await.unwrap();
+    let show = item(&db, MediaKind::Series, "Lancelot", 1956, 30, 900).await;
+    let episodes = EpisodeRepository::new(&db);
+    episodes.create_series(show, false).await.unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    file(root, "Lancelot (1956)/Season 1/Lancelot - S01E01.mkv", 4000);
+    file(root, "Lancelot (1956)/Season 1/Lancelot - S01E02.mkv", 4001);
+    file(root, "Lancelot (1956)/Season 1/Lancelot - S01E09.mkv", 4002);
+    let repo = LibraryRepository::new(&db);
+    let folder = repo.add_folder(&root.to_string_lossy()).await.unwrap();
+    let r = scan(&db, folder, root, uncounted_probe, &quiet)
+        .await
+        .unwrap();
+    assert_eq!((r.new, r.accepted, r.placed), (3, 3, 0), "{r:?}");
+
+    let season = episodes.create_season(show, 1, None).await.unwrap();
+    let mut listed = Vec::new();
+    for n in [1, 2] {
+        let e = item(&db, MediaKind::Episode, &format!("Part {n}"), 1956, 30, 10).await;
+        episodes
+            .create_episode(e, show, Some(season), Some(1), Some(n), None)
+            .await
+            .unwrap();
+        listed.push(e);
+    }
+    let r = scan(&db, folder, root, uncounted_probe, &quiet)
+        .await
+        .unwrap();
+    assert_eq!((r.unchanged, r.placed), (3, 2), "{r:?}");
+    let held: Vec<i64> = {
+        let mut held = Vec::new();
+        for f in repo.files_in_folder(folder).await.unwrap() {
+            held.push(repo.match_of(f.id).await.unwrap().unwrap().media_item_id);
+        }
+        held
+    };
+    assert_eq!(
+        held,
+        vec![listed[0], listed[1], show],
+        "the ninth stays the show's"
+    );
+    let again = scan(&db, folder, root, uncounted_probe, &quiet)
+        .await
+        .unwrap();
+    assert_eq!(again.placed, 0);
 }
