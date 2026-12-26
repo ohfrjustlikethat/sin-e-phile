@@ -335,6 +335,7 @@ pub async fn episode_neighbours(
     state: State<'_, AppState>,
     id: i32,
     shuffle: bool,
+    here: bool,
 ) -> Result<Neighbours, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let repo = EpisodeRepository::new(&db);
@@ -343,7 +344,8 @@ pub async fn episode_neighbours(
     {
         return Ok(Neighbours {
             previous: None,
-            next: crate::commands::season::random_episode(state, series as i32, Some(id)).await?,
+            next: crate::commands::season::random_episode(state, series as i32, Some(id), here)
+                .await?,
         });
     }
     Ok(Neighbours {

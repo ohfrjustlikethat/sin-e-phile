@@ -172,10 +172,12 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
 
   // The episodes either side (SPEC.md Phase 11): N/P and the stick clicks, and the card.
   const play = useUi((s) => s.play);
+  // An episode at random that nothing can play is no loss: another is drawn, from those on this PC.
+  const [atHand, setAtHand] = useState(false);
   const neighbours = useQuery({
-    queryKey: ["neighbours", playing?.mediaItemId, playing?.shuffle === true],
+    queryKey: ["neighbours", playing?.mediaItemId, playing?.shuffle === true, atHand],
     queryFn: async () => {
-      const r = await commands.episodeNeighbours(playing?.mediaItemId ?? 0, playing?.shuffle === true);
+      const r = await commands.episodeNeighbours(playing?.mediaItemId ?? 0, playing?.shuffle === true, atHand);
       return r.status === "ok" ? r.data : { previous: null, next: null };
     },
     enabled: playing?.mediaItemId != null,
@@ -190,6 +192,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     setDismissed(false);
     setFinished(false);
     setGone(null);
+    setAtHand(false);
   }, [playing]);
   const following = neighbours.data?.next ?? null;
   const missing = following !== null && gone?.id === following.id ? { next: following, why: gone.why } : null;
@@ -233,6 +236,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       if (r?.status === "error") {
         // This one is still playing, or its end card is up: it is not taken away for one that cannot be played.
         going.current = false;
+        if (shuffle) setAtHand(true);
         setGone({ id, why: r.error });
         setNudge(`That episode cannot be played: ${r.error}`);
         return;
@@ -264,9 +268,12 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     void commands.prepareNext(nextId, audio, quality, preferred).then((r) => {
       if (ready.current?.id !== nextId) return;
       if (r.status === "ok") ready.current.plan = r.data;
-      else setGone({ id: nextId, why: r.error });
+      else {
+        if (shuffle) setAtHand(true);
+        setGone({ id: nextId, why: r.error });
+      }
     });
-  }, [prepare, nextId, audio, quality, preferred]);
+  }, [prepare, nextId, audio, quality, preferred, shuffle]);
   // The card counts down over the credits, waits when autoplay is off or the sleep timer ends here, and asks when
   // nobody has touched anything for three episodes. Decided as it comes up: reaching for it is not an answer.
   const [card, setCard] = useState<{ at: number; how: "counts" | "waits" | "asks" } | null>(null);

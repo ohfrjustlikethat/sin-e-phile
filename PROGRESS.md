@@ -40,7 +40,7 @@
 
 ## What's next
 
-Phase 24, 24.7, on branch phase/24-binge-intelligence (never pushed). E1 missed on three sealed sets; the last (set E, d4e3676) got 28 of 41 buttons right. Its four causes are in docs/eval-results.md 24.7: fix them in crates/segments/src/{compare,season}.rs (pictures that match everywhere do not count; a grey likeness after the end; a still shot taken for a card; a logo joined to titles across a cold open), check sets ab, c, d and e with `cargo run --release -p eval -- intros <folder>`, then label a fifth set (f) before its one run. If f misses too, E1 is carried with its numbers (section 10.9). Then E3 in the real app, mutation checks, and 24.8: docs/specs/binge.md, the learning note, SETUP, Appendix F, the regression check, prepush, merge and tag.
+Phase 24, 24.7, on branch phase/24-binge-intelligence (never pushed). The four causes of set E's misses are fixed (94708d0; every tuning set now has 0 buttons that skip programme). Next: label the fifth set (f) by eye in fixtures/intros/labels.tsv, commit it, then one run of the unchanged detector (`cargo run --release -p eval -- intros <folder> f`). If f misses E1 too, E1 is carried with its numbers (section 10.9), and E4 is judged on the line 'buttons skip some of the programme'. Then measure E3 in the real app (dropped frames with and without a season being read), the owed mutation checks, and 24.8: SETUP, HOW_IT_WORKS, GLOSSARY, Appendix F, the regression check, the full prepush, merge and tag.
 
 ---
 

@@ -598,7 +598,7 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
   it("N plays the next episode (Phase 11)", async () => {
     commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: NEXT }));
     render(<PlayerScreen />);
-    await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalledWith(1, false));
+    await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalledWith(1, false, false));
     await waitFor(() => {
       fireEvent.keyDown(window, { key: "n" });
       expect(commands.preparePlay).toHaveBeenCalledWith(42, null, null, null);
@@ -714,6 +714,23 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
       commands.preparePlay.mockImplementation(() => ok({ title: "Next", open: "https://films.example/next.mp4", start: null }));
       fireEvent.click(within(over).getByRole("button", { name: "Look again" }));
       await waitFor(() => expect(useUi.getState().playing?.mediaItemId).toBe(42));
+    });
+    commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: null }));
+  });
+
+  it("draws another at random, from those on this PC, when nothing can play the one it drew (Phase 24)", async () => {
+    commands.episodeNeighbours.mockImplementation(((_id: number, _shuffle: boolean, here: boolean) =>
+      ok({ previous: null, next: here ? { ...NEXT, id: 43, title: "Zen" } : NEXT })) as never);
+    commands.prepareNext.mockImplementationOnce(() => Promise.resolve({ status: "error", error: "none of your sources has this" }) as never);
+    act(() => useUi.setState((s) => ({ playing: s.playing && { ...s.playing, shuffle: true } })));
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalledWith(1, true, false));
+      report({ position: 1400, buffered_until: 1440 });
+      await waitFor(() => expect(commands.prepareNext).toHaveBeenCalledWith(43, null, null, null));
+      report({ position: 1420 });
+      expect(await screen.findByRole("dialog", { name: "Next episode" })).toHaveTextContent("Zen");
     });
     commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: null }));
   });

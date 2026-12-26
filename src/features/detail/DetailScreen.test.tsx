@@ -85,7 +85,7 @@ const commands = {
   ),
   keepNext: vi.fn((_series: number, _episodes: number, _audio: string | null, _preferred: string | null) => ok(null)),
   showFollowed: vi.fn((_id: number) => ok(false)),
-  randomEpisode: vi.fn((_series: number, _after: number | null) =>
+  randomEpisode: vi.fn((_series: number, _after: number | null, _here: boolean) =>
     ok<unknown>({ id: 81, season: 2, episode: 1, title: "May the Giant Be with You", air_date: null, watched: false, on_this_pc: false }),
   ),
   titleWatched: vi.fn(() => ok(false)),
@@ -499,6 +499,27 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
         target: "https://films.example/tp-2-1.mp4", title: "Twin Peaks · S2 E1", mediaItemId: 81, start: null, shuffle: true,
       }),
     );
+  });
+
+  it("a random episode no source has gives way to one on this PC (I12)", async () => {
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Twin Peaks", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() =>
+      ok({
+        seasons: [{ number: 1, episodes: 2, to_fetch: 0 }], next_airing: null as never, watched: 0, on_this_pc: 1,
+        also_here: [], up_next: null, keep_next: 0, any_will_do: true,
+      } as never),
+    );
+    renderIt();
+    fireEvent.click(await screen.findByRole("button", { name: "Random episode" }));
+    await waitFor(() => expect(commands.preparePlay).toHaveBeenCalledWith(81, null, null, null));
+    commands.randomEpisode.mockImplementationOnce(() =>
+      ok<unknown>({ id: 72, season: 1, episode: 2, title: "Traces to Nowhere", air_date: null, watched: false, on_this_pc: true }),
+    );
+    resolvePlan({ status: "error", error: "none of your sources has this" });
+    await waitFor(() => expect(commands.preparePlay).toHaveBeenCalledWith(72, null, null, null));
+    expect(commands.randomEpisode).toHaveBeenLastCalledWith(7, null, true);
+    resolvePlan({ status: "ok", data: { ...PLAN, open: "D:/TV/tp-1-2.mkv", start: null } });
+    await waitFor(() => expect(useUi.getState().playing?.mediaItemId).toBe(72));
   });
 
   it("a series says what is on this PC, and lists its own files the catalogue cannot place, in order", async () => {

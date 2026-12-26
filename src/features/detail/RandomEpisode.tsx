@@ -23,11 +23,16 @@ export function RandomEpisode({ id, show }: { id: number; show: string }) {
   const { audio, quality, preferred } = usePlaybackChoice();
   const go = useMutation({
     mutationFn: async () => {
-      const r = await commands.randomEpisode(id, null);
-      if (r.status === "error") throw new Error(r.error);
-      const e = r.data;
-      if (e === null) throw new Error("There is no episode to play yet.");
-      const plan = await commands.preparePlay(e.id, audio, quality, preferred);
+      const draw = async (here: boolean) => {
+        const r = await commands.randomEpisode(id, null, here);
+        if (r.status === "error") throw new Error(r.error);
+        if (r.data === null) return null;
+        return { e: r.data, plan: await commands.preparePlay(r.data.id, audio, quality, preferred) };
+      };
+      const any = await draw(false);
+      if (any === null) throw new Error("There is no episode to play yet.");
+      // Any will do, so one no source has is no reason to stop while others are on this PC.
+      const { e, plan } = any.plan.status === "error" ? ((await draw(true)) ?? any) : any;
       if (plan.status === "error") throw new Error(plan.error);
       const title = [show, shortPlace(e.season, e.episode)].filter(Boolean).join(" · ");
       // From its start: picked at random, not gone back to.

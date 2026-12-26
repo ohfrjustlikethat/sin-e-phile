@@ -237,13 +237,14 @@ pub async fn top_up_loop(app: AppHandle) {
     }
 }
 
-/// Any episode of a show, not the one given nor one of the last few played.
+/// Any episode of a show, not the one given nor one of the last few played. `here`: any that is on this PC.
 #[tauri::command]
 #[specta::specta]
 pub async fn random_episode(
     state: State<'_, AppState>,
     series: i32,
     after: Option<i32>,
+    here: bool,
 ) -> Result<Option<crate::commands::series::EpisodeView>, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let me = state.profile().await?;
@@ -254,7 +255,7 @@ pub async fn random_episode(
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.subsec_nanos()),
     ) / 1e9;
-    let Some(id) = random(&run, after.map(i64::from), draw) else {
+    let Some(id) = random(&run, after.map(i64::from), here, draw) else {
         return Ok(None);
     };
     let season = run

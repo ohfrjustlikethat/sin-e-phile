@@ -368,7 +368,7 @@ export const commands = {
 	setWatched: (scope: WatchedScope, watched: boolean) => typedError<number, string>(__TAURI_INVOKE("set_watched", { scope, watched })),
 	/**  Whether this profile has seen a film or an episode through. */
 	titleWatched: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("title_watched", { id })),
-	episodeNeighbours: (id: number, shuffle: boolean) => typedError<Neighbours, string>(__TAURI_INVOKE("episode_neighbours", { id, shuffle })),
+	episodeNeighbours: (id: number, shuffle: boolean, here: boolean) => typedError<Neighbours, string>(__TAURI_INVOKE("episode_neighbours", { id, shuffle, here })),
 	pauseDetails: (id: number) => typedError<PauseDetails, string>(__TAURI_INVOKE("pause_details", { id })),
 	/**  A cast or crew member's other work, from the overlay. */
 	filmography: (personId: number) => typedError<TitleView[], string>(__TAURI_INVOKE("filmography", { personId })),
@@ -729,8 +729,8 @@ export const commands = {
 } | null>("season_fetch", { series }),
 	/**  Keep the next `episodes` of a show on this PC; 0 is no longer. */
 	keepNext: (series: number, episodes: number, audio: string | null, preferred: string | null) => typedError<null, string>(__TAURI_INVOKE("keep_next", { series, episodes, audio, preferred })),
-	/**  Any episode of a show, not the one given nor one of the last few played. */
-	randomEpisode: (series: number, after: number | null) => typedError<{
+	/**  Any episode of a show, not the one given nor one of the last few played. `here`: any that is on this PC. */
+	randomEpisode: (series: number, after: number | null, here: boolean) => typedError<{
 	id: number,
 	season: number | null,
 	episode: number | null,
@@ -740,7 +740,7 @@ export const commands = {
 	watched: boolean,
 	/**  A file of this episode is on this PC (Phase 16). */
 	on_this_pc: boolean,
-} | null, string>(__TAURI_INVOKE("random_episode", { series, after })),
+} | null, string>(__TAURI_INVOKE("random_episode", { series, after, here })),
 	/**  Whether the profile watching follows a show. */
 	showFollowed: (id: number) => typedError<boolean, string>(__TAURI_INVOKE("show_followed", { id })),
 	upcoming: () => typedError<UpcomingView, string>(__TAURI_INVOKE("upcoming")),

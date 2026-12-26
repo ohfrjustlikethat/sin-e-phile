@@ -611,10 +611,11 @@ fn a_part_plays_over_and_over_until_it_is_let_go() {
     let p = player();
     p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
     p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    // The end is marked as it plays, so by the time the player hears of it the picture is a little past it.
+    p.seek_to_and_wait(1.8, Duration::from_secs(5)).unwrap();
     p.set_repeat(Some(1.0), Some(1.6)).unwrap();
-    p.seek_to_and_wait(1.0, Duration::from_secs(5)).unwrap();
     let mut back = 0;
-    let mut last = 1.0;
+    let mut last = 1.8;
     wait_until("the part to come round twice", || {
         let at = p.state().position.unwrap_or(last);
         assert!(at < 2.2, "it ran past the end of the part, to {at}");

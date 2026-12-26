@@ -76,9 +76,10 @@ pub fn any_will_do(genres: &[String], episodes: &[RunEpisode]) -> bool {
 }
 
 /// One of them, `draw` (0 to 1) making the choice: never `now`, and none of the last few played, up to half the show.
-pub fn random(episodes: &[RunEpisode], now: Option<i64>, draw: f64) -> Option<i64> {
+/// `here` is only those on this PC: what is left when no source has the one that was drawn.
+pub fn random(episodes: &[RunEpisode], now: Option<i64>, here: bool, draw: f64) -> Option<i64> {
     let mut run: Vec<&RunEpisode> = numbered(episodes)
-        .filter(|e| e.aired && Some(e.media_item_id) != now)
+        .filter(|e| e.aired && (e.here || !here) && Some(e.media_item_id) != now)
         .collect();
     let recent = (run.len() / 2).min(10);
     // Newest first, the never played last: the first `recent` of those played are passed over.
@@ -181,7 +182,7 @@ mod tests {
         at(&mut s, 12).played_at = Some("2026-12-02 20:00:00".into());
         at(&mut s, 23).played_at = Some("2026-12-03 20:00:00".into());
         let drawn: std::collections::BTreeSet<i64> = (0..=100)
-            .filter_map(|i| random(&s, Some(11), f64::from(i) / 100.0))
+            .filter_map(|i| random(&s, Some(11), false, f64::from(i) / 100.0))
             .collect();
         assert_eq!(drawn.into_iter().collect::<Vec<_>>(), [13, 14, 21, 22, 24]);
         // All played: half of the rest, the longest ago.
@@ -189,9 +190,14 @@ mod tests {
             e.played_at = Some(format!("2026-11-{:02} 20:00:00", i + 1));
         }
         let drawn: std::collections::BTreeSet<i64> = (0..=100)
-            .filter_map(|i| random(&s, Some(11), f64::from(i) / 100.0))
+            .filter_map(|i| random(&s, Some(11), false, f64::from(i) / 100.0))
             .collect();
         assert_eq!(drawn.into_iter().collect::<Vec<_>>(), [12, 13, 14, 21]);
-        assert_eq!(random(&s[8..], None, 0.5), None);
+        assert_eq!(random(&s[8..], None, false, 0.5), None);
+        // Only those on this PC, when no source has the one drawn.
+        assert_eq!(random(&s, Some(11), true, 0.5), None);
+        at(&mut s, 23).here = true;
+        assert_eq!(random(&s, Some(11), true, 0.5), Some(23));
+        assert_eq!(random(&s, Some(23), true, 0.5), None);
     }
 }

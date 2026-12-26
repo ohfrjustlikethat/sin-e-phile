@@ -233,3 +233,14 @@ searchable were run by hand on the development copy (`ingest akas`, `normalise`,
   part of the wait weighted by its measured time, normalising and indexing counted by rows.
   Onboarding shows it in its footer; Home, Films, TV and search show "Getting ready… N%" until it is
   ready. An unreadable status counts as ready.
+
+## Phase 24 — a small show's episodes, when its page is opened
+
+Every refresh loads episodes for anime, shows over 5,000 votes and shows being followed. Any other show had none, so its
+page led nowhere: no episode to play, and no file of it recognised. Loading them all is no answer: `title.episode` lists
+ten million.
+
+`episodes_load::load_show` reads the two dataset files already on disk for one show, when its page is opened and it has no
+episodes, in one transaction; the library is then matched again. The page says "Reading its episodes from the catalogue…"
+while it does: 7 seconds on a debug build for a show of 39. Nothing is downloaded. If the files are gone (a disk cleared by hand) it
+finds nothing, and the next refresh brings them back.

@@ -504,11 +504,16 @@ impl Player {
         self.cmd(&["sub-remove", &id.to_string()])
     }
 
-    /// Appendix F, I09: play the part from `a` to `b` over and over; either `None` clears it.
+    /// Appendix F, I09: play the part from `a` to `b` over and over, from its start at once; either `None` clears it.
+    /// mpv only goes round as the picture reaches `b`, and a `b` marked while it plays is already behind the picture.
     pub fn set_repeat(&self, a: Option<f64>, b: Option<f64>) -> Result<(), PlayerError> {
         let at = |t: Option<f64>| t.map_or("no".to_string(), |t| format!("{t:.3}"));
         self.prop("ab-loop-a", &at(a))?;
-        self.prop("ab-loop-b", &at(b))
+        self.prop("ab-loop-b", &at(b))?;
+        match (a, b) {
+            (Some(a), Some(_)) => self.seek_to(a),
+            _ => Ok(()),
+        }
     }
 
     /// Appendix F, I04: night mode. Quiet speech brought up and loud scenes held down, for a film heard at a low volume
