@@ -1982,6 +1982,11 @@ async fn backfill_repository_surface() {
         .unwrap()
         .iter()
         .any(|h| h.media_item_id == id));
+    // nearest (D107) — a misspelling by its letters, a description by its rarest words
+    for query in ["haxxan", "the silent film called haxan"] {
+        let near = search.nearest(query, 5).await.expect("nearest");
+        assert!(near.iter().any(|h| h.media_item_id == id), "{query}");
+    }
     assert!(
         repo.create_film("  ", None, "x").await.is_err(),
         "an empty title"

@@ -526,9 +526,10 @@ impl Engine {
 
         // TIER 3. Only when there is almost nothing, because it is expensive; never after a title found by its name
         // (or a respelling of it), which is what was asked for. With the meaning half skipped for those (I37), one exact
-        // title and no other words matching set off a 510 ms trigram scan to fill the page.
+        // title and no other words matching set off a 510 ms trigram scan to fill the page. A sentence is answered by its
+        // rarest words, never by its letters (D107).
         if !by_name && results.len() < FUZZY_THRESHOLD {
-            let mut fuzzy = search.fuzzy(text, limit).await?;
+            let mut fuzzy = search.nearest(text, limit).await?;
             if parsed.has_filters() {
                 let candidates: Vec<i64> = fuzzy.iter().map(|h| h.media_item_id).collect();
                 let admitted = search
