@@ -61,7 +61,8 @@ host who introduces each episode is the episode.
   before. A tune used twice is one long stretch, and stock footage is far from the next of its kind. Subtitles that say
   "Previously on" count when titles after them say where the recap ends.
 - **Credits** (`credits.rs`): what a season's ends share, if it runs to the end of one of them; or, for a film too,
-  twenty seconds and more of letters on one flat colour. They start where the sound starts to agree, if any does: a host
+  twenty seconds and more of letters on one flat colour, within two minutes of the end (a night in an old film is as plain
+  as a card); the long lists after the first names need not be so plain. They start where the sound starts to agree, if any does: a host
   who closes every episode in the same chair looks the same and says something else. A few seconds of sound under other
   pictures, before the end, are the last scene's. Something shown after them is noticed, so the last scene is never cut
   off.

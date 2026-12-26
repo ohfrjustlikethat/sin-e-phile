@@ -31,6 +31,9 @@ const CARDS: u8 = 88;
 const BREAK: f32 = 4.0;
 /// Fewer seconds of cards than this may be a caption or a fade.
 const CARDS_LAST: f32 = 20.0;
+/// What follows the last of the cards is no longer than this, in seconds: lists too dense to be plain, a last scene. A
+/// night in an old film is as plain as a card, and there is more of the story after it.
+const CARDS_AFTER: f32 = 120.0;
 /// What follows the credits is a scene, and not a company's logo, from this many seconds.
 const SCENE: f32 = 15.0;
 
@@ -151,17 +154,22 @@ fn cards(looks: &[look::Look]) -> Option<Stretch> {
             _ => runs.push((i, i + 1)),
         }
     }
-    let plain = |&(from, to): &(usize, usize)| {
-        let mut of: Vec<u8> = looks[from..to].iter().map(|l| l.plain).collect();
+    let last = (CARDS_LAST * per) as usize;
+    // The first names stand alone on their colour, and the long lists after them do not: a run is cards from where
+    // twenty seconds of it are. A dark scene that runs into them is the story's.
+    let cards = |at: &usize| {
+        let mut of: Vec<u8> = looks[*at..at + last].iter().map(|l| l.plain).collect();
         of.sort_unstable();
-        // An empty screen is no card: somewhere in the run there are letters.
-        let letters = looks[from..to].iter().filter(|l| !l.blank()).count();
-        of[of.len() / 2] >= CARDS && letters * 5 >= to - from
+        // An empty screen is no card: somewhere in it there are letters.
+        let letters = looks[*at..at + last].iter().filter(|l| !l.blank());
+        looks[*at].plain >= CARDS && of[last / 2] >= CARDS && letters.count() * 5 >= last
     };
+    let near = |to: usize| (looks.len() - to) as f32 / per <= CARDS_AFTER;
     let (from, to) = runs
         .into_iter()
-        .filter(|(from, to)| (to - from) as f32 / per >= CARDS_LAST)
-        .rfind(plain)?;
+        .rev()
+        .filter(|&(_, to)| near(to))
+        .find_map(|(from, to)| Some(((from..(to + 1).saturating_sub(last)).find(cards)?, to)))?;
     Some(Stretch {
         from: from as f32 / per,
         to: to as f32 / per,
@@ -234,6 +242,44 @@ mod tests {
             let found = alone(&[(SCENE_LOOK, 100.0), (look, secs)]);
             assert_eq!(found, None, "{look:?}");
         }
+    }
+
+    #[test]
+    fn long_lists_after_the_first_names_do_not_hide_them() {
+        // Names filling the screen, less plain than a card, and then more of them than are plain at all.
+        let dense = Look {
+            plain: 84,
+            ..LETTERS
+        };
+        let full = Look {
+            plain: 40,
+            ..LETTERS
+        };
+        let film = [
+            (SCENE_LOOK, 60.0),
+            (LETTERS, 25.0),
+            (dense, 60.0),
+            (full, 30.0),
+        ];
+        assert_eq!(alone(&film).expect("credits").at.from, 60.0);
+        assert_eq!(alone(&[(SCENE_LOOK, 60.0), (dense, 90.0)]), None);
+    }
+
+    #[test]
+    fn a_dark_scene_that_runs_into_the_names_is_the_storys() {
+        let found = alone(&[(SCENE_LOOK, 60.0), (DARK, 30.0), (LETTERS, 60.0)]).expect("credits");
+        // Half of the first twenty seconds may be the scene's last, but never its first picture.
+        assert_eq!(found.at.from, 90.0);
+        // Nor is a caption, and then the dark, the names.
+        let caption = [(SCENE_LOOK, 60.0), (LETTERS, 4.0), (DARK, 60.0)];
+        assert_eq!(alone(&caption), None);
+    }
+
+    #[test]
+    fn a_night_well_before_the_end_is_not_the_credits() {
+        let night = |after: f32| alone(&[(SCENE_LOOK, 60.0), (LETTERS, 40.0), (SCENE_LOOK, after)]);
+        assert!(night(100.0).is_some());
+        assert_eq!(night(190.0), None);
     }
 
     #[test]
