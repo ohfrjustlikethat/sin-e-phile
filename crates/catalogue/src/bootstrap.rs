@@ -177,7 +177,7 @@ pub async fn percent(db: &Db) -> Result<i32, JobError> {
             share_of(
                 db,
                 "SELECT COUNT(*) FROM search_indexed",
-                "SELECT COUNT(*) FROM media_items WHERE kind <> 'episode'",
+                "SELECT COUNT(*) FROM media_items WHERE kind NOT IN ('episode', 'manga_chapter', 'comic_issue')",
             )
             .await?
         };

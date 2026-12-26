@@ -257,13 +257,15 @@ impl<'a> CatalogueRepository<'a> {
     }
 
     /// Titles a search could return. Episodes are excluded: they are not what a first
-    /// search is for, and counting them would overstate readiness by half a million.
+    /// search is for, and counting them would overstate readiness by half a million. Works to read are searched on their
+    /// own (Phase 26), and are no sign that the film catalogue is there.
     pub async fn searchable_titles(&self) -> Result<i64, DbError> {
-        Ok(
-            sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE kind <> 'episode'")
-                .fetch_one(self.db.pool())
-                .await?,
+        Ok(sqlx::query_scalar(
+            "SELECT COUNT(*) FROM media_items
+              WHERE kind NOT IN ('episode', 'manga_chapter', 'comic_issue')",
         )
+        .fetch_one(self.db.pool())
+        .await?)
     }
 
     /// The state of the catalogue, for the first-run screen and for search.

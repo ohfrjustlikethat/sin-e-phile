@@ -45,7 +45,7 @@ async fn read_batch(db: &Db, after: i64, limit: i64) -> Result<Vec<Row>, JobErro
                    FROM media_genres mg JOIN genres g ON g.id = mg.genre_id
                   WHERE mg.media_item_id = m.id)
            FROM media_items m
-          WHERE m.id > ? AND m.kind <> 'episode'
+          WHERE m.id > ? AND m.kind NOT IN ('episode', 'manga_chapter', 'comic_issue')
             -- Skip what is already indexed, so a second run is a scan rather than a
             -- rebuild. Job::begin starts a NEW job once the previous one completed, so
             -- its steps are fresh and without this every item is re-indexed: idempotent,
@@ -176,7 +176,7 @@ pub async fn build_trigram(job: &mut Job<'_>, db: &Db, core_only: bool) -> Resul
                   ORDER BY m.id LIMIT ?"
             } else {
                 "SELECT m.id, m.primary_title FROM media_items m
-                  WHERE m.id > ? AND m.kind <> 'episode'
+                  WHERE m.id > ? AND m.kind NOT IN ('episode', 'manga_chapter', 'comic_issue')
                     AND NOT EXISTS (SELECT 1 FROM search_indexed s
                                      WHERE s.media_item_id = m.id AND s.trigram = 1)
                   ORDER BY m.id LIMIT ?"

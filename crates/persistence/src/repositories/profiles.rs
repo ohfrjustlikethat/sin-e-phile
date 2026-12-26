@@ -1125,18 +1125,19 @@ impl<'a> ProfileRepository<'a> {
     }
 
     /// Every saved position, finished or not, most recent first (Phase 16: a finished
-    /// episode's show continues with the next episode, so finished ones are needed too).
+    /// episode's show continues with the next episode, so finished ones are needed too). Of
+    /// what is watched: a book's place is the Reading screen's.
     pub async fn recent_positions(
         &self,
         profile_id: i64,
         limit: i64,
     ) -> Result<Vec<PlaybackPosition>, DbError> {
         let rows = sqlx::query(
-            "SELECT media_item_id, position_seconds, duration_seconds,
-                    audio_language, subtitle_language
-             FROM playback_positions
-             WHERE profile_id = ?
-             ORDER BY updated_at DESC, rowid DESC
+            "SELECT p.media_item_id, p.position_seconds, p.duration_seconds,
+                    p.audio_language, p.subtitle_language
+             FROM playback_positions p JOIN media_items m ON m.id = p.media_item_id
+             WHERE p.profile_id = ? AND m.kind NOT IN ('manga_chapter', 'comic_issue')
+             ORDER BY p.updated_at DESC, p.rowid DESC
              LIMIT ?",
         )
         .bind(profile_id)
@@ -1175,15 +1176,15 @@ impl<'a> ProfileRepository<'a> {
         limit: i64,
     ) -> Result<Vec<PlaybackPosition>, DbError> {
         let rows = sqlx::query(
-            "SELECT media_item_id, position_seconds, duration_seconds,
-                    audio_language, subtitle_language
-             FROM playback_positions
-             WHERE profile_id = ?
+            "SELECT p.media_item_id, p.position_seconds, p.duration_seconds,
+                    p.audio_language, p.subtitle_language
+             FROM playback_positions p JOIN media_items m ON m.id = p.media_item_id
+             WHERE p.profile_id = ? AND m.kind NOT IN ('manga_chapter', 'comic_issue')
                -- Finished items are not 'continue watching'. 95% rather than 100%
                -- because credits mean almost nobody reaches the true end.
-               AND (duration_seconds IS NULL
-                    OR position_seconds < (duration_seconds * 95 / 100))
-             ORDER BY updated_at DESC
+               AND (p.duration_seconds IS NULL
+                    OR p.position_seconds < (p.duration_seconds * 95 / 100))
+             ORDER BY p.updated_at DESC
              LIMIT ?",
         )
         .bind(profile_id)

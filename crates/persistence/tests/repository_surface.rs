@@ -5858,3 +5858,130 @@ async fn work_repository_surface() {
     assert_eq!((parts[1].id, parts[1].place.is_some()), (second, true));
     assert!(profiles.rating(me, lights).await.unwrap().is_some());
 }
+
+/// Phase 26: what is read has shelves of its own, and is on none of the ones of what is watched.
+#[tokio::test]
+async fn nothing_to_read_is_among_what_is_watched() {
+    use sinephile_persistence::repositories::{
+        CatalogueRepository, FileMatch, LibraryRepository, MatchMethod, NewLocalFile, NewWork,
+        Numbers, WorkRepository,
+    };
+    use sinephile_persistence::Form;
+
+    let db = Db::in_memory().await.expect("open");
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.create("Reader", true).await.unwrap();
+    let works = WorkRepository::new(&db);
+    let media = MediaRepository::new(&db);
+    let search = SearchRepository::new(&db);
+    let library = LibraryRepository::new(&db);
+    let of = |form, title: &str| NewWork {
+        form,
+        title: title.into(),
+        names: vec![],
+        makers: vec![],
+        genres: vec![],
+        audience: None,
+        year: Some(1998),
+        ended: None,
+        volumes: None,
+        language: None,
+        known: Some(40),
+        anilist: None,
+        article: Some(title.into()),
+        synopsis: None,
+        adult: false,
+    };
+    let lights = works
+        .add(&[of(Form::Manga, "Harbour Lights")])
+        .await
+        .unwrap()[0];
+    assert_eq!(
+        CatalogueRepository::new(&db)
+            .searchable_titles()
+            .await
+            .unwrap(),
+        0
+    );
+    let film = media
+        .insert(&NewMediaItem::film("Harbour Lights", 2003))
+        .await
+        .unwrap();
+    media
+        .add_title(film, "Harbour Lights", TitleVariant::Primary, None)
+        .await
+        .unwrap();
+    // As the catalogue's normalising step leaves it.
+    sqlx::query("UPDATE titles SET normalised = 'harbour lights'")
+        .execute(db.pool())
+        .await
+        .unwrap();
+    let volume = Numbers {
+        volume: Some(1.0),
+        chapter: None,
+    };
+    let part = works.part(lights, volume, "Volume 1").await.unwrap();
+    let folder = library.add_folder("C:/Books").await.unwrap();
+    for (path, id) in [("C:/Books/a.cbz", part), ("C:/Books/a.mkv", film)] {
+        let file = library
+            .upsert_file(&NewLocalFile {
+                folder_id: folder,
+                path,
+                size_bytes: 9,
+                modified_at: None,
+            })
+            .await
+            .unwrap()
+            .id();
+        let matched = FileMatch {
+            media_item_id: id,
+            confidence: 1.0,
+            method: MatchMethod::Filename,
+            covers: 1,
+            confirmed: false,
+        };
+        library.set_match(file, &matched).await.unwrap();
+        profiles
+            .save_position(
+                me,
+                &PlaybackPosition {
+                    media_item_id: id,
+                    position_seconds: 10,
+                    duration_seconds: Some(200),
+                    audio_language: None,
+                    subtitle_language: None,
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    let films = |hits: Vec<sinephile_persistence::repositories::Hit>| {
+        hits.iter().map(|h| h.media_item_id).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        films(search.exact_title("harbour lights", 9).await.unwrap()),
+        [film]
+    );
+    assert_eq!(
+        films(
+            search
+                .by_filters(Some((1990, 2010)), None, None, None, 9)
+                .await
+                .unwrap()
+        ),
+        [film]
+    );
+    let named = media.by_exact_title("Harbour Lights").await.unwrap();
+    assert_eq!((named.len(), named[0].id), (1, film));
+    assert_eq!(library.recently_added(9).await.unwrap(), [film]);
+    assert_eq!(library.library_titles(false).await.unwrap(), [film]);
+    assert!(library.library_titles(true).await.unwrap().is_empty());
+    assert_eq!(library.file_shapes().await.unwrap().len(), 1);
+    assert_eq!(library.accepted_files().await.unwrap().len(), 1);
+    assert_eq!(library.review_count(0.9).await.unwrap(), 0);
+    let recent = profiles.recent_positions(me, 9).await.unwrap();
+    assert_eq!((recent.len(), recent[0].media_item_id), (1, film));
+    let going = profiles.continue_watching(me, 9).await.unwrap();
+    assert_eq!((going.len(), going[0].media_item_id), (1, film));
+}
