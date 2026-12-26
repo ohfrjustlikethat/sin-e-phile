@@ -4,12 +4,15 @@ use std::io::Write;
 use std::path::Path;
 
 use sinephile_library::books::{adopt, index, set_reading_folder};
+use sinephile_library::covers::Covers;
 use sinephile_library::identify::Cache;
+use sinephile_library::reading::{being_read, put_down, to_open};
 use sinephile_library::scan::{scan, Progress, ScanReport};
 use sinephile_library::watch::{apply, Applied, Change};
 use sinephile_persistence::model::Form;
 use sinephile_persistence::repositories::{
-    LibraryRepository, Maker, NewWork, Numbers, Part, Probe, ProfileRepository, WorkRepository,
+    LibraryRepository, Maker, NewWork, Numbers, Part, PartFile, Place, Probe, ProfileRepository,
+    WorkRepository,
 };
 use sinephile_persistence::Db;
 
@@ -19,12 +22,13 @@ fn no_probe(_: &Path) -> Option<Probe> {
     None
 }
 
-/// The smallest picture there is.
+/// A small grey picture.
 const PNG: &[u8] = &[
-    0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0,
-    1, 0, 0, 0, 1, 8, 0, 0, 0, 0, 0x3a, 0x7e, 0x9b, 0x55, 0, 0, 0, 10, b'I', b'D', b'A', b'T',
-    0x78, 0x9c, 0x63, 0x60, 0, 0, 0, 2, 0, 1, 0x48, 0xaf, 0xa4, 0x71, 0, 0, 0, 0, b'I', b'E', b'N',
-    b'D', 0xae, 0x42, 0x60, 0x82,
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x06, 0x08, 0x00, 0x00, 0x00, 0x00, 0xc1, 0x52, 0x60,
+    0xa9, 0x00, 0x00, 0x00, 0x0e, 0x49, 0x44, 0x41, 0x54, 0x78, 0xda, 0x63, 0x38, 0x01, 0x04, 0x0c,
+    0xb8, 0x08, 0x00, 0x19, 0x6d, 0x12, 0xc1, 0xeb, 0x05, 0xa0, 0x17, 0x00, 0x00, 0x00, 0x00, 0x49,
+    0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
 ];
 
 fn zip(path: &Path, files: &[(&str, &[u8])]) {
@@ -322,4 +326,85 @@ async fn a_work_only_a_file_told_of_becomes_the_catalogues_when_it_has_one() {
         }
     );
     assert_eq!(adopt(&s.db, &index).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn a_place_is_kept_and_the_next_part_follows_the_last_page() {
+    let s = Shelf::new().await;
+    for n in 1..=3 {
+        comic(&s.at(&format!("Harbour Lights v0{n}.cbz")), "");
+    }
+    s.scan().await;
+    let works = WorkRepository::new(&s.db);
+    let work = works.shelf().await.unwrap()[0].work;
+    let ids: Vec<i64> = works
+        .parts(s.me, work)
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| p.id)
+        .collect();
+    let next = || async {
+        to_open(&s.db, s.me, work)
+            .await
+            .unwrap()
+            .map(|g| (g.part.id, g.begun))
+    };
+    assert!(being_read(&s.db, s.me, 9).await.unwrap().is_empty());
+    assert_eq!(next().await, Some((ids[0], false)));
+
+    let place = |at| Place {
+        at,
+        of: 2,
+        read_at: String::new(),
+    };
+    // Looked into, and put down at once: the place is kept, and it was not read.
+    assert!(!put_down(&s.db, s.me, ids[0], &place(1), 5).await.unwrap());
+    let profiles = ProfileRepository::new(&s.db);
+    assert!(profiles.readings(s.me).await.unwrap().is_empty());
+    assert_eq!(next().await, Some((ids[0], true)));
+    assert!(put_down(&s.db, s.me, ids[0], &place(2), 600).await.unwrap());
+    let log = profiles.readings(s.me).await.unwrap();
+    assert_eq!(
+        (log.len(), log[0].watched_seconds, log[0].completed),
+        (1, 600, true)
+    );
+    assert_eq!(next().await, Some((ids[1], true)));
+    let reading = being_read(&s.db, s.me, 9).await.unwrap();
+    assert_eq!((reading.len(), reading[0].part.id), (1, ids[1]));
+
+    // Taken off the shelf of what is being read, until it is read again.
+    profiles.hide_from_continue(s.me, work).await.unwrap();
+    assert!(being_read(&s.db, s.me, 9).await.unwrap().is_empty());
+    for id in &ids[1..] {
+        put_down(&s.db, s.me, *id, &place(2), 60).await.unwrap();
+    }
+    assert_eq!(next().await, None);
+}
+
+#[tokio::test]
+async fn a_cover_is_made_once_and_forgotten_with_its_file() {
+    let s = Shelf::new().await;
+    comic(&s.at("Harbour Lights v01.cbz"), "");
+    std::fs::write(s.at("Night Ferry v01.cbz"), b"nothing").unwrap();
+    s.scan().await;
+    let mut files: Vec<PartFile> = WorkRepository::new(&s.db)
+        .files()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(_, _, f)| f)
+        .collect();
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    let kept = tempfile::tempdir().unwrap();
+    let covers = Covers::new(kept.path().join("covers"));
+    assert_eq!(covers.kept(&files[0]), None);
+    let made = covers.of(&files[0]).unwrap();
+    assert_eq!(covers.kept(&files[0]), Some(Some(made)));
+    // A broken one is looked at once.
+    assert_eq!(covers.of(&files[1]), None);
+    assert_eq!(covers.kept(&files[1]), Some(None));
+    assert_eq!(covers.sweep(&files[..1]), 1);
+    assert_eq!(covers.kept(&files[1]), None);
+    assert!(covers.kept(&files[0]).is_some());
 }

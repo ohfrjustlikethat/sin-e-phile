@@ -5820,6 +5820,14 @@ async fn work_repository_surface() {
     let shelf = repo.shelf().await.unwrap();
     assert_eq!((shelf.len(), shelf[0].work, shelf[0].files), (1, lights, 1));
 
+    // files: each with its work and its part
+    let files = repo.files().await.unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(
+        (files[0].0, files[0].1, files[0].2.id),
+        (lights, first, file)
+    );
+
     // untold: a file's own work, until somebody places it.
     assert!(repo.untold().await.unwrap().is_empty());
     let alone = repo

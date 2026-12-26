@@ -677,6 +677,26 @@ impl<'a> WorkRepository<'a> {
             .collect()
     }
 
+    /// Every file on this PC that is read, with its work, in the order of the works' parts: the first of each work is
+    /// the one whose cover the work wears.
+    pub async fn files(&self) -> Result<Vec<(i64, i64, PartFile)>, DbError> {
+        let rows: Vec<(i64, i64, i64, String, i64)> = sqlx::query_as(crate::fixed(format!(
+            "SELECT e.series_id, m.id, f.id, f.path, f.size_bytes
+               FROM local_file_matches l
+               JOIN local_files f ON f.id = l.local_file_id
+               JOIN episodes e ON e.media_item_id = l.media_item_id
+               JOIN media_items m ON m.id = e.media_item_id
+              WHERE m.kind IN ({READ}) AND f.missing_since IS NULL AND f.ignored_at IS NULL
+              ORDER BY e.series_id, COALESCE(m.sort_title, ''), m.primary_title COLLATE NOCASE, f.path"
+        )))
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(work, part, id, path, size)| (work, part, PartFile { id, path, size }))
+            .collect())
+    }
+
     /// The work a part belongs to.
     pub async fn work_of(&self, part: i64) -> Result<Option<i64>, DbError> {
         Ok(sqlx::query_scalar(crate::fixed(format!(

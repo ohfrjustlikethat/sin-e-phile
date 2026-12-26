@@ -9,12 +9,14 @@
 //! - [`probe`]: FFprobe, for the files a name alone could not settle.
 
 pub mod books;
+pub mod covers;
 pub mod extras;
 pub mod folders;
 pub mod health;
 pub mod identify;
 pub mod nfo;
 pub mod probe;
+pub mod reading;
 pub mod review;
 pub mod scan;
 pub mod shelf;
