@@ -34,6 +34,17 @@ jobs:
 
       - run: npm ci
 
+      # The installer carries libmpv (ADR-0062), and Tauri's build script refuses to start without it. Cached and
+      # checksum-checked exactly as ci.yml does.
+      - name: libmpv from the cache, if a run has fetched it
+        uses: actions/cache@v4
+        with:
+          path: lib/libmpv-2.dll
+          key: libmpv-${{ hashFiles('tools/mpv/fetch.py') }}
+
+      - name: Fetch libmpv per docs/SETUP.md
+        run: python tools/mpv/fetch.py
+
       - name: Build the installer, with the Explorer extension beside the exe
         run: npx tauri build --config src-tauri/tauri.extension.conf.json
 

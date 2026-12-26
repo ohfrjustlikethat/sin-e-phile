@@ -40,7 +40,8 @@ could hurt the whole app.* So:
   deliverable; or genuine doubt about what they want where a wrong guess would hurt
   the app. Batch these; if work cannot wait, take the stated default and say so.
 - **Ship continuously, never unverified.** Start, finish, test, commit, push, merge and
-  tag phases yourself. Before **every** push, run all of:
+  tag phases yourself. Before **every** push, run `python tools/prepush/run.py --push <refs>`, which runs all of
+  these and pushes only if every one passes:
   `cargo fmt --all --check` · `cargo clippy --workspace --all-targets -- -D warnings` ·
   `cargo test --workspace` · `npm run lint` · `npm test` · `npm run build` ·
   `node tools/uiaudit/controller.mjs` (the pad flow against the built `dist/`; it runs
@@ -462,6 +463,7 @@ src/                     React frontend
                          downloads, settings
 crates/                  extracted, independently testable crates
   tiers/  persistence/  filename-parser/  subtitle-align/  source-protocol/
+tools/prepush/           every pre-push check; pushes only if all pass
 tools/guard/             posture guard + secret scanner
 tools/doctor/            prerequisite checks
 tools/state/             state build + schema validation
