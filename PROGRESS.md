@@ -12,19 +12,19 @@
 
 **Phase 26 — Manga and Comics** (`in_progress`, branch `phase/26-manga`)
 
-0 of 8 exit criteria met with evidence.
+1 of 8 exit criteria met with evidence.
 
 > The author's instruction (2026-12-26): finish this phase, then report. Built ahead on phase/26-manga in a worktree while Phase 25's checks ran. The one author batch is carried here: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7; asked for together when the phase closes.
 
-### Subtasks — 0/10 complete
+### Subtasks — 7/10 complete
 
-- [ ] **26.0** crates/reading: the book engine. CBZ, CBR, CB7, folders, PDF, EPUB, MOBI and AZW3, each opened, listed, drawn at a size and said why when it cannot be; a page's panels found.
-- [ ] **26.1** The catalogue of works: manga, webtoons, comics, light novels and the books the screen was made from, from Wikidata and Wikipedia, kept current; their meaning.
-- [ ] **26.2** The library: files of books found, named and shelved by work and part; covers from the files themselves.
-- [ ] **26.3** The reader: one page, two, a strip, Guided View and set words; by mouse, keyboard and pad.
-- [ ] **26.4** The Reading screen, a work's page, and reading in search, on Home, on a film's page, in the stats and in a profile's archive.
-- [ ] **26.5** What to read from what was watched, and what to watch from what was read, measured on what was really made of what.
-- [ ] **26.6** Reading progress to AniList and back, through the person's own access.
+- [x] **26.0** crates/reading: the book engine. CBZ, CBR, CB7, folders, PDF, EPUB, MOBI and AZW3, each opened, listed, drawn at a size and said why when it cannot be; a page's panels found. · `ba04595`
+- [x] **26.1** The catalogue of works: manga, webtoons, comics, light novels and the books the screen was made from, from Wikidata and Wikipedia, kept current; their meaning. · `362842c`
+- [x] **26.2** The library: files of books found, named and shelved by work and part; covers from the files themselves. · `87d4cd4`
+- [x] **26.3** The reader: one page, two, a strip, Guided View and set words; by mouse, keyboard and pad. · `bf12b41`
+- [x] **26.4** The Reading screen, a work's page, and reading in search, on Home, on a film's page, in the stats and in a profile's archive. · `c39fee7`
+- [x] **26.5** What to read from what was watched, and what to watch from what was read, measured on what was really made of what. · `c1ca581`
+- [x] **26.6** Reading progress to AniList and back, through the person's own access. · `4337d1f`
 - [ ] **26.7** Works from the person's own add-ons: a chapter asked for as an episode is.
 - [ ] **26.8** The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.
 - [ ] **26.9** docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close.
@@ -34,7 +34,8 @@
 - [ ] **E1** All listed formats open correctly, including malformed archives, without crashing.
 - [ ] **E2** Webtoon continuous scroll is smooth at 60 fps on Tier 0.
 - [ ] **E3** No database migration was required — proving the Phase 3 design was right.
-- [ ] **E4** Cross-media recommendations work and are demonstrably sensible.
+- [x] **E4** Cross-media recommendations work and are demonstrably sensible.
+      - *Evidence:* cargo run --release -p eval -- reading (c1ca581, 2026-12-27): of 3,178 films and shows made from a work, that work is the first of 14,891 for 44.0% and in the first ten for 65.0% (MRR 0.515; 0.461 where the names differ); of 268 manga, their film or show is first for 48.5% (MRR 0.527). Judged by hand over 18 titles named beforehand: 77 of 90 sensible to read, 71 of 90 to watch from works, 54 of 90 to read from films. docs/eval-results.md, Phase 26.
 - [ ] **E5** Reading progress syncs to AniList.
 - [ ] **E6** EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.
 - [ ] **E7** Guided View steps through panels on a fixture set with its detection accuracy measured and recorded, and falls back to page view where unsure.
@@ -50,7 +51,7 @@ Phase 26 (Reading) is being built on phase/26-manga. Done there and seen in the 
 
 ## Blockers
 
-- **B21** CI on main is red since Phase 24's merge for one player test, which asked for a passage to be kept before the next key frame of a slow stream had been read. Fixed by 912c731, which main gets with Phase 25's merge. Remove this when that run is green.
+None.
 
 ---
 
@@ -86,7 +87,7 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
 | [x] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 2/4 |
 | [x] | 25 | Live Channels | D | 19 | 2 | 5/5 |
-| [~] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 0/8 |
+| [~] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 1/8 |
 | [ ] | 27 | Connected Playback | D | 11 | 2 | 0/5 |
 | [ ] | 28 | Hardening, Packaging, and Portfolio Finalisation | B | everything | 2–3 | 0/6 |
 

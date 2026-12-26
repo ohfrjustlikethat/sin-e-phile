@@ -4873,3 +4873,92 @@ applied, against Phase 24's:
 | `voice --whisper <folder>` | titles first 33/43, word accuracy 72.9% | the same |
 
 No regression.
+
+## Phase 26 — Manga and Comics
+
+### Opening books (2026-12-27, release build, development machine)
+
+| What | Value |
+|---|---|
+| Five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 (KF8) and MOBI 6: 20 files | all open, in 4 to 25 ms; the four forms of a title have the same chapters at the same places in the text |
+| A manga volume of 210 pages, CBZ (Say Hello to Black Jack, free for any use) | opened in 126 ms; every page's size known after 279 ms, every page read after 506 ms |
+| In the app, debug build | a work's page 420 ms; from its button to the first page 410 ms; Home's reading rails 11 ms; the Reading screen 199 ms |
+
+Command: `cargo run --release -p sinephile-reading --example look -- <files>`; the books are not in the repository.
+
+### Guided View (E7, 2026-12-27)
+
+Panels labelled by hand before the finder was written; a page is right when it finds every panel (IoU 0.7 or more) and in
+reading order. Tuned on half of the pages, judged on the other.
+
+| Pages | Right | Shown whole (unsure) | Wrong | Panels found |
+|---|---|---|---|---|
+| Held out, 29 | **26** | 0 | 3 | 135 of 144 |
+| of them manga, 15 | 14 | | 1 | |
+| of them modern colour, 12 | 12 | | 0 | |
+| of them newspaper of 1908, 2 | 0 | | 2 | |
+| All, 60 | 52 | 1 | 7 | 270 of 297 |
+
+Command: `cargo run --release -p sinephile-reading --example panels -- <folder> [tuned|held]`. Say Hello to Black Jack 1,
+Pepper&Carrot (CC BY 4.0, David Revoy), Little Nemo in Slumberland 1908 (public domain).
+
+### The catalogue of works (2026-12-27)
+
+| What | Value |
+|---|---|
+| Listed from Wikidata | 18,408: 4,956 manga, 423 webtoons, 717 light novels, 5,714 comics, 6,598 books the screen was made from; about 15 s |
+| What was made of what | 15,187 pairs listed, 14,507 with both sides in the catalogue |
+| The first time, whole | `added: 18311, described: 15713, embedded: 14890, on_screen: 14507`, 1,486 s, in the background; the file of meanings is 5.8 MB |
+| A week later | a quarter asked about again (4,578): 97 to 105 s |
+
+Command: `cargo run --release -p sinephile-ingest -- works`.
+
+### From what is watched to what is read, and back (E4)
+
+**What is known to be true: a film was made from a book.** Of each work with a film or show made from it, and known by five
+encyclopaedias or more: how far down the list by meaning does its own film come? Among 14,891 works and some 60,000 films
+and shows; by chance it is in the first ten once in 1,500 (works) or 6,000 (films). *Other names*: only pairs whose two
+sides share no word of their titles, so that the name cannot give it away.
+
+| From | Asked | First | In 10 | In 100 | MRR | MRR, other names |
+|---|---|---|---|---|---|---|
+| Manga to the screen | 268 | 48.5% | 61.2% | 74.6% | **0.527** | 0.422 |
+| Book to the screen | 1,764 | 38.4% | 58.3% | 71.3% | 0.457 | 0.312 |
+| Comic to the screen | 98 | 41.8% | 62.2% | 76.5% | 0.480 | 0.365 |
+| Light novel to the screen | 36 | 33.3% | 50.0% | 66.7% | 0.398 | 0.092 (7) |
+| Webtoon to the screen | 9 | 44.4% | 44.4% | 77.8% | 0.462 | 0.045 (2) |
+| Film or show to its work | 3,178 | 44.0% | 65.0% | 78.4% | **0.515** | 0.461 |
+
+Command: `cargo run --release -p eval -- reading`, with `--unnamed` for the last column, and `--sweep` for the weights:
+
+| Weights: widely known, of its kinds | Manga | Book | Comic | Film to work |
+|---|---|---|---|---|
+| nearness alone | 0.514 | 0.424 | 0.442 | 0.486 |
+| known 0.05 | 0.525 | 0.460 | 0.483 | 0.513 |
+| known 0.10 | 0.515 | 0.462 | 0.473 | 0.489 |
+| known 0.05, kinds 0.02 | 0.526 | 0.461 | 0.481 | 0.516 |
+| **known 0.05, kinds 0.03 (shipped)** | 0.527 | 0.457 | 0.480 | 0.515 |
+| known 0.05, kinds 0.08 | 0.498 | 0.427 | 0.482 | 0.497 |
+
+**A maker's name in what a work is known by**, tried without (2026-12-27): book 0.457 to 0.425, comic 0.480 to 0.465, manga
+0.527 to 0.525, film to work 0.571 to 0.541 over those with a meaning on both sides; with other names 0.503 to 0.479.
+Names stay.
+
+**What nothing knows the answer to, judged by eye.** Who loves it is a push within the ranking (AniList's readers and
+viewers, MovieLens' audiences through what was made of what). Its strength, 0.12, was chosen over eleven films and ten
+works at 0, 0.08, 0.12, 0.16 and 0.24. Then twenty titles nobody had looked at were named beforehand; two are not in the
+catalogue by that name; the first ten of each list were judged one by one, by Claude and not the author, a title counting
+only if it could be defended to somebody who loved the one asked about:
+
+| Titles | To watch | To read |
+|---|---|---|
+| Slam Dunk, Fullmetal Alchemist, Sin City, The Hobbit, Pride and Prejudice, Solaris, Fruits Basket, A Silent Voice, Maus | 71 of 90 | **77 of 90** |
+| The films Oldboy, Your Name, Stalker, The Social Network, Little Women, Snowpiercer, Howl's Moving Castle, John Wick, Arrival | | 54 of 90; of the first five, 34 of 45 |
+
+Best: Slam Dunk to Kuroko's Basketball, Haikyu!!, Real and Ping Pong; Solaris to Roadside Picnic and the films Stalker and
+Nostalgia; Snowpiercer to Cloud Atlas, Station Eleven and The Children of Men. Worst: The Social Network (nothing much was
+written like it) and John Wick, where after four thrillers comes 1 Litre no Namida.
+
+**A cost found on the way.** The mean score at each rank of MovieLens' matrix (1.25 million rows) was worked out at every
+launch, 1.4 s, whether or not anything was due. It is kept until the matrix changes. What a page says is like its title:
+320 to 430 ms the first time in a week, when AniList is asked, and 33 to 50 ms after.
