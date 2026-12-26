@@ -544,6 +544,11 @@ export const commands = {
 	/**  "Refresh now": a refresh whatever the publisher says, in the background. */
 	refreshCatalogue: () => typedError<boolean, string>(__TAURI_INVOKE("refresh_catalogue")),
 	/**
+	 *  A show's episodes, read from the catalogue's files when its page is opened and it has none (Phase 24): how many were
+	 *  found. Files of it in the library are given theirs.
+	 */
+	findEpisodes: (series: number) => typedError<number, string>(__TAURI_INVOKE("find_episodes", { series })),
+	/**
 	 *  Each source the app keeps current: when it last updated and what it did
 	 *  (`sinephile_catalogue::current`).
 	 */

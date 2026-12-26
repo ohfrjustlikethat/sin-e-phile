@@ -391,3 +391,57 @@ async fn an_episode_whose_parent_is_not_in_the_catalogue_is_skipped() {
         "the orphan is dropped before it can violate a foreign key"
     );
 }
+
+/// Phase 24: a show few people voted on has no episodes until its page is opened, and then all of them.
+#[tokio::test]
+async fn a_show_outside_the_scope_gets_its_episodes_when_it_is_opened() {
+    let f = fixture().await;
+    let dir = f._dir.path();
+    run(&f, ep::EpisodeScope::ANIME_ONLY).await;
+    let anime = episodes_of(&f.db, f.anime).await;
+
+    assert_eq!(ep::load_show(&f.db, dir, f.popular).await.unwrap(), 2);
+    let expected = vec![
+        ("Pilot".to_string(), Some(1), Some(1)),
+        ("Second".to_string(), Some(1), Some(2)),
+    ];
+    assert_eq!(episodes_of(&f.db, f.popular).await, expected);
+    // Its season, each episode on it, its number of episodes and their IMDb ids.
+    let (season, count, total): (i64, i64, i64) = sqlx::query_as(
+        "SELECT s.season_number, s.episode_count, t.total_episodes
+           FROM seasons s JOIN series t ON t.media_item_id = s.series_id WHERE s.series_id = ?",
+    )
+    .bind(f.popular)
+    .fetch_one(f.db.pool())
+    .await
+    .unwrap();
+    assert_eq!((season, count, total), (1, 2, 2));
+    let loose: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM episodes e WHERE e.series_id = ?
+            AND (e.season_id IS NULL OR NOT EXISTS (
+                 SELECT 1 FROM external_ids x WHERE x.media_item_id = e.media_item_id AND x.source = 'imdb'))",
+    )
+    .bind(f.popular)
+    .fetch_one(f.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(loose, 0);
+
+    // Opened again, nothing is added twice; the other shows are as they were; and a later refresh adds none of it again.
+    assert_eq!(ep::load_show(&f.db, dir, f.popular).await.unwrap(), 0);
+    assert_eq!(episodes_of(&f.db, f.anime).await, anime);
+    assert!(episodes_of(&f.db, f.obscure).await.is_empty());
+    let wide = ep::EpisodeScope {
+        all_anime: true,
+        min_votes: 0,
+    };
+    assert_eq!(run(&f, wide).await, 1, "only the obscure show's");
+    assert_eq!(episodes_of(&f.db, f.popular).await, expected);
+
+    // Without the files there is nothing to read, and nothing is wrong.
+    let empty = tempfile::tempdir().unwrap();
+    assert_eq!(
+        ep::load_show(&f.db, empty.path(), f.obscure).await.unwrap(),
+        0
+    );
+}

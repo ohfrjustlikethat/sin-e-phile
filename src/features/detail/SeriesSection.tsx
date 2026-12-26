@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/design-system";
 import { commands, type ShelvedView, type UpNextView } from "@/lib/ipc";
+import { onEvent } from "@/lib/events";
 import { useUi } from "@/lib/store";
 import { usePlaybackChoice } from "@/lib/playbackChoice";
 import { shortPlace } from "@/features/player/place";
@@ -127,6 +128,33 @@ export function SeriesSection({ id }: { id: number }) {
     enabled: first !== undefined,
   });
 
+  // A show few people have voted on has no episodes until somebody opens it: they are read then, once (Phase 24).
+  const client = useQueryClient();
+  const looked = useQuery({
+    queryKey: ["find-episodes", id],
+    queryFn: async () => {
+      const found = await ok(commands.findEpisodes(id));
+      if (found > 0) await client.invalidateQueries({ queryKey: ["series", id] });
+      return found;
+    },
+    enabled: series.data !== undefined && seasons.length === 0,
+    staleTime: Infinity,
+  });
+  // A scan that places this show's files while its page is open.
+  useEffect(() => {
+    const again = () => {
+      void client.invalidateQueries({ queryKey: ["series", id] });
+      void client.invalidateQueries({ queryKey: ["season", id] });
+    };
+    const offs = [
+      onEvent<number>("library-changed", again),
+      onEvent<{ phase: string }>("library-scan", (e) => {
+        if (e.phase === "done") again();
+      }),
+    ];
+    return () => offs.forEach((off) => off());
+  }, [client, id]);
+
   const airing = series.data?.next_airing;
   return (
     <section aria-label="Episodes" className="mt-12">
@@ -171,7 +199,11 @@ export function SeriesSection({ id }: { id: number }) {
         </p>
       )}
       {seasons.length === 0 && !series.isPending && (
-        <p className="text-sm text-ink-muted">The catalogue lists no episodes for this series yet.</p>
+        <p className="text-sm text-ink-muted" role="status">
+          {looked.data === undefined && !looked.error
+            ? "Reading its episodes from the catalogue…"
+            : (looked.error?.message ?? "The catalogue lists no episodes for this show yet.")}
+        </p>
       )}
       {/* The season's own header, with its stars (ADR-0056: a show is rated season by season). */}
       {chosen !== null && seasons.length > 0 && (

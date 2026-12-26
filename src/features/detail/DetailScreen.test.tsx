@@ -76,6 +76,8 @@ const commands = {
   seriesDetail: vi.fn(() =>
     ok({ seasons: [{ number: 0, episodes: 1 }, { number: 1, episodes: 2 }, { number: 2, episodes: 1 }], next_airing: { episode: 7, airs_at: 4102444800 }, watched: 1, on_this_pc: 0, also_here: [] as { path: string; season: number | null; episode: number | null; title: string | null }[] }),
   ),
+  // Phase 24: a show's episodes, read when its page is opened and it has none.
+  findEpisodes: vi.fn((_series: number) => ok(0)),
   // Phase 24: a season fetched in one press, the next few kept, an episode at random.
   seasonFetch: vi.fn((_series: number) => Promise.resolve<unknown>(null)),
   downloadSeason: vi.fn((series: number, season: number | null, _audio: string | null, _preferred: string | null) =>
@@ -408,6 +410,31 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
         target: "https://films.example/tp-1-2.mp4", title: "Twin Peaks · S1 E2", mediaItemId: 72, start: 76,
       }),
     );
+  });
+
+  it("a show few people voted on has its episodes read when it is opened (Phase 24)", async () => {
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Decoy", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() =>
+      ok({ seasons: [], next_airing: null as never, watched: 0, on_this_pc: 0, also_here: [] }),
+    );
+    let found = (_: unknown) => {};
+    commands.findEpisodes.mockImplementationOnce(() => new Promise((r) => (found = r)) as never);
+    renderIt();
+    expect(await screen.findByText("Reading its episodes from the catalogue…")).toBeInTheDocument();
+    expect(commands.findEpisodes).toHaveBeenCalledWith(7);
+    found({ status: "ok", data: 39 });
+    expect(await screen.findByText("Pilot")).toBeInTheDocument();
+    expect(screen.queryByText(/Reading its episodes/)).not.toBeInTheDocument();
+    expect(commands.findEpisodes).toHaveBeenCalledTimes(1);
+  });
+
+  it("a show the catalogue has no episodes for says so, once it has looked (Phase 24)", async () => {
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Decoy", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() =>
+      ok({ seasons: [], next_airing: null as never, watched: 0, on_this_pc: 0, also_here: [] }),
+    );
+    renderIt();
+    expect(await screen.findByText("The catalogue lists no episodes for this show yet.")).toBeInTheDocument();
   });
 
   it("a show not begun has its first episode to press, and says when nothing can play it (Phase 24)", async () => {
