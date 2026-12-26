@@ -21,6 +21,7 @@ use sinephile_live::plays::{host, Play, Plays};
 use sinephile_live::quality::Wish;
 use sinephile_live::record::{self, Slot};
 use sinephile_live::watch::{Do, Seen, Watching, Why};
+use sinephile_live::zap;
 use sinephile_persistence::repositories::live::{
     ChannelsAsked, ChannelsOf, LiveChannel, LiveProgramme, LiveRepository, LiveSource,
     NewRecording, Recording,
@@ -695,24 +696,16 @@ pub async fn live_beside(
     let me = state.profile().await?;
     let repo = LiveRepository::new(&db);
     let mut asked = asked(&ask, me);
-    asked.hide_dead_since = Some(now() - BELIEVED);
-    let order: Vec<i64> = repo
-        .channel_order(&asked)
-        .await
-        .map_err(err)?
-        .into_iter()
-        .map(|(id, _)| id)
-        .collect();
-    if order.is_empty() {
-        return Ok(None);
+    let mut orders = Vec::new();
+    for hide_dead_since in [None, Some(now() - BELIEVED)] {
+        asked.hide_dead_since = hide_dead_since;
+        let order = repo.channel_order(&asked).await.map_err(err)?;
+        orders.push(order.into_iter().map(|(id, _)| id).collect::<Vec<i64>>());
     }
-    let count = order.len() as i64;
-    let to = match order.iter().position(|o| *o == i64::from(id)) {
-        Some(at) => (at as i64 + i64::from(step)).rem_euclid(count),
-        // The one it stands on is not among them (it is dead, or was found by a search): the first.
-        None => 0,
+    let Some(to) = zap::beside(&orders[0], &orders[1], i64::from(id), i64::from(step)) else {
+        return Ok(None);
     };
-    let found = repo.channel(me, order[to as usize]).await.map_err(err)?;
+    let found = repo.channel(me, to).await.map_err(err)?;
     Ok(with_now(&db, found.into_iter().collect()).await?.pop())
 }
 
@@ -746,17 +739,7 @@ pub async fn live_number(
     let me = state.profile().await?;
     let repo = LiveRepository::new(&db);
     let order = repo.channel_order(&asked(&ask, me)).await.map_err(err)?;
-    let wanted = i64::from(number);
-    let numbered = order
-        .iter()
-        .find(|(_, n)| *n == Some(wanted))
-        .map(|(id, _)| *id);
-    let placed = || {
-        order
-            .get(usize::try_from(wanted - 1).ok()?)
-            .map(|(id, _)| *id)
-    };
-    let Some(id) = numbered.or_else(placed) else {
+    let Some(id) = zap::numbered(&order, i64::from(number)) else {
         return Ok(None);
     };
     let found = repo.channel(me, id).await.map_err(err)?;
@@ -970,7 +953,7 @@ async fn watch(
         return;
     }
     let line = *LINE.lock().expect("line");
-    let watching = Watching::new(sizes, wish, line, clock.elapsed().as_secs_f64());
+    let watching = Watching::new(sizes, wish, line);
     let seen = LiveStateView {
         channel_id: channel.id as i32,
         ..LiveStateView::default()
@@ -985,9 +968,11 @@ async fn watch(
         seen,
     });
     let mut shown = false;
-    let (mut again, mut tick) = (false, tokio::time::interval(Duration::from_millis(250)));
+    let (mut again, mut looks) = (false, 0_u32);
     loop {
-        tick.tick().await;
+        // Often until its first picture, which nobody should wait a quarter of a second longer for than they have to.
+        tokio::time::sleep(Duration::from_millis(if shown { 250 } else { 50 })).await;
+        looks += 1;
         if !player::is_current(generation) {
             break;
         }
@@ -1014,6 +999,7 @@ async fn watch(
             on.watching.look(seen)
         };
         match what {
+            Do::Nothing if !shown && looks % 5 != 0 => continue,
             Do::Nothing => {}
             Do::Open(size, why) => {
                 tracing::info!(size, ?why, "the channel is opened again");

@@ -451,6 +451,7 @@ version = "0.1.0"
 dependencies = [
  "filename-parser",
  "sinephile-library",
+ "sinephile-live",
  "sinephile-persistence",
  "sinephile-search-engine",
  "sqlx",

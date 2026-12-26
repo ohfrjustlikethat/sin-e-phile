@@ -2,7 +2,8 @@
 //! service writes the person's password or key into the address itself, mpv repeats the whole of it when something goes
 //! wrong, and a log is what somebody attaches to a bug report.
 
-/// `text` with every web address cut down to its host. The app's own server on this PC, and files, stay as they are.
+/// `text` with every web address cut down to its host, this PC's own too: a television server may be running on it.
+/// Files stay as they are.
 pub fn quiet(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -20,11 +21,8 @@ pub fn quiet(text: &str) -> String {
         // Whoever signs in is in front of the host, before an `@`.
         let host = said.split(['/', '?', '#']).next().unwrap_or_default();
         let host = host.rsplit('@').next().unwrap_or(host);
-        let here = ["127.0.0.1", "localhost", "[::1]"]
-            .iter()
-            .any(|h| host.starts_with(h));
         out.push_str(&rest[..from]);
-        if here || &rest[scheme..at] == "file" {
+        if &rest[scheme..at] == "file" {
             out.push_str(said);
         } else {
             out.push_str(host);
@@ -54,7 +52,7 @@ mod tests {
                 "Failed to open https://tv.example/… trying 'rtmp://b.example/…'.",
             ),
             ("Opening https://tv.example", "Opening https://tv.example"),
-            ("http://127.0.0.1:9000/stream/ab12/0 stalled", "http://127.0.0.1:9000/stream/ab12/0 stalled"),
+            ("Failed to open http://127.0.0.1:9981/ann/secret/22.ts.", "Failed to open http://127.0.0.1:9981/…"),
             ("Cannot open file file:///D:/Films/Heat.mkv", "Cannot open file file:///D:/Films/Heat.mkv"),
             ("Página não encontrada: http://tv.example/ç/s", "Página não encontrada: http://tv.example/…"),
             ("no address here", "no address here"),

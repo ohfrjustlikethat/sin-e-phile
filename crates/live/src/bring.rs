@@ -87,9 +87,14 @@ pub enum BringError {
 
 impl Where {
     /// From what a person typed. The whole address of a playlist a service gave, with the sign-in in it, is a sign-in:
-    /// the service then also says how many streams it allows and when the subscription ends.
+    /// the service then also says how many streams it allows and when the subscription ends. A file's path is the file,
+    /// with the quotes that Windows' "Copy as path" puts round it.
     pub fn typed(address: &str) -> Result<Self, BringError> {
         let address = address.trim();
+        let path = address.trim_matches('"');
+        if matches!(path.as_bytes(), [d, b':', b'\\' | b'/', _, ..] if d.is_ascii_alphabetic()) {
+            return Ok(Self::File { path: path.into() });
+        }
         let whole = if address.contains("://") {
             address.to_owned()
         } else {
@@ -246,7 +251,8 @@ pub async fn read(client: &Client, place: &Where) -> Result<Read, BringError> {
 
 /// A guide's address as it is kept: some have the sign-in in them too.
 pub fn guide_kept(address: Option<&str>) -> Result<Kept, BringError> {
-    match address.map(str::trim).filter(|a| !a.is_empty()) {
+    let typed = address.map(|a| a.trim().trim_matches('"'));
+    match typed.filter(|a| !a.is_empty()) {
         Some(a) if plays::gives_away(a) => {
             let wrapped = secrets::wrap(a).ok_or(BringError::NotWrapped)?;
             Ok((None, Some(wrapped)))
@@ -573,6 +579,19 @@ mod tests {
             at(from),
             at(to)
         )
+    }
+
+    #[test]
+    fn a_files_path_typed_or_pasted_is_the_file() {
+        for typed in [r"C:\TV\mine.m3u", r#" "C:\TV\mine.m3u" "#, "c:/TV/mine.m3u"] {
+            let place = Where::typed(typed).expect(typed);
+            assert!(matches!(place, Where::File { .. }), "{typed}");
+            assert_eq!(place.name(), "mine");
+        }
+        let address = Where::typed("tv.example/mine.m3u").expect("an address");
+        assert!(matches!(address, Where::Address { .. }));
+        let guide = guide_kept(Some(r#""C:\TV\guide.xml""#)).expect("kept");
+        assert_eq!(guide.0.as_deref(), Some(r"C:\TV\guide.xml"));
     }
 
     async fn channels(db: &Db) -> Vec<LiveChannel> {

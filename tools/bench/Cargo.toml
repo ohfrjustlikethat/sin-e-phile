@@ -9,6 +9,7 @@ description = "Phase 22, E4: the tracked benchmarks CI holds to within 10%, as d
 [dependencies]
 filename-parser = { path = "../../crates/filename-parser" }
 sinephile-library = { path = "../../crates/library" }
+sinephile-live = { path = "../../crates/live" }
 sinephile-persistence = { path = "../../crates/persistence" }
 sinephile-search-engine = { path = "../../crates/search-engine" }
 sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }

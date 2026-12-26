@@ -632,10 +632,17 @@ impl<'a> LiveRepository<'a> {
         if let Some(text) = a.text.map(str::trim).filter(|t| !t.is_empty()) {
             let text = anywhere(text);
             q.push(" AND (c.name LIKE ").push_bind(text.clone());
-            q.push(" ESCAPE '\\' OR (c.source_id, c.guide_id) IN (SELECT p.source_id, p.guide_id FROM live_programmes p WHERE p.stop > ");
-            q.push_bind(a.now)
+            // Each channel's own next day, down the guide's key: 20 ms for 5,000 channels and 429,000 programmes, where
+            // reading the whole guide took 70 and an index for it doubled the time a guide takes to write. (What has
+            // been on for more than a day is not looked for.)
+            q.push(
+                " ESCAPE '\\' OR EXISTS (SELECT 1 FROM live_programmes p
+                    WHERE p.source_id = c.source_id AND p.guide_id = c.guide_id AND p.start > ",
+            );
+            q.push_bind(a.now - 86_400)
                 .push(" AND p.start < ")
                 .push_bind(a.now + 86_400);
+            q.push(" AND p.stop > ").push_bind(a.now);
             q.push(" AND p.title LIKE ")
                 .push_bind(text)
                 .push(" ESCAPE '\\'))");
@@ -1003,5 +1010,31 @@ impl<'a> LiveRepository<'a> {
             .execute(self.db.pool())
             .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_search_among_the_channels_reads_each_ones_own_day_and_not_the_guide() {
+        let db = Db::in_memory().await.unwrap();
+        let asked = ChannelsAsked {
+            text: Some("sunrise"),
+            ..Default::default()
+        };
+        let search = LiveRepository::asked("c.id", &asked);
+        let plan = format!("EXPLAIN QUERY PLAN {}", search.sql().as_str());
+        let rows: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(plan))
+            .fetch_all(db.pool())
+            .await
+            .unwrap();
+        assert!(
+            rows.iter().any(|r| r
+                .3
+                .contains("PRIMARY KEY (source_id=? AND guide_id=? AND start>? AND start<?)")),
+            "{rows:?}"
+        );
     }
 }

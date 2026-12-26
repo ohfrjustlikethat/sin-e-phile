@@ -12,7 +12,7 @@ const THIN: f64 = 3.0;
 /// How long a smaller picture is kept before a better one is tried, in seconds, and after one that was tried and
 /// failed. Changing is seen, so it is rare.
 const SETTLED: f64 = 60.0;
-const BURNT: f64 = 600.0;
+pub(crate) const BURNT: f64 = 600.0;
 
 /// One size of a channel.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -109,7 +109,7 @@ pub fn first(sizes: &[Size], wish: Wish, line: Option<f64>) -> usize {
     }
     let fits = |s: &Size| {
         let seen = match (s.height, wish.screen) {
-            // The smallest picture that fills the screen is allowed, not only those that fit in it.
+            // On a very small screen 720 is still allowed: many channels have nothing between that and 360.
             (Some(h), Some(screen)) => h <= screen.max(720),
             _ => true,
         };
@@ -132,7 +132,7 @@ pub struct Playing {
     pub waiting: bool,
     /// Seconds since this size was opened.
     pub since: f64,
-    /// Seconds since a better size was tried and given up; `None` if none was.
+    /// Seconds since a better size was gone up to and given up; `None` if none was.
     pub burnt: Option<f64>,
     /// Bits a second the line was found to carry when it was last tried on purpose.
     pub tried: Option<f64>,
@@ -151,19 +151,9 @@ pub fn change(sizes: &[Size], now: usize, wish: Wish, playing: Playing) -> Optio
         return Some(below.max(now + 1).min(sizes.len() - 1)).filter(|&i| i != now);
     }
     let rested = playing.since > SETTLED && playing.burnt.is_none_or(|b| b > BURNT);
-    let better = now.checked_sub(1)?;
-    let allowed = first(
-        sizes,
-        Wish {
-            height: None,
-            ..wish
-        },
-        None,
-    );
-    let carries = playing
-        .tried
-        .is_some_and(|line| sizes[better].bits as f64 <= line * SHARE);
-    (rested && !dry && better >= allowed && carries).then_some(better)
+    // Straight to the best the line was found to carry: each step on the way would be a gap of its own.
+    let best = first(sizes, wish, Some(playing.tried?));
+    (rested && !dry && best < now).then_some(best)
 }
 
 #[cfg(test)]
@@ -287,9 +277,14 @@ mod tests {
         };
         assert_eq!(
             change(&sizes, 2, Wish::default(), good),
-            Some(1),
-            "one step at a time"
+            Some(0),
+            "in one step, not two"
         );
+        let less = Playing {
+            tried: Some(4.5e6),
+            ..good
+        };
+        assert_eq!(change(&sizes, 2, Wish::default(), less), Some(1));
         assert_eq!(change(&sizes, 1, Wish::default(), good), Some(0));
         assert_eq!(
             change(

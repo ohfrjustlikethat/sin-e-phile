@@ -3,7 +3,7 @@
 //! through all three without a word. What is decided here is when to wait, when to open it again, when to change the
 //! picture's size, and when to say that it is not coming.
 
-use crate::quality::{self, Playing, Size, Wish};
+use crate::quality::{self, Playing, Size, Wish, BURNT};
 
 /// Seconds a channel has to show its first picture.
 pub const PATIENCE: f64 = 10.0;
@@ -72,6 +72,8 @@ pub struct Watching {
     played: f64,
     steady: f64,
     tries: u32,
+    /// When it last went up a size, and when it last had to come down from one it had gone up to.
+    climbed: Option<f64>,
     burnt: Option<f64>,
     measured: Option<(f64, f64)>,
     /// A size that was asked for, to be opened at the next look.
@@ -79,17 +81,19 @@ pub struct Watching {
 }
 
 impl Watching {
-    /// `line`: what is known of the line from the channel before, in bits a second.
-    pub fn new(sizes: Vec<Size>, wish: Wish, line: Option<f64>, now: f64) -> Self {
+    /// `line`: what is known of the line from the channel before, in bits a second. The clock starts when the channel is
+    /// asked for, so the time spent reading its sizes is part of the time it has to come.
+    pub fn new(sizes: Vec<Size>, wish: Wish, line: Option<f64>) -> Self {
         let size = quality::first(&sizes, wish, line);
         Self {
             sizes,
             wish,
             size,
-            opened: now,
-            played: now,
-            steady: now,
+            opened: 0.0,
+            played: 0.0,
+            steady: 0.0,
             tries: 0,
+            climbed: None,
             burnt: None,
             measured: None,
             asked: false,
@@ -185,7 +189,11 @@ impl Watching {
             tried: self.measured.map(|(_, line)| line),
         };
         if let Some(size) = quality::change(&self.sizes, self.size, self.wish, playing) {
-            if size > self.size {
+            // Down once is a line that was slow for a while, and it is tried again in a minute. Down again soon after
+            // going up is a line that cannot, and trying it every minute would be a gap every minute.
+            if size < self.size {
+                self.climbed = Some(now);
+            } else if self.climbed.is_some_and(|at| now - at < BURNT) {
                 self.burnt = Some(now);
             }
             return self.open(now, size, Why::Size);
@@ -199,7 +207,8 @@ impl Watching {
         match quality::change(&self.sizes, self.size, self.wish, hopeful) {
             Some(size) if size < self.size && stale => {
                 self.measured = Some((now, 0.0));
-                Do::Measure(size)
+                // By the next size up: enough of it to tell, and not so much that what is playing goes short.
+                Do::Measure(self.size - 1)
             }
             _ => Do::Nothing,
         }
@@ -222,7 +231,7 @@ mod tests {
     }
 
     fn watching(line: Option<f64>) -> Watching {
-        Watching::new(sizes(), Wish::default(), line, 0.0)
+        Watching::new(sizes(), Wish::default(), line)
     }
 
     /// Playing as it should, a few seconds behind the present.
@@ -401,7 +410,7 @@ mod tests {
         assert_eq!(w.look(well(190.0)), Do::Measure(0), "asked again later");
         w.measured(191.0, Some(40e6));
         assert_eq!(w.look(well(192.0)), Do::Open(0, Why::Size));
-        // Too much after all: back down, and not up again for ten minutes.
+        // Too much after all, and soon: back down, and not up again for ten minutes.
         let slow = Seen {
             line: 3.9e6,
             at: 200.0,
@@ -411,6 +420,33 @@ mod tests {
         assert_eq!(w.look(slow), Do::Open(2, Why::Size));
         assert_eq!(w.look(well(400.0)), Do::Nothing);
         assert_eq!(w.look(well(801.0)), Do::Measure(1));
+    }
+
+    #[test]
+    fn a_line_that_was_slow_for_a_while_has_its_picture_back_in_a_minute() {
+        let mut w = watching(None);
+        w.look(well(1.0));
+        let slow = Seen {
+            line: 1.3e6,
+            at: 20.0,
+            end: 21.0,
+            ..well(20.0)
+        };
+        assert_eq!(w.look(slow), Do::Open(2, Why::Size));
+        assert_eq!(w.look(well(79.0)), Do::Nothing);
+        assert_eq!(w.look(well(81.0)), Do::Measure(1));
+        w.measured(82.0, Some(40e6));
+        assert_eq!(w.look(well(83.0)), Do::Open(0, Why::Size), "in one step");
+        // An hour later it is slow again: that is another bad minute, not a line that cannot.
+        w.look(well(3_600.0));
+        let slow = Seen {
+            line: 1.3e6,
+            at: 3_700.0,
+            end: 3_701.0,
+            ..well(3_700.0)
+        };
+        assert_eq!(w.look(slow), Do::Open(2, Why::Size));
+        assert_eq!(w.look(well(3_761.0)), Do::Measure(1));
     }
 
     #[test]
@@ -443,10 +479,10 @@ mod tests {
     fn one_whose_sound_is_apart_plays_from_its_own_address() {
         let mut apart = sizes();
         apart[0].apart = true;
-        let w = Watching::new(apart, Wish::default(), None, 0.0);
+        let w = Watching::new(apart, Wish::default(), None);
         assert_eq!(w.address(), None);
         assert_eq!(
-            Watching::new(Vec::new(), Wish::default(), None, 0.0).address(),
+            Watching::new(Vec::new(), Wish::default(), None).address(),
             None
         );
     }

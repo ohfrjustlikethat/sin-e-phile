@@ -8,6 +8,7 @@
 //!   is as secret as a password, and `titles` finds the catalogue's films among what is on.
 //! - `answer` tells a channel that is there from one that is not, `check` asks a whole list, and `quality` says which of
 //!   its pictures to play.
+//! - `zap` says which channel is up, down, or meant by a number.
 //! - `watch` says what to do about the channel being watched, and `desk` makes the recordings.
 
 pub mod answer;
@@ -26,3 +27,4 @@ pub mod titles;
 pub mod watch;
 pub mod xmltv;
 pub mod xtream;
+pub mod zap;
