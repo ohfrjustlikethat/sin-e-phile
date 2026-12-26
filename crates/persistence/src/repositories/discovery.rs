@@ -48,7 +48,7 @@ impl<'a> DiscoveryRepository<'a> {
                 "INSERT OR IGNORE INTO discovery_shown (profile_id, media_item_id, arm, context) \
                  VALUES {marks}"
             );
-            let mut q = sqlx::query(&sql);
+            let mut q = sqlx::query(crate::fixed(&sql));
             for (id, arm) in chunk {
                 q = q.bind(profile_id).bind(id).bind(*arm).bind(context);
             }

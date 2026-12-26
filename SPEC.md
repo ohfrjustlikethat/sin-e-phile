@@ -58,11 +58,11 @@ Hard budgets, enforced by the performance phase and checked in CI where feasible
 |---|---|
 | Cold start to interactive home screen | < 2.0 s (Tier 2), < 4.0 s (Tier 0) |
 | Search keystroke → results rendered | < 80 ms at p95, **including query embedding** (§8, ADR-0015) |
-| Press play → first frame (cached/local) | < 500 ms |
+| Press play → first frame (cached/local) | < 500 ms, with the sound device awake; a sleeping device's wake (about 1 s on the development machine) is waited for, so picture and sound start together, and is recorded beside it (ADR-0063) |
 | Press play → first frame (healthy swarm) | < 8 s |
 | Idle RAM, app open, nothing playing | < 250 MB (Tier 0) |
 | Home screen scroll | 60 fps sustained, no dropped frames |
-| Installed size | < 120 MB excluding optional models and downloaded artefacts (§2.7, ADR-0014) |
+| Installed size | < 200 MB **including the player** (libmpv, carried beside the exe), excluding optional models and downloaded artefacts (§2.7, ADR-0014, ADR-0062); sizes as Windows counts them |
 
 **Every budget in this table is a Tier 0 number unless the row says otherwise, and Tier 0 is what governs.** Individual phases may state tighter targets for the dev machine — Phase 1's "< 2 s to interactive" and "idle RAM < 200 MB" are **Tier 2 dev-machine** numbers, not replacements for the Tier 0 budgets here. Where a phase states a performance target, it must name the tier it applies to. Both sets are tracked in `docs/PERFORMANCE.md`.
 
@@ -1688,8 +1688,8 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I16 | A screenshot key, saved to Pictures, with or without subtitles | 21 | S | 4f674a3 |
 | I17 | A choice of audio output device, and passthrough to a receiver | 21 | M | d2a5d2d |
 | I18 | The display kept awake while playing and allowed to sleep when paused ten minutes, verified with `powercfg /requests` | 21 | S | 01516ce |
-| I19 | HDR handled deliberately: passed through on an HDR display, tone-mapped on SDR; the display and decoder probed (D67) | 22 | M | |
-| I20 | A busy sound device does not delay the picture, and the player says the device is in use (D64) | 22 | S | |
+| I19 | HDR handled deliberately: passed through on an HDR display, tone-mapped on SDR; the display and decoder probed (D67) | 22 | M | 1bccc0b |
+| I20 | A busy sound device does not delay the picture, and the player says the device is in use (D64) | 22 | S | 1cc63b2 |
 
 **The library**
 
@@ -1715,8 +1715,8 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I33 | Result rows: the number and the match label padded inside the focus ring | 16 | S | 7776473 |
 | I34 | Filter chips under the search field: films, series, in my library, playable now, decade | 19 | M | 1e25582, 8e869a0 |
 | I35 | Example searches in the empty search state | 19 | S | 1e25582 |
-| I36 | Typo tolerance that works: a weak keyword hit no longer blocks a good fuzzy one (D31), within the budget (D30) | 22 | M | |
-| I37 | Exact-title searches skip the embedding (D35); the indices warmed after launch (D34, D82) | 22 | S | |
+| I36 | Typo tolerance that works: a weak keyword hit no longer blocks a good fuzzy one (D31), within the budget (D30) | 22 | M | 4800e27 |
+| I37 | Exact-title searches skip the embedding (D35); the indices warmed after launch (D34, D82) | 22 | S | 08ec9ac |
 
 **Home and browsing**
 
@@ -1740,8 +1740,8 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I48 | A storage rule: keep downloads under N GB, delete watched first, automatically | 21 | S | 5c41ac0 |
 | I49 | Seeding rules: by ratio or by time, a default and per download | 21 | S | 9d5323d |
 | I50 | Ask before quitting mid-download; optionally keep downloading in the tray | 21 | M | 2a89b1f |
-| I51 | Connection health in Downloads: port reachable, DHT nodes, the bound adapter | 22 | S | |
-| I52 | Faster torrent starts: DHT state saved sooner and the best copy pre-started (D61, D63); an abandoned swarm removed (D69) | 22 | M | |
+| I51 | Connection health in Downloads: port reachable, DHT nodes, the bound adapter | 22 | S | 9700c1d |
+| I52 | Faster torrent starts: DHT state saved sooner and the best copy pre-started (D61, D63); an abandoned swarm removed (D69) | 22 | M | 6c80b28 |
 | I53 | Subtitle files inside a torrent used (D70); a stream hashed for subtitle lookup (D71) | 24 | M | |
 
 **Settings and the system**
@@ -1759,7 +1759,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I62 | Remap keys and pad buttons | 21 | M | 5e5f95e |
 | I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | b299c83 |
 | I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | 57d0d6c |
-| I65 | Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check | 22 | S | |
+| I65 | Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check | 22 | S | 640c595 |
 | I66 | Text size (90–150%) independent of TV mode; a high-contrast option | 28 | M | |
 | I67 | Copy a diagnostic report (versions, tier, what was found, last errors, no file names); open the log folder | 28 | S | |
 | I68 | An opt-in notice that a newer version exists, off by default | 28 | S | |
@@ -1786,16 +1786,25 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I79 | Films and TV Shows browsed by decade, country and director; the genres too slow for the votes index today (documentaries, westerns, war) from a genre-and-votes index | 19 | M | 58cf1cc |
 | I80 | Backdrops on title pages, from the poster sources (ADR-0052; built in Phase 16, round 9), and with the profile's TMDB key cast photos (posters are built, ADR-0048) | 19 | M | backdrops: Phase 16 (ADR-0052); cast photos 75055c6 |
 | I81 | Add-on logos on the add-on cards, fetched by the backend like posters (a monogram stands in) | 19 | S | 87d2faf |
-| I82 | TMDB's poster address cached per title on disk (one `find` call per title per session today) | 22 | S | |
-| I83 | HEIC and AVIF profile pictures, through Windows' own decoder | 22 | S | |
-| I84 | Two episodes of one season pack downloading at once (D87) | 22 | M | |
-| I85 | Logs and Downloads follow the data folder the app opened (D88) | 22 | S | |
+| I82 | TMDB's poster address cached per title on disk (one `find` call per title per session today) | 22 | S | 0a34542 |
+| I83 | HEIC and AVIF profile pictures, through Windows' own decoder | 22 | S | 0c9f78e |
+| I84 | Two episodes of one season pack downloading at once (D87) | 22 | M | 77536ca |
+| I85 | Logs and Downloads follow the data folder the app opened (D88) | 22 | S | b97b94d |
 | I86 | The keyless poster switch and the TMDB key as one "Artwork" choice in the first run, after Phase 19's mockups | 19 | S | dcf775f |
 
 ---
 ## Amendments
 
 Every change to this document is recorded here: date, section, what changed, ADR.
+
+### spec_version 4.11.0 — 2026-12-26 (the installed size and the first frame)
+
+Minor: two budgets in §2.3, the author's answers to P15 and P16; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A48 | §2.3 | **The installed size counts the player**: under 200 MB including libmpv (121 MB on its own), optional downloads still excluded, sizes as Windows counts them (the author: "P15 yes"). Checking it found the installer carried no libmpv at all (installed copies played through a path to the repository compiled into the exe): it now does, and `tools/bundle/check_size.py` refuses an installer without it or over the budget. Release builds use fat LTO (the exe 81.9 to 73.9 MB): installed, 186 MB. | ADR-0062 |
+| A49 | §2.3 | **The local first frame is measured with the sound device awake**: a sleeping device's wake (0.6 to 1.35 s on the development machine) is waited for, so picture and sound start together rather than the picture first and the sound a second later; the wake is recorded beside the budget wherever it is measured (the author, on P16: "your call"; the default taken). | ADR-0063 |
 
 ### spec_version 4.10.0 — 2026-11-21 (disk use, and searching a person)
 

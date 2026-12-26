@@ -169,7 +169,7 @@ pub async fn load_series_rows(job: &mut Job<'_>, wanted: Arc<Vec<Wanted>>) -> Re
                  ON CONFLICT (media_item_id) DO NOTHING",
                 vec!["?"; chunk.len()].join(", ")
             );
-            let mut query = sqlx::query(&sql);
+            let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
             for id in chunk {
                 query = query.bind(id);
             }
@@ -278,7 +278,7 @@ async fn insert(tx: &mut SqliteTx<'_>, episodes: &[Episode]) -> Result<(), JobEr
              VALUES {} RETURNING id",
             vec!["('episode', ?, ?, ?)"; chunk.len()].join(", ")
         );
-        let mut query = sqlx::query_scalar::<_, i64>(&sql);
+        let mut query = sqlx::query_scalar::<_, i64>(sinephile_persistence::fixed(&sql));
         for e in chunk {
             query = query.bind(&e.title).bind(e.year).bind(e.runtime);
         }
@@ -303,7 +303,7 @@ async fn insert(tx: &mut SqliteTx<'_>, episodes: &[Episode]) -> Result<(), JobEr
              VALUES {}",
             vec!["(?, ?, ?, ?)"; chunk.len()].join(", ")
         );
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
         for (id, e) in ids.iter().zip(chunk) {
             query = query
                 .bind(id)
@@ -326,7 +326,7 @@ async fn insert(tx: &mut SqliteTx<'_>, episodes: &[Episode]) -> Result<(), JobEr
              VALUES {}",
             vec!["(?, 'imdb', ?, ?, NULL)"; chunk.len()].join(", ")
         );
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
         for (id, e) in ids.iter().zip(chunk) {
             query = query.bind(id).bind(e.wanted.season).bind(e.wanted.episode);
         }
@@ -343,7 +343,7 @@ async fn insert(tx: &mut SqliteTx<'_>, episodes: &[Episode]) -> Result<(), JobEr
              VALUES {} ON CONFLICT DO NOTHING",
             vec!["(?, 'imdb', ?)"; chunk.len()].join(", ")
         );
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
         for (id, e) in ids.iter().zip(chunk) {
             query = query.bind(id).bind(format!("tt{:07}", e.wanted.tconst));
         }

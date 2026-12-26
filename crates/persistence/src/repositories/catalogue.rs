@@ -149,9 +149,9 @@ impl<'a> CatalogueRepository<'a> {
     /// trusting any of it (`sinephile_vector_index::VectorIndex::build`) — that check
     /// is what catches a catalogue which has grown since the artefact was built.
     pub async fn core_ids(&self) -> Result<Vec<i64>, DbError> {
-        Ok(sqlx::query_scalar(&format!(
+        Ok(sqlx::query_scalar(crate::fixed(format!(
             "SELECT id FROM media_items WHERE {CORE_TIER} ORDER BY id"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?)
     }
@@ -170,7 +170,7 @@ impl<'a> CatalogueRepository<'a> {
                 "SELECT external_id, media_item_id FROM external_ids
                  WHERE source = 'imdb' AND external_id IN ({marks})"
             );
-            let mut query = sqlx::query_as::<_, (String, i64)>(&sql);
+            let mut query = sqlx::query_as::<_, (String, i64)>(crate::fixed(&sql));
             for n in chunk {
                 query = query.bind(format!("tt{n:07}"));
             }
@@ -199,7 +199,7 @@ impl<'a> CatalogueRepository<'a> {
                 "SELECT media_item_id, external_id FROM external_ids
                  WHERE source = 'imdb' AND media_item_id IN ({marks})"
             );
-            let mut query = sqlx::query_as::<_, (i64, String)>(&sql);
+            let mut query = sqlx::query_as::<_, (i64, String)>(crate::fixed(&sql));
             for id in chunk {
                 query = query.bind(id);
             }
@@ -238,7 +238,7 @@ impl<'a> CatalogueRepository<'a> {
     /// the published vector at its position was made from the text it had then, so the
     /// published graph does not hold it, and its vector is the companion's.
     pub async fn core_ids_for_vectors(&self) -> Result<Vec<Option<i64>>, DbError> {
-        let rows: Vec<(i64, i64)> = sqlx::query_as(&format!(
+        let rows: Vec<(i64, i64)> = sqlx::query_as(crate::fixed(format!(
             "SELECT id,
                     CASE WHEN synopsis IS NOT NULL
                           AND length(trim(synopsis)) >= {MIN_SYNOPSIS}
@@ -246,7 +246,7 @@ impl<'a> CatalogueRepository<'a> {
                                           WHERE source IS NOT NULL)
                          THEN 1 ELSE 0 END
                FROM media_items WHERE {CORE_TIER} ORDER BY id"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
 

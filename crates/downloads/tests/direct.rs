@@ -96,6 +96,7 @@ fn download(id: i64, url: &str) -> Download {
         finished_at: None,
         file_index: None,
         seeding: None,
+        folder: None,
     }
 }
 

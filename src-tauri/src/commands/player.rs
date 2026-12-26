@@ -43,8 +43,16 @@ fn runtime(app: &AppHandle, state: &AppState) -> Result<Arc<PlayerRuntime>, Stri
     let options = Options {
         wid: Some(host.wid()),
         headless: false,
-        hwdec: true,
+        // As the probe found it (ADR-0061: off in the constrained test configuration, and on a machine with no
+        // decoder); mpv's "auto-safe" falls back to the CPU for any codec the decoder lacks.
+        hwdec: state.hardware_profile().hardware_decode,
         cache_dir: Some(crate::logging::data_dir().join("cache").join("mpv")),
+        // Appendix F, I19: HDR passed through to a display in HDR mode, tone-mapped otherwise; measuring each frame's
+        // brightness only where the tier can afford a shader every frame.
+        hdr_display: state.hardware_profile().hdr_display,
+        hdr_peak_detect: state
+            .effective_tier()
+            .allows(crate::tiers::Capability::HighResPlayback),
     };
     let player = Player::new(&sinephile_player::dll_path(), &options).map_err(err)?;
     // Clicks and movement over the picture, a native window above the page: the page
@@ -97,8 +105,9 @@ pub async fn player_open(
     let t0 = std::time::Instant::now();
     let rt = runtime(&app, &state)
         .inspect_err(|e| tracing::error!(error = %e, "player could not start"))?;
-    // Appendix F, I17: the chosen sound output and passthrough.
-    apply_audio(&state, &rt).await;
+    // Appendix F, I17: the chosen sound output and passthrough; I20: none, if another app holds the device.
+    let sound_busy = apply_audio(&state, &rt).await;
+    let _ = app.emit("player-sound-busy", sound_busy);
     let ready_ms = t0.elapsed().as_millis();
     let generation = OPENS.fetch_add(1, Ordering::SeqCst) + 1;
     // The video window stays hidden until there is a picture to show: until then the
@@ -153,6 +162,7 @@ pub async fn player_open(
                     first_frame_ms = t0.elapsed().as_millis(),
                     backend = %s.backend,
                     skipped = s.failed.len(),
+                    hdr = screen.rt.player.video_hdr(),
                     "first frame"
                 );
                 // Scrub thumbnails for a file on this machine, in the background (Phase 11).
@@ -378,11 +388,44 @@ async fn audio_choice(state: &AppState) -> (Option<String>, bool) {
 }
 
 /// The chosen output and passthrough, given to the player (at its start, and when Settings changes them).
-async fn apply_audio(state: &AppState, rt: &PlayerRuntime) {
+/// The chosen output and passthrough, then whether another app holds that output for itself (Appendix F, I20): if it
+/// does, this film loads without sound, so mpv does not spend 1.3 s retrying the device before the first frame. Says
+/// whether it does.
+async fn apply_audio(state: &AppState, rt: &PlayerRuntime) -> bool {
     let (device, passthrough) = audio_choice(state).await;
     if let Err(error) = rt.player.set_audio_output(device.as_deref(), passthrough) {
         tracing::warn!(%error, "audio output");
     }
+    let asked = std::time::Instant::now();
+    let busy = tauri::async_runtime::spawn_blocking(move || {
+        sinephile_desktop::win::audio_busy(device.as_deref())
+    })
+    .await
+    .ok()
+    .flatten()
+        == Some(true);
+    tracing::info!(
+        busy,
+        ms = asked.elapsed().as_millis() as u64,
+        "sound device asked"
+    );
+    if let Err(error) = rt.player.set_sound(!busy) {
+        tracing::warn!(%error, "sound on or off");
+    }
+    busy
+}
+
+/// Appendix F, I20: the sound device asked again, after the person closed what held it ("Try sound again"). True if
+/// the film has its sound back.
+#[tauri::command]
+#[specta::specta]
+pub async fn player_sound_retry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    let rt = runtime(&app, &state)?;
+    let busy = apply_audio(&state, &rt).await;
+    Ok(!busy)
 }
 
 #[tauri::command]

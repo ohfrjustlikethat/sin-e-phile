@@ -106,7 +106,7 @@ async fn insert_main(tx: &mut SqliteTx<'_>, rows: &[Row]) -> Result<(), JobError
         // this silently corrupts the index.
         let placeholders = vec!["?"; chunk.len()].join(", ");
         let delete_sql = format!("DELETE FROM search_index WHERE rowid IN ({placeholders})");
-        let mut delete = sqlx::query(&delete_sql);
+        let mut delete = sqlx::query(sinephile_persistence::fixed(&delete_sql));
         for row in chunk {
             delete = delete.bind(row.0);
         }
@@ -120,7 +120,7 @@ async fn insert_main(tx: &mut SqliteTx<'_>, rows: &[Row]) -> Result<(), JobError
             "INSERT INTO search_index(rowid, title, alternative_titles, people, keywords)
              VALUES {values}"
         );
-        let mut insert = sqlx::query(&insert_sql);
+        let mut insert = sqlx::query(sinephile_persistence::fixed(&insert_sql));
         for (id, title, alternatives, people, genres) in chunk {
             insert = insert
                 .bind(id)
@@ -139,7 +139,7 @@ async fn insert_main(tx: &mut SqliteTx<'_>, rows: &[Row]) -> Result<(), JobError
             "INSERT INTO search_indexed (media_item_id, generation) VALUES {values}
              ON CONFLICT (media_item_id) DO NOTHING"
         );
-        let mut mark = sqlx::query(&mark_sql);
+        let mut mark = sqlx::query(sinephile_persistence::fixed(&mark_sql));
         for row in chunk {
             mark = mark.bind(row.0);
         }
@@ -197,7 +197,7 @@ pub async fn build_trigram(job: &mut Job<'_>, db: &Db, core_only: bool) -> Resul
                 let placeholders = vec!["?"; chunk.len()].join(", ");
                 let delete_sql =
                     format!("DELETE FROM search_trigram WHERE rowid IN ({placeholders})");
-                let mut delete = sqlx::query(&delete_sql);
+                let mut delete = sqlx::query(sinephile_persistence::fixed(&delete_sql));
                 for (id, _) in chunk {
                     delete = delete.bind(id);
                 }
@@ -209,7 +209,7 @@ pub async fn build_trigram(job: &mut Job<'_>, db: &Db, core_only: bool) -> Resul
                 let values = vec!["(?, ?)"; chunk.len()].join(", ");
                 let insert_sql =
                     format!("INSERT INTO search_trigram(rowid, title) VALUES {values}");
-                let mut insert = sqlx::query(&insert_sql);
+                let mut insert = sqlx::query(sinephile_persistence::fixed(&insert_sql));
                 for (id, title) in chunk {
                     insert = insert.bind(id).bind(title);
                 }
@@ -226,7 +226,7 @@ pub async fn build_trigram(job: &mut Job<'_>, db: &Db, core_only: bool) -> Resul
                      VALUES {values}
                      ON CONFLICT (media_item_id) DO UPDATE SET trigram = 1"
                 );
-                let mut mark = sqlx::query(&mark_sql);
+                let mut mark = sqlx::query(sinephile_persistence::fixed(&mark_sql));
                 for (id, _) in chunk {
                     mark = mark.bind(id);
                 }

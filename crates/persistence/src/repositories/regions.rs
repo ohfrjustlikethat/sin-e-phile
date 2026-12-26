@@ -40,7 +40,7 @@ impl<'a> RegionRepository<'a> {
     /// that were never asked, with their IMDb ids: asked first, because a blind spot is
     /// judged against them. An episode counts as its series.
     pub async fn awaiting_met(&self, limit: i64) -> Result<Vec<(i64, String)>, DbError> {
-        Ok(sqlx::query_as(&format!(
+        Ok(sqlx::query_as(crate::fixed(format!(
             "WITH touched(id) AS (
                  SELECT media_item_id FROM title_ratings
                  UNION SELECT media_item_id FROM watch_events
@@ -60,7 +60,7 @@ impl<'a> RegionRepository<'a> {
                AND NOT EXISTS (SELECT 1 FROM regions_asked a WHERE a.media_item_id = m.id)
              ORDER BY m.id
              LIMIT ?"
-        ))
+        )))
         .bind(limit)
         .fetch_all(self.db.pool())
         .await?)
@@ -73,7 +73,7 @@ impl<'a> RegionRepository<'a> {
         min_votes: i64,
         limit: i64,
     ) -> Result<Vec<(i64, String)>, DbError> {
-        Ok(sqlx::query_as(&format!(
+        Ok(sqlx::query_as(crate::fixed(format!(
             "SELECT m.id, x.external_id
              FROM media_items m
              JOIN external_ids x ON x.media_item_id = m.id AND x.source = 'imdb'
@@ -81,7 +81,7 @@ impl<'a> RegionRepository<'a> {
                AND NOT EXISTS (SELECT 1 FROM regions_asked a WHERE a.media_item_id = m.id)
              ORDER BY m.rating_votes DESC, m.id
              LIMIT ?"
-        ))
+        )))
         .bind(min_votes)
         .bind(limit)
         .fetch_all(self.db.pool())
@@ -130,7 +130,7 @@ impl<'a> RegionRepository<'a> {
                 "SELECT media_item_id FROM regions_asked WHERE media_item_id IN ({})",
                 vec!["?"; chunk.len()].join(",")
             );
-            let mut q = sqlx::query_scalar::<_, i64>(&sql);
+            let mut q = sqlx::query_scalar::<_, i64>(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }

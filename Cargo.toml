@@ -8,7 +8,7 @@
 [workspace]
 resolver = "2"
 members = ["src-tauri", "crates/tiers", "crates/artwork", "crates/embedding", "crates/embedder",
-    "crates/persistence", "crates/catalogue", "crates/vector-index", "crates/search-engine", "crates/metadata-api", "crates/source-protocol", "crates/sources", "crates/torrent", "crates/player", "crates/playback", "crates/selection", "crates/subtitle-align", "crates/subtitles", "crates/filename-parser", "crates/library", "crates/downloads", "crates/imports", "crates/sync", "crates/shell", "crates/desktop", "crates/voice", "crates/whisper", "crates/shell-ext", "crates/taste", "crates/recommend", "tools/ingest", "tools/eval"]
+    "crates/persistence", "crates/catalogue", "crates/vector-index", "crates/search-engine", "crates/metadata-api", "crates/source-protocol", "crates/sources", "crates/torrent", "crates/player", "crates/playback", "crates/selection", "crates/subtitle-align", "crates/subtitles", "crates/filename-parser", "crates/library", "crates/downloads", "crates/imports", "crates/sync", "crates/shell", "crates/desktop", "crates/voice", "crates/whisper", "crates/shell-ext", "crates/taste", "crates/recommend", "tools/ingest", "tools/eval", "tools/bench"]
 
 # Vendored upstream code, built as a dependency rather than held to this workspace's
 # lints. Each has a README saying what was changed and why.
@@ -41,6 +41,12 @@ opt-level = 3
 # workspace's own code keeps line tables (a backtrace still names the line), and test
 # builds keep no incremental cache; the app's own dev build keeps its, for quick rebuilds.
 # tools/doctor warns once target/ passes 60 GB.
+# Phase 22 (ADR-0062): the installed app has a size budget, and fat LTO over one codegen unit makes the exe 81.9 MB to
+# 73.9 MB (-9.7%), at a longer release link (a clean release build 438 s here). Thin LTO made it larger (P15).
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
 [profile.dev]
 debug = "line-tables-only"
 

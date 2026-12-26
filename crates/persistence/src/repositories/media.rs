@@ -144,11 +144,14 @@ impl<'a> MediaRepository<'a> {
     }
 
     /// The `limit` most-voted titles that are not episodes, most voted first: the phrases offered to the voice key's
-    /// recogniser beside dictation (Phase 21, docs/specs/voice-search.md).
+    /// recogniser beside dictation (Phase 21, docs/specs/voice-search.md). Titles with votes and not adult, read down
+    /// the votes index (22.3: sorting every title took 409 ms, at the voice key's first press); a title with no votes
+    /// came after every voted one anyway.
     pub async fn most_voted_titles(&self, limit: i64) -> Result<Vec<String>, DbError> {
         Ok(sqlx::query_scalar(
-            "SELECT primary_title FROM media_items WHERE kind != 'episode'
-             ORDER BY COALESCE(rating_votes, 0) DESC, id LIMIT ?",
+            "SELECT primary_title FROM media_items
+              WHERE rating_votes IS NOT NULL AND is_adult = 0 AND kind != 'episode'
+              ORDER BY rating_votes DESC, id LIMIT ?",
         )
         .bind(limit)
         .fetch_all(self.db.pool())
@@ -295,7 +298,8 @@ impl<'a> MediaRepository<'a> {
                 "SELECT media_item_id, external_id FROM external_ids
                  WHERE source = ? AND media_item_id IN ({marks})"
             );
-            let mut query = sqlx::query_as::<_, (i64, String)>(&sql).bind(source.as_str());
+            let mut query =
+                sqlx::query_as::<_, (i64, String)>(crate::fixed(&sql)).bind(source.as_str());
             for id in chunk {
                 query = query.bind(id);
             }
@@ -318,7 +322,8 @@ impl<'a> MediaRepository<'a> {
                 "SELECT external_id, media_item_id FROM external_ids
                  WHERE source = ? AND external_id IN ({marks})"
             );
-            let mut query = sqlx::query_as::<_, (String, i64)>(&sql).bind(source.as_str());
+            let mut query =
+                sqlx::query_as::<_, (String, i64)>(crate::fixed(&sql)).bind(source.as_str());
             for id in chunk {
                 query = query.bind(id);
             }
@@ -433,7 +438,7 @@ impl<'a> MediaRepository<'a> {
                   WHERE w.title <> mk.loved
                   ORDER BY mk.loved, mk.person_id, w.newest"
             );
-            let mut query = sqlx::query_as::<_, (i64, i64, String, i64)>(&sql);
+            let mut query = sqlx::query_as::<_, (i64, i64, String, i64)>(crate::fixed(&sql));
             for id in chunk {
                 query = query.bind(id);
             }
@@ -518,7 +523,7 @@ impl<'a> MediaRepository<'a> {
                 "SELECT id, rating_votes FROM media_items WHERE rating_votes IS NOT NULL AND id IN ({})",
                 vec!["?"; chunk.len()].join(",")
             );
-            let mut q = sqlx::query_as::<_, (i64, i64)>(&sql);
+            let mut q = sqlx::query_as::<_, (i64, i64)>(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }
@@ -552,7 +557,7 @@ impl<'a> MediaRepository<'a> {
                 MediaKind,
                 Option<String>,
             );
-            let mut q = sqlx::query_as::<_, Row>(&sql);
+            let mut q = sqlx::query_as::<_, Row>(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }
@@ -590,7 +595,7 @@ impl<'a> MediaRepository<'a> {
                 Option<i64>,
                 Option<i64>,
             );
-            let mut q = sqlx::query_as::<_, Row>(&sql);
+            let mut q = sqlx::query_as::<_, Row>(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }
@@ -614,7 +619,7 @@ impl<'a> MediaRepository<'a> {
                 "SELECT media_item_id, axis, name FROM title_regions
                  WHERE media_item_id IN ({marks}) ORDER BY axis, name"
             );
-            let mut q = sqlx::query_as::<_, (i64, String, String)>(&sql);
+            let mut q = sqlx::query_as::<_, (i64, String, String)>(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }
@@ -631,7 +636,7 @@ impl<'a> MediaRepository<'a> {
                 "SELECT mg.media_item_id, g.name FROM media_genres mg JOIN genres g ON g.id = mg.genre_id
                  WHERE mg.media_item_id IN ({marks}) ORDER BY g.name"
             );
-            let mut q = sqlx::query_as::<_, (i64, String)>(&sql);
+            let mut q = sqlx::query_as::<_, (i64, String)>(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }
@@ -645,7 +650,7 @@ impl<'a> MediaRepository<'a> {
                  WHERE c.role = 'director' AND c.media_item_id IN ({marks})
                  ORDER BY c.billing IS NULL, c.billing, p.id"
             );
-            let mut q = sqlx::query_as::<_, (i64, i64, String)>(&sql);
+            let mut q = sqlx::query_as::<_, (i64, i64, String)>(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }
@@ -688,7 +693,7 @@ impl<'a> MediaRepository<'a> {
                                  AND g.name IN ({KIDS_EXCLUDED}))",
                 vec!["?"; chunk.len()].join(", ")
             );
-            let mut q = sqlx::query_scalar::<_, i64>(&sql);
+            let mut q = sqlx::query_scalar::<_, i64>(crate::fixed(&sql));
             for id in chunk {
                 q = q.bind(id);
             }
@@ -838,7 +843,7 @@ impl<'a> MediaRepository<'a> {
                     WHERE mg.media_item_id = m.id AND g.name = ?1))
              ORDER BY m.rating_votes DESC, m.id LIMIT ?2"
         );
-        Ok(sqlx::query_scalar(&sql)
+        Ok(sqlx::query_scalar(crate::fixed(&sql))
             .bind(genre)
             .bind(limit)
             .fetch_all(self.db.pool())
@@ -865,7 +870,7 @@ impl<'a> MediaRepository<'a> {
                AND +kind IN ({kinds})
              ORDER BY rating_votes DESC, id LIMIT ?3"
         );
-        Ok(sqlx::query_scalar(&sql)
+        Ok(sqlx::query_scalar(crate::fixed(&sql))
             .bind(from_year)
             .bind(min_votes)
             .bind(limit)

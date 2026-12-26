@@ -88,6 +88,17 @@ export const commands = {
 	 */
 	frontendReady: () => __TAURI_INVOKE<number>("frontend_ready"),
 	/**
+	 *  Phase 22: Home's rails have painted with their titles, the first time this run: §2.3's "cold start to interactive
+	 *  home screen", logged as `home_interactive_ms` beside `cold_start_ms` (the first painted frame). The page calls it
+	 *  once; later calls log nothing.
+	 */
+	homeReady: () => __TAURI_INVOKE<void>("home_ready"),
+	/**
+	 *  Phase 22: the search page has opened; load the query model now (it is loaded on demand and let go when idle), so
+	 *  the first search rarely waits for it. On a blocking thread: loading takes a few hundred milliseconds.
+	 */
+	searchWarm: () => typedError<null, string>(__TAURI_INVOKE("search_warm")),
+	/**
 	 *  Search the catalogue.
 	 * 
 	 *  `limit` is `i32` rather than `i64`: it is clamped to 1..=100, and a function
@@ -173,6 +184,17 @@ export const commands = {
 	found_by: string,
 } | null, string>(__TAURI_INVOKE("search_backfill", { query })),
 	torrentSettings: () => typedError<TorrentSettingsView, string>(__TAURI_INVOKE("torrent_settings")),
+	/**
+	 *  The torrent engine's connection, if it is running; `None` before anything has started it (asking does not start
+	 *  it).
+	 */
+	connectionHealth: () => typedError<{
+	port: string,
+	peers: string,
+	adapter: string,
+	/**  Something to say first: not listening, or bound to an adapter that is down. */
+	trouble: boolean,
+} | null, string>(__TAURI_INVOKE("connection_health")),
 	setTorrentSettings: (downloadLimitKib: number | null, uploadLimitKib: number | null, peerLimit: number, keepSeeding: boolean, seedRatioTenths: number | null, seedHours: number | null, bindInterface: string | null) => typedError<null, string>(__TAURI_INVOKE("set_torrent_settings", { downloadLimitKib, uploadLimitKib, peerLimit, keepSeeding, seedRatioTenths, seedHours, bindInterface })),
 	torrents: () => typedError<TorrentView[], string>(__TAURI_INVOKE("torrents")),
 	torrentPause: (id: string) => typedError<null, string>(__TAURI_INVOKE("torrent_pause", { id })),
@@ -180,6 +202,11 @@ export const commands = {
 	torrentRemove: (id: string, deleteFiles: boolean) => typedError<null, string>(__TAURI_INVOKE("torrent_remove", { id, deleteFiles })),
 	/**  Open something to play: an `http(s)` address or a file path. `start` resumes. */
 	playerOpen: (target: string, start: number | null) => typedError<null, string>(__TAURI_INVOKE("player_open", { target, start })),
+	/**
+	 *  Appendix F, I20: the sound device asked again, after the person closed what held it ("Try sound again"). True if
+	 *  the film has its sound back.
+	 */
+	playerSoundRetry: () => typedError<boolean, string>(__TAURI_INVOKE("player_sound_retry")),
 	/**
 	 *  Hide or show the pointer over the picture, with the player's bars (Phase 16: they hide
 	 *  after three seconds without movement, in a window and in full screen).
@@ -540,6 +567,14 @@ export const commands = {
 	artworkSettings: () => typedError<ArtworkView, string>(__TAURI_INVOKE("artwork_settings")),
 	/**  Switch the keyless posters on or off for this profile (onboarding, Settings → Library). */
 	setShowPosters: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_show_posters", { on })),
+	/**  Switch hover previews on or off for this profile (Settings → Library; Phase 22, D96). */
+	setShowPreviews: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_show_previews", { on })),
+	/**
+	 *  Phase 22, D96: frame `index` of a hover preview for a title on this PC, as a `data:` URL; `None` when previews are
+	 *  off for this profile, the title has no file here, or its length is not known. The frame is cut the first time
+	 *  (`sinephile_player::preview`) and kept; after the last frame, every preview is kept within its budget.
+	 */
+	previewFrame: (id: number, index: number) => typedError<string | null, string>(__TAURI_INVOKE("preview_frame", { id, index })),
 	/**  A title's poster as a `data:` URL, or `None`: no source chosen, no IMDb id, or no poster. */
 	poster: (id: number) => typedError<string | null, string>(__TAURI_INVOKE("poster", { id })),
 	/**
@@ -776,6 +811,8 @@ export type ArtworkView = {
 	posters: boolean,
 	/**  This profile has a TMDB key, so TMDB's posters are used. */
 	tmdb: boolean,
+	/**  Hover previews for films on this PC (D96): on unless switched off. */
+	previews: boolean,
 };
 
 /**
@@ -999,6 +1036,18 @@ export type ConflictView = {
 	other_side: string,
 };
 
+/**
+ *  The stream cache (ADR-0057): the most streamed films keep on disk, and what they hold.
+ *  Appendix F, I51: the connection's health in words, for Downloads (`sinephile_torrent::health`).
+ */
+export type ConnectionHealthView = {
+	port: string,
+	peers: string,
+	adapter: string,
+	/**  Something to say first: not listening, or bound to an adapter that is down. */
+	trouble: boolean,
+};
+
 export type CopyView = {
 	day: string,
 	bytes: number | null,
@@ -1133,6 +1182,11 @@ export type HardwareProfile = {
 	cpu_brand: string,
 	gpu_name: string | null,
 	hardware_decode: boolean,
+	/**
+	 *  Appendix F, I19 (D67): a display is in HDR mode now (10 ms to ask). Which codecs the GPU decodes takes longer to
+	 *  ask and is asked after launch ([`decoders`]).
+	 */
+	hdr_display: boolean,
 	/**  The tier detection arrived at, before any override. */
 	detected_tier: Tier,
 	/**  The tier actually in force. Differs only when the user has overridden. */
@@ -1754,7 +1808,6 @@ export type StoredView = {
 	watched: boolean,
 };
 
-/**  The stream cache (ADR-0057): the most streamed films keep on disk, and what they hold. */
 export type StreamCacheView = {
 	gib: number,
 	/**  What streams hold now; `None` while the torrent engine has not started. */

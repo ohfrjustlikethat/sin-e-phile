@@ -25,7 +25,7 @@ sinephile-vector-index = { path = "../../crates/vector-index" }
 sinephile-catalogue = { path = "../../crates/catalogue" }
 sinephile-embedder = { path = "../../crates/embedder" }
 sinephile-search-engine = { path = "../../crates/search-engine" }
-sqlx = { version = "=0.8.6", default-features = false, features = [
+sqlx = { version = "=0.9.1", default-features = false, features = [
     "runtime-tokio", "sqlite", "macros",
 ] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

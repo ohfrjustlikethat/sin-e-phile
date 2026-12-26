@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { usePreview } from "./preview";
 import { useQuery } from "@tanstack/react-query";
 import { PosterCard, type PosterFilm, type PosterSize } from "@/design-system";
 import { commands } from "@/lib/ipc";
@@ -13,12 +14,25 @@ import { grow } from "@/design-system/focus/transition";
 export const ARTWORK = ["artwork-settings"] as const;
 
 /** Whether this profile has any source of posters. One query for every card. */
+/** Hover previews for films on this PC (Phase 22, D96): on unless this profile switched them off. */
+export function usePreviewsOn(): boolean {
+  const s = useQuery({
+    queryKey: ARTWORK,
+    queryFn: async () => {
+      const r = await commands.artworkSettings();
+      return r.status === "ok" ? r.data : { posters: false, tmdb: false, previews: true };
+    },
+    staleTime: 60_000,
+  });
+  return s.data?.previews !== false;
+}
+
 export function useArtworkOn(): boolean {
   const s = useQuery({
     queryKey: ARTWORK,
     queryFn: async () => {
       const r = await commands.artworkSettings();
-      return r.status === "ok" ? r.data : { posters: false, tmdb: false };
+      return r.status === "ok" ? r.data : { posters: false, tmdb: false, previews: true };
     },
     staleTime: 60_000,
   });
@@ -123,6 +137,9 @@ export function TitleCard({
     enabled: on && near,
     staleTime: Infinity,
   });
+  // Phase 22, D96: a film on this PC shows a few of its own frames after a rest on its card.
+  const previews = usePreviewsOn();
+  const preview = usePreview(id, local && previews, box);
   return (
     // `data-focus-key`: coming back to this page puts focus back on this card (src/lib/scrollMemory.ts).
     <div ref={box} data-focus-key={`title-${id}`}>
@@ -131,6 +148,7 @@ export function TitleCard({
         film={{
           ...film,
           ...(on && poster.data ? { artwork: poster.data } : {}),
+          ...(preview ? { artwork: preview } : {}),
           ...(local && !film.availability ? { availability: "local" as const } : {}),
           ...(free && !local && !film.availability ? { availability: "stream" as const } : {}),
         }}

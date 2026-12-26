@@ -464,6 +464,14 @@ the person's own app, under nine written rules (`crates/sync`, `docs/specs/sync.
 cards (`crates/taste/src/stats.rs`); private sessions, following a show with an Upcoming page, and backups with a
 daily copy and a launch check (`crates/persistence/src/backup.rs`).
 
+### The low-end machine ✅ `Phase 22`
+
+The budgets in SPEC §2.3 are measured where they are hardest: the app is started inside a Windows job that gives it
+4 GB for its whole process tree, two CPUs and no hardware decode (`tools/tier0/launch.py`, ADR-0061). What it does not
+need, it does not hold: the language model and the Films and TV index load when wanted and are let go when idle, so the
+whole app idles at about 170 MB. The database's hot reads were checked statement by statement (`tools/perf/query_plans.py`),
+CI counts the allocations of the hot paths and fails a 10% rise, and every cache has a budget (docs/PERFORMANCE.md).
+
 ### Windows itself ✅ `Phase 21`
 
 Where the app meets Windows: Explorer's right-click entries, file and `magnet:` associations and start with Windows,

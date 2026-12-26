@@ -25,6 +25,11 @@ reqwest = { version = "=0.12.24", default-features = false, features = ["rustls-
 tokio = { version = "1", features = ["sync", "rt"] }
 base64 = "=0.22.1"
 
+[target.'cfg(windows)'.dependencies]
+# Appendix F, I83: HEIC and AVIF profile pictures, through Windows' own decoders (WIC), which read them when Windows'
+# codec extensions are installed. The version the workspace already locks.
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Imaging", "Win32_System_Com"] }
+
 [dev-dependencies]
 tempfile = "3"
 # The integration tests build their own JPEGs rather than committing binaries.

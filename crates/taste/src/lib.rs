@@ -127,7 +127,7 @@ pub fn seed(semantic: &mut Semantic, liked: &[(i64, f64)], love: Option<&str>) -
         })
         .collect();
     if let Some(text) = love.map(str::trim).filter(|t| !t.is_empty()) {
-        if let Ok(v) = semantic.embedder.embed_query(text) {
+        if let Ok(v) = semantic.embedder.remembered_query(text) {
             vectors.push((v, LOVE_WEIGHT));
         }
     }

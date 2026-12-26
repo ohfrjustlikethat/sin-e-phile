@@ -49,6 +49,14 @@ const commands = {
   setOnClose: vi.fn(() => ok(null)),
   setQbittorrent: vi.fn(() => ok(null)),
   qbittorrentCheck: vi.fn(() => ok(false)),
+  connectionHealth: vi.fn(() =>
+    ok<{ port: string; peers: string; adapter: string; trouble: boolean } | null>({
+      port: "Listening on port 51413. 240 DHT nodes known.",
+      peers: "12 connected, 3 of them in: the port is reachable.",
+      adapter: "Bound to VPN, which is not connected: nothing downloads until it is.",
+      trouble: true,
+    }),
+  ),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => undefined)) }));
@@ -75,6 +83,27 @@ describe("Downloads (SPEC.md Phase 13)", () => {
     expect(screen.getByText(/so download it first/)).toBeInTheDocument();
     expect(screen.getByText("Waiting its turn")).toBeInTheDocument();
     expect(await screen.findByText("1 downloading · 4.0 MB/s · 200.0 GB free")).toBeInTheDocument();
+  });
+
+  it("says how the connection is: port, peers that came in, the adapter (I51)", async () => {
+    renderIt();
+    const section = await screen.findByRole("region", { name: "Connection" });
+    expect(section).toHaveTextContent("Listening on port 51413. 240 DHT nodes known.");
+    expect(section).toHaveTextContent("3 of them in: the port is reachable.");
+    expect(section).toHaveTextContent("Bound to VPN, which is not connected");
+  });
+
+  it("shows no connection before the torrent engine runs (I51)", async () => {
+    const before = commands.connectionHealth.getMockImplementation();
+    commands.connectionHealth.mockImplementation(() => ok(null));
+    try {
+      renderIt();
+      await waitFor(() => expect(commands.connectionHealth).toHaveBeenCalled());
+      await screen.findByText("1 downloading · 4.0 MB/s · 200.0 GB free");
+      expect(screen.queryByRole("region", { name: "Connection" })).not.toBeInTheDocument();
+    } finally {
+      if (before) commands.connectionHealth.mockImplementation(before);
+    }
   });
 
   it("pauses, reorders, moves to tonight and limits a download", async () => {

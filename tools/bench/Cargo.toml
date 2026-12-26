@@ -1,0 +1,15 @@
+[package]
+name = "bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Phase 22, E4: the tracked benchmarks CI holds to within 10%, as deterministic costs (allocations, bytes)."
+
+[dependencies]
+filename-parser = { path = "../../crates/filename-parser" }
+sinephile-library = { path = "../../crates/library" }
+sinephile-persistence = { path = "../../crates/persistence" }
+sinephile-search-engine = { path = "../../crates/search-engine" }
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
+tokio = { version = "1", features = ["macros", "rt"] }

@@ -67,12 +67,26 @@ pub struct Outcome {
     pub ceiling: f64,
     /// Graded answers `MIN_SYNOPSIS` keeps out of the vector index, with their grades.
     pub unreachable: Vec<(String, f64)>,
+    /// The whole engine's time for this query, its embedding included (Phase 22: section 2.3's search budget).
+    pub millis: f64,
     /// 1/rank of the first graded answer in the top 10, else 0 — the metric a known-item
     /// query should have been scored with.
     pub reciprocal_rank: f64,
     /// What actually came back, for the report — a number with no examples under it is
     /// not something anyone can act on.
     pub top: Vec<(String, Option<String>, f64)>,
+}
+
+/// A meaning query and its graded answers (IMDb id to grade).
+pub(crate) type MeaningCase = (String, BTreeMap<String, f64>);
+
+/// The meaning queries of a fixture, each with its graded answers: what B19's probe scores.
+pub(crate) fn meaning_cases(path: &Path) -> Result<Vec<MeaningCase>, EvalError> {
+    Ok(load(path)?
+        .into_iter()
+        .filter(|c| c.kind == "meaning")
+        .map(|c| (c.query, c.graded))
+        .collect())
 }
 
 fn load(path: &Path) -> Result<Vec<Case>, EvalError> {
@@ -141,7 +155,7 @@ fn dcg(grades: &[f64]) -> f64 {
         .sum()
 }
 
-fn ndcg(found: &[f64], available: &[f64]) -> f64 {
+pub(crate) fn ndcg(found: &[f64], available: &[f64]) -> f64 {
     // The best any ranking could do with these grades: all of them, best first.
     let mut ideal: Vec<f64> = available.to_vec();
     ideal.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
@@ -170,13 +184,14 @@ fn ideal_order(grades: &[f64]) -> Vec<f64> {
 /// enough synopsis to be worth embedding. Written out rather than reusing that method
 /// because this asks about ONE id and that returns eight hundred thousand.
 async fn vector_reachable(db: &Db, imdb: &str) -> Result<bool, EvalError> {
-    let found: Option<i64> = sqlx::query_scalar(&format!(
+    // A constant written in, the id bound (sinephile_persistence::fixed's rule).
+    let found: Option<i64> = sqlx::query_scalar(sinephile_persistence::fixed(format!(
         "SELECT 1 FROM external_ids e JOIN media_items m ON m.id = e.media_item_id
           WHERE e.source = 'imdb' AND e.external_id = ?
             AND m.in_core = 1 AND m.kind <> 'episode'
             AND m.synopsis IS NOT NULL
             AND length(trim(m.synopsis)) >= {MIN_SYNOPSIS}"
-    ))
+    )))
     .bind(imdb)
     .fetch_optional(db.pool())
     .await?;
@@ -207,7 +222,9 @@ pub async fn run_on(
 
     let mut outcomes = Vec::with_capacity(cases.len());
     for case in cases {
+        let started = std::time::Instant::now();
         let hits = engine.search(db, &case.query, K as i64).await?;
+        let millis = started.elapsed().as_secs_f64() * 1000.0;
 
         // The engine returns catalogue ids; the fixture speaks IMDb. One lookup per
         // hit, which is ten queries against an indexed column — this is a harness, and
@@ -265,6 +282,7 @@ pub async fn run_on(
             unreachable,
             reciprocal_rank,
             top,
+            millis,
         });
     }
     Ok(outcomes)

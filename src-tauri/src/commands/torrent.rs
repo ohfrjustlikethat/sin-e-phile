@@ -29,6 +29,39 @@ pub struct TorrentSettingsView {
 }
 
 /// The stream cache (ADR-0057): the most streamed films keep on disk, and what they hold.
+/// Appendix F, I51: the connection's health in words, for Downloads (`sinephile_torrent::health`).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct ConnectionHealthView {
+    pub port: String,
+    pub peers: String,
+    pub adapter: String,
+    /// Something to say first: not listening, or bound to an adapter that is down.
+    pub trouble: bool,
+}
+
+/// The torrent engine's connection, if it is running; `None` before anything has started it (asking does not start
+/// it).
+#[tauri::command]
+#[specta::specta]
+pub async fn connection_health(
+    state: State<'_, AppState>,
+) -> Result<Option<ConnectionHealthView>, String> {
+    let Some(rt) = state.torrent_if_started() else {
+        return Ok(None);
+    };
+    let engine = rt.engine.clone();
+    let health = tauri::async_runtime::spawn_blocking(move || engine.health())
+        .await
+        .map_err(|e| e.to_string())?;
+    let said = sinephile_torrent::health::said(&health);
+    Ok(Some(ConnectionHealthView {
+        port: said.port,
+        peers: said.peers,
+        adapter: said.adapter,
+        trouble: said.trouble,
+    }))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct StreamCacheView {
     pub gib: u32,

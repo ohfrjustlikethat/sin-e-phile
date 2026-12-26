@@ -72,10 +72,31 @@ async fn media_repository_surface() {
     assert_eq!(found.primary_title, "Seven Samurai");
     assert!(repo.by_id(999_999).await.expect("by_id miss").is_none());
 
-    // most_voted_titles: films and series by votes, never an episode
-    let titles = repo.most_voted_titles(10).await.expect("most_voted_titles");
-    assert!(titles.contains(&"Seven Samurai".to_string()), "{titles:?}");
-    assert!(repo.most_voted_titles(0).await.unwrap().is_empty());
+    // most_voted_titles: films and series by votes, never an episode, never one with no votes (a catalogue of its
+    // own, so the counts below are unchanged)
+    {
+        let own = Db::in_memory().await.unwrap();
+        let voted = MediaRepository::new(&own);
+        for (title, votes) in [
+            ("Ran", Some(350_000)),
+            ("Ikiru", Some(90_000)),
+            ("Unrated", None),
+        ] {
+            voted
+                .insert(&NewMediaItem {
+                    rating_votes: votes,
+                    ..NewMediaItem::film(title, 1985)
+                })
+                .await
+                .expect("insert");
+        }
+        let titles = voted
+            .most_voted_titles(10)
+            .await
+            .expect("most_voted_titles");
+        assert_eq!(titles, vec!["Ran".to_string(), "Ikiru".to_string()]);
+        assert!(voted.most_voted_titles(0).await.unwrap().is_empty());
+    }
 
     // by_external_id
     assert!(repo
@@ -1305,6 +1326,9 @@ async fn db_surface() {
     // indexed_count — empty is zero, not an error
     assert_eq!(search.indexed_count().await.expect("indexed_count"), 0);
 
+    // warm (Phase 22, I37): touches the indexes; on an empty catalogue it simply succeeds
+    search.warm().await.expect("warm");
+
     // `search_indexed` has a foreign key onto media_items, so the row has to exist.
     let probe = MediaRepository::new(&db)
         .insert(&NewMediaItem::film("Probe Title", 1970))
@@ -1321,6 +1345,26 @@ async fn db_surface() {
         .await
         .expect("re-index");
     assert_eq!(search.indexed_count().await.expect("indexed_count"), 1);
+
+    // word_counts / common_words (I36): the index's words, re-indexing counted once; an unknown word is 0
+    let asked = ["probe", "person", "absent", "and", "a b"].map(String::from);
+    let counts = search.word_counts(&asked, 10).await.expect("word_counts");
+    assert_eq!(
+        counts,
+        vec![1, 1, 0, 0, 0],
+        "an operator word is a word; a space is never asked"
+    );
+    assert_eq!(
+        search.word_counts(&asked[..1], 0).await.expect("capped"),
+        vec![0]
+    );
+    let common = search.common_words(1).await.expect("common_words");
+    assert!(common.contains(&("probe".to_string(), 1)), "{common:?}");
+    assert!(search
+        .common_words(2)
+        .await
+        .expect("common_words")
+        .is_empty());
 
     // index_trigram
     search
@@ -2533,6 +2577,67 @@ async fn download_repository_surface() {
     );
     repo.set_seeding(high, Some("")).await.unwrap();
     assert_eq!(repo.get(high).await.unwrap().unwrap().seeding, None);
+    // set_folder / folder_of_source / others_in_folder (I84): episodes of one pack share their torrent's folder
+    assert_eq!(repo.get(low).await.unwrap().unwrap().folder, None);
+    let again = repo
+        .add(&NewDownload {
+            title: "Thief again",
+            source: "test-source-thief",
+            backend: "librqbit",
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.folder_of_source("test-source-thief", again)
+            .await
+            .unwrap(),
+        None,
+        "none chosen yet"
+    );
+    repo.set_folder(low, "D:/Downloads/Thief").await.unwrap();
+    assert_eq!(
+        repo.get(low).await.unwrap().unwrap().folder.as_deref(),
+        Some("D:/Downloads/Thief")
+    );
+    assert_eq!(
+        repo.folder_of_source("test-source-thief", again)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("D:/Downloads/Thief")
+    );
+    assert_eq!(
+        repo.folder_of_source("test-source-thief", low)
+            .await
+            .unwrap(),
+        None,
+        "not its own"
+    );
+    // sharing_files: by recorded folder, or by the same torrent in the same backend; cancelled rows share nothing
+    assert_eq!(
+        repo.sharing_files(again).await.unwrap(),
+        0,
+        "no folder or torrent yet"
+    );
+    repo.set_folder(again, "D:/Downloads/Thief").await.unwrap();
+    assert_eq!(repo.sharing_files(again).await.unwrap(), 1);
+    assert_eq!(repo.sharing_files(low).await.unwrap(), 1);
+    repo.set_folder(again, "D:/Downloads/Other").await.unwrap();
+    repo.set_backend_id(again, "librqbit", "cafe")
+        .await
+        .unwrap();
+    repo.set_backend_id(low, "librqbit", "cafe").await.unwrap();
+    assert_eq!(
+        repo.sharing_files(again).await.unwrap(),
+        1,
+        "one torrent, one folder"
+    );
+    repo.set_state(low, DownloadState::Cancelled).await.unwrap();
+    assert_eq!(repo.sharing_files(again).await.unwrap(), 0);
+    repo.set_state(low, DownloadState::Queued).await.unwrap();
+    repo.set_backend_id(low, "librqbit", "").await.unwrap();
+    repo.remove(again).await.unwrap();
     repo.set_not_before(high, None).await.unwrap();
     let d = repo.get(high).await.unwrap().unwrap();
     assert_eq!(
@@ -2600,8 +2705,9 @@ async fn neighbour_repository_surface() {
     }
     let repo = NeighbourRepository::new(&db);
 
-    // titles: nothing until the matrix is built
+    // titles / has_matrix: nothing until the matrix is built
     assert_eq!(repo.titles().await.unwrap(), 0);
+    assert!(!repo.has_matrix().await.unwrap());
 
     // replace_all: every film with every other, 870 rows, more than one INSERT's worth
     let every: Vec<(i64, i64, f32)> = films
@@ -2615,6 +2721,7 @@ async fn neighbour_repository_surface() {
         .collect();
     assert_eq!(repo.replace_all(&every).await.unwrap(), 870);
     assert_eq!(repo.titles().await.unwrap(), 30);
+    assert!(repo.has_matrix().await.unwrap());
 
     // of: best first, limited; the nearest film ids score highest
     let (first, second, third) = (films[0], films[1], films[2]);
@@ -3587,7 +3694,7 @@ async fn browse_repository_surface() {
     let show = media.insert(&show).await.unwrap();
     let mut obscure = NewMediaItem::film("A Home Video", 2011);
     obscure.rating_votes = Some(12);
-    media.insert(&obscure).await.unwrap();
+    let obscure = media.insert(&obscure).await.unwrap();
     for (id, genre) in [(known, "Romance"), (known, "Drama"), (show, "Mystery")] {
         sqlx::query("INSERT INTO genres (name) VALUES (?) ON CONFLICT DO NOTHING")
             .bind(genre)
@@ -3636,7 +3743,7 @@ async fn browse_repository_surface() {
         .unwrap();
 
     // rows — the titles at or over the floor, their genres, regions and makers (actors are not makers)
-    let rows = BrowseRepository::new(&db).rows(100).await.expect("rows");
+    let rows = BrowseRepository::new(&db).rows().await.expect("rows");
     let mut titles = rows.titles.clone();
     titles.sort_by_key(|t| t.0);
     assert_eq!(
@@ -3697,12 +3804,10 @@ async fn browse_repository_surface() {
             (show, "David Lynch".to_string())
         ]
     );
-    assert!(BrowseRepository::new(&db)
-        .rows(1_000_000)
-        .await
-        .unwrap()
-        .titles
-        .is_empty());
+    assert!(
+        rows.titles.iter().all(|t| t.0 != obscure),
+        "12 votes: under the floor, as the index's own WHERE says"
+    );
 }
 
 #[tokio::test]
@@ -4631,4 +4736,62 @@ async fn accepted_files_are_what_the_library_holds() {
         (film, None, "film")
     );
     assert_eq!(e.kind, "episode");
+}
+
+/// Appendix F, I82 (migration 0046): TMDB's address for a title's picture, kept and replaced; "none" kept as such.
+#[tokio::test]
+async fn artwork_repository_surface() {
+    use sinephile_persistence::repositories::{Address, ArtworkRepository};
+    let db = Db::in_memory().await.expect("open");
+    let film = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Tabu", 1931))
+        .await
+        .unwrap();
+    let art = ArtworkRepository::new(&db);
+    assert_eq!(art.address(film, "poster").await.unwrap(), None);
+    art.set_address(
+        film,
+        "poster",
+        Some("https://example.org/p.jpg"),
+        "2026-12-26T00:00:00Z",
+    )
+    .await
+    .unwrap();
+    art.set_address(film, "backdrop", None, "2026-12-26T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(
+        art.address(film, "poster").await.unwrap(),
+        Some(Address {
+            url: Some("https://example.org/p.jpg".into()),
+            fetched_at: "2026-12-26T00:00:00Z".into()
+        })
+    );
+    assert_eq!(
+        art.address(film, "backdrop").await.unwrap().unwrap().url,
+        None,
+        "none is remembered as none"
+    );
+    art.set_address(
+        film,
+        "poster",
+        Some("https://example.org/q.jpg"),
+        "2027-01-02T00:00:00Z",
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        art.address(film, "poster")
+            .await
+            .unwrap()
+            .unwrap()
+            .fetched_at,
+        "2027-01-02T00:00:00Z"
+    );
+    assert!(
+        art.set_address(film, "logo", None, "2026-12-26T00:00:00Z")
+            .await
+            .is_err(),
+        "only poster or backdrop"
+    );
 }

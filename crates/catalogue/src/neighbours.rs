@@ -70,7 +70,7 @@ async fn current(
     url: &str,
     on_build: &(dyn Fn() + Sync),
 ) -> Result<Outcome, JobError> {
-    let have = NeighbourRepository::new(db).titles().await? > 0;
+    let have = NeighbourRepository::new(db).has_matrix().await?;
     let validator = match freshness::check_url(db, transport, url).await {
         Freshness::UpToDate if have => return Ok(Outcome::Current),
         Freshness::Unknown if have => return Ok(Outcome::Unreachable),

@@ -156,11 +156,19 @@ impl Manager {
         };
         if held {
             let id = d.backend_id.as_deref().unwrap_or_default();
-            backend.resume(id).await?;
+            backend.resume_file(id, file_of(d)).await?;
         } else {
             std::fs::create_dir_all(&self.dir).ok();
-            let id = backend.add(d, &self.dir).await?;
+            // Appendix F, I84: an episode of a pack another download already fetches goes where that one's files are.
+            let mut d = d.clone();
+            if d.folder.is_none() && d.file_index.is_some() {
+                d.folder = repo.folder_of_source(&d.source, d.id).await?;
+            }
+            let id = backend.add(&d, &self.dir).await?;
             repo.set_backend_id(d.id, backend.name(), &id).await?;
+            if let Some(folder) = backend.folder(&id) {
+                repo.set_folder(d.id, &folder.to_string_lossy()).await?;
+            }
         }
         repo.set_state(d.id, DownloadState::Active).await?;
         Ok(())
@@ -208,7 +216,7 @@ impl Manager {
                     }
                 }
             }
-            let p = match backend.progress(id).await {
+            let p = match backend.progress_of(id, file_of(&d)).await {
                 Ok(p) => p,
                 Err(e) => {
                     repo.fail(d.id, &e.to_string()).await?;
@@ -258,7 +266,7 @@ impl Manager {
                     if let (Some(b), Some(bid)) =
                         (self.backend(&d.backend), d.backend_id.as_deref())
                     {
-                        b.pause(bid).await?;
+                        b.pause_file(bid, file_of(d)).await?;
                     }
                     repo.set_state(id, DownloadState::Queued).await?;
                     out.held.push(id);
@@ -312,7 +320,7 @@ impl Manager {
         if let Some(d) = repo.get(id).await? {
             if let (Some(b), Some(bid)) = (self.backend(&d.backend), d.backend_id.as_deref()) {
                 if b.holds(bid).await {
-                    b.pause(bid).await?;
+                    b.pause_file(bid, file_of(&d)).await?;
                 }
             }
             repo.set_state(id, DownloadState::Paused).await?;
@@ -357,7 +365,7 @@ impl Manager {
             if d.state == DownloadState::Active {
                 if let (Some(b), Some(bid)) = (self.backend(&d.backend), d.backend_id.as_deref()) {
                     if b.holds(bid).await {
-                        b.pause(bid).await?;
+                        b.pause_file(bid, file_of(&d)).await?;
                     }
                 }
                 repo.set_state(id, DownloadState::Queued).await?;
@@ -396,7 +404,7 @@ impl Manager {
         if let Some(d) = DownloadRepository::new(&self.db).get(id).await? {
             if let (Some(b), Some(bid)) = (self.backend(&d.backend), d.backend_id.as_deref()) {
                 if b.holds(bid).await {
-                    b.remove(bid, false).await?;
+                    b.remove_file(bid, file_of(&d), false).await?;
                 }
             }
         }
@@ -418,9 +426,9 @@ impl Manager {
         self.forget(id);
         if let (Some(b), Some(bid)) = (self.backend(&d.backend), d.backend_id.as_deref()) {
             if b.holds(bid).await {
-                if let Err(e) = b.remove(bid, delete_files).await {
+                if let Err(e) = b.remove_file(bid, file_of(&d), delete_files).await {
                     if delete_files && b.holds(bid).await {
-                        b.remove(bid, false).await?;
+                        b.remove_file(bid, file_of(&d), false).await?;
                     }
                     return Err(e.into());
                 }
@@ -428,6 +436,11 @@ impl Manager {
         }
         Ok(())
     }
+}
+
+/// The one file of its torrent a download wants (a season pack's episode); `None`, all of it.
+fn file_of(d: &Download) -> Option<usize> {
+    d.file_index.and_then(|i| usize::try_from(i).ok())
 }
 
 #[cfg(test)]

@@ -68,6 +68,15 @@ pub fn data_url(webp: &[u8]) -> String {
     )
 }
 
+/// A JPEG as the page shows it (a hover preview's frame, Phase 22: D96), as [`data_url`] does a poster.
+pub fn jpeg_data_url(jpeg: &[u8]) -> String {
+    use base64::Engine;
+    format!(
+        "data:image/jpeg;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(jpeg)
+    )
+}
+
 /// The image inside a `data:` URL made by [`data_url`] (or any base64 `data:` URL): the bytes the media keys' flyout
 /// is given (Phase 21). None for anything else.
 pub fn data_url_bytes(url: &str) -> Option<Vec<u8>> {

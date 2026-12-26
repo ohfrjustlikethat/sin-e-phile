@@ -41,6 +41,25 @@ pub struct Options {
     /// Where mpv keeps compiled GPU shaders between runs. Without it (`config=no` leaves
     /// none) every launch recompiles them before the first frame.
     pub cache_dir: Option<std::path::PathBuf>,
+    /// Appendix F, I19: a display in HDR mode (`sinephile_tiers`), so HDR is passed through to it.
+    pub hdr_display: bool,
+    /// Measure each HDR frame's brightness to tone-map it (a shader every frame: not on Tier 0).
+    pub hdr_peak_detect: bool,
+}
+
+/// Appendix F, I19: how HDR is shown, deliberately. On a display in HDR mode, mpv is told to switch the output to the
+/// film's own colour space (PQ or HLG, BT.2020), so the display shows it as made. Otherwise it is tone-mapped to SDR
+/// (mpv's `auto` curve), measuring each frame's brightness where the machine can afford it. An SDR film is unchanged
+/// either way.
+pub fn hdr_options(hdr_display: bool, peak_detect: bool) -> [(&'static str, &'static str); 3] {
+    [
+        (
+            "target-colorspace-hint",
+            if hdr_display { "yes" } else { "no" },
+        ),
+        ("tone-mapping", "auto"),
+        ("hdr-compute-peak", if peak_detect { "auto" } else { "no" }),
+    ]
 }
 
 /// What the event thread has seen since the last `load`.
@@ -185,6 +204,9 @@ impl Player {
         set("sub-auto", "no")?;
         set("demuxer-max-bytes", "256MiB")?;
         set("hwdec", if options.hwdec { "auto-safe" } else { "no" })?;
+        for (key, value) in hdr_options(options.hdr_display, options.hdr_peak_detect) {
+            set(key, value)?;
+        }
         if options.headless {
             set("vo", "null")?;
             set("ao", "null")?;
@@ -251,6 +273,13 @@ impl Player {
     ) -> Result<(), PlayerError> {
         self.prop("audio-device", &crate::audio_out::mpv_device(endpoint))?;
         self.prop("audio-spdif", crate::audio_out::mpv_spdif(passthrough))
+    }
+
+    /// Appendix F, I20 (D64): sound on, or off for a device another app holds for itself, which mpv would retry for
+    /// about 1.3 s before the first frame and then play silently anyway. Set before a film loads it holds for that film;
+    /// set during one, on picks its audio again.
+    pub fn set_sound(&self, on: bool) -> Result<(), PlayerError> {
+        self.prop("aid", if on { "auto" } else { "no" })
     }
 
     /// Appendix F, I16: the frame on screen to a PNG at `path`, at the film's own resolution, with the subtitles
@@ -595,6 +624,12 @@ impl Player {
                 .zip(self.num("video-params/h"))
                 .map(|(w, h)| (w as i64, h as i64)),
         }
+    }
+
+    /// Appendix F, I19: what is playing is HDR (its transfer is PQ or HLG).
+    pub fn video_hdr(&self) -> bool {
+        self.get("video-params/gamma")
+            .is_some_and(|g| g == "pq" || g == "hlg")
     }
 
     /// The file's chapters, in order (Phase 11: the scrub bar's marks and the overlay's

@@ -448,7 +448,8 @@ async fn candidates(tx: &mut SqliteTx<'_>, forms: &[String]) -> Result<Vec<Candi
          WHERE t.normalised IN ({placeholders})"
     );
 
-    let mut query = sqlx::query_as::<_, (i64, String, Option<i64>, String)>(&sql);
+    let mut query =
+        sqlx::query_as::<_, (i64, String, Option<i64>, String)>(sinephile_persistence::fixed(&sql));
     for form in forms {
         query = query.bind(form);
     }

@@ -38,6 +38,7 @@ const commands = {
   scrubSheet: vi.fn(() => ok("data:image/jpeg;base64,AAAA")),
   playerStats: vi.fn(() => ok([{ name: "Decoder", value: "d3d11va" }, { name: "Dropped frames", value: "0" }])),
   titleRating: vi.fn(() => ok(null)),
+  playerSoundRetry: vi.fn(() => ok(true)),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 // Inert unless a test marks the page as inside Tauri.
@@ -299,6 +300,28 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
       act(() => events.on["player-failed"]?.({ payload: "no copy would start: echo: did not load: 404" }));
       expect(await screen.findByText("no copy would start: echo: did not load: 404")).toBeInTheDocument();
       expect(screen.queryByText("Resuming from 0:42")).not.toBeInTheDocument();
+    } finally {
+      delete w.__TAURI_INTERNALS__;
+    }
+  });
+
+  it("a busy sound device is said, shown beside the time, and tried again from the menu (I20)", async () => {
+    const w = window as unknown as { __TAURI_INTERNALS__?: object };
+    w.__TAURI_INTERNALS__ = {};
+    try {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-sound-busy"]).toBeDefined());
+      act(() => events.on["player-sound-busy"]?.({ payload: true }));
+      expect(await screen.findByText("No sound")).toBeInTheDocument();
+      act(() => void sendPlayerIntent({ kind: "player_menu" }));
+      const retry = await screen.findByRole("button", { name: "Try sound again" });
+      await waitFor(() => expect(retry).toHaveFocus());
+      fireEvent.click(retry);
+      expect(commands.playerSoundRetry).toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByText("No sound")).not.toBeInTheDocument());
+      // A film whose device is free says nothing.
+      act(() => events.on["player-sound-busy"]?.({ payload: false }));
+      expect(screen.queryByText("No sound")).not.toBeInTheDocument();
     } finally {
       delete w.__TAURI_INTERNALS__;
     }

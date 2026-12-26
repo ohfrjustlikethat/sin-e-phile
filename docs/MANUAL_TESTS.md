@@ -23,7 +23,7 @@ UI responsiveness under load, and the feel of the discovery rails.
 | Review queue ergonomics — 20 ambiguous items in under a minute | 12 |
 | Onboarding with fresh eyes, on an actual non-technical person | 14 |
 | Discovery rails: are the recommendations any good? (Phase 18 E5, below) | 17, 18 |
-| Tier 0 experience on genuinely constrained hardware | 21 |
+| Tier 0 experience on genuinely constrained hardware (the Phase 22 batch, below) | 21, 22 |
 
 ## Standing checks, every UI phase
 
@@ -155,3 +155,33 @@ everything up to that is built and tested (docs/phases/phase-21-windows-platform
       the tray": the window goes, the tray icon shows progress, clicking it brings the window back.
 - [ ] **Phase 20 E1, Trakt on your own app**, **Phase 19 E11, leaving the player**, **Phase 7 E7, the VPN** and
       **Phase 14 E6, every first-run screen**: as in the Phase 20 batch above, still waiting.
+
+## The low-end machine (Phase 22: E5, and E1's rows that need a real screen or a real swarm), with the checks carried in
+
+The author. Phase 22 measured every budget it could inside the constrained test configuration (ADR-0061:
+`python tools/tier0/launch.py -- <the app>` runs it in a Windows job with 4 GB for the whole process tree, 2 CPUs and
+hardware decode off; docs/PERFORMANCE.md). These need eyes, a real screen, or a real swarm. On a genuinely weak PC if you
+have one; otherwise this PC inside that job, started from a terminal in the app's folder:
+`python tools\tier0\launch.py -- sin-e-phile.exe` (the release folder; your own data).
+
+- [ ] **E5, the Tier 0 experience is genuinely good:** open the app cold (after a restart of Windows), and note how long
+      until Home's rails are there. Scroll Home down and across with the mouse and with a pad: does it keep up, or
+      stutter? Open a title page, a person, Films and TV, Search, Settings, Downloads: does anything feel slow, look
+      broken, or leave an empty space where something should be? Search for three films by title and three by what
+      they are about: results under your fingers, or a wait? Say what you saw, and anything that felt worse than on
+      the full PC.
+- [ ] **E1, a film from your library:** play one (with sound on, nothing else playing), note when the picture comes;
+      then play another straight after (the sound device is awake now). Both should be under half a second; the first,
+      if your sound device was asleep, may be about a second (P16 asks whether the picture should come first).
+- [ ] **E1, a healthy swarm:** play a popular film from Streams with many seeders: the picture under 8 seconds? Three
+      films, the times you saw.
+- [ ] **E1, Home's scroll:** scroll Home's rails fast for ten seconds, mouse and pad: any visible stutter?
+- [ ] **I20, a busy sound device:** open a program that takes your sound device for itself (some games, a music
+      player's "exclusive mode", or Windows' Sound settings, your device's Properties, Advanced, "Allow applications to
+      take exclusive control", with such a program playing), then play a film: the picture comes at once, "No sound"
+      shows beside the time, and the menu (Menu on the pad) offers "Try sound again", which works once that program
+      has let go.
+- [ ] **I19, HDR:** on an HDR display with Windows' "Use HDR" on, play an HDR film: it should look like HDR (bright
+      highlights, not washed out); with "Use HDR" off, the same film should look natural, not dim or grey.
+- [ ] **Phase 21's E2, E3 and E5**, **Phase 20 E1**, **Phase 19 E11**, **Phase 7 E7** and **Phase 14 E6**: as in the
+      Phase 21 batch above, still waiting.

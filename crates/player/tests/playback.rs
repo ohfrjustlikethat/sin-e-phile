@@ -244,6 +244,141 @@ fn thumbnail_sheets_are_made_from_a_file() {
 }
 
 #[test]
+fn a_preview_frame_is_cut_once_kept_and_never_left_half_made() {
+    // Phase 22, D96: hover previews for films on this PC.
+    use sinephile_player::preview;
+    let dir = tempfile::tempdir().unwrap();
+    let film = clip(dir.path());
+    let cache = dir.path().join("previews").join("film");
+    let first = preview::frame(&film, &cache, 6.0, 0).expect("a frame");
+    let bytes = std::fs::read(&first).unwrap();
+    assert_eq!(&bytes[..2], &[0xFF, 0xD8], "a JPEG");
+    let made = std::fs::metadata(&first).unwrap().len();
+    let again = Instant::now();
+    assert_eq!(preview::frame(&film, &cache, 6.0, 0).unwrap(), first);
+    assert!(
+        again.elapsed() < Duration::from_millis(50),
+        "kept, not cut again"
+    );
+    assert_eq!(std::fs::metadata(&first).unwrap().len(), made);
+    for i in 1..preview::FRAMES {
+        assert!(preview::frame(&film, &cache, 6.0, i).unwrap().is_file());
+    }
+    // Not a film: an error, and nothing half made left behind.
+    let junk = dir.path().join("notes.mkv");
+    std::fs::write(&junk, b"not a film").unwrap();
+    let elsewhere = dir.path().join("previews").join("junk");
+    assert!(preview::frame(&junk, &elsewhere, 6.0, 0).is_err());
+    let left: Vec<_> = std::fs::read_dir(&elsewhere)
+        .map(|d| d.flatten().count())
+        .into_iter()
+        .collect();
+    assert!(left.iter().all(|n| *n == 0), "{left:?}");
+}
+
+#[test]
+fn hdr_is_passed_through_on_an_hdr_display_and_tone_mapped_on_sdr() {
+    // Appendix F, I19: the choice, and this libmpv taking both (an unknown option fails Player::new).
+    use sinephile_player::hdr_options;
+    assert_eq!(
+        hdr_options(true, true)[0],
+        ("target-colorspace-hint", "yes")
+    );
+    assert_eq!(
+        hdr_options(false, true)[0],
+        ("target-colorspace-hint", "no")
+    );
+    assert_eq!(
+        hdr_options(false, false)[2],
+        ("hdr-compute-peak", "no"),
+        "Tier 0: no shader every frame"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    // 2 s of 10-bit H.265, PQ transfer and BT.2020 primaries: HDR10 as a film carries it.
+    let hdr = dir.path().join("hdr.mkv");
+    let made = Command::new("ffmpeg")
+        .args([
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=640x360:rate=25:duration=2",
+        ])
+        .args([
+            "-c:v",
+            "libx265",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p10le",
+        ])
+        .args([
+            "-x265-params",
+            "log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc",
+        ])
+        .args([
+            "-color_primaries",
+            "bt2020",
+            "-color_trc",
+            "smpte2084",
+            "-colorspace",
+            "bt2020nc",
+        ])
+        .arg(&hdr)
+        .status()
+        .expect("FFmpeg must be on PATH");
+    assert!(made.success(), "FFmpeg with libx265");
+    for display in [true, false] {
+        let p = Player::new(
+            &dll_path(),
+            &Options {
+                headless: true,
+                hdr_display: display,
+                hdr_peak_detect: !display,
+                ..Default::default()
+            },
+        )
+        .expect("this libmpv takes the HDR options");
+        p.load(hdr.to_str().unwrap(), None).unwrap();
+        p.wait_loaded(Duration::from_secs(10)).unwrap();
+        p.wait_first_frame(Duration::from_secs(10)).unwrap();
+        wait_until("the picture's parameters", || {
+            p.state().video_size.is_some()
+        });
+        assert!(p.video_hdr(), "a PQ film is HDR (HDR display {display})");
+        p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+        p.wait_loaded(Duration::from_secs(10)).unwrap();
+        p.wait_first_frame(Duration::from_secs(10)).unwrap();
+        wait_until("the picture's parameters", || {
+            p.state().video_size.is_some()
+        });
+        assert!(!p.video_hdr(), "an SDR film is not");
+    }
+}
+
+#[test]
+fn sound_off_before_a_film_loads_it_without_audio_and_on_brings_it_back() {
+    // Appendix F, I20: what the app does when another app holds the sound device.
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.set_sound(false).unwrap();
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_loaded(Duration::from_secs(10)).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    let playing_audio = |p: &Player| p.tracks().iter().any(|t| t.kind == "audio" && t.selected);
+    assert!(!playing_audio(&p), "{:?}", p.tracks());
+    assert_eq!(
+        p.tracks().iter().filter(|t| t.kind == "audio").count(),
+        2,
+        "the tracks are still there"
+    );
+    p.set_sound(true).unwrap();
+    wait_until("the film's audio to be picked again", || playing_audio(&p));
+}
+
+#[test]
 fn audio_delay_picture_and_stats_are_set_and_reported() {
     let dir = tempfile::tempdir().unwrap();
     let p = player();

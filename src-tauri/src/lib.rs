@@ -52,6 +52,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::system::log_ui_error,
             commands::system::debug_trigger_panic,
             commands::system::frontend_ready,
+            commands::system::home_ready,
+            commands::search::search_warm,
             commands::search::search,
             commands::assets::optional_assets,
             commands::assets::download_optional_assets,
@@ -75,12 +77,14 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::sources::links_remove,
             commands::sources::search_backfill,
             commands::torrent::torrent_settings,
+            commands::torrent::connection_health,
             commands::torrent::set_torrent_settings,
             commands::torrent::torrents,
             commands::torrent::torrent_pause,
             commands::torrent::torrent_resume,
             commands::torrent::torrent_remove,
             commands::player::player_open,
+            commands::player::player_sound_retry,
             commands::player::player_cursor,
             commands::player::player_layout,
             commands::player::player_action,
@@ -194,6 +198,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::home::continue_watching,
             commands::artwork::artwork_settings,
             commands::artwork::set_show_posters,
+            commands::artwork::set_show_previews,
+            commands::artwork::preview_frame,
             commands::artwork::poster,
             commands::artwork::backdrop,
             commands::artwork::pick_picture,
@@ -340,6 +346,10 @@ pub fn run() {
             tauri::async_runtime::spawn(commands::downloads::downloads_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::home::warm_models(app.handle().clone()));
             tauri::async_runtime::spawn(commands::browse::warm(app.handle().clone()));
+            tauri::async_runtime::spawn(commands::search::model_upkeep(app.handle().clone()));
+            tauri::async_runtime::spawn(commands::search::warm_after_launch(app.handle().clone()));
+            // Appendix F, I19: which codecs the GPU decodes, asked off the launch path (130 to 440 ms for the driver).
+            crate::tiers::probe_decoders_after(std::time::Duration::from_secs(5));
 
             // THE DATABASE OPENS OFF THE STARTUP PATH, and the catalogue refreshes
             // itself behind it (D37, ADR-0030). Both on a background task, because
@@ -420,6 +430,17 @@ pub fn run() {
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "started");
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Appendix F, I65: the database's upkeep as the app closes (statistics, the log folded in).
+            if let tauri::RunEvent::Exit = event {
+                if let Some(db) = app.state::<state::AppState>().db() {
+                    match tauri::async_runtime::block_on(db.care_at_exit()) {
+                        Ok(()) => tracing::info!("database cared for at exit"),
+                        Err(error) => tracing::warn!(%error, "database care at exit failed"),
+                    }
+                }
+            }
+        });
 }

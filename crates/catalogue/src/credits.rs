@@ -190,7 +190,7 @@ async fn insert_people(
              ON CONFLICT (id) DO NOTHING",
             vec!["(?, ?, ?, ?)"; chunk.len()].join(", ")
         );
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
         for (id, name, birth, death) in chunk {
             query = query.bind(*id as i64).bind(name).bind(birth).bind(death);
         }
@@ -335,7 +335,7 @@ async fn insert_credits(tx: &mut SqliteTx<'_>, credits: &[Credit]) -> Result<(),
              VALUES {} ON CONFLICT DO NOTHING",
             vec!["(?, ?, ?, ?, ?)"; chunk.len()].join(", ")
         );
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
         for credit in chunk {
             query = query
                 .bind(credit.media_item_id)

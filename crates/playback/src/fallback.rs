@@ -118,6 +118,12 @@ pub async fn start<S: Screen>(
             Err(reason) => {
                 tracing::info!(%backend, %reason, "source did not start; trying the next");
                 failed.push(Attempt { backend, reason });
+                // Appendix F, I52 (D69): a torrent given up on stops fetching for a copy nobody watches.
+                if let Some((engine, server)) = torrent {
+                    if sinephile_torrent::play::abandon(engine, server, &target).await {
+                        tracing::info!("the abandoned swarm was paused");
+                    }
+                }
             }
         }
         // The next copy that resolves.

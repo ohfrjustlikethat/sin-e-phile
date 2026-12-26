@@ -4,7 +4,7 @@
 standing rules. `SPEC.md` is the constitution, but you do *not* re-read it end to
 end — see the session start ritual below.**
 
-*Synced against `SPEC.md` spec_version **4.10.0**. When `SPEC.md` is amended, resync
+*Synced against `SPEC.md` spec_version **4.11.0**. When `SPEC.md` is amended, resync
 this file in the same commit; a stale line here is worse than a stale line anywhere
 else, because this one loads into every session.*
 
@@ -47,6 +47,8 @@ could hurt the whole app.* So:
   locally, and a changed IPC shape breaks its fake backend before it breaks CI) ·
   `node tools/uiaudit/home.mjs` (Home's E1 and E9 budgets at 4x CPU throttle, same fakes) ·
   `python tools/design-lint/lint.py` (§9.0's banned list; `--selftest` proves each rule fires) ·
+  `cargo run -q -p bench > bench.json` then `python tools/bench/compare.py bench.json --frontend dist` (Phase 22, E4:
+  the tracked costs within 10% of `tools/bench/baseline.json`; CI runs it) ·
   `npm run audit:ui` (CI runs it in a plain browser in dev mode, where anything that calls the
   Tauri API without `src/lib/events.ts`'s guard throws) ·
   `python tools/state/build_state.py --check` (CI runs it; the state's criteria must match §15) ·
@@ -390,7 +392,8 @@ typographic treatment rather than breaking.
   calls.
 - **Performance budgets** (`SPEC.md` §2.3), enforced against **Tier 0** hardware:
   cold start < 4s, search < 80ms p95 *including query embedding*, play → first frame
-  < 500ms local / < 8s streaming, idle RAM < 250MB, 60fps scroll. Phase 1's < 2s and
+  < 500ms local (sound device awake; its wake is waited for, ADR-0063) / < 8s streaming, idle RAM < 250MB, 60fps
+  scroll, installed < 200 MB including the player (ADR-0062: the installer carries libmpv; `tools/bundle/check_size.py`). Phase 1's < 2s and
   < 200MB are **Tier 2 dev-machine** targets, not these.
 - **Tier gating** goes through `tiers.rs` only. No feature checks hardware directly.
   Every gated feature degrades to something *good*, never to something broken or

@@ -84,7 +84,7 @@ async fn update(tx: &mut SqliteTx<'_>, rows: &[(i64, String)]) -> Result<(), Job
         sql.push_str(&vec!["?"; chunk.len()].join(", "));
         sql.push(')');
 
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
         for (id, title) in chunk {
             query = query.bind(id).bind(normalise(title));
         }
@@ -129,7 +129,8 @@ pub async fn candidates(
          WHERE t.normalised IN ({placeholders})"
     );
 
-    let mut query = sqlx::query_as::<_, (i64, String, Option<i64>, String)>(&sql);
+    let mut query =
+        sqlx::query_as::<_, (i64, String, Option<i64>, String)>(sinephile_persistence::fixed(&sql));
     for form in forms {
         query = query.bind(form);
     }

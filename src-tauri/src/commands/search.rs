@@ -191,3 +191,90 @@ pub async fn search(
         person: engine.person().map(str::to_string),
     })
 }
+
+/// Phase 22: the search page has opened; load the query model now (it is loaded on demand and let go when idle), so
+/// the first search rarely waits for it. On a blocking thread: loading takes a few hundred milliseconds.
+#[tauri::command]
+#[specta::specta]
+pub async fn search_warm(state: State<'_, AppState>) -> Result<(), String> {
+    let Some(engine) = state.engine() else {
+        return Ok(());
+    };
+    tokio::task::block_in_place(|| {
+        let mut engine = engine.blocking_lock();
+        if let Some(s) = engine.semantic_mut() {
+            if let Err(error) = s.embedder.embed_query("") {
+                tracing::warn!(%error, "the query model could not be loaded");
+            }
+        }
+    });
+    Ok(())
+}
+
+/// Phase 22: from launch, once a minute, an unused query model is let go (`QueryModel::idle`, ten minutes).
+pub async fn model_upkeep(app: tauri::AppHandle) {
+    use tauri::Manager as _;
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        let Some(engine) = app.state::<AppState>().engine() else {
+            continue;
+        };
+        let mut engine = engine.lock().await;
+        if let Some(s) = engine.semantic_mut() {
+            if s.embedder.idle(std::time::Instant::now()) {
+                tracing::info!("query model let go, unused for ten minutes");
+            }
+        }
+    }
+}
+
+/// Appendix F, I37 (D34, D82): once, 30 seconds after launch (Home and the launch's first work are done by then), the
+/// indexes a first search and a first profile switch read are touched, and the vector index read through the
+/// operating system's cache (not the app's memory), so neither waits on the disk.
+pub async fn warm_after_launch(app: tauri::AppHandle) {
+    use tauri::Manager as _;
+    tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+    let state = app.state::<AppState>();
+    let started = std::time::Instant::now();
+    if let Some(db) = state.db() {
+        if let Err(error) = sinephile_persistence::repositories::SearchRepository::new(&db)
+            .warm()
+            .await
+        {
+            tracing::warn!(%error, "the search indexes were not warmed");
+        }
+    }
+    let mut read = 0;
+    if let Some(dir) = state.data_dir() {
+        let index = sinephile_vector_index::index_path(&dir);
+        read = tauri::async_runtime::spawn_blocking(move || {
+            sinephile_vector_index::warm(&index).unwrap_or(0)
+        })
+        .await
+        .unwrap_or(0);
+    }
+    // Appendix F, I36: the words a misspelling can become, read here rather than by the first misspelt search. Read
+    // before the engine is locked, so a search typed meanwhile is not held up.
+    let mut words = 0;
+    if let (Some(db), Some(engine)) = (state.db(), state.engine()) {
+        if !engine.lock().await.has_spelling() {
+            match sinephile_search_engine::spelling(&db).await {
+                Ok(vocabulary) => {
+                    words = vocabulary.len();
+                    engine
+                        .lock()
+                        .await
+                        .set_spelling(std::sync::Arc::new(vocabulary));
+                }
+                Err(error) => tracing::warn!(%error, "the words for spelling were not read"),
+            }
+        }
+    }
+    tracing::info!(
+        ms = started.elapsed().as_millis() as u64,
+        vector_index_mb = read / 1_048_576,
+        spelling_words = words,
+        memory_mb = sinephile_desktop::win::private_mb() as u32,
+        "search warmed"
+    );
+}

@@ -2976,3 +2976,68 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   unseen: the pad flow timed out waiting for Play after leaving the player on the shared runner. The commit changed no
   code; the failed job re-run once passed (51726694994, attempt 2). CI and the installer round trip green on main for
   the merge (51793311871, 51793311979). Phase 22 opened.
+
+## 2026-12-26 — Phase 22: Performance Engineering, most of it built (open)
+
+- **The author**: "continue" (Phase 21 closed, phase-21).
+- **Built** (each with its check seen to fail): **22.0** the constrained test configuration (ADR-0061: a Job Object,
+  4 GB for the whole tree, 2 CPUs, hardware decode off) and **22.1** the baseline and its tools. **22.2** idle memory 398
+  to 173 MB over the whole tree (E3 met: the browse index and the query model loaded when wanted and let go when idle);
+  four hours of playback without growth (E2 met: -20.1 MB, slope +0.81 MB/h); every cache budgeted, thumbnails (200 MB)
+  and logs (30 days) the two that had none. **22.4** benchmarks in CI by allocation counts (E4 met, seen to fail in CI).
+  **22.3** Home's cold first paint 850 to 510 ms (fonts preloaded; splitting measured, not kept); the index audit
+  (`tools/perf/query_plans.py`) and migrations 0049 (the votes index covering: a cold Tier 0 Home 5.0 to 2.6 s) and 0050
+  (the names index without case: director filters 115 to 0.1 ms). **22.5** every section 2.3 budget measured at Tier 0.
+  **22.6**: I19 (HDR, display and decoders probed), I20 (a busy sound device), I36 (misspellings respelt: 13 to 24 of
+  26), I37, I51 (connection health), I52 (DHT saved every 10 s, abandoned swarms paused), I65, I82, I83, I84 (two
+  episodes of one pack), I85.
+- **Found on the way**: a sleeping sound device costs a local film about a second here (P16); the launch warm-up
+  scanned 3.3 million titles to warm an index it never touched; the speller read its whole vocabulary inside a search on
+  a contraction ("aren" + "t"); a one-episode download test that passed on length while the file was half there (librqbit
+  sizes a file first); the E11 shrink guard and the Home audit's margins under a slower afternoon machine. The end-to-end
+  swarm test hung once in a gate run and never again in nine runs (D104).
+- **A mistake, owned**: one push (9b0819c) went out with three local checks failing, because my command pushed after
+  the checks whatever they said. CI was green on it; the failures were a wrong time bound in my own test (fixed,
+  752d915), a one-off vitest flake, and the Home audit's margin (fixed, 373ac4b). Every push since is gated on all
+  fifteen passing.
+- **Left in Phase 22**: D92 (sqlx 0.9.1: tried; 66 dynamic SQL strings to audit, its plan in known_debt), 22.3's render
+  profiling, D96 hover previews, Phase 20 E4's mood half, Phase 5 E3 with B19, and 22.7's close. E1 is not met on two
+  rows that are the author's (P15 installed size, P16 the sleeping sound device) and two by hand; E5 is the author's.
+- **Decisions**: ADR-0061; costs, not times, in CI's benchmarks; the decoder probe off the launch path; a search never
+  reads the speller's words (the warm-up does); code splitting not kept (10 to 15 ms for its risk); the launch sound
+  warm-up tried and removed (the device sleeps again). **Spec amendments**: none (Appendix F's Done column only).
+  **Waiting on the author**: P15, P16, and the manual batch (docs/MANUAL_TESTS.md, Phase 22).
+
+## 2026-12-26 (later) — Phase 22: closed
+
+- **The author**: "P15 yes, P16 your call; continue", then "continue".
+- **Built since the last entry**: the author's answers as ADR-0062 (the installed size counts the player, under 200 MB;
+  checking it found the installer never carried libmpv, so installed copies played only through a path to the
+  repository: now carried, checked at every bundle, and the exe 10% smaller with fat LTO) and ADR-0063 (picture and
+  sound start together; SPEC 4.11.0, A48 and A49); D92 (sqlx 0.9.1 and SQLite 3.54: the advisory gone, every dynamic SQL
+  string audited); 22.3's render profiling (R1: nothing to memoise); D96 (hover previews for films on this PC, built
+  once their Tier 0 cost was measured); B19's option (a) probed (`eval themes`: 0.0570 to 0.0691 on the meaning half),
+  so option (c); Phase 5 E1 and Phase 17 E5 met at Tier 0; build output cleared from 148 GB.
+- **Exit criteria**: E2, E3, E4 met. E1 met on every row but two that need the author (a real swarm, the real
+  window's scroll) and E5 the author's: carried to Phase 23's batch. Carried in and met: Phase 5 E1, Phase 17 E5. Recorded
+  not met for Phase 28's case study (B19, option (c)): Phase 5 E3 and E4, Phase 20 E4's mood half. The author's
+  hands-on checks from Phases 7, 14, 19, 20 and 21 carried to Phase 23's batch.
+- **Regression check**: every harness against Phase 21's: no regression (docs/eval-results.md); `advise` 9/10 to 10/10,
+  the browse read 10.3 s to 2.0 s, search p95 21.4 to 9.4 ms quiet.
+- **Decisions**: ADR-0062, ADR-0063 (the author's answers); fat LTO for release; the decoder probe off the launch path;
+  code splitting measured and not kept; the launch sound warm-up tried and removed; a search never reads the speller's
+  words; B19 closed by its decided path. **Spec amendments**: A48, A49 (4.11.0).
+
+### Phase 22 retrospective
+
+- **What worked**: measuring before changing, every time. The biggest wins came from reading what a slow run actually did
+  (a slow statement in a log, a load's own timeline, a CPU profile), not from the change first imagined: the cold Home
+  was one read, the cold paint was late fonts, the director search was a case-sensitive index.
+- **What did not**: a push went out with three local checks failing, because the command pushed whatever they said;
+  every push since is gated on all fifteen. Margins tuned on a fast morning failed on a slow afternoon (the Home audit,
+  the E11 guard); budgets now carry their headroom or a guard at the measured level.
+- **What was learned**: questions asked for one reason find bigger answers (the installed-size question found an
+  installer with no player; the busy-sound question found the sleeping-device second). The constrained configuration
+  made every Tier 0 number reproducible on one machine.
+- **Next time**: run the full check list before a push, never after; keep a guard's margin honest by measuring on a slow
+  day too.

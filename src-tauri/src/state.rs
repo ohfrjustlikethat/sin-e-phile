@@ -128,6 +128,11 @@ impl AppState {
         *self.browse.write().expect("browse lock poisoned") = Some(index);
     }
 
+    /// Let the index go (Phase 22: unused for ten minutes, `sinephile_search_engine::holding`).
+    pub fn clear_browse(&self) {
+        *self.browse.write().expect("browse lock poisoned") = None;
+    }
+
     pub fn engine(&self) -> Option<Arc<tokio::sync::Mutex<Engine>>> {
         self.engine.read().expect("engine lock poisoned").clone()
     }

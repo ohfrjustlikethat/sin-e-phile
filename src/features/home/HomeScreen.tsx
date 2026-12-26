@@ -131,6 +131,13 @@ export function HomeScreen() {
     return () => offs.forEach((off) => off());
   }, [client]);
   const page = useRef<HTMLDivElement>(null);
+  // Phase 22: the first time Home's rails are on screen with their titles, the backend logs how long cold start took
+  // to an interactive Home (§2.3). After the paint, as frontend_ready is; once a run (the backend ignores repeats).
+  const ready = home.isSuccess && home.data.length > 0;
+  useEffect(() => {
+    if (!ready || !("__TAURI_INTERNALS__" in window)) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => void commands.homeReady().catch(() => undefined)));
+  }, [ready]);
   // The setup card's facts too: it sits above the rails, and arriving late it pushed them down (I74).
   const setup = useSetupFacts();
   if (home.isPending || !setupKnown(setup)) {

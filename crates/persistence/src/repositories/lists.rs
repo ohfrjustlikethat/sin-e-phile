@@ -361,7 +361,7 @@ impl<'a> ListRepository<'a> {
                  WHERE profile_id = ? AND media_item_id IN ({marks})
                  ORDER BY tag COLLATE NOCASE"
             );
-            let mut q = sqlx::query(&sql).bind(profile_id);
+            let mut q = sqlx::query(crate::fixed(&sql)).bind(profile_id);
             for id in chunk {
                 q = q.bind(id);
             }

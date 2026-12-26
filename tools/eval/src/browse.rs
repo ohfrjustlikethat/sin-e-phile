@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use sinephile_persistence::repositories::{BrowseRepository, BROWSE_VOTES};
+use sinephile_persistence::repositories::BrowseRepository;
 use sinephile_persistence::Db;
 use sinephile_search_engine::browse::{BrowseIndex, Query, Sort};
 
@@ -14,7 +14,7 @@ pub async fn run(data_dir: &Path) -> Result<bool, EvalError> {
     let db = Db::open_in(data_dir).await?;
     println!("browse — the Films and TV Shows index on this catalogue\n");
     let t = Instant::now();
-    let rows = BrowseRepository::new(&db).rows(BROWSE_VOTES).await?;
+    let rows = BrowseRepository::new(&db).rows().await?;
     let read = t.elapsed().as_secs_f64() * 1000.0;
     let counts = (
         rows.titles.len(),

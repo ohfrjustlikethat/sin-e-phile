@@ -249,10 +249,15 @@ pub async fn prepare_play(
     let torrent = rt.as_ref().map(|r| (&r.engine, &r.server));
     let tier = state.effective_tier();
     let choice = sinephile_playback::Context {
-        machine: sinephile_playback::machine(
-            tier.allows(crate::tiers::Capability::HighResPlayback),
-            state.hardware_profile().hardware_decode,
-        ),
+        machine: {
+            let hardware = state.hardware_profile();
+            sinephile_playback::machine(
+                tier.allows(crate::tiers::Capability::HighResPlayback),
+                hardware.hardware_decode,
+                sinephile_tiers::decoders(),
+                hardware.hdr_display,
+            )
+        },
         audio_language: language,
         wanted: quality
             .as_deref()

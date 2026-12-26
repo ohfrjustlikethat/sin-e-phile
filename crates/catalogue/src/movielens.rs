@@ -420,7 +420,7 @@ async fn insert(tx: &mut SqliteTx<'_>, pairs: &[(i64, i64)]) -> Result<(), JobEr
              VALUES {} ON CONFLICT DO NOTHING",
             vec!["(?, 'movielens', ?)"; chunk.len()].join(", ")
         );
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
         for (media_item_id, movielens_id) in chunk {
             query = query.bind(media_item_id).bind(movielens_id.to_string());
         }
@@ -495,7 +495,7 @@ pub async fn load_children(
                  ON CONFLICT DO NOTHING",
                 vec!["?"; chunk.len()].join(", ")
             );
-            let mut query = sqlx::query(&sql);
+            let mut query = sqlx::query(sinephile_persistence::fixed(&sql));
             for id in chunk {
                 query = query.bind(id.to_string());
             }

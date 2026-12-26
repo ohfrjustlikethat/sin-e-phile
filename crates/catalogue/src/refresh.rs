@@ -185,7 +185,7 @@ async fn apply(
             values.join(", ")
         );
 
-        updated += sqlx::query(&sql)
+        updated += sqlx::query(sinephile_persistence::fixed(&sql))
             .execute(&mut **tx)
             .await
             .map_err(|e| JobError::step("title.ratings.refresh", e.to_string()))?

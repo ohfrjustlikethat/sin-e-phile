@@ -141,8 +141,22 @@ impl Db {
         Ok(db)
     }
 
-    /// SQLite's own check of the database's structure (Phase 20, I58), run at launch: an empty list when it is sound,
-    /// otherwise what SQLite found, first hundred.
+    /// Appendix F, I65: SQLite's own upkeep, at exit: `PRAGMA optimize` (statistics for the queries this run made, a
+    /// bounded amount of analysis), then the write-ahead log folded into the database and truncated, so the next launch
+    /// opens a file with nothing to replay.
+    pub async fn care_at_exit(&self) -> Result<(), DbError> {
+        sqlx::query("PRAGMA analysis_limit = 400")
+            .execute(&self.pool)
+            .await?;
+        sqlx::query("PRAGMA optimize").execute(&self.pool).await?;
+        sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// SQLite's own check of the database's structure (Phase 20, I58), run weekly (I65, `crate::care::check_due`): an
+    /// empty list when it is sound, otherwise what SQLite found, first hundred.
     pub async fn quick_check(&self) -> Result<Vec<String>, DbError> {
         let rows: Vec<String> = sqlx::query_scalar("PRAGMA quick_check(100)")
             .fetch_all(&self.pool)

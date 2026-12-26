@@ -149,6 +149,8 @@ export const FAKE = `(() => {
       return null;
     },
     downloads_storage: () => ({ used_bytes: 0, free_bytes: 200 * 1024 ** 3, budget_bytes: null, items: [] }),
+    home_ready: () => null,
+    search_warm: () => null,
     on_close: () => "ask",
     library_health: () => ({ duplicates: [], gaps: [], unplayable: [], unprobed: 0 }),
     downloads_settings: () => ({ max_active: 3, budget_gib: null, auto_clear: false, qbittorrent_address: null,

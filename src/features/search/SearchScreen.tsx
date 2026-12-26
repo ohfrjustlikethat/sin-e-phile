@@ -171,6 +171,10 @@ export function SearchScreen() {
       .catch(() => {});
     openDetail(id);
   };
+  // Phase 22: the query model is loaded on demand; opening search gives it a head start on the first keystroke.
+  useEffect(() => {
+    if ("__TAURI_INTERNALS__" in window) void commands.searchWarm().catch(() => undefined);
+  }, []);
   // Kept while away: search keeps its words and its trail like a tab (Phase 16).
   const [query, setQuery] = useState(() => useUi.getState().searchQuery);
   useEffect(() => useUi.getState().setSearchQuery(query), [query]);

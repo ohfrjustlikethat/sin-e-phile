@@ -1,21 +1,29 @@
 //! The Films and TV Shows index (Phase 19, ADR-0058). **Thin**: the index is `sinephile_search_engine::browse`'s, read
-//! by `BrowseRepository`; this holds it, builds it in the background (at launch, and again when the catalogue
-//! refreshes), and turns a page of ids into cards.
+//! by `BrowseRepository`; this holds it as `sinephile_search_engine::holding` decides (Phase 22: built when first
+//! asked for, rebuilt after a refresh only when next used, let go after ten minutes unused), and turns a page of ids
+//! into cards.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use tauri::{Listener, State};
 
-use sinephile_persistence::repositories::{BrowseRepository, LibraryRepository, BROWSE_VOTES};
+use sinephile_persistence::repositories::{BrowseRepository, LibraryRepository};
 use sinephile_search_engine::browse::{BrowseIndex, Query, Sort};
+use sinephile_search_engine::holding::Holding;
 
 use crate::commands::home::{home_cards, HomeCard};
 use crate::state::AppState;
 
-/// Set while an index is being read and built, so two are never built at once.
-static BUILDING: AtomicBool = AtomicBool::new(false);
+/// When the index is built, kept and let go.
+static HOLDING: Mutex<Holding> = Mutex::new(Holding::new());
+/// The steady clock the holding's seconds count on.
+static CLOCK: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
+
+fn now_secs() -> u64 {
+    CLOCK.elapsed().as_secs()
+}
 
 /// How the index is ordered.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type, PartialEq, Eq, Default)]
@@ -74,14 +82,12 @@ pub struct BrowseFacets {
     pub movements: Vec<Facet>,
 }
 
-/// Read and build the index, unless one is being built already; then keep it.
-async fn build(state: &AppState) {
-    if BUILDING.swap(true, Ordering::SeqCst) {
-        return;
-    }
+/// Read and build the index of catalogue generation `generation`, then keep it.
+async fn build(state: &AppState, generation: u64) {
+    let mut ok = false;
     if let Some(db) = state.db() {
-        let started = std::time::Instant::now();
-        match BrowseRepository::new(&db).rows(BROWSE_VOTES).await {
+        let started = Instant::now();
+        match BrowseRepository::new(&db).rows().await {
             Ok(rows) => {
                 let index = tokio::task::spawn_blocking(move || BrowseIndex::build(rows)).await;
                 if let Ok(index) = index {
@@ -91,46 +97,45 @@ async fn build(state: &AppState) {
                         "browse index built"
                     );
                     state.set_browse(Arc::new(index));
+                    ok = true;
                 }
             }
             Err(error) => tracing::warn!(%error, "browse index not built"),
         }
     }
-    BUILDING.store(false, Ordering::SeqCst);
+    HOLDING.lock().expect("holding").finished(generation, ok);
 }
 
-/// Build the index once the database is open, and again whenever the catalogue refreshes.
+/// From launch: a catalogue refresh marks the index stale (the next use builds a fresh one), and once a minute an
+/// index unused for ten minutes is let go. Nothing is built here: the first page asks.
 pub async fn warm(app: tauri::AppHandle) {
     use tauri::Manager as _;
-    let state = app.state::<AppState>();
-    while state.db().is_none() {
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    }
-    build(&state).await;
-    let again = app.clone();
     app.listen_any("catalogue-refreshed", move |_| {
-        let app = again.clone();
-        tauri::async_runtime::spawn(async move {
-            let state = app.state::<AppState>();
-            build(&state).await;
-        });
+        HOLDING.lock().expect("holding").refreshed();
     });
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        if HOLDING.lock().expect("holding").idle(now_secs()) {
+            app.state::<AppState>().clear_browse();
+            tracing::info!("browse index let go, unused for ten minutes");
+        }
+    }
 }
 
-/// The index, or `None` while it is still being built (the page says so and asks again). Nothing built and nothing
-/// building (the launch's build failed, or the page was opened first): a build starts behind this call.
+/// The index, or `None` while the first one is being built (the page says so and asks again). Asking starts a build
+/// when none is kept or the kept one is stale; a stale one still answers meanwhile.
 fn index(app: &tauri::AppHandle) -> Option<Arc<BrowseIndex>> {
     use tauri::Manager as _;
     let state = app.state::<AppState>();
-    let found = state.browse();
-    if found.is_none() && !BUILDING.load(Ordering::SeqCst) && state.db().is_some() {
+    state.db()?;
+    if let Some(generation) = HOLDING.lock().expect("holding").asked(now_secs()) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let state = app.state::<AppState>();
-            build(&state).await;
+            build(&state, generation).await;
         });
     }
-    found
+    state.browse()
 }
 
 /// One page of the Films (or TV Shows) index.

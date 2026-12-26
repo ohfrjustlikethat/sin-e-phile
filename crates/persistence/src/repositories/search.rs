@@ -202,11 +202,11 @@ impl<'a> SearchRepository<'a> {
             return Ok(None);
         }
         let list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
-        let credited: Vec<(i64, String)> = sqlx::query_as(&format!(
+        let credited: Vec<(i64, String)> = sqlx::query_as(crate::fixed(format!(
             "SELECT DISTINCT p.id, p.name FROM credits c JOIN people p ON p.id = c.person_id
               WHERE c.media_item_id IN ({list})
                 AND c.role IN ('actor', 'actress', 'director', 'creator', 'writer')"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
         let named: Vec<(i64, String)> = credited
@@ -221,12 +221,12 @@ impl<'a> SearchRepository<'a> {
             .map(|(id, _)| id.to_string())
             .collect::<Vec<_>>()
             .join(",");
-        let best: Option<(i64, i64)> = sqlx::query_as(&format!(
+        let best: Option<(i64, i64)> = sqlx::query_as(crate::fixed(format!(
             "SELECT c.person_id, SUM(COALESCE(m.rating_votes, 0)) AS votes
                FROM credits c JOIN media_items m ON m.id = c.media_item_id
               WHERE c.person_id IN ({people})
               GROUP BY c.person_id ORDER BY votes DESC, c.person_id LIMIT 1"
-        ))
+        )))
         .fetch_optional(self.db.pool())
         .await?;
         Ok(best
@@ -271,6 +271,62 @@ impl<'a> SearchRepository<'a> {
                 },
             })
             .collect())
+    }
+
+    /// Appendix F, I36: how many titles (or other names, or people) use each word, up to `at_most`; 0 for a word none
+    /// does. Counted by a match that stops at `at_most`, so "the" costs what "samuri" does: the vocabulary table counts a
+    /// word by reading every title that has it (26 ms for "the", 0.02 ms capped). Words are letters and digits
+    /// ([`sinephile_search_engine::spell::words`]); quoted, so "and" and "not" are words, not operators.
+    pub async fn word_counts(&self, words: &[String], at_most: u32) -> Result<Vec<u32>, DbError> {
+        let mut counts = Vec::with_capacity(words.len());
+        for word in words {
+            if word.is_empty() || !word.chars().all(char::is_alphanumeric) {
+                counts.push(0);
+                continue;
+            }
+            let docs: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM (SELECT 1 FROM search_index WHERE search_index MATCH ? LIMIT ?)",
+            )
+            .bind(format!("\"{word}\""))
+            .bind(i64::from(at_most))
+            .fetch_one(self.db.pool())
+            .await?;
+            counts.push(u32::try_from(docs).unwrap_or(u32::MAX));
+        }
+        Ok(counts)
+    }
+
+    /// Appendix F, I36: every word at least `min_docs` titles or names use, with how many: what a misspelling is
+    /// corrected to. A full read of the vocabulary (about 2.7 s over the whole catalogue), so read once, after launch.
+    pub async fn common_words(&self, min_docs: u32) -> Result<Vec<(String, u32)>, DbError> {
+        let rows: Vec<(String, i64)> =
+            sqlx::query_as("SELECT term, doc FROM search_vocab WHERE doc >= ?")
+                .bind(i64::from(min_docs))
+                .fetch_all(self.db.pool())
+                .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(term, docs)| (term, u32::try_from(docs).unwrap_or(u32::MAX)))
+            .collect())
+    }
+
+    /// Appendix F, I37 (D34, D82): touch the indexes a first search and a first profile switch read, in the background
+    /// after launch, so neither waits on the disk: the word index, the titles index and the votes index.
+    pub async fn warm(&self) -> Result<(), DbError> {
+        for word in ["the", "night", "love", "man"] {
+            self.keyword(word, 50).await?;
+            self.exact_title(word, 10).await?;
+        }
+        // Through the votes index itself (its own WHERE, so the planner may use it): without that, a scan of every
+        // title (520 ms over 3.3 million) that warmed nothing it meant to (22.3's index audit).
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM (SELECT id FROM media_items
+              WHERE rating_votes IS NOT NULL AND is_adult = 0
+              ORDER BY rating_votes DESC LIMIT 5000)",
+        )
+        .fetch_one(self.db.pool())
+        .await?;
+        Ok(())
     }
 
     pub async fn exact_title(&self, query: &str, limit: i64) -> Result<Vec<Hit>, DbError> {
@@ -465,7 +521,7 @@ impl<'a> SearchRepository<'a> {
             ));
         }
 
-        let mut query = sqlx::query_scalar(&sql);
+        let mut query = sqlx::query_scalar(crate::fixed(&sql));
         for id in ids {
             query = query.bind(id);
         }
@@ -600,7 +656,7 @@ impl<'a> SearchRepository<'a> {
         }
         sql.push_str(" ORDER BY m.rating_votes DESC NULLS LAST LIMIT ?");
 
-        let mut query = sqlx::query_as(&sql);
+        let mut query = sqlx::query_as(crate::fixed(&sql));
         if let Some(ids) = &people {
             for id in ids {
                 query = query.bind(id);
@@ -656,7 +712,7 @@ impl<'a> SearchRepository<'a> {
                FROM media_items
               WHERE id IN ({placeholders})"
         );
-        let mut query = sqlx::query_as(&sql);
+        let mut query = sqlx::query_as(crate::fixed(&sql));
         for id in ids {
             query = query.bind(id);
         }
@@ -700,7 +756,7 @@ impl<'a> SearchRepository<'a> {
                FROM media_items m
               WHERE m.id IN ({placeholders})"
         );
-        let mut query = sqlx::query_as(&sql);
+        let mut query = sqlx::query_as(crate::fixed(&sql));
         for id in ids {
             query = query.bind(id);
         }

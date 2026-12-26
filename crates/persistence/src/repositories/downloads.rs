@@ -74,6 +74,8 @@ pub struct Download {
     pub file_index: Option<i64>,
     /// Its own seeding rule (Appendix F, I49): `None` follows the default.
     pub seeding: Option<String>,
+    /// Where its torrent keeps its files (Appendix F, I84): shared by the episodes of one pack. `None` until added.
+    pub folder: Option<String>,
 }
 
 /// A torrent's bytes would fill a screen; the debug view says how many there are.
@@ -115,7 +117,7 @@ pub struct NewDownload<'a> {
 const COLUMNS: &str =
     "id, media_item_id, title, source, torrent, backend, backend_id, priority, state,
     total_bytes, done_bytes, limit_kib, not_before, reason, error, file_path, added_at, finished_at,
-    file_index, seeding";
+    file_index, seeding, folder";
 
 fn row(r: &SqliteRow) -> Result<Download, sqlx::Error> {
     Ok(Download {
@@ -139,6 +141,7 @@ fn row(r: &SqliteRow) -> Result<Download, sqlx::Error> {
         finished_at: r.try_get("finished_at")?,
         file_index: r.try_get("file_index")?,
         seeding: r.try_get("seeding")?,
+        folder: r.try_get("folder")?,
     })
 }
 
@@ -173,22 +176,24 @@ impl<'a> DownloadRepository<'a> {
     }
 
     pub async fn get(&self, id: i64) -> Result<Option<Download>, DbError> {
-        let r = sqlx::query(&format!("SELECT {COLUMNS} FROM downloads WHERE id = ?1"))
-            .bind(id)
-            .fetch_optional(self.db.pool())
-            .await?;
+        let r = sqlx::query(crate::fixed(format!(
+            "SELECT {COLUMNS} FROM downloads WHERE id = ?1"
+        )))
+        .bind(id)
+        .fetch_optional(self.db.pool())
+        .await?;
         Ok(r.as_ref().map(row).transpose()?)
     }
 
     /// Everything, in queue order: unfinished first by priority then age, then the
     /// finished, newest first.
     pub async fn all(&self) -> Result<Vec<Download>, DbError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {COLUMNS} FROM downloads
              ORDER BY state IN ('done', 'failed', 'cancelled'),
                       CASE WHEN state IN ('done', 'failed', 'cancelled') THEN -id ELSE 0 END,
                       priority DESC, id"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
         Ok(rows.iter().map(row).collect::<Result<_, _>>()?)
@@ -196,10 +201,10 @@ impl<'a> DownloadRepository<'a> {
 
     /// Not finished: what the manager looks after.
     pub async fn open(&self) -> Result<Vec<Download>, DbError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(crate::fixed(format!(
             "SELECT {COLUMNS} FROM downloads
              WHERE state IN ('queued', 'active', 'paused') ORDER BY priority DESC, id"
-        ))
+        )))
         .fetch_all(self.db.pool())
         .await?;
         Ok(rows.iter().map(row).collect::<Result<_, _>>()?)
@@ -260,6 +265,48 @@ impl<'a> DownloadRepository<'a> {
     }
 
     /// A download's own seeding rule, or None to follow the default (Appendix F, I49).
+    /// Appendix F, I84: where its torrent keeps its files.
+    pub async fn set_folder(&self, id: i64, folder: &str) -> Result<(), DbError> {
+        sqlx::query("UPDATE downloads SET folder = ?2 WHERE id = ?1")
+            .bind(id)
+            .bind(folder)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+
+    /// Appendix F, I84: the folder another download of the same torrent (the same source) already uses, if one does and
+    /// is not cancelled: two episodes of one pack share it.
+    pub async fn folder_of_source(
+        &self,
+        source: &str,
+        except: i64,
+    ) -> Result<Option<String>, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT folder FROM downloads
+              WHERE source = ?1 AND id <> ?2 AND folder IS NOT NULL AND state <> 'cancelled'
+              ORDER BY id LIMIT 1",
+        )
+        .bind(source)
+        .bind(except)
+        .fetch_optional(self.db.pool())
+        .await?)
+    }
+
+    /// Appendix F, I84: how many other downloads, not cancelled, share this one's files: the same torrent in the same
+    /// backend (one torrent has one folder, recorded or not), or the same recorded folder.
+    pub async fn sharing_files(&self, id: i64) -> Result<i64, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT count(*) FROM downloads o JOIN downloads d ON d.id = ?1
+              WHERE o.id <> d.id AND o.state <> 'cancelled'
+                AND ((d.backend_id IS NOT NULL AND o.backend = d.backend AND o.backend_id = d.backend_id)
+                     OR (d.folder IS NOT NULL AND o.folder = d.folder))",
+        )
+        .bind(id)
+        .fetch_one(self.db.pool())
+        .await?)
+    }
+
     pub async fn set_seeding(&self, id: i64, rule: Option<&str>) -> Result<(), DbError> {
         sqlx::query("UPDATE downloads SET seeding = ?2 WHERE id = ?1")
             .bind(id)

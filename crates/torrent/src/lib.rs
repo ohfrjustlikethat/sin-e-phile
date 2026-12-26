@@ -10,6 +10,7 @@
 
 pub mod cache;
 pub mod engine;
+pub mod health;
 pub mod play;
 pub mod select;
 pub mod server;

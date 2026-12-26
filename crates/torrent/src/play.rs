@@ -51,6 +51,39 @@ pub async fn prepare(
     Ok(Prepared { id, url, file })
 }
 
+/// Appendix F, I52 (D69): a copy the fallback gave up on, when it was a torrent this server streams: its address is
+/// taken down and its swarm paused, so no peers or bandwidth go to a copy nobody watches. Its pieces stay in the stream
+/// cache, which keeps to its own cap. A download the engine holds is never touched. Says whether it paused one.
+pub async fn abandon(engine: &Engine, server: &StreamServer, url: &str) -> bool {
+    let Some(route) = server.route_of(url) else {
+        return false;
+    };
+    server.unpublish(&route);
+    // A route is the first 16 characters of the info hash, a dash, and the file's index (`prepare`).
+    let Some(prefix) = route.split('-').next().filter(|p| p.len() == 16) else {
+        return false;
+    };
+    let Some(id) = engine
+        .list()
+        .into_iter()
+        .find(|s| {
+            s.id.starts_with(prefix)
+                && s.state != crate::engine::State::Paused
+                && engine.is_stream(&s.id)
+        })
+        .map(|s| s.id)
+    else {
+        return false;
+    };
+    match engine.pause(&id).await {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::warn!(%error, "an abandoned swarm could not be paused");
+            false
+        }
+    }
+}
+
 /// What the player opens.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {

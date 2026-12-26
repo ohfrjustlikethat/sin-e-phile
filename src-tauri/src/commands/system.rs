@@ -98,7 +98,11 @@ pub fn frontend_ready(window: tauri::Window) -> u32 {
         .map(|t| t.elapsed().as_millis().min(u32::MAX as u128) as u32)
         .unwrap_or(0);
 
-    tracing::info!(cold_start_ms = elapsed_ms, "frontend interactive");
+    tracing::info!(
+        cold_start_ms = elapsed_ms,
+        memory_mb = sinephile_desktop::win::private_mb() as u32,
+        "frontend interactive"
+    );
     let _ = window.show();
     if crate::commands::shell::start_minimized() {
         // Started with Windows (ADR-0060): on the taskbar, not in the way.
@@ -107,6 +111,26 @@ pub fn frontend_ready(window: tauri::Window) -> u32 {
         let _ = window.set_focus();
     }
     elapsed_ms
+}
+
+/// Phase 22: Home's rails have painted with their titles, the first time this run: §2.3's "cold start to interactive
+/// home screen", logged as `home_interactive_ms` beside `cold_start_ms` (the first painted frame). The page calls it
+/// once; later calls log nothing.
+#[tauri::command]
+#[specta::specta]
+pub fn home_ready() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let elapsed_ms = crate::PROCESS_START
+            .get()
+            .map(|t| t.elapsed().as_millis().min(u32::MAX as u128) as u32)
+            .unwrap_or(0);
+        tracing::info!(
+            home_interactive_ms = elapsed_ms,
+            memory_mb = sinephile_desktop::win::private_mb() as u32,
+            "home interactive"
+        );
+    });
 }
 
 /// The official pages where a viewer signs up for their own keys (Phase 16's first run,

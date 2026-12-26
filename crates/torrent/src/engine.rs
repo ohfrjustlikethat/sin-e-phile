@@ -99,6 +99,8 @@ pub struct EngineConfig {
     pub dead_swarm_after: Duration,
     /// The most streamed torrents may hold on disk (ADR-0057; `cache`).
     pub stream_cache_bytes: u64,
+    /// How often the DHT's routing table is saved ([`DHT_SAVED_EVERY`]).
+    pub dht_saved_every: Duration,
 }
 
 impl EngineConfig {
@@ -117,6 +119,7 @@ impl EngineConfig {
             bind_interface: None,
             dead_swarm_after: Duration::from_secs(30),
             stream_cache_bytes: crate::cache::DEFAULT_CAP_BYTES,
+            dht_saved_every: DHT_SAVED_EVERY,
         }
     }
 
@@ -207,6 +210,10 @@ pub enum State {
     Error,
 }
 
+/// Appendix F, I52 (D61, D63): how often the DHT's routing table is saved. librqbit's own 60 s meant a session shorter
+/// than a minute saved nothing, and the next start found peers from a cold table (2 to 55 s here).
+pub const DHT_SAVED_EVERY: std::time::Duration = std::time::Duration::from_secs(10);
+
 pub struct Engine {
     session: Arc<Session>,
     config: EngineConfig,
@@ -242,7 +249,7 @@ impl Engine {
                     bootstrap_addrs: None,
                     port: None,
                     persistence: Some(DhtPersistenceConfig {
-                        dump_interval: None,
+                        dump_interval: Some(config.dht_saved_every),
                         config_filename: Some(state.join("dht.json")),
                     }),
                 })
@@ -335,6 +342,17 @@ impl Engine {
             .update_only_files(&h, &set)
             .await
             .map_err(engine_err)
+    }
+
+    /// The files a torrent fetches, by index; `None` when it fetches them all (Appendix F, I84).
+    pub fn selected_files(&self, id: &str) -> Result<Option<Vec<usize>>, TorrentError> {
+        Ok(self.handle(id)?.only_files())
+    }
+
+    /// How many bytes of each file a torrent has, by index (Appendix F, I84: one episode of a pack is done when its own
+    /// file is, not when the torrent is). Empty until the torrent has checked what it has.
+    pub fn file_progress(&self, id: &str) -> Result<Vec<u64>, TorrentError> {
+        Ok(self.handle(id)?.stats().file_progress)
     }
 
     /// Record that a stream was opened now, for the cache's "least recently watched".
@@ -448,6 +466,48 @@ impl Engine {
 
     pub fn listen_addr(&self) -> Option<SocketAddr> {
         self.session.listen_addr()
+    }
+
+    /// Appendix F, I51: the connection's health now ([`crate::health`]). Peers that connected in are counted from each
+    /// live torrent's peers (librqbit keeps no session-wide count of them).
+    pub fn health(&self) -> crate::health::Health {
+        let dht_nodes = self.session.get_dht().map(|d| {
+            let s = d.stats();
+            s.routing_table_size + s.routing_table_size_v6
+        });
+        // `with_torrents` takes a closure that may not change what it captures, so the counts come back as its value.
+        let (peers, peers_in) = self.session.with_torrents(|all| {
+            let (mut peers, mut peers_in) = (0u32, 0u32);
+            for (_, h) in all {
+                if let Some(live) = h.live() {
+                    for p in live
+                        .per_peer_stats_snapshot(Default::default())
+                        .peers
+                        .values()
+                    {
+                        peers += 1;
+                        if p.counters.incoming_connections > 0 {
+                            peers_in += 1;
+                        }
+                    }
+                }
+            }
+            (peers, peers_in)
+        });
+        let adapter = self.config.bind_interface.clone();
+        let adapter_up = adapter.as_ref().is_some_and(|name| {
+            crate::settings::adapters()
+                .iter()
+                .any(|a| &a.name == name && a.connected)
+        });
+        crate::health::Health {
+            port: self.listen_addr().map(|a| a.port()),
+            dht_nodes,
+            peers,
+            peers_in,
+            adapter,
+            adapter_up,
+        }
     }
 
     /// Add a torrent and wait until it is live. A magnet whose metadata does not arrive

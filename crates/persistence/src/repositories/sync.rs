@@ -463,9 +463,9 @@ impl<'a> SyncRepository<'a> {
             "sync_unmatched",
             "sync_state",
         ] {
-            sqlx::query(&format!(
+            sqlx::query(crate::fixed(format!(
                 "DELETE FROM {table} WHERE profile_id = ? AND service = ?"
-            ))
+            )))
             .bind(profile_id)
             .bind(service)
             .execute(&mut *tx)

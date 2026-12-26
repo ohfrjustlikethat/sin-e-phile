@@ -41,6 +41,33 @@ async fn a_leecher_gets_every_byte_and_finds_the_feature() {
     }
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn health_says_the_port_and_who_connected_in() {
+    // Appendix F, I51. The leecher connects out to the seeder: on the seeder's side that peer came in (the port is
+    // reachable), on the leecher's it did not. Slowed, so the peers are still connected when asked. DHT is off here.
+    let s = swarm(LAYOUT, Some(1024 * 1024)).await;
+    let dir = temp();
+    let (leech, _id) = s.leecher(dir.path(), SeedingPolicy::KeepSeeding).await;
+    let started = Instant::now();
+    let seeder = loop {
+        let h = s.seeder.health();
+        if h.peers_in > 0 || started.elapsed() > Duration::from_secs(20) {
+            break h;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    assert!(seeder.port.is_some(), "{seeder:?}");
+    assert_eq!(seeder.dht_nodes, None, "DHT off in the test's engines");
+    assert!(seeder.peers_in >= 1, "the leecher came in: {seeder:?}");
+    let leecher = leech.health();
+    assert!(leecher.peers >= 1, "{leecher:?}");
+    assert_eq!(
+        leecher.peers_in, 0,
+        "it went out to the seeder: {leecher:?}"
+    );
+    assert_eq!(leecher.adapter, None);
+}
+
 /// The author, 2026-11-21: after a finished download was deleted, playing the same torrent
 /// from Streams tried to play the deleted files. The session still held the torrent and
 /// counted every piece as had. A held torrent whose files are all gone is dropped and fetched
@@ -451,6 +478,45 @@ async fn prepare_turns_a_torrent_into_a_playable_address() {
     let (status, _, body) = get(&prepared.url, Some("bytes=0-65535")).await;
     assert_eq!(status, 206);
     assert!(body == s.bytes("Test.Film.1922.mkv")[..65536]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stream_the_fallback_gives_up_on_is_paused_and_taken_down() {
+    // Appendix F, I52 (D69). Slowed, so it is still fetching when abandoned.
+    let s = swarm(LAYOUT, Some(512 * 1024)).await;
+    let dir = temp();
+    let engine = Arc::new(
+        sinephile_torrent::Engine::start(offline_config(dir.path()))
+            .await
+            .unwrap(),
+    );
+    let server = StreamServer::start().await.unwrap();
+    let prepared = sinephile_torrent::play::prepare(
+        &engine,
+        &server,
+        sinephile_torrent::Source::File(s.torrent.clone()),
+        None,
+        Wanted::default(),
+        sinephile_torrent::AddOptions {
+            initial_peers: vec![s.peer],
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(engine.is_stream(&prepared.id));
+    assert!(
+        !sinephile_torrent::play::abandon(&engine, &server, "http://127.0.0.1:9/elsewhere/x").await,
+        "an address this server never published is left alone"
+    );
+    assert!(sinephile_torrent::play::abandon(&engine, &server, &prepared.url).await);
+    assert_eq!(engine.status(&prepared.id).unwrap().state, State::Paused);
+    let (status, _, _) = get(&prepared.url, None).await;
+    assert_eq!(status, 404, "its address is taken down");
+    assert!(
+        !sinephile_torrent::play::abandon(&engine, &server, &prepared.url).await,
+        "once"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -4,7 +4,9 @@
 //! The page never sees the original. It is shown a preview no larger than
 //! [`PREVIEW_MAX`] on its longer side; the person's choice comes back as a [`Crop`] in
 //! fractions of the picture, which is cut from the original and kept as a [`SIZE`]-pixel
-//! WebP. Any format `image` reads: JPEG, PNG, WebP, GIF (its first frame), BMP, TIFF, ICO.
+//! WebP. Any format `image` reads: JPEG, PNG, WebP, GIF (its first frame), BMP, TIFF, ICO; and on Windows any it does
+//! not that Windows' own decoders read (Appendix F, I83: HEIC and AVIF, a phone's photos, with Windows' codec
+//! extensions).
 
 use image::{imageops::FilterType, DynamicImage, GenericImageView};
 
@@ -49,7 +51,64 @@ pub fn auto_crop(width: u32, height: u32) -> Crop {
 }
 
 fn decode(bytes: &[u8]) -> Result<DynamicImage, EncodeError> {
-    Ok(image::load_from_memory(bytes)?)
+    match image::load_from_memory(bytes) {
+        Ok(img) => Ok(img),
+        #[cfg(windows)]
+        Err(first) => wic::decode(bytes).ok_or(first.into()),
+        #[cfg(not(windows))]
+        Err(first) => Err(first.into()),
+    }
+}
+
+/// Windows Imaging Component: whatever Windows itself can read, as RGBA.
+#[cfg(windows)]
+pub mod wic {
+    use image::{DynamicImage, RgbaImage};
+    use windows::Win32::Graphics::Imaging::{
+        CLSID_WICImagingFactory, GUID_WICPixelFormat32bppRGBA, IWICImagingFactory,
+        WICBitmapDitherTypeNone, WICBitmapPaletteTypeCustom, WICDecodeMetadataCacheOnDemand,
+    };
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED,
+    };
+
+    /// The first frame of `bytes`, if Windows has a decoder for it.
+    pub fn decode(bytes: &[u8]) -> Option<DynamicImage> {
+        // SAFETY: COM objects made and used on this thread; the stream reads `bytes`, which outlive it; the pixels
+        // are copied into a buffer sized width x height x 4.
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let factory: IWICImagingFactory =
+                CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+            let stream = factory.CreateStream().ok()?;
+            stream.InitializeFromMemory(bytes).ok()?;
+            let decoder = factory
+                .CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)
+                .ok()?;
+            let frame = decoder.GetFrame(0).ok()?;
+            let converter = factory.CreateFormatConverter().ok()?;
+            converter
+                .Initialize(
+                    &frame,
+                    &GUID_WICPixelFormat32bppRGBA,
+                    WICBitmapDitherTypeNone,
+                    None,
+                    0.0,
+                    WICBitmapPaletteTypeCustom,
+                )
+                .ok()?;
+            let (mut w, mut h) = (0u32, 0u32);
+            converter.GetSize(&mut w, &mut h).ok()?;
+            if w == 0 || h == 0 || u64::from(w) * u64::from(h) > 200_000_000 {
+                return None;
+            }
+            let mut pixels = vec![0u8; w as usize * h as usize * 4];
+            converter
+                .CopyPixels(std::ptr::null(), w * 4, &mut pixels)
+                .ok()?;
+            RgbaImage::from_raw(w, h, pixels).map(DynamicImage::ImageRgba8)
+        }
+    }
 }
 
 fn webp(img: &DynamicImage, quality: f32) -> Result<Vec<u8>, EncodeError> {

@@ -22,13 +22,41 @@ fn folder(state: &AppState) -> Option<std::path::PathBuf> {
     state.data_dir().map(|d| d.join("backups"))
 }
 
-/// At launch: the database's check, kept for System status (never repairs or restores by itself).
+/// At launch: the database's check when a week has passed since the last (Appendix F, I65: it reads the whole file,
+/// 27 s for the development catalogue), otherwise what the last one found; kept for System status. Never repairs or
+/// restores by itself.
 pub(crate) async fn check_at_launch(state: &AppState) {
+    use sinephile_persistence::care;
+    use sinephile_persistence::repositories::ProfileRepository;
     let Some(db) = state.db() else { return };
-    let found = db
-        .quick_check()
-        .await
-        .unwrap_or_else(|e| vec![e.to_string()]);
+    let settings = ProfileRepository::new(&db);
+    let now = now_iso();
+    let last = settings.setting(care::CHECKED_AT).await.ok().flatten();
+    let found = if care::check_due(last.as_deref(), &now) {
+        let found = db
+            .quick_check()
+            .await
+            .unwrap_or_else(|e| vec![e.to_string()]);
+        let _ = settings.set_setting(care::CHECKED_AT, &now).await;
+        let _ = settings
+            .set_setting(care::CHECK_FOUND, &found.join("\n"))
+            .await;
+        tracing::info!(problems = found.len(), "database checked (weekly)");
+        found
+    } else {
+        settings
+            .setting(care::CHECK_FOUND)
+            .await
+            .ok()
+            .flatten()
+            .map(|s| {
+                s.lines()
+                    .filter(|l| !l.is_empty())
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
     if !found.is_empty() {
         tracing::error!(?found, "the database failed its check");
     }

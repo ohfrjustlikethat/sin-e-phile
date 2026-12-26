@@ -186,7 +186,7 @@ pub async fn percent(db: &Db) -> Result<i32, JobError> {
     Ok(((have / all * 100.0).floor() as i32).min(99))
 }
 
-async fn share_of(db: &Db, part: &str, whole: &str) -> Result<f64, JobError> {
+async fn share_of(db: &Db, part: &'static str, whole: &'static str) -> Result<f64, JobError> {
     let part: i64 = sqlx::query_scalar(part).fetch_one(db.pool()).await?;
     let whole: i64 = sqlx::query_scalar(whole).fetch_one(db.pool()).await?;
     Ok(if whole > 0 {

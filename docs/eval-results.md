@@ -4170,3 +4170,368 @@ against Phase 20's:
 | `voice --whisper` (new, 21.3) | | Whisper base.en: titles first 33/43, word accuracy 72.9%, slowest 321 ms |
 
 No regression. E3 stays at 0.3276, carried to Phase 22 (B19).
+
+## Phase 22 — Performance Engineering and the Low-End Path
+
+### 22.1: the baseline, before any change, 2026-12-25 (aa15dc5 plus the measuring tools)
+
+The release build (`npx tauri build --no-bundle`), the development data's scratch copy (238,421 titles; a library of
+one folder), measured twice: **unconstrained** (this Tier 2 machine) and **inside the constrained test configuration**
+(ADR-0061: `python tools/tier0/launch.py --`, a Job Object with 4 GB for the whole tree, 2 CPUs, hardware decode off;
+the app classes itself Tier 0, "hardware detected tier=Modest memory_mb=4096 physical_cores=2 hardware_decode=false").
+
+| §2.3 budget | Unconstrained | Tier 0 configuration | Budget | Command |
+|---|---|---|---|---|
+| Cold start, first painted frame | median 559 ms, worst 806 (5 launches) | median 712, worst 775 | | `python tools/perf/launches.py --exe target/release/sin-e-phile.exe --data <copy> --runs 5 --settle 45 [--tier0]` |
+| **Cold start to interactive Home** (rails on screen with titles, `home_interactive_ms`, new) | median **1992 ms**, worst 2163 (909 and 573 in the first two) | median **891**, worst 924 | < 2.0 s Tier 2, < 4.0 s Tier 0 | the same |
+| **Idle memory, whole process tree** (private working set, WebView2 included; ADR-0044) | median **398 MB**, worst 413 | median **311 MB**, worst 312 | < 200 MB Tier 2, **< 250 MB** Tier 0 | the same, `tools/perf/tree_memory.py` |
+| Search keystroke to results (backend, query embedding included) | p95 19.8 and 21.4 ms (21.3's regression run) | p95 19.3 and 18.9 ms; `--slow 50` 23.4 ms | < 80 ms | `SINEPHILE_DATA_DIR=<copy> [python tools/tier0/launch.py [--slow 50] --] target/release/eval.exe search` |
+| **Play to first frame, local 1080p H.264** (first play of the run, `first_frame_ms`) | 1460, 879, 764 ms | 981, 833, 792 ms (software decode) | **< 500 ms** | `SINEPHILE_AUTOPLAY=<clip> target/debug/sin-e-phile.exe` (debug only; the time is libmpv's), scratch data |
+| Scan 10,000 files | 37.4 s (3.7 ms a file) | 87.8 s (8.8 ms a file); page queries p95 25.3 ms idle, 63.6 ms during | < 180 s | `SINEPHILE_DATA_DIR=<copy> [python tools/tier0/launch.py --] target/release/eval.exe scan` |
+| Home render, 20 rails (headless Chrome, 4x CPU throttle) | 617 to 680 ms cold (21's pre-push runs) | | < 800 ms | `node tools/uiaudit/home.mjs` |
+| Home scroll | worst frame 17 ms (E9, 60 fps) | | 60 fps | `node tools/uiaudit/home.mjs`, `npm run audit:ui` |
+| **Installed size** | exe 77.6 MB + libmpv-2.dll 115.5 MB + DirectML.dll 17.7 MB = **210.8 MB** (no installer ships libmpv yet, D65) | | **< 120 MB** | file sizes of the release build |
+
+**Not met: interactive Home on Tier 2 (about 2.0 s), idle memory (both), local first frame (both), installed size.**
+
+Where the time and memory go, from the release build's log and a 2-second memory trace of one launch:
+
+- **Idle memory**: the app's own process 218 MB private of the tree's 326; WebView2's six processes about 105 MB,
+  steady from the first second. The app process is 121 MB two seconds in (database open, search loaded), about 180 MB
+  once the **browse index** is built (238,421 titles with their genres, regions and makers, held in memory), about
+  225 MB after the launch work builds it again. Inside the job the tree settles at 311 MB.
+- **The browse index is built at launch and rebuilt on every catalogue refresh**: 5.4 to 8.2 s of queries each time,
+  three times in the first 80 seconds of a launch (the launch work refreshes the catalogue more than once), whether or
+  not Films or TV is opened.
+- **The launch integrity check** (`PRAGMA quick_check(100)`, Phase 20's I58) reads the whole 3.9 GB database **on every
+  launch: 26.3 to 28.1 s** each time. I65 asks for it weekly.
+- **Interactive Home at 2.0 s on Tier 2** is Home's command running while the browse index and the integrity check
+  hold the database; on Tier 0, with less launch work, it is 0.9 s.
+- **Local first frame**: the player is created on the first play (included), and D64's audio device wait is I20.
+- **Installed size**: libmpv alone is near the budget; the exe is built with the default release profile (no LTO, not
+  stripped); DirectML.dll comes with ONNX Runtime's downloaded binaries.
+
+### 22.2: idle memory and Home, after the changes, 2026-12-26
+
+The same release-build launches and command as the baseline (`python tools/perf/launches.py ... --runs 5 --settle 45
+[--tier0]`), the same scratch copy, after each step:
+
+| Step | Idle memory, whole tree (median) | Home interactive (median) | |
+|---|---|---|---|
+| Baseline (929bb9e) | 398 MB; Tier 0 311 MB | 1992 ms; Tier 0 891 ms | |
+| The integrity check weekly (640c595, I65) and the browse index built when asked, read from its own index (851e13a) | 279 MB; Tier 0 282 MB | **589 ms**; Tier 0 863 ms | the first Home was computed before the search engine existed, a partial Home refreshed later |
+| The query model loaded on demand, Home's fixed texts remembered, and the launch's meaning job loading its model only to embed | **173 MB; Tier 0 173 MB** | 1037 ms; Tier 0 1450 ms | the first Home is now the whole Home: the engine is ready at once, with nothing to load |
+
+**Idle memory now meets §2.3 in both configurations: 173 MB against 250 (Tier 0) and 200 (Tier 2).** Interactive Home
+meets both (1.0 s against 2.0 s, 1.45 s against 4.0 s).
+
+How the memory was found, by the app's own log (`memory_mb` at the first frame, Home, search ready and each launch
+step, `sinephile_desktop::win::private_mb`) and a half-second trace:
+
+- **The browse index**: about 60 MB a build, built three times in a launch (22.1). Not built until asked now; its read
+  5.2 to 10 s down to 2.1 s (`eval browse`, the same rows), so the first open of Films waits about 2 s.
+- **The query model: 59.5 to 65.4 MB** on its own (`cargo run --release -p sinephile-embedder --example hold`), whatever
+  ONNX Runtime's options (pre-packing off, no CPU arena, no memory pattern, one thread: none saves more than 6 MB). One
+  intra-op thread is kept for its speed: p50 3.6 ms against 5.6. Home loaded it at launch for the mood shelves' names
+  and a profile's own words, texts whose vectors never change: they are remembered in `query-vectors.tsv` under the
+  model's identity. The model loads at the first search (opening search starts it) and is let go after ten minutes.
+- **The launch's meaning job** (ADR-0054) loaded a second copy of the model before asking 2,000 titles of the sources,
+  about 3.7 minutes of network, and held it throughout. It now asks first and loads the model only to embed what came
+  back.
+- What is left (173 MB): WebView2's six processes about 105 MB, the app's own process about 68 MB (the database pool,
+  the mapped vector index's touched pages, the runtime).
+
+### 22.2: installed size, what can and cannot shrink, 2026-12-26
+
+| Part | Size | Finding |
+|---|---|---|
+| `sin-e-phile.exe`, default release profile | 77.7 MB | `strip = "symbols"` and `lto = "thin"`: **79.7 MB** (symbols live in the .pdb on Windows; LTO's inlining added code); reverted |
+| libmpv-2.dll (D65: to be shipped by the installer) | 115.5 MB | the publisher's builds are all full (30 to 32 MB compressed); no slimmer variant |
+| DirectML.dll | 17.7 MB | not needed: `eval search` runs the model with it moved aside (43/43, the same meaning score); ONNX Runtime loads it only for the GPU provider, and the installer never shipped it |
+| The frontend (embedded) | 3.7 MB | |
+| ONNX Runtime, linked in | from a 325 MB static library | a share of the exe |
+
+An install is about 195 MB against §2.3's 120 MB: **not met**. The decision is the author's (DECISIONS_PENDING P15).
+
+### 22.6: I37, exact titles skip the meaning half, 2026-12-26
+
+`SINEPHILE_DATA_DIR=<copy> target/release/eval.exe search`, three runs, quiet machine (the first straight after the
+compile): exact titles **43/43** (E2), meaning nDCG@10 **0.3276** and topical **0.2307** unchanged, latency **p50 1.2 to
+1.5 ms, p95 10.4 to 10.6 ms** (22.6 ms on the first run), against p50 about 7 ms and p95 18.9 to 21.4 ms before. A film
+found by its exact name no longer costs a query embedding and a vector search for the rest of its page (D35), nor, now
+the model loads on demand, the model's loading.
+### 22.6: I36, typo tolerance by spelling correction, 2026-12-26 (446dd19 plus the change)
+
+A new set, `fixtures/search/typos.tsv`: 26 misspellings of films whose ids `exact-titles.tsv` already settled (a letter
+dropped, doubled, swapped, changed; words split; Whisper's mishearings). Two first drafts, "Stalkr" and "Mission
+Imposible", were taken out: both are real titles, which the exact tier rightly answers with themselves. `eval search
+--report`, the development data's scratch copy, two runs each:
+
+| | found first | in the first five | p50 | p95 | worst |
+|---|---|---|---|---|---|
+| before (trigram tier only), hybrid | 13/26 | 14/26 | 13.5 ms | 690.1 ms | 1,114 ms |
+| after, hybrid | **24/26** | 24/26 | 7.3 to 8.2 ms | **39.4 to 39.8 ms** | 66.9 to 68.7 ms |
+| after, keyword only (no model: the Tier 0 floor) | 23/26 | 24/26 | 6.0 ms | 401.7 ms | 450.2 ms |
+
+Unchanged beside it: exact titles **43/43** (E2), meaning nDCG@10 **0.3276**, and E1 **p95 10.1 to 10.3 ms** (10.4 to
+10.6 before: the trigram tier no longer runs after an exact title). The words for correction (120,369, in 20 titles or
+more) are read in **2,843 to 2,921 ms**, once, by the warm-up after launch. Misses: "Mision" (in 353 titles, Spanish) and
+"Walle" (in 76) are real words, so they are not respelt. Keyword only, "Atack" (in 71) falls to the trigram tier too,
+which is what the 401.7 ms p95 is: three of 26 queries. D31's own example, "kurosowa", now gives A.K. (Marker's
+documentary about Kurosawa) and four Kurosawa titles, where it gave 'Margazhi Raagam'.
+
+### 22.6: I52, faster torrent starts, 2026-12-26
+
+**The DHT saved every 10 s, not librqbit's 60.** `cargo run --release -p sinephile-torrent --example dht_warm --
+<folder> 15 <every>`: DHT on, no torrent, a 15 s session, then a second start on the same folder:
+
+| saved every | after a 15 s session | next start begins | nodes at 0.5 / 1 / 2 / 5 s (second start) |
+|---|---|---|---|
+| 60 s (before) | nothing saved | cold | 40 / 193 / 200 / 200 |
+| 10 s (now) | `dht.json` written | warm (from the file) | 59 / 95 / 137 / 142 |
+
+What this shows: a session shorter than a minute now keeps its routing table. On this network the table fills from
+librqbit's bootstrap within about a second either way (95 to 200 nodes), so the time to a swarm's first peer (D61's 2 to
+55 s) is not shown to change by it; that needs a real swarm, by hand. **An abandoned swarm is paused** (D69): tested
+(`a_torrent_given_up_on_stops_fetching`). **The best copy pre-started**: the film page already starts it (D61's lever,
+Phase 8); pre-starting from search results is declined, since it would join swarms for titles nobody opened (ADR-0057:
+fetch only what is watched).
+
+### 22.2: E2, four hours of continuous playback, 2026-12-26 (446dd19's release build)
+
+`python tools/perf/soak.py --exe <copy of the release exe> --data <scratch data> --clip <a 720p film, looping> --hours 4
+--tier0`: the release build playing inside the constrained test configuration (ADR-0061: 4 GB for the whole tree, 2 CPUs,
+hardware decode off, so software decode), minimized after 20 s, the whole process tree's private working set sampled
+every 60 s (244 samples, 7 processes: the app, WebView2's, and mpv inside the app).
+
+| | |
+|---|---|
+| first sample, 15 min, 57 min | 523 MB, about 612 MB, 616.5 MB (the first hour fills mpv's caches and WebView2's) |
+| after the first hour | 623.6 MB to 603.5 MB: **growth -20.1 MB** |
+| least-squares slope after the first hour | **+0.81 MB an hour** over 181 samples |
+| shape | a sawtooth: about 1 MB per 10 minutes, falling back 12 to 25 MB about each hour (624 to 598 at 70 min, 610 to 598 at 130) |
+
+**E2 met: no growth.** The slope is the sawtooth's phase, at most 3.2 MB over four hours, smaller than one of its own
+drops, while the four hours end 20 MB lower than the first hour did. Playing software-decoded 720p, the whole tree holds
+about 600 MB (idle, 173 MB: E3).
+
+### 22.6: I20, a busy sound device no longer delays the picture, 2026-12-26 (1cc63b2's release build)
+
+The release build (`npx tauri build --no-bundle`), the development data's scratch copy, a 30 s 1080p H.264 clip with a
+silent audio track, played with `--play` (Explorer's verb) and again sent to the open app as Explorer would send a
+second file; the default output held exclusively by `examples/hold_audio.rs` (crates/desktop) where marked. Three runs
+each, from the app's own log (`sound device asked`, `first frame`):
+
+| | first play, sent at launch | first play, sent 8 s after launch | a play in the app already playing |
+|---|---|---|---|
+| device **held** by another app | **319 to 333 ms** (asked in 29 to 34 ms; no sound, said) | | 228 to 308 ms |
+| device free, asleep | 942 to 1,760 ms (asked in 601 to 782 ms) | 1,027 to 2,022 ms (asked in 719 to 1,245 ms) | |
+| device free, awake | | | **367 to 383 ms** (asked in 134 to 145 ms) |
+
+**I20 met:** with the device held, the picture comes in about 330 ms where mpv spent about 1.3 s retrying the device
+(D64), and the player says the device is in use. **What else this found:** a free device that has been idle takes 0.6 to
+1.2 s to wake on this machine, and the first frame waits for it whichever part opens it (before I20, mpv did; now the
+question does, and mpv's own opening is then quick). Waking it at launch does not help a later play: tried (the 8 s
+column was measured with that in place) and removed, since the device sleeps again. So a local film's first frame is
+about 380 ms with the device awake and about 1 s asleep; whether the picture should come first and the sound join is
+the author's to decide (`docs/DECISIONS_PENDING.md`, P16).
+
+### 22.3: Home's cold first paint, and what made it slow, 2026-12-26
+
+`node tools/uiaudit/home.mjs` (built app, fake backend, headless Chrome, 4x CPU throttle; three loads, the first cold):
+the pre-push run failed E1 at 852 ms (budget 800), and the frontend of the last green push measured the same (854 to
+873 ms), so the code had not changed it; the margin had gone with this machine's speed through the day. The first
+load's own timeline (navigation and resource timing): scripts in by 53 ms, the page ready at 163, first text painted at
+360, but the fonts asked for only at 239 ms and the last three (Inter 500 and 600, Instrument Serif) at 410, done at
+577; with `font-display: block` (the faces are the design) no text shows until its face has come. All 20 rails at 827.
+
+| change | first (cold) load, three runs |
+|---|---|
+| before | 827 to 860 ms |
+| every page but Home split into its own chunk (650 KB bundle to 305 KB, 33 chunks) | 772 to 850 ms |
+| Home's six faces preloaded from `index.html` | **514 to 523 ms** |
+| both | 499 to 513 ms |
+
+Kept: the preload. Not kept: the split, worth 10 to 15 ms here (within three runs' noise) for lazy pages, a blank moment
+on a page's first visit, and a risk to every flow the audits drive (memoisation and splitting only where measured).
+
+### 22.3: the index audit, 2026-12-26
+
+`python tools/perf/query_plans.py <the development data's scratch copy>`: every SQL statement written in the persistence
+crate's repositories asked for its plan (`EXPLAIN QUERY PLAN`, parameters unbound): **283 planned**, 63 built at run time
+(dynamic SQL, not readable this way), 3 not plannable on that copy (migration 0048's column, newer than the copy). Full
+scans of tables with 100,000 rows or more, before: 9 real ones (and 6 full-text lookups, which are their own index and
+are no longer counted). Each looked at for how often it runs:
+
+| statement | runs | cost before | now |
+|---|---|---|---|
+| `SearchRepository::warm`, the top 5,000 by votes | 30 s after every launch | 520 ms, a scan of 3.3 million titles that warmed nothing it meant to | **2.9 ms**, down the votes index (its own WHERE given) |
+| `MediaRepository::most_voted_titles` (the voice key's phrases) | the voice key's first press | 409 ms, every title sorted | **14.7 ms**, down the votes index (adult titles and titles with no votes left out) |
+| `NeighbourRepository::titles` to decide a launch's matrix build | every launch | 56 ms (a distinct count over 1.25 million) | `has_matrix`: one row looked for, under 1 ms |
+
+Left as they are, with reasons: `WikipediaRepository::counts` (the eval's, not the app's); the matrix rebuild's delete
+(when MovieLens publishes); `typical_scores` (the weekly refresh, in the background); the two neighbour counts Settings
+shows (about 50 ms each); the speller's vocabulary read (once a session, in the background).
+
+### 22.3 and 22.5: search's budget with the embedding counted, and two more indexes, 2026-12-26
+
+Since I37, an exact title skips the query embedding, so `eval search`'s E1 latency no longer measured any query that
+embeds, and section 2.3's search budget includes it. `eval search` now times the meaning set (fixtures/search/
+semantic-queries.tsv: eight meaning queries and two filter queries) through the whole engine too, after a first query,
+and holds both to 80 ms. Inside the constrained test configuration (`python tools/tier0/launch.py --
+target/release/eval.exe search`), that set measured **p50 12 ms, p95 111 to 115 ms, max 237 to 246 ms**: over budget.
+Timed one by one, the meaning queries were 14 to 20 ms; the two over were the filter queries naming a director, 117 ms
+("directed by Akira Kurosawa") and 256 ms (with a decade). Their prefix lookup in `people` scanned the whole name index
+(2.7 million names, about 115 ms a time): `LIKE` ignores case, and the index compared with it. **Migration 0050** makes
+that index compare without case (nothing else reads people by name): 0.1 ms. Then, in the constrained configuration:
+
+| | p50 | p95 | max |
+|---|---|---|---|
+| exact titles (43) | 1.0 ms | **9.3 to 9.6 ms** | 60.6 to 62.5 ms |
+| meaning and filter queries (10), the embedding included | 11.7 to 11.9 ms | **14.6 to 15.5 ms** | 17.8 to 19.1 ms |
+
+Found on the way: the speller read its whole vocabulary inside a search (2.9 s) when a query held a contraction ("aren't"
+is "aren" and "t"; "arent" is a name in a few titles, so it looked like two words split). A search now never reads it
+(the launch's warm-up does; until then a misspelling is not respelt), and a join needs two parts of three letters.
+Meaning nDCG@10 0.3276 unchanged; typos 24 of 26 unchanged.
+
+**Cold start, again, after migration 0049** (`python tools/perf/launches.py --tier0 --runs 5 --settle 45`, release
+build, scratch data): the first launch, which also ran the migration, interactive Home in **2,591 ms** (5,040 before:
+acclaimed() read 50,000 rows' pages cold, 1.9 s); the four after it 1,159 to 1,240 ms (1,376 to 1,463 before). First
+painted frame median 823 ms; idle private working set median 168 MB.
+
+### 22.5: the installed size after the author's P15 answer, 2026-12-26 (ADR-0062)
+
+`npx tauri build` (release, fat LTO over one codegen unit, `[profile.release]`), then `7z l` on the installer:
+
+| | before | now |
+|---|---|---|
+| the installer carries `libmpv-2.dll` | **no** (installed copies played through a path to the repository compiled into the exe) | yes, beside the exe |
+| `sin-e-phile.exe` | 81,868,288 bytes | **73,984,000 bytes** (-9.7%, fat LTO) |
+| the installed app (exe and player, as Windows counts) | 78 MB without a player | **186.1 MB** (budget 200 MB) |
+| the installer, compressed | | 54.9 MB |
+| a clean release build | | 7 min 14 s (LTO); the bundle 500 s in all |
+
+`tools/bundle/check_size.py` ran before the bundle ("186.1 MB (budget 200 MB), the player carried"); its self-test
+proves both refusals (no player; over budget).
+
+### 22.6: D92, sqlx 0.9.1 and libsqlite3-sys 0.40 (SQLite's RUSTSEC-2026-0459 fixed), 2026-12-26
+
+`cargo audit`: RUSTSEC-2026-0459 (libsqlite3-sys 0.30.1) gone; libsqlite3-sys 0.40.0, sqlx 0.9.1. Left: ringbuf
+(RUSTSEC-2026-0293, D92's reasons unchanged) and unmaintained-crate notices. sqlx 0.9 refuses dynamic SQL until each
+string is said to be audited: 66 in the persistence crate, 28 in the catalogue's, 1 in the eval's, each read for what it
+writes into the SQL (constants, literal lists, SQL from the same function, generated placeholders, `i64` ids as
+numbers) and wrapped in `sinephile_persistence::fixed`, which states that rule; a test's table name is now bound
+instead. `cargo test --workspace` passes (the repository surface test included), and the harnesses that lean on SQL are
+unchanged, warm:
+
+| | before | sqlx 0.9.1, SQLite 3.54 |
+|---|---|---|
+| `eval search` exact titles / meaning / typos | 43/43, 0.3276, 24 of 26 | 43/43, 0.3276, 24 of 26 |
+| search p95, exact titles / meaning queries | 9.3 to 9.6 / 14.6 to 15.5 ms | 9.3 to 9.4 / 14.9 to 16.1 ms |
+| `eval identify` top-1 / false-confident; held out | 99.05% / 0.39%; 100% / 0% | the same |
+| `eval browse`, the read | 2.1 s | 1.83 to 1.85 s |
+
+### 22.3: render profiling, Home's rails under a held arrow, 2026-12-26
+
+`node tools/uiaudit/home.mjs`, new row **R1**: focus walks the first rail twelve times, 150 ms apart (a held arrow), on
+Home with artwork, 4x CPU throttle; every frame timed, long tasks counted. Measured **2 to 6 of about 178 frames over
+25 ms, worst 33 ms (one missed frame), no long tasks.** What each move spends, from a trace and a CPU profile of the walk
+(throwaway copies of the audit):
+
+| | over the walk, 4x throttle |
+|---|---|
+| JavaScript: handlers and React | 805 ms |
+| animation-frame callbacks (the focus ring's spring) | 573 ms |
+| layerize / style and layout / paint and raster | 479 / 467 / 535 ms |
+| image decoding | **8 ms** |
+| `getBoundingClientRect` (forcing style and layout) | 395 ms: the focus ring reading the focused tile every frame (533 samples), focus memory recording it (155) |
+
+Nothing found worth memoising: the band already holds the focused card itself (Phase 19), so a move re-renders the band
+alone, and no rail. Image decoding off the main thread (`decoding="async"`) would save nothing measurable. One 3D
+transform on every resting tile (a compositor layer each, 400 on Home) was tried off: no change, reverted. The ring's
+per-frame read, about 2 ms a frame here, is how it follows the tile's grow, scrolling and layout; changing it risks the
+focus feel signed off in Phase 19. R1 stays as a regression guard at the measured level: 9 frames over 25 ms allowed,
+none over 50 (seen to fail with a 30 ms stall on each key press: 14 over 25, worst 67).
+
+### 22.6: D96, hover previews for films on this PC, 2026-12-26
+
+Measured first, inside the constrained test configuration (`python tools/tier0/launch.py -- ffmpeg -ss <t> -skip_frame
+nokey -i <film> -frames:v 1 -vf scale=480:-2 -q:v 4 <frame>`, a 720p H.264 film of 4 h 10 min): a still in **171 to
+206 ms**, process start included; six frames spread from 10% to 85% of the way in, **949 ms** in all; **75 KB a film**.
+Cheap enough at Tier 0, so built (`sinephile_player::preview`, `preview_frame`, `src/features/home/preview.ts`): after
+a 400 ms rest on a library title's card, its first frame in place of the poster, the rest one after another every
+900 ms, gone on leaving; with reduced motion, the still alone; off per profile in Settings, Posters. Frames are cut the
+first time and kept, under a 100 MB budget (about 1,400 films), least recently previewed out first. Tested: the frame
+times; a real clip cut once and kept, a non-film failing with nothing half made; the card's dwell, cycle and leave, a
+short pass asking nothing, off and not-on-this-PC asking nothing, the Settings switch (seen to fail with previews off in
+the card). A stream gets none: it would mean fetching the film.
+
+### 22.6: B19's option (a), thematic documents, probed, 2026-12-26
+
+The decided path (B19, the author's "your call", 2026-12-24): option (a) in Phase 22; if E3 is still below 0.75, it is
+recorded as not met (option (c)) and not carried again. Probed before a full run: `eval themes --pool` (each meaning
+query's 200 nearest in the vector index and its graded answers: 1,597 titles), Wikidata's main subjects (P921) and
+genres (P136) asked for them (1,177 with either, 274 with a main subject; the query service was limiting every client to
+one request a minute that day), then `eval themes --score`: every pool title embedded by the real document builder as
+it is and with its themes added ("About grief, mourning. A heist film, neo-noir."), ranked by closeness, nDCG@10 by the
+fixture's grades. The meaning half alone, both ways on equal terms:
+
+| meaning query | as is | with themes |
+|---|---|---|
+| films about grief that aren't depressing | 0.2286 | 0.0795 |
+| a man returns to his hometown to care for his nephew after a death | 0 | 0 |
+| like Wong Kar-wai but Korean | 0.0752 | 0.0795 |
+| slow science fiction about memory | 0 | 0 |
+| anime about loneliness in a big city | 0 | **0.2658** |
+| heist films where the plan goes wrong | 0 | 0 |
+| documentaries about mountain climbing | 0.1518 | 0.1283 |
+| post-war Italian neorealism | 0 | 0 |
+| **mean** | **0.0570** | **0.0691** |
+
+A lower bound (a title outside the pools that its themes would have brought in is missed), but nowhere near what moving
+E3's 0.3276 (the whole engine) to 0.75 needs, and it costs the grief query. A full run would also need Wikidata asked
+for every title (at that day's limit, days) and a new meaning file published (the author's, ADR-0040). **Option (a)
+fails on measurement: E3 is recorded as not met, with its history, for Phase 28's case study (option (c)).** Phase 20
+E4's mood half has the same cause (plot-first documents say what a film is about, rarely how it feels) and the same
+remedy, so the same.
+
+### Regression check before merging Phase 22 (rule 13), 2026-12-26
+
+Every harness, release build of the tree after D92 and D96 (sqlx 0.9.1, SQLite 3.54), the development data's copy
+(migrations 0047 to 0050 applied by the runs), `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe <harness>`, against
+Phase 21's:
+
+| Harness | Phase 21 | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 19.8 and 21.4 ms quiet, 0.3276 | 43/43, **9.3 to 9.4 ms** quiet (23.9 as the first run after the compile), 0.3276; meaning queries p95 14.9 to 16.1 ms (new row) |
+| `search` typos (new, I36) | | 24 of 26 first |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | 80/80, 0/10 |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` read / slowest question | 10.3 s under load / 1.99 ms | **2.0 s** (22.2's covering index) / 1.80 ms |
+| `switch` p95, empty / 650 films | 1.3 / 1.4 ms | 1.1 / 1.5 ms |
+| `surprise` slowest press | 3.1 ms | 10.6 ms (the first run after the compile; within budget) |
+| `taste` as shipped | 40.71%, lift 98x, 1.17x over popularity | lift 98x, 1.17x over popularity |
+| `update` slowest | 94.3 ms | 105.4 ms (under 2,000) |
+| `import` 600 films | 598 right, 0 wrong, 2 asked | 598 right |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same |
+| `advise` | 9/10 | **10/10** |
+| `modes` | E1 met, purity 96.6% | E1 met, purity 96.6% |
+| `recommend` Recall@20 | +74.1% over popularity | +74.1% |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line |
+| `views --from 1150` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same |
+| `voice` | Windows' speech: titles first 26/43, word accuracy 58.5%, slowest 333 ms | 26/43, 58.5%, 323 ms (4,823 phrases: adult and unvoted titles now left out) |
+| `voice --whisper` | Whisper base.en: titles first 33/43, word accuracy 72.9%, slowest 321 ms | 33/43, 72.9%, 320 ms |
+
+No regression. E3 stays at 0.3276: recorded as not met for Phase 28's case study (B19, option (c)).
+
+### 22.6: E4's baseline after sqlx 0.9 (D92), 2026-12-26
+
+CI's tracked benchmarks failed on 4f0cdf3: `identify_bytes` +10.5% against the baseline, just over the 10% gate (+10.2%
+here). The dependency upgrade (sqlx 0.8.6 to 0.9.1, for SQLite's RUSTSEC-2026-0459) allocates fewer, larger buffers:
+`identify` 153,093 allocations against 192,649 (-20.5%) and 17.43 MB against 15.82 MB (+10.2%); `search_keyword` 6,692
+against 11,256 (-40.5%) and 1.14 MB against 1.05 MB (+8.9%); the paths without SQL unchanged to the allocation. Not a
+regression in the app's own work, and a necessary upgrade: the baseline is updated to it
+(`python tools/bench/compare.py bench.json --frontend dist --update`), the frontend's three costs with it (Phase 22's
+previews and preload).

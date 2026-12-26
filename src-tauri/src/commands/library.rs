@@ -255,7 +255,12 @@ pub fn start_scan(app: AppHandle, id: i64, root: PathBuf) {
         }
         match outcome {
             Ok(r) => {
-                tracing::info!(folder = id, ?r, "library scanned");
+                tracing::info!(
+                    folder = id,
+                    ?r,
+                    memory_mb = sinephile_desktop::win::private_mb() as u32,
+                    "library scanned"
+                );
                 emit(
                     &app,
                     LibraryScanEvent {

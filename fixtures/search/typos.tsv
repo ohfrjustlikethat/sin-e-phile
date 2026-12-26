@@ -1,0 +1,34 @@
+# Appendix F, I36: typo tolerance. A film's name as people mistype or mishear it, and the film it means.
+#
+# Every expected id is one exact-titles.tsv already settled from independent knowledge; the misspellings are written
+# by hand, the kinds people make: a letter dropped, doubled, swapped or changed for one that sounds the same, words run
+# together or split, and the mishearings Whisper produced on the voice set (21.3). Measured by `eval search`, beside
+# E1 and E2; not an exit criterion. "Stalkr" and "Mission Imposible" were taken out on the first run: both are real titles
+# in the catalogue, so the exact-title tier rightly answers them with themselves (E2's rule).
+query	expect_imdb	kind_of_mistake
+Seven Samuri	tt0047478	a letter dropped
+Solariss	tt0069293	a letter doubled
+Mision Impossible	tt0117060	a letter dropped
+Nausica of the Valley of the Wind	tt0087544	Whisper's hearing
+Walle	tt0910970	the hyphen and a letter gone
+Full Metal Alchemist Brotherhood	tt1355642	a word split, the colon gone
+Spirited Awya	tt0245429	two letters swapped
+Rashomom	tt0042876	one letter for another nearby
+The Good the Bad and the Ugli	tt0060196	commas gone, a letter changed
+Dr Strange Love	tt0057012	Whisper's hearing: a word split
+2001 A Space Odysey	tt0062622	a letter dropped
+12 Angy Men	tt0050083	a letter dropped
+Cowboy Bebob	tt0213338	one letter for another
+Atack on Titan	tt2560140	a letter dropped
+Deth Note	tt0877057	a letter dropped
+Neon Genisis Evangelion	tt0112159	a vowel changed
+Grave of the Fireflys	tt0095327	a plural misspelt
+Princess Mononoki	tt0119698	Whisper's hearing
+My Neighbour Totoro	tt0096283	the British spelling
+Perfect Blu	tt0156887	a letter dropped
+Paprica	tt0851578	a sound-alike letter
+Spirtied Away	tt0245429	two letters swapped
+Grave of the Fire Flies	tt0095327	a word split
+Shichinin no Samuri	tt0047478	romaji with a letter dropped
+Neon Genesis Evangelian	tt0112159	a vowel changed at the end
+Fullmetal Alchemist Brotherhod	tt1355642	a letter dropped at the end

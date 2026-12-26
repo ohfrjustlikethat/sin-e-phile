@@ -595,3 +595,75 @@ Option 1 in Phase 22; if E3 is still below 0.75 there, it is recorded as not met
 ### Decided 2026-12-24
 
 The author: "your call". The default stands: option 1 in Phase 22, then option 3 if it falls short.
+
+## P15 — Installed size: the player alone is near the whole budget (raised 2026-12-26)
+
+**DECIDED 2026-12-26 — option 1** (the author: "P15 yes"): ADR-0062, SPEC amendment A48. Checking it found the installer carried no libmpv; it now does, checked at bundling.
+
+**Decide by:** Phase 22's close · **Raised:** 2026-12-26, Phase 22's baseline (`docs/eval-results.md`, 22.1, 22.2)
+
+### The decision
+
+§2.3 budgets the installed app at under 120 MB, optional downloads excluded. The player it must ship (libmpv, a locked
+technology, D65) is 115.5 MB on its own; with the app's 77.7 MB exe the install is about 195 MB. Is the budget changed,
+or is the player made smaller?
+
+What was measured: the exe does not shrink by profile (stripping removes nothing on Windows, whose symbols live in a
+separate file; thin LTO made it 2 MB larger); ONNX Runtime is linked in from a 325 MB static library; the frontend is
+3.7 MB; `DirectML.dll` (17.7 MB) is not needed and not shipped. The publisher of the libmpv builds offers only full
+builds (30 to 32 MB compressed, about 115 MB unpacked).
+
+### Options
+
+1. **Count the player in a new number** (taken unless you say otherwise): §2.3's row becomes "installed under 200 MB,
+   the player included, optional downloads excluded", with the exe's and the player's sizes tracked in CI so neither
+   grows unseen (22.4). *Cost:* a budget nearly twice the old one; nothing else changes.
+2. **Build a smaller libmpv**: only the decoders, demuxers and protocols the app plays, without Vulkan, shaderc,
+   Lua and JavaScript; built in CI from source and pinned. *Cost:* days of work on a cross-compiled C toolchain, a
+   build to keep working with every mpv release, and the risk of a file that plays here and not on a person's machine;
+   a guess of 50 to 70 MB saved, not measured.
+3. **Leave the budget and record it as not met** in Phase 22's E1, with these numbers.
+
+### Recommendation
+
+Option 1: the player is the app's purpose and a locked choice, and 200 MB is still a small install; option 2's saving is
+a guess bought with permanent maintenance.
+
+### The default if the answer is "your call"
+
+Option 1, with an ADR and the §2.3 amendment; until you answer, E1's installed-size line stays not met, never
+redefined (CLAUDE.md rule 11).
+
+## P16 — The first picture or the first sound: a sleeping sound device costs about a second (raised 2026-12-26)
+
+**DECIDED 2026-12-26 — option 1, together** (the author: "your call"; the default taken): ADR-0063, SPEC amendment A49.
+
+**Decide by:** Phase 22's close · **Raised:** 2026-12-26, I20's measurement (`docs/eval-results.md`, 22.6: I20)
+
+### The decision
+
+When nothing has had the sound device open for a while, Windows takes 0.6 to 1.2 s to wake it on this machine, and the
+first frame waits for it: a local film's first frame is about 1 s (the budget, §2.3, is under 500 ms). With the device
+already awake (something playing) it is 367 to 383 ms, and with sound off, about 300 ms. Should a film show its picture
+at once and its sound join as the device wakes, or keep starting both together?
+
+### Options
+
+1. **Together, as now** (taken unless you say otherwise): picture and sound start at the same moment, about 1 s after
+   Play when the device was asleep. *Cost:* the local first-frame budget is not met on a machine whose device sleeps;
+   recorded as such in Phase 22's E1.
+2. **Picture first, sound joining**: the film loads with sound off and turns it on at its first frame; the picture is
+   there in about 300 ms and the sound comes 0.6 to 1.2 s later. *Cost:* every film on a sleeping device starts with up
+   to a second of silence, and a film resumed mid-scene loses its first second of dialogue.
+3. **Keep the device awake**: a silent stream held open while the app runs. *Cost:* the device never sleeps (power on a
+   laptop), and another app asking for it exclusively finds it taken. Not recommended.
+
+### Recommendation
+
+Option 1: a second's wait for picture and sound together reads as a film starting; a silent first second reads as a
+fault, and costs dialogue on resume.
+
+### The default if the answer is "your call"
+
+Option 1. Phase 22's E1 records the local first frame as measured (awake about 380 ms, asleep about 1 s), never
+redefined (CLAUDE.md rule 11).

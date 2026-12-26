@@ -46,6 +46,9 @@ interface MenuProps {
   tracks: TrackView[];
   picture: Picture;
   audioDelayMs: number;
+  /** Another app holds the sound device: this film plays without sound (Appendix F, I20). */
+  soundBusy?: boolean;
+  onRetrySound?: () => void;
   /** Playback speed, 1 normal. */
   speed: number;
   stats: boolean;
@@ -85,11 +88,22 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
       aria-label="Player menu"
       className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(420px,38%)] flex-col gap-5 overflow-y-auto rounded-sm bg-surface px-5 py-5"
     >
+      {p.soundBusy && (
+        <section aria-label="Sound device">
+          <h2 className="label mb-1.5">Sound</h2>
+          <p className="px-2 pb-1.5 text-[13px] text-ink-muted">
+            Another app is using the sound device, so this is playing without sound. Close it, then try again.
+          </p>
+          <button type="button" ref={first} className={row} onClick={p.onRetrySound}>
+            <span className="text-ink">Try sound again</span>
+          </button>
+        </section>
+      )}
       {audio.length > 1 && (
         <section aria-label="Sound">
           <h2 className="label mb-1.5">Sound</h2>
           {audio.map((t, i) => (
-            <button key={t.id} ref={i === 0 ? first : undefined} type="button" className={row} onClick={() => p.onAudio(t.id)}>
+            <button key={t.id} ref={i === 0 && !p.soundBusy ? first : undefined} type="button" className={row} onClick={() => p.onAudio(t.id)}>
               <span className="text-ink">{label(t)}</span>
               {t.selected && <span className="label text-ink-faint">Playing</span>}
             </button>
@@ -98,7 +112,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
       )}
       <section aria-label="Subtitles">
         <h2 className="label mb-1.5">Subtitles</h2>
-        <button type="button" ref={audio.length > 1 ? undefined : first} className={row} onClick={() => p.onSubtitles(null)}>
+        <button type="button" ref={audio.length > 1 || p.soundBusy ? undefined : first} className={row} onClick={() => p.onSubtitles(null)}>
           <span className="text-ink">Off</span>
           {!subs.some((t) => t.selected) && <span className="label text-ink-faint">Now</span>}
         </button>

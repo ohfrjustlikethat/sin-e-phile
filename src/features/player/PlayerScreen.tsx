@@ -201,6 +201,19 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   // Every copy was tried and none would start (SPEC.md Phase 9: fallback is silent
   // until there is nothing left to fall back to).
   useTauriEvent<string>("player-failed", setError);
+  // Appendix F, I20: another app holds the sound device, so this film plays without sound rather than waiting 1.3 s
+  // for it. Said once, shown quietly beside the time, and tried again from the menu.
+  const [soundBusy, setSoundBusy] = useState(false);
+  useTauriEvent<boolean>("player-sound-busy", (busy) => {
+    setSoundBusy(busy);
+    if (busy) toast("Another app is using the sound device, so this is playing without sound. Try sound again is in the menu.", "neutral");
+  });
+  const retrySound = () =>
+    void commands.playerSoundRetry().then((r) => {
+      const back = r.status === "ok" && r.data;
+      setSoundBusy(!back);
+      toast(back ? "Sound is back." : "The sound device is still in use by another app.", "neutral");
+    });
   const [still, setStill] = useState<string | null>(null);
   // Paused, as the page shows it: true the moment pause is pressed, before the still
   // frame arrives (Phase 11: the overlay in < 200 ms).
@@ -726,6 +739,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           tracks={tracks}
           picture={picture}
           audioDelayMs={audioDelayMs}
+          soundBusy={soundBusy}
+          onRetrySound={retrySound}
           speed={state?.speed ?? 1}
           onSpeed={(faster) => run({ kind: "speed", faster })}
           stats={stats}
@@ -884,6 +899,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
               ) : (
               <>
               {state?.hwdec && <span className="label text-ink-faint">{state.hwdec}</span>}
+              {soundBusy && <span className="label text-ink-faint">No sound</span>}
               {(state?.speed ?? 1) !== 1 && <span className="tabular-nums">{state?.speed}×</span>}
               {nudge && (
                 <span role="status" className="tabular-nums text-ink">

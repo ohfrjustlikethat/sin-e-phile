@@ -65,6 +65,7 @@ never be empty: if nothing was genuinely rejected, there was no decision.
 | [0058](0058-browsing-surfaces-follow-the-index.md) | The browsing surfaces follow the Index interpretation | Accepted | 2026-12-24 |
 | [0059](0059-trakt-through-each-persons-own-app.md) | Trakt through each person's own Trakt app; sync rules written before code | Accepted | 2026-12-25 |
 | [0060](0060-shell-integration-one-manifest-per-user-first.md) | Shell integration: one manifest, per user first, nothing taken from another app | Accepted | 2026-12-25 |
+| [0061](0061-the-constrained-test-configuration.md) | The constrained test configuration: a Job Object on this machine, and what measures each budget | Accepted | 2026-12-25 |
 
 **0002–0008 record decisions that were already locked in `SPEC.md` §5 before this
 repository existed.** They were written in session 0b, after 0009–0015, which is why
