@@ -505,13 +505,43 @@ def scan_staged(salt, deny, allow) -> list[Finding]:
     return findings
 
 
+def blobs(shas: list[str]):
+    """Each object's text in the order asked, None for one that is not a blob (a tree whose name looks like a file).
+
+    One `git cat-file --batch` for all of them. Asking git once per object started two processes for each of 11,000,
+    which made the pre-push hook take over four minutes (2026-12-26); the content read is the same.
+    """
+    process = subprocess.Popen(
+        ["git", "cat-file", "--batch"], cwd=REPO_ROOT,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    )
+    try:
+        for sha in shas:
+            # One at a time, each answer read before the next is asked: neither pipe can fill and stop the other.
+            process.stdin.write(sha.encode() + b"\n")
+            process.stdin.flush()
+            header = process.stdout.readline().split()
+            if len(header) != 3:
+                die(f"git cat-file did not know {sha}: {header}")
+            size = int(header[2])
+            data = process.stdout.read(size)
+            if len(data) != size or process.stdout.read(1) != b"\n":
+                die(f"git cat-file stopped part way through {sha}")
+            # As git's text output was read before: any line ending as one newline.
+            text = data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+            yield text if header[1] == b"blob" else None
+    finally:
+        process.stdin.close()
+        process.wait()
+
+
 def scan_history(salt, deny, allow) -> list[Finding]:
     """Scan every blob that has ever existed — content deleted later is still caught.
 
     SPEC.md §12.5 requires history scanning, because a mistake that was committed
     and then removed is still in the repository.
     """
-    findings, seen = [], set()
+    findings, seen, wanted = [], set(), []
     listing = git("rev-list", "--objects", "--all")
     for line in listing.splitlines():
         parts = line.split(maxsplit=1)
@@ -521,17 +551,10 @@ def scan_history(salt, deny, allow) -> list[Finding]:
         if sha in seen or not looks_like_text(name):
             continue
         seen.add(sha)
-        kind = subprocess.run(
-            ["git", "cat-file", "-t", sha], cwd=REPO_ROOT,
-            capture_output=True, text=True,
-        ).stdout.strip()
-        if kind != "blob":
-            continue
-        content = subprocess.run(
-            ["git", "cat-file", "blob", sha], cwd=REPO_ROOT,
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-        ).stdout
-        findings += scan_text(f"{name} (history {sha[:8]})", content, salt, deny, allow)
+        wanted.append((sha, name))
+    for (sha, name), content in zip(wanted, blobs([sha for sha, _ in wanted]), strict=True):
+        if content is not None:
+            findings += scan_text(f"{name} (history {sha[:8]})", content, salt, deny, allow)
     return findings
 
 
