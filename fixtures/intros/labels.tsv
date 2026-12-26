@@ -7,6 +7,7 @@
 # f, too, was labelled and committed before its one run. No button is owed where fewer than half the others share the
 # opening. Left out before the run: scifiles 1 (an extract), howdy 1 and 4 (the theme is sung on, and pictures cannot say
 # where it ends).
+# g is the last one, labelled and committed before its one run like the others; f is tuned on by then.
 ab	petticoat	1	0	0	53	57
 ab	petticoat	2	0	0	53	57
 ab	petticoat	3	0	0	53	57
@@ -330,3 +331,49 @@ f	whirly	1	0	0	9	14.7
 f	whirly	2	0	0	8.7	9.3
 f	whirly	3	0	0	17	20.7
 f	whirly	4	0	0	7	11.2	o
+g	andy	1	0	0	19	20.8	o
+g	andy	2	-
+g	andy	3	0	8.5	24	26	o
+g	clutch	1	0	0	11	13.3
+g	clutch	2	0	0	11	16.2
+g	clutch	3	0	0	8.6	11
+g	clutch	4	0	0	9.3	12.3
+g	command	1	6.3	6.7	15.4	16.4
+g	command	2	0	0	8.7	9.3	o
+g	command	3	6.3	6.7	14.9	15.9
+g	command	4	5.8	6.2	14.8	15.7
+g	daddy	1	0	0	17	19	o
+g	daddy	2	0	14.5	37.5	40	o
+g	daddy	3	0	30.5	47	49.6	o
+g	erwin	1	0	13.2	17.5	48	o
+g	erwin	2	0	0	22.8	24.2	o
+g	erwin	3	0	0	16.8	19.2	o
+g	erwin	4	0	5.9	12.4	44	o
+g	indymedia	1	0	0	68.9	70.6
+g	indymedia	2	0	0	18	36	o
+g	indymedia	3	0	16.7	84.9	87.6
+g	indymedia	4	0	17.7	85.9	88.7
+g	ivanhoe	1	0	0	55.9	60.6
+g	ivanhoe	2	0	0	17	18.8
+g	ivanhoe	3	0	0	57.3	59.5
+g	ivanhoe	4	0	0	59	60.8
+g	las	1	31.3	31.9	41.8	42.3
+g	las	2	36	36.5	47.7	48.2
+g	las	3	33.4	34	43.2	43.6
+g	las	4	37.5	38	49.2	50
+g	schlitz	1	-
+g	schlitz	2	-
+g	schlitz	3	0	0	40.7	41.5	o
+g	schlitz	4	-
+g	science	1	0	0	35.5	40.2	o
+g	science	2	-
+g	science	3	0	0	13.9	14.6	o
+g	science	4	-
+g	thescene	1	0	12.4	112.9	114.3
+g	thescene	2	0	0	63.5	68.2
+g	thescene	3	0	35	89.5	102.3
+g	thescene	4	0	0	50.3	53.5
+g	triangulation	1	0	0	20.3	51.6
+g	triangulation	2	0	0	19.3	79.8
+g	triangulation	3	0	0	19.3	83
+g	triangulation	4	0	0	19.3	76.5
