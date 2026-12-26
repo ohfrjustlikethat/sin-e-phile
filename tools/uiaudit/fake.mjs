@@ -12,7 +12,108 @@ export const FAKE = `(() => {
     made_by: null, runtime_minutes: null, excerpt: null };
   const searchResponse = (q) => ({ hits: /sun/i.test(q) ? [DAYBREAK, SUNRISE] : [], searchable_titles: 900000,
     catalogue_partial: false, semantic: true, ready: true });
+  // Phase 25: television. Nothing until a playlist is added; then five thousand channels that do not exist, each with
+  // a guide that is the same whenever it is asked for.
+  const LIVE_KINDS = [["Harbour News", "News"], ["Quiet Cinema", "Film"], ["Northern Light", "Culture"], ["Fieldhouse", "Sport"],
+    ["Little Fox", "Children"], ["Meridian", "Documentary"], ["The Repertory", "Film"], ["Saltmarsh", "Nature"]];
+  const LIVE_SHOWS = {
+    News: ["The Evening Bulletin", "Weather and Tides", "The World at Six", "Press Review"],
+    Film: ["Sunrise", "The Lighthouse Keeper's Daughter", "Winter Crossing", "A Room Above the Harbour", "Nosferatu"],
+    Culture: ["The Reading Hour", "Portrait of a Cellist", "Late Gallery", "Rehearsal"],
+    Sport: ["Cycling: The Coast Road", "Rowing, the Finals", "Highlights"],
+    Children: ["Fox and Kettle", "The Paper Boat", "Counting Sheep"],
+    Documentary: ["The Salt Makers", "Rivers Under the City", "A Year on the Island", "How Glass Is Made"],
+    Nature: ["Estuary", "The Heron's Winter", "Hedgerow"],
+  };
+  const LIVE_LENGTHS = [30, 45, 60, 90, 120, 25, 75];
+  const LIVE_ALL = 5000;
+  const liveNow = () => Math.floor(Date.now() / 1000);
+  const liveKind = (id) => LIVE_KINDS[(id - 1) % LIVE_KINDS.length];
+  const liveShows = (id, from, until) => {
+    // One in twelve has no guide.
+    if (id % 12 === 0) return [];
+    const out = [];
+    const [, kind] = liveKind(id);
+    let at = Math.floor(from / 86400) * 86400 - (id % 7) * 600;
+    for (let i = 0; at < until; i++) {
+      const stop = at + LIVE_LENGTHS[(id * 3 + i * 5) % LIVE_LENGTHS.length] * 60;
+      const title = LIVE_SHOWS[kind][(id + i) % LIVE_SHOWS[kind].length];
+      if (stop > from) out.push({ start: at, stop, title, subtitle: kind === "Documentary" ? "Part " + (1 + (i % 3)) : null,
+        about: "What this programme is about, in the two or three lines that a printed listing gives it: who is in it, where it takes place, and why somebody might stay in for it.",
+        category: kind, year: kind === "Film" ? 1927 + (i % 40) : null, season: null, episode: null, new: i % 6 === 0,
+        media_item_id: title === "Sunrise" ? 7 : null, kept: id % 5 === 0 && at < liveNow(),
+        recording: (window.__recordings ?? []).find((r) => r.channel_id === id && r.start === at && r.state !== "done")?.id ?? null });
+      at = stop;
+    }
+    return out;
+  };
+  const liveChannel = (id) => {
+    const [name, category] = liveKind(id);
+    const now = liveNow();
+    const shows = liveShows(id, now, now + 6 * 3600);
+    return { id, source_id: 1, number: id, name: id > LIVE_KINDS.length ? name + " " + Math.ceil(id / LIVE_KINDS.length) : name,
+      picture: ["HD", "FHD", null, "4K"][id % 4], category, country: ["GB", "FR", "JP"][id % 3], has_logo: false, gone: false,
+      dead: id % 9 === 0 ? "It did not answer in ten seconds." : null, favourite: (window.__stars ?? []).includes(id),
+      kept_days: id % 5 === 0 ? 3 : 0, now: shows.find((p) => p.start <= now) ?? null, next: shows.find((p) => p.start > now) ?? null };
+  };
+  const liveIds = (ask) => Array.from({ length: LIVE_ALL }, (_, i) => i + 1).filter((id) => {
+    const c = liveKind(id);
+    return (ask.of !== "favourites" || (window.__stars ?? []).includes(id)) && ask.of !== "recent"
+      && (!ask.category || c[1] === ask.category) && (!ask.country || ["GB", "FR", "JP"][id % 3] === ask.country)
+      && (!ask.hide_dead || id % 9 !== 0) && (!ask.text || (c[0] + " " + id).toLowerCase().includes(ask.text.toLowerCase()));
+  });
+  const liveSays = (over) => {
+    window.__liveOn = { ...window.__liveOn, ...over };
+    window.__emit("live-state", window.__liveOn);
+  };
   const answers = {
+    live_sources: () => (window.__playlist ? [{ id: 1, kind: "address", name: window.__playlist, guide: null, channels: LIVE_ALL,
+      at_once: 2, ends: null, read_at: liveNow() - 900, guide_read_at: liveNow() - 840, trouble: null, guide_trouble: null,
+      reading: false }] : []),
+    live_add: (a) => { window.__playlist = a.name || "My television"; return 1; },
+    live_counts: () => ({ all: LIVE_ALL, favourites: (window.__stars ?? []).length, recent: 0, kept_days: 3,
+      guide_until: liveNow() + 4 * 86400,
+      categories: ["News", "Film", "Culture", "Sport", "Children", "Documentary", "Nature"].map((of) => ({ of, count: liveIds({ category: of }).length })),
+      countries: ["GB", "FR", "JP"].map((of) => ({ of, count: liveIds({ country: of }).length })) }),
+    live_page: (a) => { const ids = liveIds(a.ask); return { total: ids.length, from: a.from, channels: ids.slice(a.from, a.from + a.count).map(liveChannel) }; },
+    live_guide: (a) => a.channelIds.map((id) => ({ channel_id: id, programmes: liveShows(id, a.from, a.until) })),
+    live_channel: (a) => liveChannel(a.id),
+    live_beside: (a) => { const ids = liveIds(a.ask); const i = ids.indexOf(a.id); return liveChannel(ids[(i + a.step + ids.length) % ids.length]); },
+    live_place: (a) => { const i = liveIds(a.ask).indexOf(a.id); return i < 0 ? null : i; },
+    live_number: (a) => (a.number <= LIVE_ALL ? liveChannel(a.number) : null),
+    live_favourite: (a) => { window.__stars = [...(window.__stars ?? []).filter((x) => x !== a.id), ...(a.on ? [a.id] : [])]; return null; },
+    live_open: (a) => {
+      window.__liveOn = { channel_id: a.id, started: false, paused: false, from: 0, to: 0, at: 0, heights: [1080, 720, 480],
+        height: null, wanted: null, again: false, gave_up: null };
+      setTimeout(() => {
+        if (window.__liveOn?.channel_id !== a.id) return;
+        if (a.id % 9 === 0) liveSays({ gave_up: "It did not answer in ten seconds." });
+        else liveSays({ started: true, to: 1500, at: 1498, height: 1080 });
+      }, window.__liveSlow ?? 150);
+      return { busy: null };
+    },
+    live_seek: (a) => { liveSays({ at: a.to ?? window.__liveOn.to - 2 }); return null; },
+    live_pause: (a) => { liveSays({ paused: a.paused }); return null; },
+    live_quality: (a) => { liveSays({ wanted: a.height }); return null; },
+    live_recordings: () => window.__recordings ?? [],
+    live_record: (a) => {
+      const p = liveShows(a.channelId, a.start ?? liveNow(), (a.start ?? liveNow()) + 1).find((p) => p.start === a.start);
+      const id = (window.__recordings ?? []).length + 1;
+      window.__recordings = [...(window.__recordings ?? []), { id, channel_id: a.channelId, channel: liveChannel(a.channelId).name,
+        title: p?.title ?? liveChannel(a.channelId).name, subtitle: null, season: null, episode: null, start: p?.start ?? liveNow(),
+        stop: p?.stop ?? liveNow() + 3600, state: (p?.start ?? 0) > liveNow() ? "waiting" : "recording", why: null, files: [], bytes: 0,
+        media_item_id: p?.media_item_id ?? null }];
+      return { id, warning: null };
+    },
+    live_stop_recording: (a) => { window.__recordings = (window.__recordings ?? []).filter((r) => r.id !== a.id); return null; },
+    live_tonight: () => (window.__playlist ? [["The Lighthouse Keeper's Daughter", 1931, 2], ["Sunrise", 1927, 7], ["Winter Crossing", 1958, 10],
+      ["Nosferatu", 1922, 15], ["A Room Above the Harbour", 1949, 18], ["The Salt Makers", 1967, 6]].map(([title, year, channel_id], i) => ({
+      card: { id: i === 1 ? 7 : 400 + i, title, year, made_by: ["A Director", "F. W. Murnau"][i === 1 ? 1 : 0], runtime_minutes: 94, note: null,
+        progress: null, is_show: false, kind: "film" },
+      channel_id, channel: liveChannel(channel_id).name, start: liveNow() - 600 + i * 2400, stop: liveNow() + 5000 + i * 2400 })) : []),
+    live_check: () => { window.__emit("live-checking", { done: 640, all: LIVE_ALL, dead: 71, over: false }); return null; },
+    live_check_stop: () => { window.__emit("live-checking", { done: 640, all: LIVE_ALL, dead: 71, over: true }); return null; },
+    live_check_one: (a) => liveChannel(a.id).dead,
     search: (a) => searchResponse(a.query),
     search_backfill: () => ({ found: 0, added: [] }),
     optional_assets: () => ({ assets: [{ name: "Meaning index", purpose: "Lets you search by describing a film.", bytes: 329537568, state: "absent", unusable_reason: null }], outstanding_bytes: 329537568, complete: false }),
@@ -256,11 +357,20 @@ export const FAKE = `(() => {
   window.__on = {};
   window.__cbs = {};
   window.__emit = (event, payload) => (window.__on[event] ?? []).forEach((h) => window.__cbs[h]?.({ event, id: h, payload }));
+  // A page that goes away stops listening, as in the shell.
+  const heard = {};
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+    unregisterListener: (event, id) => { window.__on[event] = (window.__on[event] ?? []).filter((h) => h !== heard[id]); },
+  };
   window.__TAURI_INTERNALS__ = {
     invoke: async (cmd, args) => {
       window.__calls.push([cmd, args ?? {}]);
       // An event's handler is kept, so the flow can send what the backend would (__emit).
-      if (cmd === "plugin:event|listen") { (window.__on[args.event] ??= []).push(args.handler); return nextId++; }
+      if (cmd === "plugin:event|listen") {
+        (window.__on[args.event] ??= []).push(args.handler);
+        heard[nextId] = args.handler;
+        return nextId++;
+      }
       const f = answers[cmd];
       if (window.__fakeDelayMs) await new Promise((r) => setTimeout(r, window.__fakeDelayMs));
       return f ? f(args ?? {}) : null;

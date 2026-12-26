@@ -5,7 +5,7 @@ import { Logo } from "./ChannelList";
 import { useChannels, useCounts, useProgrammes } from "./data";
 import { NAMES, ROW, atX, beside, halfHour, onAt, reveal, ticks, xOf } from "./guide";
 import type { Chosen } from "./LiveScreen";
-import type { Watch } from "./watch";
+import { useCameBack, type Watch } from "./watch";
 import { day, long, time, useNow, when } from "./when";
 
 /**
@@ -139,6 +139,19 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
 
   /** One step. False when there is nothing that way, and the page's own focus goes on. */
   const step = (direction: string): boolean => {
+    // In the channels' own column: the names above and below, and right into what is on.
+    const name = document.activeElement?.closest<HTMLElement>("[data-name]");
+    if (name && box.current?.contains(name)) {
+      const row = Number(name.dataset["name"]) + (direction === "down" ? 1 : direction === "up" ? -1 : 0);
+      const to = at(row);
+      if (direction === "left" || row < 0 || row >= count) return false;
+      if (direction === "right") land(row, to ? onAt(programmes(to.id), hour.current) : null);
+      else {
+        box.current.querySelector<HTMLElement>(`[data-name="${row}"]`)?.focus({ preventScroll: true });
+        scrollTo(row, box.current.scrollLeft, box.current.scrollLeft);
+      }
+      return true;
+    }
     // From where the last step was going, if it has not arrived yet.
     const place = wants.current ?? here;
     if (!place) return false;
@@ -170,6 +183,7 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
     wants.current = { row: here.row, start: onAt(programmes(channel.id), hour.current)?.start ?? null };
     setHere(wants.current);
   };
+  useCameBack(ask, (row) => land(row, null));
   const does = useRef({ step, leap });
   does.current = { step, leap };
   useEffect(() => {
@@ -247,7 +261,7 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
         aria-label="Guide"
         aria-rowcount={count}
         className="relative overflow-auto border border-line"
-        style={{ height }}
+        style={{ height, scrollPaddingLeft: NAMES, scrollPaddingTop: RULER }}
       >
         <div className="relative" style={{ width, height: RULER + count * ROW }}>
           <div className="sticky top-0 z-20 border-b border-line bg-base" style={{ height: RULER, width }}>
@@ -266,14 +280,18 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
                 style={{ top: RULER + i * ROW, height: ROW, width }}>
                 {c && (
                   <>
-                    <button type="button" tabIndex={-1} onClick={() => onWatch(c)}
+                    <button type="button" tabIndex={-1} data-name={i} onClick={() => onWatch(c)}
+                      onContextMenu={(e) => (e.preventDefault(), onChoose({ channel: c, programme: null }))}
+                      // Said above the guide as a programme is: what is on there at the hour being looked at.
+                      onFocus={() => setOver({ row: i, start: onAt(programmes(c.id), hour.current)?.start ?? null })}
+                      onBlur={() => setOver(null)}
                       className={`sticky left-0 z-10 flex h-full items-center gap-3 border-r border-line bg-base px-3 text-left hover:bg-raised ${c.dead || c.gone ? "text-ink-faint" : "text-ink"}`}
                       style={{ width: NAMES }} aria-label={`Watch ${c.name}`}>
                       <span className="w-7 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-ink-faint">{c.number ?? ""}</span>
                       <Logo channel={c} size={34} />
                       <span className="truncate font-display text-[13px] font-semibold tracking-[-0.01em]">{c.name}</span>
                     </button>
-                    <Row index={i} channel={c} programmes={programmes(c.id)} from={from} shown0={shown[0]} shown1={shown[1]} now={now}
+                    <Row index={i} channel={c} programmes={programmes(c.id)} from={from} shown0={shown[0]} shown1={shown[1]} left={view.left} now={now}
                       stop={entry?.row === i ? (entry.start ?? "none") : null} onAct={act} onOver={setOver}
                       onFocus={(start) => {
                         setHere({ row: i, start });
@@ -295,13 +313,15 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
 }
 
 /** One channel's programmes, those near the window. */
-const Row = memo(function Row({ index, channel, programmes, from, shown0, shown1, now, stop, onAct, onOver, onFocus }: {
+const Row = memo(function Row({ index, channel, programmes, from, shown0, shown1, left, now, stop, onAct, onOver, onFocus }: {
   index: number;
   channel: LiveChannelView;
   programmes: ProgrammeView[];
   from: number;
   shown0: number;
   shown1: number;
+  /** How far the guide is scrolled: a programme cut by its edge has only the rest of its width for its words. */
+  left: number;
   now: number;
   /** The one that Tab reaches: its start, or "none" for the empty row itself. */
   stop: number | "none" | null;
@@ -334,8 +354,8 @@ const Row = memo(function Row({ index, channel, programmes, from, shown0, shown1
         onMouseLeave={() => onOver(null)}
         className={`absolute inset-y-0 border-l border-line-subtle text-left hover:bg-raised ${on ? "bg-surface" : ""}`}
         style={{ left: NAMES + x, width: w }}>
-        {/* The words keep to what shows of a programme that began before the window. */}
-        <span className="sticky block w-fit max-w-full px-2.5" style={{ left: NAMES }}>
+        {/* The words keep to what shows of a programme that began before the window, and stay above the present's line. */}
+        <span className="sticky z-[6] block w-fit overflow-hidden px-2.5" style={{ left: NAMES, maxWidth: Math.max(0, w - Math.max(0, left - x)) }}>
           <span className={`block truncate text-[13px] leading-snug ${on ? "text-ink" : over && !p.kept ? "text-ink-faint" : "text-ink-muted"}`}>
             {p.recording !== null && <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full bg-oxblood-bright" />}
             {p.title}
@@ -356,7 +376,7 @@ function Told({ channel, programme: p, now }: { channel: LiveChannelView | null;
           <p className="label">
             {channel.name} · {when(p, now)} · {long(p.stop - p.start)}
           </p>
-          <p className="mt-2 truncate font-serif text-[28px] leading-none tracking-[-0.01em] text-ink">
+          <p className="mt-1 truncate font-serif text-[28px] leading-[1.25] tracking-[-0.01em] text-ink">
             {p.title}
             {p.year !== null && <span className="ml-3 text-[17px] text-ink-faint">{p.year}</span>}
             {p.season !== null && p.episode !== null && <span className="ml-3 text-[17px] text-ink-faint">S{p.season} E{p.episode}</span>}

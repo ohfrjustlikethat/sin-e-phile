@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchHit, SearchResponse } from "@/lib/ipc";
@@ -32,6 +32,7 @@ const commands = {
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 const { SearchScreen, filmsFirst, personNote } = await import("./SearchScreen");
+const { useScrollMemory } = await import("@/lib/scrollMemory");
 
 function render(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -40,6 +41,33 @@ function render(ui: React.ReactElement) {
 
 const hit = (id: number, title: string, kind: string, why: SearchHit["why"] = "keyword"): SearchHit => ({
   id, title, year: 1990, kind, why, made_by: null, runtime_minutes: null, excerpt: null,
+});
+
+describe("coming back to the results (Phase 25)", () => {
+  function Main({ seq }: { seq: number }) {
+    const page = seq === 1 ? "search|9" : "search|";
+    const remember = useScrollMemory(page, seq);
+    return <main ref={remember}>{seq === 1 ? <button type="button">Play</button> : <SearchScreen key={seq} />}</main>;
+  }
+
+  it("takes the focus to the result it was opened from, and the search key takes it to the field", async () => {
+    commands.search.mockReturnValue(ok(FOUND));
+    useUi.setState({ searchQuery: "phantom" });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const at = (seq: number) => <QueryClientProvider client={client}><Main seq={seq} /></QueryClientProvider>;
+    const { rerender } = rtlRender(at(0));
+    expect(screen.getByLabelText("Search the catalogue")).toHaveFocus();
+    const result = () => screen.findByRole("button", { name: /^The Phantom Carriage/ });
+    (await result()).focus();
+    rerender(at(1));
+    rerender(at(2));
+    const back = await result();
+    await waitFor(() => expect(back).toHaveFocus());
+    act(() => useUi.getState().searchNow());
+    rerender(at(3));
+    expect(screen.getByLabelText("Search the catalogue")).toHaveFocus();
+    useUi.setState({ searchQuery: "", tab: "home" });
+  });
 });
 
 describe("SearchScreen backfill", () => {

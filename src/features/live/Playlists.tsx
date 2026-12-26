@@ -18,7 +18,7 @@ export function Playlists({ first = false }: { first?: boolean }) {
     return (
       <div className="mt-10 grid gap-14" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(320px, 400px)" }}>
         <div>
-          <p className="max-w-[24ch] font-serif text-[44px] leading-[1.04] tracking-[-0.015em] text-ink">
+          <p className="max-w-[24ch] text-balance font-serif text-[44px] leading-[1.04] tracking-[-0.015em] text-ink">
             Television, from a playlist of your own.
           </p>
           <p className="mt-6 max-w-[56ch] text-[14.5px] leading-relaxed text-ink-muted">

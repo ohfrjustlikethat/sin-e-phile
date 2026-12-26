@@ -6,7 +6,7 @@ import { useScreenHints, type Hint } from "@/design-system/focus/FocusLayer";
 import { ok, useChannels } from "./data";
 import { done } from "./guide";
 import type { Chosen } from "./LiveScreen";
-import type { Watch } from "./watch";
+import { useCameBack, type Watch } from "./watch";
 import { time, useNow } from "./when";
 import { useRows } from "./windowing";
 
@@ -72,7 +72,18 @@ export function ChannelList({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch:
     if (!line) return;
     line.focus({ preventScroll: true });
     setWanted(null);
-  }, [wanted, from, to]);
+    // At every drawing until then: its place, or its channel, may still be on the way.
+  });
+  useCameBack(ask, (row) => {
+    const el = list.current;
+    const main = el?.closest("main");
+    if (!el || !main) return;
+    // In the page's own pixels, whatever TV mode's zoom. Moved only if the channel is not on the screen already.
+    const scale = el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1;
+    const top = (el.getBoundingClientRect().top - main.getBoundingClientRect().top) / scale + row * LINE;
+    if (top < 0 || top + 2 * LINE > main.clientHeight) main.scrollTop += top - main.clientHeight / 3;
+    setWanted(row);
+  });
 
   if (error) return <p className="mt-8 text-sm text-danger">{error.message}</p>;
   if (total === 0) return <Nothing ask={ask} />;

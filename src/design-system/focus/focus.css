@@ -91,6 +91,19 @@ html[data-input="pad"]:not([data-playing]) #root {
   padding: 4vh 4vw;
 }
 
+/* What takes focus is scrolled clear of the button hints, which lie over the page's foot. */
+html[data-input="pad"] main {
+  scroll-padding-bottom: 52px;
+}
+/* Messages stand above them, and a panel from the right keeps the television's safe margin. */
+html[data-input="pad"]:not([data-playing]) [data-toasts] {
+  right: 4vw;
+  bottom: calc(2.8vh + 52px);
+}
+html[data-input="pad"]:not([data-playing]) [data-side-panel] {
+  padding: 4vh 4vw calc(2.8vh + 64px) 36px;
+}
+
 .hints-bar {
   position: fixed;
   right: 5vw;

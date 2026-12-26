@@ -338,8 +338,13 @@ export function moveFocus(direction: Direction): boolean {
   const all = visibleFocusables();
   const current = document.activeElement as HTMLElement | null;
   if (!current || current === document.body || !all.includes(current)) {
-    all[0]?.focus();
-    return !!all[0];
+    // Nothing has it, as after a bumper changed the tab: into what is open, or the page, at what is on the screen. Up
+    // is the masthead's, which is also what is left when the page has nothing to give.
+    const within = document.querySelector('[role="dialog"]') ?? document.querySelector("main");
+    const first = direction === "up" ? undefined : all.find((el) => within?.contains(el) && onScreen(el));
+    const to = first ?? all[0];
+    to?.focus({ preventScroll: true });
+    return !!to;
   }
   // A page may name where a direction goes (`data-pad-down="<id>"`) when the nearest box is not what a person
   // means: Down from the title page's wide Play is the first round button, not the one under Play's middle
@@ -363,8 +368,12 @@ export function moveFocus(direction: Direction): boolean {
     others.map((el) => region(el) === mine),
     direction,
   );
-  const target = others[i];
-  if (!target) return false;
+  const nearestOne = others[i];
+  if (!nearestOne) return false;
+  // Something that walks itself (the guide, `data-pad-own`) is entered at the one place it gives the focus, which is
+  // what is on now or where the person left it, and not at whichever of its thousand places is the nearest.
+  const own = nearestOne.closest("[data-pad-own]");
+  const target = (own && !own.contains(current) && own.querySelector<HTMLElement>('[tabindex="0"]')) || nearestOne;
   target.focus({ preventScroll: true });
   // Rows glide to keep the focused tile in view (ADR-0042), unless motion is reduced.
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -609,6 +618,17 @@ export function rescueFocus(now: number): void {
   followFocus();
 }
 
+/**
+ * What the keyboard's menu key does, for the pad's X: the key itself and then, unless something took it, the menu event
+ * a browser raises after it. Without the second, a screen that listens for a right click never hears the pad.
+ */
+export function pressMenuKey(el: Element | null): void {
+  const on = { bubbles: true, cancelable: true };
+  if (el?.dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", ...on }))) {
+    el.dispatchEvent(new MouseEvent("contextmenu", on));
+  }
+}
+
 /** Mark the document as driven by a pad (or not), for the ten-foot focus treatment. */
 export function setPadMode(on: boolean): void {
   if (on) {
@@ -766,7 +786,10 @@ export function startGamepad(handlers: GamepadHandlers): () => void {
       setPadMode(false);
     }
   };
-  const off = () => setPadMode(false);
+  // A real key only: B and X are sent on as Escape and the menu key, and they are still the pad.
+  const off = (e: KeyboardEvent) => {
+    if (e.isTrusted) setPadMode(false);
+  };
   const resetTravel = () => (travel = 0);
   window.addEventListener("mousemove", moved);
   window.addEventListener("keydown", off);

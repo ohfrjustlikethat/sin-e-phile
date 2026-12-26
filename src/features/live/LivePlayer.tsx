@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { commands, type LiveChannelView, type LiveStateView, type PlayerStateView } from "@/lib/ipc";
 import { usePadMode } from "@/design-system/focus/FocusLayer";
-import { onPlayerIntent, type Hand } from "@/features/player/intentBus";
+import type { Hand } from "@/features/player/intentBus";
 import { nextSleep, sleepWords, useEvening } from "@/features/player/evening";
+import { PlayerNotices } from "@/features/player/PlayerNotices";
 import { ShortcutsPanel, StatsPanel } from "@/features/player/PlayerPanels";
-import { useBars, useFullscreen, usePicturePointer, usePictureLayout, usePip, usePointerHidden, useTauriEvent } from "@/features/player/shell";
+import {
+  useBars, useFullscreen, usePicturePointer, usePictureLayout, usePip, usePlayerKeys, usePointerHidden, useTauriEvent,
+} from "@/features/player/shell";
 import { useNightMode } from "@/lib/night";
 import { useUi } from "@/lib/store";
 import { toast } from "@/lib/toast";
@@ -345,24 +348,19 @@ export function LivePlayer({ mini = false }: { mini?: boolean }) {
       wake();
     },
   });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+  usePlayerKeys(
+    (e) => {
       const at = document.activeElement;
       if (at instanceof HTMLInputElement && at.type !== "range") return;
       const act = liveKey(e);
       // Enter is the button's that has the focus, unless a number is being typed.
       if (act && run(act)) e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    const off = onPlayerIntent((intent, hand) => {
+    },
+    (intent, hand) => {
       const act = livePad(intent, hand);
       return act ? run(act, hand) : false;
-    });
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      off();
-    };
-  }, [run]);
+    },
+  );
 
   const covered = !!(stopped || busy) || !state?.started;
   const showBars = !mini && (bars || paused || panel !== null || covered);
@@ -460,6 +458,7 @@ export function LivePlayer({ mini = false }: { mini?: boolean }) {
       )}
       {panel === "keys" && <ShortcutsPanel of={LIVE_SHORTCUTS} onClose={() => setPanel(null)} />}
       {stats && <StatsPanel />}
+      {!mini && <PlayerNotices />}
 
       {showBars && (
         <>
@@ -513,7 +512,7 @@ export function LivePlayer({ mini = false }: { mini?: boolean }) {
                 </>
               )}
             </div>
-            {pad && !pip && <PadHints recording={!!recording} />}
+            {pad && !pip && <PadHints recording={!!recording} paused={paused} />}
           </div>
         </>
       )}
@@ -587,13 +586,13 @@ const HINTS: [string, string][] = [
   ["≡", "More"],
   ["B", "Back"],
 ];
-function PadHints({ recording }: { recording: boolean }) {
+function PadHints({ recording, paused }: { recording: boolean; paused: boolean }) {
   return (
     <div aria-label="Controller buttons" role="note" className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-ink-muted">
       {HINTS.map(([b, what]) => (
         <span key={what} className="flex items-center gap-1.5">
           <span className="hint-glyph" aria-hidden>{b}</span>
-          {b === "X" && recording ? "Stop recording" : what}
+          {b === "X" && recording ? "Stop recording" : b === "A" && paused ? "Play" : what}
         </span>
       ))}
     </div>

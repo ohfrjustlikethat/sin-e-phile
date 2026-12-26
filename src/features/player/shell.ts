@@ -3,6 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { commands } from "@/lib/ipc";
 import { onScaleChange } from "@/lib/scale";
 import { setWindowFullscreen } from "@/lib/fullscreen";
+import { onPlayerIntent, type Hand } from "./intentBus";
+import type { Intent } from "./intents";
 
 /**
  * What the film player and the live player have in common (Phase 25): the picture is a native window above the page
@@ -36,6 +38,25 @@ export function useTauriEvent<T>(name: string, on: (payload: T) => void) {
       unlisten?.();
     };
   }, [name]);
+}
+
+/**
+ * The keys and the pad, for as long as the player is open. One listener throughout, which asks for the newest handlers:
+ * the first key after the pad was used ends TV mode, which draws the player again in the middle of that key's own
+ * event. A listener put back at that moment is not called for it, and the key was lost (Phase 25, both players).
+ */
+export function usePlayerKeys(onKey: (e: KeyboardEvent) => void, onPad: (intent: Intent, hand?: Hand) => boolean): void {
+  const now = useRef({ onKey, onPad });
+  now.current = { onKey, onPad };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => now.current.onKey(e);
+    window.addEventListener("keydown", key);
+    const off = onPlayerIntent((intent, hand) => now.current.onPad(intent, hand));
+    return () => {
+      window.removeEventListener("keydown", key);
+      off();
+    };
+  }, []);
 }
 
 /** Hide or show the pointer over the picture; outside the app's window (the UI audit's browser) there is none. */

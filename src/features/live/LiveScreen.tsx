@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveChannelView, ProgrammeView } from "@/lib/ipc";
 import { Input, Skeleton, Tabs } from "@/design-system";
+import { usePageHeight } from "@/lib/pageHeight";
 import { useUi, type LiveTab } from "@/lib/store";
 import { ChannelList } from "./ChannelList";
 import { GuideGrid } from "./GuideGrid";
@@ -31,12 +32,19 @@ export function LiveScreen() {
   const recordings = useRecordings();
   const tab = useUi((s) => s.liveTab);
   const setTab = useUi((s) => s.setLiveTab);
+  const page = useRef<HTMLElement>(null);
+  const height = usePageHeight(page);
   const none = sources.data?.length === 0;
   // What was recorded stays when its playlist goes.
   const kept = (recordings.data?.length ?? 0) > 0;
 
   return (
-    <section aria-label="Live Channels" className="grid min-h-full" style={{ gridTemplateColumns: "var(--index-col) minmax(0, 1fr)" }}>
+    <section
+      ref={page}
+      aria-label="Live Channels"
+      className="grid"
+      style={{ gridTemplateColumns: "var(--index-col) minmax(0, 1fr)", minHeight: height, ["--page-h" as string]: `${height}px` }}
+    >
       <div className="border-r border-line-subtle" />
       {sources.isPending ? (
         <div className="pt-10 pr-14 pl-8">

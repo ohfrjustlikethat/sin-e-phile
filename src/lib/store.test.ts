@@ -78,6 +78,15 @@ describe("ui store", () => {
       expect(ui().detail).toBe(3);
     });
 
+    it("goes back from Downloads, taste and stats to the title they were opened from", () => {
+      for (const open of [ui().setDownloadsOpen, ui().setTasteOpen, ui().setStatsOpen]) {
+        ui().openDetail(3);
+        open(true);
+        while (ui().downloadsOpen || ui().settingsOpen) expect(ui().back()).toBe(true);
+        expect(ui().detail).toBe(3);
+      }
+    });
+
     it("keeps search's results and trail, and leaves search for the destination", () => {
       ui().goTab("films");
       ui().goTab("search");

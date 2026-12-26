@@ -14,9 +14,10 @@ import { useNightMode } from "@/lib/night";
 import { useUi, type Playing } from "@/lib/store";
 import { chapterTarget, clock, glide, keyIntent, nextSpeed, type Intent } from "./intents";
 import { usePadMode } from "@/design-system/focus/FocusLayer";
-import { onPlayerIntent, type Hand } from "./intentBus";
+import type { Hand } from "./intentBus";
 import { PauseOverlay } from "./PauseOverlay";
 import { episodeLine, nextLine, shortPlace, named } from "./place";
+import { PlayerNotices } from "./PlayerNotices";
 import { ChaptersPanel, PICTURE_DEFAULT, PlayerMenu, ShortcutsPanel, StatsPanel, type Picture } from "./PlayerPanels";
 import { EndCard, NextEpisodeCard } from "./WhatNext";
 import { moment, playsAt, prepareNow } from "./endCard";
@@ -30,6 +31,7 @@ import {
   usePictureLayout,
   usePicturePointer,
   usePip,
+  usePlayerKeys,
   usePointerHidden,
   useTauriEvent,
 } from "./shell";
@@ -689,22 +691,14 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     },
   });
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const intent = keyIntent(e);
-      if (!intent) return;
-      // Enter is the button's that has focus, if one has.
-      if (intent.kind === "skip" && document.activeElement?.closest("button, a, input, [role='slider']")) return;
-      // The app is being browsed in mini; its keys are its own (run declines all but Ctrl+M).
-      if (run(intent)) e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    const off = onPlayerIntent(run);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      off();
-    };
-  }, [run, mini]);
+  usePlayerKeys((e) => {
+    const intent = keyIntent(e);
+    if (!intent) return;
+    // Enter is the button's that has focus, if one has.
+    if (intent.kind === "skip" && document.activeElement?.closest("button, a, input, [role='slider']")) return;
+    // The app is being browsed in mini; its keys are its own (run declines all but Ctrl+M).
+    if (run(intent)) e.preventDefault();
+  }, run);
 
   // Between the backend's four reports a second, the bar and clock run on smoothly while
   // the bar is shown (Phase 16: "jumpy"); `glide` keeps them honest about a stall.
@@ -854,6 +848,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
         />
       )}
       {stats && <StatsPanel ref={statsPanel} />}
+      {!mini && <PlayerNotices />}
 
       {hover && showChrome && (() => {
         const w = sheets.data?.tile_width ?? 0;

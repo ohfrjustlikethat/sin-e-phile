@@ -4803,3 +4803,44 @@ applied, against Phase 23's:
 
 No regression. The three that read a little slower (`search`, `switch`, `surprise`) are far inside their budgets and ran
 while films were being downloaded.
+
+## Phase 25 — Live Channels
+
+All against channels that exist only on the development PC: a made-up playlist of 5,000 channels and a guide of 430,000
+kept programmes (502,247 in the file, 148 MB of XML), served by a small web server on this machine, with four channels
+that FFmpeg makes as they are watched. The app is the **debug build**, driven inside its own window, on a scratch copy of
+the development data. A real service is slower to answer and untidier; `docs/MANUAL_TESTS.md` asks for one.
+
+### 25.3 — E1 to E5 in the real app, 2026-12-26
+
+| What | Target | Value |
+|---|---|---|
+| E1: 5,000 channels, from Add to the list on the screen | "imports" | **0.50 s** |
+| E1: scrolling the list, 300 frames of 120 px | "smoothly" | median 4.1 ms, 99th 7.2 ms, worst 31.1 ms, 1 of 300 over 25 ms (two runs before: none, worst 13.5) |
+| E1: lines in the page | | 31 to 32 of 5,000 |
+| E1: a search by name or by what is on, 5,000 channels and 430,000 programmes | | 72 to 169 ms through the app (205 to 257 before the query was changed) |
+| E2: the guide read, matched and kept | "usable timeline" | **21.5 s**, behind the list, which is usable at once |
+| E2: the timeline drawn | | 60 ms |
+| E2: scrolling it both ways at once, 300 frames | | median 4.1 ms, 99th 7.9 ms, worst 11.4 ms, none over 25 ms; 117 programmes in the page |
+| E3: from the key to the picture, HLS | under 3 s | **0.56, 0.58, 1.48 s**; the first channel after launch **2.3 s** |
+| E3: the same, a plain transport stream | under 3 s | **2.85 s** (its key pictures are 2 s apart, and the server starts it when asked) |
+| E5: one that takes the question and never answers | "not hanging" | given up after **10.3 s**, "It did not answer." (13.3 s before: its sizes were asked for first, outside the time) |
+| E5: one that is refused | | 1.3 s, "The service no longer has this channel." |
+| E5: a web page where a channel should be | | 0.56 s, "It answered, but not with television." |
+| E5: all three afterwards | "marked" | dimmed in the list with the reason, passed over by channel up and down |
+| E4: a film on now, recorded while another channel was watched | "correctly identifies" | `Metropolis (1927).mkv`, 19.7 MB in 49 s, attached to the 1927 film and listed among its copies |
+| A line cut to 900 kbit/s under a 3.4 Mbit/s picture | | 720 to 180 lines about 6 s later, one second without a picture |
+| The line restored | | back to 720 in one step, 60 s after the change |
+
+Commands: the playlist and guide by a script outside the repository; the same shapes, smaller, are `cargo test -p
+sinephile-live --test five_thousand -- --nocapture` (5,000 channels in 0.34 s, 60,000 programmes in 2.6 s, a page of the
+list 2.9 ms, a search 34 to 38 ms, debug build).
+
+**What a search costs** (SQLite alone, 429,000 programmes): reading the whole guide, 70 ms; with an index over it, 8 ms,
+but a guide then took 47 s to write instead of 21; asking each channel for its own next day down the key it already has,
+**20 ms** and nothing to write. The last is what is built.
+
+**The page's script** grew by 110 KB with Live, all of it read at every launch. Live is now a part of its own (73 KB),
+read when it is first opened; the first script is 690 KB (652 at Phase 24). The tracked total goes up with it, and
+`tools/bench/baseline.json` was raised on purpose, with two new costs beside it: reading a list of 5,000 channels and a
+guide of 50,000 programmes.

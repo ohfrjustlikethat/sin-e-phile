@@ -3,7 +3,7 @@ import { bar, behind, LIVE_SHORTCUTS, liveKey, livePad, toSeek } from "./acts";
 
 describe("a channel's keys and buttons (Phase 25)", () => {
   it("each key in the list that ? shows does what the list says", () => {
-    for (const row of LIVE_SHORTCUTS.filter((r) => r.keys !== "")) expect(liveKey(row.sample), row.keys).toEqual(row.act);
+    for (const row of LIVE_SHORTCUTS) expect(liveKey(row.sample), row.keys).toEqual(row.act);
   });
 
   it("the D-pad's up and down change channel, where a film's change the volume", () => {
@@ -21,7 +21,7 @@ describe("a channel's keys and buttons (Phase 25)", () => {
   });
 
   it("what only a file has does nothing: speed, single frames, skipping, subtitle timing", () => {
-    for (const k of ["[", "]", ",", ".", "g", "h", "t"]) {
+    for (const k of ["[", "]", ",", ".", "h", "t"]) {
       expect(liveKey({ key: k, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }), k).toBeNull();
     }
   });

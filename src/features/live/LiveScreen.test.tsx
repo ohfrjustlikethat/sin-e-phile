@@ -36,6 +36,7 @@ const shows = (id: number): ProgrammeView[] => [
 ];
 const TOTAL = 5000;
 const commands = {
+  livePlace: vi.fn((_ask: unknown, id: number) => ok(id - 1)),
   liveSources: vi.fn(() => ok(sources)),
   liveRecordings: vi.fn(() => ok(recordings)),
   liveCounts: vi.fn(() =>
@@ -301,6 +302,21 @@ describe("the guide (Phase 25, E2)", () => {
     expect(step("up")).toBe(false);
   });
 
+  it("the channels' names are a column of their own: down is the next name, right is what is on", async () => {
+    show();
+    await cell(/^Now on 1,/);
+    const name = (n: number) => screen.getByRole("button", { name: `Watch Channel ${n}` });
+    act(() => name(1).focus());
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(name(2)).toHaveFocus();
+    expect(await screen.findByText(/^Channel 2 · /)).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    await waitFor(async () => expect(await cell(/^Now on 2,/)).toHaveFocus());
+    act(() => name(3).focus());
+    fireEvent.contextMenu(name(3));
+    expect(screen.getByRole("dialog", { name: "Channel 3" })).toBeInTheDocument();
+  });
+
   it("says in full what is looked at, and one place takes Tab", async () => {
     show();
     const first = await cell(/^Now on 1,/);
@@ -320,6 +336,23 @@ describe("the guide (Phase 25, E2)", () => {
     act(() => useUi.getState().panelBack!());
     fireEvent.click(await cell(/^Now on 1,/));
     expect(useUi.getState().playing).toMatchObject({ channel: 1 });
+  });
+});
+
+describe("back from the picture (Phase 25)", () => {
+  it.each(["channels", "guide"] as const)("the %s take the focus to the channel just watched", async (liveTab) => {
+    useUi.setState({ liveTab, playing: { target: "live://5", title: "Channel 5", mediaItemId: null, start: null, channel: 5 }, mini: false });
+    act(() => useUi.getState().stopPlaying());
+    expect(useUi.getState().liveLeft).toBe(5);
+    show();
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(liveTab === "guide" ? /^Now on 5,/ : /^Channel 5\./));
+    expect(useUi.getState().liveLeft).toBeNull();
+  });
+
+  it("stopped in the corner of the page, it leaves the focus where it is", () => {
+    useUi.setState({ playing: { target: "live://5", title: "Channel 5", mediaItemId: null, start: null, channel: 5 }, mini: true, liveLeft: null });
+    act(() => useUi.getState().stopPlaying());
+    expect(useUi.getState().liveLeft).toBeNull();
   });
 });
 

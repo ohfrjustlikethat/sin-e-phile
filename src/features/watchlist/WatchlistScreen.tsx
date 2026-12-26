@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, Input, Select, Skeleton } from "@/design-system";
 import { commands } from "@/lib/ipc";
+import { usePageHeight } from "@/lib/pageHeight";
 import { useUi } from "@/lib/store";
 import { ListRow } from "./ListRow";
 import { Upcoming } from "./Upcoming";
@@ -36,9 +37,12 @@ export function WatchlistScreen() {
     if (list !== null && lists.isSuccess && !current) setList(null);
   }, [list, lists.isSuccess, current]);
 
+  const page = useRef<HTMLElement>(null);
+  const height = usePageHeight(page);
+
   return (
     // The same 96px | 1fr grid as Home's rails (ADR-0024), so the spine runs on.
-    <section aria-label="Watchlist" className="grid min-h-full" style={{ gridTemplateColumns: "var(--index-col) 1fr" }}>
+    <section ref={page} aria-label="Watchlist" className="grid" style={{ gridTemplateColumns: "var(--index-col) 1fr", minHeight: height }}>
       <div className="border-r border-line-subtle" />
       <div className="min-w-0 pt-10 pr-14 pb-24 pl-8">
         <nav aria-label="Your lists" className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line-subtle pb-4">

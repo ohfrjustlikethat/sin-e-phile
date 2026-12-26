@@ -1,5 +1,5 @@
-import { useCallback } from "react";
-import type { LiveChannelView, ProgrammeView } from "@/lib/ipc";
+import { useCallback, useEffect, useRef } from "react";
+import { commands, type LiveAsk, type LiveChannelView, type ProgrammeView } from "@/lib/ipc";
 import { useUi, type Playing } from "@/lib/store";
 
 /** A channel, as the player is given one. */
@@ -30,3 +30,28 @@ export function useWatch() {
   );
 }
 export type Watch = ReturnType<typeof useWatch>;
+
+/**
+ * Back from the picture, the list and the guide take the focus to the channel just watched: a pad has nothing else to
+ * start from, and after some zapping it is rarely the one that was chosen. `go` is given its place in the list, or the
+ * first when the list does not hold it.
+ */
+export function useCameBack(ask: LiveAsk, go: (row: number) => void) {
+  const goes = useRef(go);
+  goes.current = go;
+  const asked = useRef(ask);
+  useEffect(() => {
+    const id = useUi.getState().liveLeft;
+    if (id === null) return;
+    let gone = false;
+    void commands.livePlace(asked.current, id).then((r) => {
+      if (gone) return;
+      useUi.setState({ liveLeft: null });
+      const at = document.activeElement;
+      if (r.status === "ok" && (!at || at === document.body)) goes.current(r.data ?? 0);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+}

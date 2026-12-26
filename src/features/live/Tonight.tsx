@@ -26,8 +26,9 @@ export function Tonight({ onWatch, onChoose }: { onWatch: Watch; onChoose: (c: C
   };
   if (found.length < 3) return null;
   return (
-    <div className="mt-6">
+    <div className="mt-1 border-b border-line-subtle">
       <Rail
+        within
         label="On tonight, for you"
         items={found}
         keyOf={(t) => `${t.channel_id}:${t.start}`}

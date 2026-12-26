@@ -60,6 +60,7 @@ const { LivePlayer } = await import("./LivePlayer");
 const { onChannel } = await import("./watch");
 const { sendPlayerIntent } = await import("@/features/player/intentBus");
 const { useEvening } = await import("@/features/player/evening");
+const { toast } = await import("@/lib/toast");
 
 /** As the app mounts it: while a channel is playing. */
 function Slot({ mini = false }: { mini?: boolean }) {
@@ -227,6 +228,14 @@ describe("a channel on the screen (Phase 25)", () => {
       target: `live-archive://3/${NOW - 1200}/${NOW + 1800}`, title: "Now on 3", mediaItemId: 40, start: null,
     });
     expect(commands.playerClose).not.toHaveBeenCalled();
+  });
+
+  it("the app's messages are cut out of the picture, where they were said beneath it", async () => {
+    show(3);
+    act(() => toast("Saved evening.png to Pictures", "neutral"));
+    const said = await screen.findByText("Saved evening.png to Pictures");
+    expect(said).toHaveAttribute("data-cutout");
+    expect(screen.getByLabelText("Watching Channel 3")).toContainElement(said);
   });
 
   it("leaving closes it and gives back the window", async () => {

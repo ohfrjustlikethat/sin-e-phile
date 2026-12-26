@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/design-system";
+import { useScreenHints, type Hint } from "@/design-system/focus/FocusLayer";
 import { commands } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import { toast } from "@/lib/toast";
@@ -10,6 +11,11 @@ import { LIVE, useProgrammes, useSources } from "./data";
 import type { Chosen } from "./LiveScreen";
 import type { Watch } from "./watch";
 import { day, long, span, time, useNow, when } from "./when";
+
+const HINTS: Hint[] = [
+  ["A", "Select"],
+  ["B", "Close"],
+];
 
 /**
  * A programme, or a channel, in full (Phase 25): what it is, and what can be done with it. From the right, as the
@@ -25,6 +31,8 @@ export function ProgrammePanel({ channel, programme: p, onWatch, onClose }: Chos
   const [recording, setRecording] = useState(p?.recording ?? null);
   const programmes = useProgrammes([channel.id], now, now + 12 * 3600);
   const after = programmes(channel.id).filter((x) => x.start >= (p?.stop ?? now)).slice(0, 6);
+
+  useScreenHints(HINTS);
 
   const close = useRef(onClose);
   close.current = onClose;
@@ -65,6 +73,7 @@ export function ProgrammePanel({ channel, programme: p, onWatch, onClose }: Chos
   return createPortal(
     <div className="fixed inset-0 z-40" style={{ background: "var(--scrim)" }} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={p?.title ?? channel.name}
+        data-side-panel
         className="absolute inset-y-0 right-0 flex w-[min(520px,94%)] flex-col overflow-y-auto border-l border-line bg-base px-9 py-9">
         <div className="flex items-center gap-4">
           <Logo channel={channel} size={52} />
@@ -123,7 +132,7 @@ export function ProgrammePanel({ channel, programme: p, onWatch, onClose }: Chos
             <ul className="mt-2">
               {after.map((x) => (
                 <li key={x.start} className="flex gap-4 py-1.5 text-[13.5px]">
-                  <span className="w-12 shrink-0 tabular-nums text-ink-faint">{time(x.start)}</span>
+                  <span className="w-[72px] shrink-0 tabular-nums text-ink-faint">{time(x.start)}</span>
                   <span className="min-w-0 truncate text-ink-muted" title={`${day(x.start, now)}, ${span(x)}`}>{x.title}</span>
                 </li>
               ))}
@@ -138,6 +147,7 @@ export function ProgrammePanel({ channel, programme: p, onWatch, onClose }: Chos
         </div>
       </div>
     </div>,
-    document.body,
+    // Out of the page, whose arrival animates it, and still within what TV mode enlarges.
+    document.getElementById("root") ?? document.body,
   );
 }

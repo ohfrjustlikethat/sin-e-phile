@@ -69,7 +69,11 @@ export function LiveFilters({ ask, set, counts }: { ask: LiveAsk; set: (change: 
     ["recent", "Lately watched", counts?.recent ?? 0],
   ];
   return (
-    <aside aria-label="Filters" className="min-w-0 text-[13px]">
+    // It stays while thousands of channels go by, and scrolls by itself when it is the longer.
+    <aside
+      aria-label="Filters"
+      className="sticky top-10 -mx-2 max-h-[calc(var(--page-h)-2.5rem)] min-w-0 self-start overflow-y-auto px-2 pb-8 text-[13px] [scrollbar-width:none]"
+    >
       <h3 className="label mb-2">Show</h3>
       <ul>
         {views.map(([of, name, count]) => (

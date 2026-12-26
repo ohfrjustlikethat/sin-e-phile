@@ -447,7 +447,7 @@ never learned from (`eval recommend --whole`). How it all fits: `docs/specs/reco
 
 The screens a person browses, in the Index design the author chose (ADR-0058): Home's feature band and numbered rails
 (arranged per profile), Films and TV Shows as an index held in memory (`crates/search-engine/src/browse.rs`), title
-and person pages, and Live's designed empty page. Continuity across a relaunch or a crash (`src/lib/continuity.ts`), a
+and person pages. Continuity across a relaunch or a crash (`src/lib/continuity.ts`), a
 design lint for §9.0's banned list in CI (`tools/design-lint`), and Appendix F's 27 items, from Playable now
 (`crates/sources/src/playable.rs`) to System status and a title's extras. Measured in the built app by
 `tools/uiaudit/home.mjs` (render, cross-fade, Tab order, 1024x640, layout shift) and walked by pad alone in
@@ -489,6 +489,15 @@ earlier episodes is a recap, and the credits are found from the end (`crates/seg
 this one ends, and plays it in the same window. A show remembers its sound, subtitles and their shift; a season is
 downloaded in one press or the next few kept; and the player gained night mode, a second subtitle language, a repeated
 part, a sleep timer and a reason when a stream stalls. A PC too slow for the reading has everything but the Skip buttons.
+
+### Live channels ✅ `Phase 25`
+
+A person's own playlist and guide are read as they come, into the database, and the page only ever holds the channels on
+the screen (`crates/live`, `src/features/live`, `docs/specs/live.md`). The player opens a channel as it does a film, but a
+channel can stop without a word, so a small set of rules watches it several times a second: wait, open it again, take a
+smaller picture, or say that it is not coming (`crates/live/src/watch.rs`, ADR-0066). What arrives is kept on the disk
+while it is watched, which is what pausing is. A recording is a second player with no picture, so it goes on whatever is
+watched, and its file is named so that the library knows it. Addresses are treated as passwords throughout.
 
 ### Windows itself ✅ `Phase 21`
 

@@ -29,10 +29,12 @@ export function liveKey(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | 
     if (e.key === "PageUp" || e.key === "PageDown") return { kind: "channel", up: e.key === "PageUp" };
     if (e.key === "End") return { kind: "live" };
     if (e.key === "Enter") return { kind: "enter" };
+    // Beside a film it moves the subtitles; here it is the guide.
+    if (e.key === "g" || e.key === "G") return { kind: "list" };
   }
   const intent = keyIntent(e);
   if (!intent) return null;
-  // The keyboard has no list's own key otherwise: C is where the subtitles are chosen, as it is for a film.
+  // C is where the subtitles are chosen, as it is for a film.
   return intent.kind === "subtitles_menu" ? { kind: "panel" } : fromIntent(intent);
 }
 
@@ -80,7 +82,7 @@ export const LIVE_SHORTCUTS: { keys: string; pad: string | null; does: string; s
   { keys: "End", pad: null, does: "Back to live", sample: key("End"), act: { kind: "live" } },
   { keys: "R", pad: "X", does: "Record what is on, or stop recording it", sample: key("r"), act: { kind: "record" } },
   { keys: "O or C", pad: "Menu", does: "Picture, sound, subtitles and the sleep timer", sample: key("c"), act: { kind: "panel" } },
-  { keys: "", pad: "Y", does: "The channels, over the picture", sample: key(""), act: { kind: "list" } },
+  { keys: "G", pad: "Y", does: "The channels, over the picture", sample: key("g"), act: { kind: "list" } },
   { keys: "↑ / ↓", pad: null, does: "Volume", sample: key("ArrowUp"), act: { kind: "player", intent: { kind: "volume", delta: 5 } } },
   { keys: "M", pad: null, does: "Mute", sample: key("m"), act: { kind: "player", intent: { kind: "mute" } } },
   { keys: "F", pad: "View", does: "Full screen", sample: key("f"), act: { kind: "player", intent: { kind: "fullscreen" } } },

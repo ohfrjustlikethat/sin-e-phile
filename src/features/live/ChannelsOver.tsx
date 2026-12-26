@@ -52,8 +52,9 @@ export function ChannelsOver({ ask, id, now, onPick }: {
       data-scroller
       role="dialog"
       aria-label="Channels"
-      className="absolute top-[68px] bottom-[var(--above-bar,96px)] left-3 w-[min(460px,46%)] overflow-y-auto rounded-sm bg-surface"
+      className="absolute top-[68px] bottom-[var(--above-bar,96px)] left-3 w-[min(460px,46%)] overflow-y-auto rounded-sm bg-surface p-2"
     >
+      {/* The box's own margin is the focus ring's room: beyond the box is the picture, which covers it. */}
       <ul ref={list} className="relative" style={{ height: count * LINE }}>
         {lines.map((i) => {
           const c = at(i);
