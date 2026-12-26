@@ -321,6 +321,25 @@ mod tests {
     }
 
     #[test]
+    fn one_that_plays_for_ten_seconds_at_a_time_is_given_up_too() {
+        let mut w = watching(None);
+        let mut said = Vec::new();
+        for round in 0..4 {
+            let start = f64::from(round) * 11.0;
+            for second in 1..11 {
+                w.look(well(start + f64::from(second)));
+            }
+            said.push(w.look(Seen {
+                over: true,
+                end: start + 11.0,
+                ..well(start + 11.0)
+            }));
+        }
+        assert_eq!(said[..3], [Do::Open(0, Why::Stopped); 3]);
+        assert_eq!(said[3], Do::GiveUp);
+    }
+
+    #[test]
     fn a_stream_that_is_over_is_watched_to_its_end_first() {
         let mut w = watching(None);
         assert_eq!(
@@ -385,16 +404,17 @@ mod tests {
             ..well(now)
         };
         assert_eq!(w.look(slow(10.0, 12.0)), Do::Open(2, Why::Size));
+        // Half a minute back is a moment somebody chose; its size would cost them that.
         let mut w = watching(None);
         w.look(well(1.0));
-        assert_eq!(
-            w.look(Seen {
-                at: 10.0,
-                end: 100.0,
-                ..slow(100.0, 100.0)
-            }),
-            Do::Nothing
-        );
+        let back = Seen {
+            waiting: true,
+            at: 70.0,
+            end: 100.0,
+            ..slow(100.0, 100.0)
+        };
+        assert_eq!(w.look(back), Do::Nothing);
+        assert_eq!(w.look(Seen { at: 98.0, ..back }), Do::Open(2, Why::Size));
     }
 
     #[test]
@@ -407,6 +427,7 @@ mod tests {
         assert_eq!(w.look(well(62.0)), Do::Nothing, "asked once");
         w.measured(63.0, Some(5e6));
         assert_eq!(w.look(well(64.0)), Do::Nothing, "it does not carry it");
+        assert_eq!(w.look(well(180.0)), Do::Nothing, "and is not asked soon");
         assert_eq!(w.look(well(190.0)), Do::Measure(0), "asked again later");
         w.measured(191.0, Some(40e6));
         assert_eq!(w.look(well(192.0)), Do::Open(0, Why::Size));

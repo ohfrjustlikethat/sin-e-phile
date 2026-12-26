@@ -31,7 +31,7 @@
 - **HLS: a list of small files that keeps growing; a master list of sizes** — `crates/live/src/quality.rs:29`.
 - **Adaptive bitrate: choose by the line, change rarely, remember what failed** — `crates/live/src/quality.rs:142`.
 - **XMLTV, and reading XML as a stream of events instead of a tree** — `crates/live/src/xmltv.rs:63`.
-- **A state machine fed with observations (`Seen` in, `Do` out)** — `crates/live/src/watch.rs:135`.
+- **A state machine fed with observations (`Seen` in, `Do` out)** — `crates/live/src/watch.rs:139`.
 - **Matching names that two parties wrote differently (normalise, then compare)** — `crates/live/src/names.rs`.
 - **A format nobody wrote down: be lenient in what you read** — `crates/live/src/m3u.rs`.
 - **Keeping secrets out of logs by cutting them at one place** — `crates/player/src/quiet.rs:6`.

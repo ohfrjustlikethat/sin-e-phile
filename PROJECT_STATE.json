@@ -1,5 +1,5 @@
 {
-  "spec_version": "4.12.0",
+  "spec_version": "4.13.0",
   "project": "sin-e-phile",
   "last_updated": "2026-12-26",
   "sessions_completed": 23,
@@ -15,25 +15,25 @@
       {
         "id": "25.0",
         "text": "crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the guide's films found in the catalogue, what to do about a channel that stops, recording. Migration 0052 and its repository. The player: a channel kept on the disk as it comes, a recording as a player of its own.",
-        "status": "in_progress",
-        "commit": null
+        "status": "complete",
+        "commit": "cebdb73"
       },
       {
         "id": "25.1",
         "text": "The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing question, what is over played from the service.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "e483e54"
       },
       {
         "id": "25.2",
         "text": "The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the player over a channel; all of it by mouse, keyboard and pad.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "51743aa"
       },
       {
         "id": "25.3",
         "text": "Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -47,32 +47,32 @@
       {
         "id": "E1",
         "text": "A user-supplied M3U with 5,000 channels imports and browses smoothly.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): on the screen 0.50 s after Add; 300 frames of scrolling, median 4.1 ms, 99th 7.2 ms, one over 25 ms; 32 lines in the page. Tests: `five_thousand` (crates/live), `tools/uiaudit/live.mjs` (0 of 149 frames over 25 ms by pad)."
       },
       {
         "id": "E2",
         "text": "EPG parses and displays correctly with a usable timeline.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 502,247 programmes read in 21.5 s behind the list; the timeline drawn in 60 ms, scrolled both ways with no frame over 25 ms. Tests: `src/features/live/LiveScreen.test.tsx`, `tools/uiaudit/live.mjs`."
       },
       {
         "id": "E3",
         "text": "Channel switching takes < 3 s.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 0.56 to 1.48 s from the key to the picture, 2.3 s for the first after launch, 2.85 s for a plain transport stream."
       },
       {
         "id": "E4",
         "text": "Recording works and produces a file the local library correctly identifies.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): `Metropolis (1927).mkv` recorded while another channel was watched, attached to the 1927 film. Tests: crates/live/tests/desk.rs."
       },
       {
         "id": "E5",
         "text": "Dead channels are detected and marked rather than hanging.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): a silent channel given up after 10.3 s, a refused one in 1.3 s, a web page in 0.56 s, each marked with its reason and passed over. Tests: `one_that_never_shows_a_picture_is_given_up_in_ten_seconds`, crates/live/src/zap.rs."
       }
     ]
   },
@@ -2748,57 +2748,57 @@
         {
           "id": "E1",
           "text": "A user-supplied M3U with 5,000 channels imports and browses smoothly.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): on the screen 0.50 s after Add; 300 frames of scrolling, median 4.1 ms, 99th 7.2 ms, one over 25 ms; 32 lines in the page. Tests: `five_thousand` (crates/live), `tools/uiaudit/live.mjs` (0 of 149 frames over 25 ms by pad)."
         },
         {
           "id": "E2",
           "text": "EPG parses and displays correctly with a usable timeline.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 502,247 programmes read in 21.5 s behind the list; the timeline drawn in 60 ms, scrolled both ways with no frame over 25 ms. Tests: `src/features/live/LiveScreen.test.tsx`, `tools/uiaudit/live.mjs`."
         },
         {
           "id": "E3",
           "text": "Channel switching takes < 3 s.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 0.56 to 1.48 s from the key to the picture, 2.3 s for the first after launch, 2.85 s for a plain transport stream."
         },
         {
           "id": "E4",
           "text": "Recording works and produces a file the local library correctly identifies.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): `Metropolis (1927).mkv` recorded while another channel was watched, attached to the 1927 film. Tests: crates/live/tests/desk.rs."
         },
         {
           "id": "E5",
           "text": "Dead channels are detected and marked rather than hanging.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): a silent channel given up after 10.3 s, a refused one in 1.3 s, a web page in 0.56 s, each marked with its reason and passed over. Tests: `one_that_never_shows_a_picture_is_given_up_in_ten_seconds`, crates/live/src/zap.rs."
         }
       ],
       "subtasks": [
         {
           "id": "25.0",
           "text": "crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the guide's films found in the catalogue, what to do about a channel that stops, recording. Migration 0052 and its repository. The player: a channel kept on the disk as it comes, a recording as a player of its own.",
-          "status": "in_progress",
-          "commit": null
+          "status": "complete",
+          "commit": "cebdb73"
         },
         {
           "id": "25.1",
           "text": "The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing question, what is over played from the service.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "e483e54"
         },
         {
           "id": "25.2",
           "text": "The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the player over a channel; all of it by mouse, keyboard and pad.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "51743aa"
         },
         {
           "id": "25.3",
           "text": "Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2958,7 +2958,7 @@
       ]
     }
   ],
-  "next_action": "Phase 25 on branch phase/25-live-channels. 25.0 is committed there (cebdb73: crates/live, migration 0052, crates/player/src/live.rs; cb71e29: SPEC 4.13.0, ADR-0065, ADR-0066). Next, 25.1: src-tauri/src/commands/live.rs over sinephile_live, with player::begin_channel, a recordings loop, sinephile_desktop::win::wake_at, and closing.rs counting recordings; then the screens in src/features/live/. After Phase 26, report to the author.",
+  "next_action": "Phase 25 on branch phase/25-live-channels, not pushed. 25.0 to 25.2 are committed and E1 to E5 are met with evidence. Left in 25.3: the regression check (every harness, release build, against Phase 24's table in docs/eval-results.md). Then 25.4: the retrospective in SESSION_LOG.md, `python tools/prepush/run.py --push`, merge, tag phase-25, and see CI on main turn green (its one failing player test is fixed by 912c731 on this branch). Then open Phase 26 (Reading).",
   "blockers": [],
   "decisions_pending": [
     {
@@ -3317,6 +3317,16 @@
     {
       "id": "0064",
       "title": "Who is on screen: openly licensed models, the film's own cast, and nothing kept of the frame",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "0065",
+      "title": "No live service is built in: the three free ones do not allow it",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "0066",
+      "title": "How a channel is played, paused, recorded and kept",
       "date": "2026-12-26"
     }
   ],
