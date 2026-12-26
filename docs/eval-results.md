@@ -4431,3 +4431,25 @@ unchanged, warm:
 | search p95, exact titles / meaning queries | 9.3 to 9.6 / 14.6 to 15.5 ms | 9.3 to 9.4 / 14.9 to 16.1 ms |
 | `eval identify` top-1 / false-confident; held out | 99.05% / 0.39%; 100% / 0% | the same |
 | `eval browse`, the read | 2.1 s | 1.83 to 1.85 s |
+
+### 22.3: render profiling, Home's rails under a held arrow, 2026-12-26
+
+`node tools/uiaudit/home.mjs`, new row **R1**: focus walks the first rail twelve times, 150 ms apart (a held arrow), on
+Home with artwork, 4x CPU throttle; every frame timed, long tasks counted. Measured **2 to 6 of about 178 frames over
+25 ms, worst 33 ms (one missed frame), no long tasks.** What each move spends, from a trace and a CPU profile of the walk
+(throwaway copies of the audit):
+
+| | over the walk, 4x throttle |
+|---|---|
+| JavaScript: handlers and React | 805 ms |
+| animation-frame callbacks (the focus ring's spring) | 573 ms |
+| layerize / style and layout / paint and raster | 479 / 467 / 535 ms |
+| image decoding | **8 ms** |
+| `getBoundingClientRect` (forcing style and layout) | 395 ms: the focus ring reading the focused tile every frame (533 samples), focus memory recording it (155) |
+
+Nothing found worth memoising: the band already holds the focused card itself (Phase 19), so a move re-renders the band
+alone, and no rail. Image decoding off the main thread (`decoding="async"`) would save nothing measurable. One 3D
+transform on every resting tile (a compositor layer each, 400 on Home) was tried off: no change, reverted. The ring's
+per-frame read, about 2 ms a frame here, is how it follows the tile's grow, scrolling and layout; changing it risks the
+focus feel signed off in Phase 19. R1 stays as a regression guard at the measured level: 9 frames over 25 ms allowed,
+none over 50 (seen to fail with a 30 ms stall on each key press: 14 over 25, worst 67).

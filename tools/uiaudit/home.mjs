@@ -263,6 +263,32 @@ await loadHome(true);
 await waitFor(() => evalJs("!!document.querySelector('[data-feature-plate] img')"), "the backdrop");
 results.e9.artwork = await crossFade();
 
+// R1 (Phase 22, 22.3): render cost while focus walks a rail with artwork, as a held arrow does: every frame timed and
+// every long task (over 50 ms on the main thread) counted. Measured before deciding anything is worth memoising.
+await evalJs(`(() => {
+  window.__walk = { frames: [], long: [] };
+  let last = performance.now();
+  const tick = (t) => { window.__walk.frames.push(t - last); last = t; if (!window.__walk.done) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__walk.long.push(e.duration); })
+    .observe({ type: "longtask" });
+  document.querySelector("[data-rail-key='taste'] [data-focus-key] button").focus();
+})()`);
+await sleep(300);
+for (let i = 0; i < 12; i++) {
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  await sleep(150);
+}
+await sleep(400);
+results.r1 = await evalJs(`(() => {
+  window.__walk.done = true;
+  const f = window.__walk.frames.slice(1);
+  return { frames: f.length, worst: Math.round(Math.max(...f)), slow: f.filter((x) => x > 25).length,
+           long: window.__walk.long.length, longest: Math.round(Math.max(0, ...window.__walk.long)),
+           moved: document.activeElement?.closest("[data-focus-key]")?.dataset.focusKey ?? null };
+})()`);
+
 // E12: a relaunch returns to the same page, scroll and focus; after a crash too, which is said, with the film offered.
 const relaunch = async () => {
   await send("Page.reload");
@@ -407,6 +433,12 @@ if (e12.scroll < 800 || !e12.focusBack) {
 }
 if (!e12.page) fail.push("E12: a relaunch did not return to the title page it left");
 if (!e12.crashSaid || !e12.filmOffered) fail.push(`E12: after a crash, said ${e12.crashSaid}, film offered ${e12.filmOffered}`);
+// Measured 3 to 6 of about 180 at 4x CPU throttle (Phase 22, 22.3: the focus ring's per-frame read of the focused
+// tile, about 2 ms a frame; nothing worth memoising). A guard at that level: most moves dropping a frame, or any frame
+// over 50 ms, is a regression.
+if (results.r1.slow > 9 || results.r1.worst > 50) {
+  fail.push(`R1: walking a rail, ${results.r1.slow} frames over 25 ms, worst ${results.r1.worst} ms (9 allowed over 25, none over 50)`);
+}
 for (const [kind, r] of Object.entries(results.e9)) {
   if (r.took >= 300) fail.push(`E9 (${kind}): the band took ${r.took} ms to cross-fade (target under 300)`);
   if (r.worstFrame > 25) fail.push(`E9 (${kind}): a ${r.worstFrame} ms frame during the cross-fade (60 fps allows 25)`);
@@ -416,6 +448,7 @@ console.log(`  E1  ${RAILS} rails of ${CARDS} painted after ${results.e1.join(" 
 for (const [kind, r] of Object.entries(results.e9)) {
   console.log(`  E9  band cross-fade, ${kind.padEnd(8)} ${r.took} ms, worst frame ${r.worstFrame} ms over ${r.frames} frames (targets 300 and 25)`);
 }
+console.log(`  R1  walking a rail (artwork, 12 moves): ${results.r1.slow} of ${results.r1.frames} frames over 25 ms, worst ${results.r1.worst} ms; long tasks ${results.r1.long} (longest ${results.r1.longest} ms)`);
 console.log(`  E4  Tab: ${results.e4.inOrder ? "the masthead in order" : "OUT OF ORDER"}, then ${results.e4.thenPage ? "the page" : "NOT the page"}`);
 console.log(`  E5  at 1024x640: ${results.e5.missing.length ? "missing " + results.e5.missing.join(", ") : "every destination, Search, Downloads, Settings on screen"}${results.e5.overflow ? ", overflowing" : ""}`);
 console.log(`  E6  "/" opens search from ${results.e6.filter((s) => s.opened).length} of ${results.e6.length} surfaces; the button on ${results.e6.filter((s) => s.button).length}`);
