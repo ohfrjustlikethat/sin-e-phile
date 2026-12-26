@@ -292,9 +292,14 @@ mod tests {
             {"num":"2","name":"News HD","stream_id":"22","stream_icon":"https://img.example/n.png",
              "epg_channel_id":"news.uk","category_id":3,"tv_archive":1,"tv_archive_duration":"7"},
             {"num":3,"name":"Ball","stream_id":23,"stream_icon":"","epg_channel_id":null,"category_id":"4","tv_archive":0},
+            {"num":4,"name":"Kept for no days","stream_id":25,"epg_channel_id":"null","tv_archive":1,"tv_archive_duration":0},
+            {"num":5,"name":"Seven days of nothing","stream_id":26,"epg_channel_id":" ","tv_archive":0,"tv_archive_duration":7},
             {"name":null,"stream_id":24}]"##;
         let found = channels(groups, streams).unwrap();
-        assert_eq!(found.len(), 2);
+        assert_eq!(found.len(), 4);
+        assert!(found[2..]
+            .iter()
+            .all(|c| c.catchup.is_none() && c.guide_id.is_none()));
         assert_eq!(found[0].address, "22");
         assert_eq!(found[0].group.as_deref(), Some("UK | News"));
         assert_eq!(found[0].country.as_deref(), Some("GB"));
