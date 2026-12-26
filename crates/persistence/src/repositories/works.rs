@@ -697,6 +697,26 @@ impl<'a> WorkRepository<'a> {
             .collect())
     }
 
+    /// The files directly in a folder that somebody placed by hand, each with the work it is of.
+    pub async fn by_hand_in(&self, folder: &str) -> Result<Vec<(String, i64)>, DbError> {
+        // A drive's own folder ends in one already.
+        let folder = folder.trim_end_matches('\\');
+        // Everything under the folder is what sorts between it and the next character after its separator.
+        Ok(sqlx::query_as::<_, (String, i64)>(crate::fixed(format!(
+            "SELECT f.path, e.series_id FROM local_files f
+               JOIN local_file_matches l ON l.local_file_id = f.id AND l.is_confirmed = 1
+               JOIN episodes e ON e.media_item_id = l.media_item_id
+               JOIN media_items m ON m.id = e.media_item_id
+              WHERE f.path > ?1 || '\\' AND f.path < ?1 || ']' AND m.kind IN ({READ}) ORDER BY f.path"
+        )))
+        .bind(folder)
+        .fetch_all(self.db.pool())
+        .await?
+        .into_iter()
+        .filter(|(path, _)| !path[folder.len() + 1..].contains('\\'))
+        .collect())
+    }
+
     /// The work a part belongs to.
     pub async fn work_of(&self, part: i64) -> Result<Option<i64>, DbError> {
         Ok(sqlx::query_scalar(crate::fixed(format!(

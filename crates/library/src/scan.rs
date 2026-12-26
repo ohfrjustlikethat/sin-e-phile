@@ -604,11 +604,11 @@ async fn shelve_all(
     }
     let shelver = cache.shelver(db).await?;
     let done = AtomicUsize::new(0);
-    let results: Vec<Result<bool, DbError>> = stream::iter(books)
+    let results: Vec<Result<bool, DbError>> = stream::iter(books.iter().copied())
         .map(|id| {
             let done = &done;
             async move {
-                let shelved = match LibraryRepository::new(db).file(*id).await? {
+                let shelved = match LibraryRepository::new(db).file(id).await? {
                     Some(f) => shelver.shelve(db, root, &f).await?.is_some(),
                     None => false,
                 };

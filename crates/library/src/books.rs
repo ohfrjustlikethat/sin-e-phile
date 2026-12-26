@@ -307,17 +307,24 @@ impl Shelver {
         else {
             return Ok(None);
         };
-        self.put(db, file.id, &about).await.map(Some)
+        let said = beside(db, Path::new(&file.path)).await?;
+        self.put(db, file.id, &about, said).await.map(Some)
     }
 
-    async fn put(&self, db: &Db, file: i64, about: &About) -> Result<i64, DbError> {
+    async fn put(
+        &self,
+        db: &Db,
+        file: i64,
+        about: &About,
+        said: Option<i64>,
+    ) -> Result<i64, DbError> {
         let works = WorkRepository::new(db);
         let mut placed = place(about);
         if placed.title.is_empty() {
             placed.title = "Unnamed".into();
             placed.part = placed.title.clone();
         }
-        let work = match self.index.the_one(&placed.guess) {
+        let work = match said.or_else(|| self.index.the_one(&placed.guess)) {
             Some(work) => work,
             None => {
                 // Held while one is made: two volumes looked at together are of one work.
@@ -359,6 +366,82 @@ impl Shelver {
             .await?;
         Ok(work)
     }
+}
+
+/// What a file's name says its series is.
+fn series_of(path: &Path) -> String {
+    let prose = PROSE.contains(&extension(path).as_str());
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    plain(&named(&[], &stem, prose).series)
+}
+
+/// The work somebody said the files beside this one are of, where they are named as one series: the next volume to
+/// arrive goes where the others were put.
+async fn beside(db: &Db, path: &Path) -> Result<Option<i64>, DbError> {
+    let Some(folder) = path.parent() else {
+        return Ok(None);
+    };
+    let placed = WorkRepository::new(db)
+        .by_hand_in(&folder.to_string_lossy())
+        .await?;
+    let series = series_of(path);
+    Ok(placed
+        .iter()
+        .find(|(other, _)| series_of(Path::new(other)) == series)
+        .map(|(_, work)| *work))
+}
+
+/// "Wrong match?": somebody says whose these files are. Every part of `from` goes to `to`, or to a work of its own
+/// where that is nothing the catalogue has, and stays there whatever is learnt later. Returns the work they are of now.
+pub async fn choose(db: &Db, from: i64, to: Option<i64>) -> Result<i64, DbError> {
+    let works = WorkRepository::new(db);
+    let library = LibraryRepository::new(db);
+    let files = works.files().await?;
+    let to = match to {
+        Some(to) => to,
+        // Nothing but its files told of it: it is its own already.
+        None if works.work(from).await?.is_none_or(|w| w.article.is_none()) => from,
+        None => {
+            let Some((_, _, first)) = files.iter().find(|(work, _, _)| *work == from) else {
+                return Ok(from);
+            };
+            let path = PathBuf::from(&first.path);
+            let folders = library.folders().await?;
+            let root = folders
+                .into_iter()
+                .map(|f| PathBuf::from(f.path))
+                .find(|root| path.starts_with(root))
+                .or_else(|| path.parent().map(Path::to_path_buf))
+                .unwrap_or_default();
+            let scratch =
+                std::env::temp_dir().join(format!("sinephile-choosing-{}", std::process::id()));
+            let Ok(about) =
+                tokio::task::spawn_blocking(move || about(&root, &path, &scratch)).await
+            else {
+                return Ok(from);
+            };
+            works.add(&[own_work(&about, &place(&about))]).await?[0]
+        }
+    };
+    let theirs: Vec<i64> = files
+        .into_iter()
+        .filter(|(work, _, _)| *work == from)
+        .map(|(_, _, file)| file.id)
+        .collect();
+    if to != from {
+        works.become_work(from, to).await?;
+    }
+    for file in theirs {
+        if let Some(matched) = library.match_of(file).await? {
+            let by_hand = FileMatch {
+                method: MatchMethod::Manual,
+                confirmed: true,
+                ..matched
+            };
+            library.set_match(file, &by_hand).await?;
+        }
+    }
+    Ok(to)
 }
 
 /// Join works only files told of with the ones the catalogue has since learnt of. Those somebody has placed by hand

@@ -5766,11 +5766,11 @@ async fn work_repository_surface() {
         extra
     );
     let library = LibraryRepository::new(&db);
-    let folder = library.add_folder("C:/Books").await.unwrap();
+    let folder = library.add_folder("C:\\Books").await.unwrap();
     let file = library
         .upsert_file(&NewLocalFile {
             folder_id: folder,
-            path: "C:/Books/Harbour Lights v01.cbz",
+            path: "C:\\Books\\Harbour Lights v01.cbz",
             size_bytes: 9,
             modified_at: None,
         })
@@ -5850,6 +5850,22 @@ async fn work_repository_surface() {
     assert_eq!(repo.parts(me, lights).await.unwrap().len(), 1);
     assert!(repo.work(again).await.unwrap().is_none());
     let again = repo.add(&[novel.clone()]).await.unwrap()[0];
+
+    // by_hand_in: only what somebody placed, and only directly in the folder.
+    let path = library.file(file).await.unwrap().unwrap().path;
+    let folder = path.rsplit_once('\\').unwrap().0;
+    let by_hand = sinephile_persistence::repositories::FileMatch {
+        confirmed: true,
+        ..matched(first)
+    };
+    library.set_match(file, &by_hand).await.unwrap();
+    assert_eq!(
+        repo.by_hand_in(folder).await.unwrap(),
+        [(path.clone(), lights)]
+    );
+    assert!(repo.by_hand_in("D:").await.unwrap().is_empty());
+    library.clear_match(file).await.unwrap();
+    library.set_match(file, &matched(first)).await.unwrap();
 
     // become_work: what a file told of becomes the work the catalogue knows, with its places and what was said of it.
     let theirs = repo

@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use sinephile_library::books::{adopt, index, set_reading_folder};
+use sinephile_library::books::{adopt, choose, index, set_reading_folder};
 use sinephile_library::covers::Covers;
 use sinephile_library::identify::Cache;
 use sinephile_library::reading::{being_read, put_down, to_open};
@@ -326,6 +326,57 @@ async fn a_work_only_a_file_told_of_becomes_the_catalogues_when_it_has_one() {
         }
     );
     assert_eq!(adopt(&s.db, &index).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn a_wrong_match_put_right_stays_right() {
+    let s = Shelf::new().await;
+    let works = WorkRepository::new(&s.db);
+    let known = works
+        .add(&[
+            listed(Form::Manga, "Harbour Lights", "Hana Mori"),
+            listed(Form::Comic, "The Lamp", "Ada Novelist"),
+        ])
+        .await
+        .unwrap();
+    comic(&s.at("Harbour Lights v01.cbz"), "");
+    comic(&s.at("Harbour Lights v02.cbz"), "");
+    s.scan().await;
+    let parts = |work: i64| {
+        let works = WorkRepository::new(&s.db);
+        async move { works.parts(s.me, work).await.unwrap().len() }
+    };
+    assert_eq!(parts(known[0]).await, 2);
+
+    // Another work's: what comes later under the same name follows, and what does not, does not.
+    let lamp = choose(&s.db, known[0], Some(known[1])).await.unwrap();
+    assert_eq!(
+        (lamp, parts(known[0]).await, parts(lamp).await),
+        (known[1], 0, 2)
+    );
+    comic(&s.at("Harbour Lights v03.cbz"), "");
+    comic(&s.at("more/Harbour Lights v04.cbz"), "");
+    s.scan().await;
+    assert_eq!((parts(known[0]).await, parts(lamp).await), (1, 3));
+
+    // None the catalogue has: one of their own, by their own name, which the catalogue does not take back.
+    let own = choose(&s.db, lamp, None).await.unwrap();
+    assert!(!known.contains(&own));
+    let told = works.work(own).await.unwrap().unwrap();
+    assert_eq!(
+        (told.title.as_str(), parts(own).await),
+        ("Harbour Lights", 3)
+    );
+    assert!(
+        works.work(lamp).await.unwrap().is_some(),
+        "the catalogue keeps its own"
+    );
+    let index = index(&s.db).await.unwrap();
+    assert_eq!(adopt(&s.db, &index).await.unwrap(), 0);
+    s.scan().await;
+    assert_eq!(parts(own).await, 3);
+    // Said again of one that is its own already, it stays.
+    assert_eq!(choose(&s.db, own, None).await.unwrap(), own);
 }
 
 #[tokio::test]
