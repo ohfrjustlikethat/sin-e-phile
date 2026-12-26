@@ -1,15 +1,24 @@
-//! Speech to text on the PC (D100): OpenAI's Whisper, English, base size, quantised, on ONNX Runtime.
+//! Speech to text on the PC (D100): OpenAI's Whisper, quantised, on ONNX Runtime. Nothing leaves the PC.
 //!
-//! One engine for the TV keyboard's voice key on Tier 2 (ADR-0043: "Whisper on Tier 2") and, later, subtitles made on
-//! the PC (SPEC.md section 7). Nothing leaves the PC: the model is three files downloaded once, behind a button that
-//! says their size (ADR-0014), and checked against pinned hashes (`FILES`).
+//! Two uses, two models, each downloaded once behind a button that says its size (ADR-0014) and checked against pinned
+//! hashes. **A film's subtitles** (SPEC.md section 14's last step): the small size, of many languages
+//! ([`film_model`]). [`film::listen`] cuts the sound into windows at its silences ([`voices`]), [`timed::Timed`] hears
+//! each and says when every phrase was spoken, [`film`] drops what it was only guessing at, [`cues`] makes the lines
+//! readable, and [`draft`] keeps them in order as they come, from where the viewer is. **The TV keyboard's voice key**
+//! (ADR-0043): the base size, English (`FILES`), and the rest of this file.
 //!
-//! Audio in (16 kHz mono), text out: [`mel::log_mel`] makes the encoder's input, the encoder runs once, then the
+//! For the voice key, audio in (16 kHz mono), text out: [`mel::log_mel`] makes the encoder's input, the encoder runs once, then the
 //! decoder runs once per token over the whole sequence so far (the plain decoder, without the cache a long
 //! transcript would want: a spoken title is a dozen tokens), each next token chosen by [`decode::next`].
 
+pub mod cues;
 pub mod decode;
+pub mod draft;
+pub mod film;
+pub mod film_model;
 pub mod mel;
+pub mod timed;
+pub mod voices;
 pub mod wav;
 
 use std::path::{Path, PathBuf};

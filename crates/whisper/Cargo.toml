@@ -14,6 +14,9 @@ description = "Speech to text on the PC: Whisper on ONNX Runtime (D100), for voi
 ort = { version = "2.0.0-rc.13", features = ["download-binaries"] }
 tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
 rustfft = "=6.2.0"
+serde_json = "1"
+# Where someone may be speaking: the detector that lines subtitles up with a film.
+subtitle-align = { path = "../subtitle-align" }
 thiserror = "2"
 
 [dev-dependencies]

@@ -46,6 +46,10 @@ opt-level = 3
 [profile.dev.package.zune-jpeg]
 opt-level = 3
 
+# And a film heard for its subtitles weighs fifty thousand scores for every word.
+[profile.dev.package.sinephile-whisper]
+opt-level = 3
+
 # Disk (the author, 2026-11-21: target/ had grown to 295 GB). Most of it was full debug
 # information for every dependency, copied into each of 129 test binaries (146 GB), and
 # the incremental caches of those test builds (137 GB). Dependencies now carry none, the

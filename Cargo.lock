@@ -6010,6 +6010,7 @@ dependencies = [
  "rustfft",
  "serde_json",
  "sinephile-voice",
+ "subtitle-align",
  "tempfile",
  "thiserror 2.0.20",
  "tokenizers",

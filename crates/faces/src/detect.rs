@@ -87,7 +87,8 @@ pub fn input_from(picture: &RgbImage) -> (Vec<f32>, f32) {
         for (x, &(x0, x1)) in columns.iter().enumerate() {
             let mut sum = [0_u32; 3];
             for row in y0..y1 {
-                for p in raw[(row * w + x0) * 3..(row * w + x1) * 3].chunks_exact(3) {
+                let across = &raw[(row * w + x0) * 3..(row * w + x1) * 3];
+                for p in across.as_chunks::<3>().0 {
                     sum[0] += u32::from(p[0]);
                     sum[1] += u32::from(p[1]);
                     sum[2] += u32::from(p[2]);
