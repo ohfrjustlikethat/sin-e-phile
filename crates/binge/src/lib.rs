@@ -1,0 +1,28 @@
+//! A series that runs on (SPEC.md Phase 24): which copies to read for their openings, recaps, credits and chapters
+//! ([`next`], [`read`]), a stream's as far as it has come ([`live`]), and what a person wants done about them
+//! ([`habit`]).
+//!
+//! How a copy is read is `sinephile-segments`'; what is known is kept by `SegmentRepository`. The reading runs behind
+//! everything else, one season at a time, and never says anything it is not sure of.
+
+pub mod evidence;
+pub mod habit;
+pub mod live;
+pub mod next;
+pub mod parts;
+pub mod read;
+pub mod shelf;
+
+/// Which version of the rules reads a copy now. Raise it when the rules in `sinephile-segments` change what they find,
+/// and every copy is read again in its turn.
+pub const RULES: i64 = 1;
+
+/// The name of a file on this PC, as this copy of it: the same path holding another file is another copy.
+pub fn file_source(file_id: i64, size_bytes: i64, modified_at: Option<&str>) -> String {
+    format!("file:{file_id}:{size_bytes}:{}", modified_at.unwrap_or(""))
+}
+
+/// The name of one file of a torrent.
+pub fn torrent_source(info_hash: &str, file: usize) -> String {
+    format!("torrent:{}:{file}", info_hash.to_lowercase())
+}

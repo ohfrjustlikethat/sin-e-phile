@@ -26,7 +26,7 @@ const SAME_END: f32 = 1.5;
 /// Two pieces at distances this close, in seconds, are at one place in the other episode.
 const SAME_PLACE: f32 = 20.0;
 /// Episodes each side of one that it is compared with.
-const NEIGHBOURS: usize = 3;
+pub const NEIGHBOURS: usize = 3;
 /// Sound that agrees less than this, a moment, is a worn copy's: a clean one scores 12 to 30.
 const WORN: f32 = 8.0;
 /// Sound that agrees for less than this is an effect from the same library, not a theme.

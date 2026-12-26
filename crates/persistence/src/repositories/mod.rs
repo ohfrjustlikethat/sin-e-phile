@@ -22,6 +22,7 @@ pub mod playable;
 pub mod profiles;
 pub mod regions;
 pub mod search;
+pub mod segments;
 pub mod sources;
 pub mod subtitles;
 pub mod sync;
@@ -53,6 +54,9 @@ pub use playable::PlayableRepository;
 pub use profiles::{NewProfile, Profile, ProfileRepository, Viewing, WatchScope};
 pub use regions::{RegionCounts, RegionRepository, Regions};
 pub use search::{Hit, HitDetail, MatchReason, SearchRepository};
+pub use segments::{
+    LocalTitle, SegmentRead, SegmentRepository, SegmentRow, SeriesPlayback, SkipHabit,
+};
 pub use sources::{
     AddonRow, BackendRow, DirectLinkRepository, DirectLinkRow, Sample, SourceRepository,
 };

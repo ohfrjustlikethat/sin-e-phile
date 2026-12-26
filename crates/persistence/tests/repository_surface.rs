@@ -4795,3 +4795,215 @@ async fn artwork_repository_surface() {
         "only poster or backdrop"
     );
 }
+
+#[tokio::test]
+async fn segment_repository_surface() {
+    // Phase 24 (migration 0051): where a copy's openings, recap, credits and chapters are, what a person does when
+    // offered a skip, and how they watch each show.
+    use sinephile_persistence::repositories::{
+        FileMatch, LibraryRepository, MatchMethod, NewLocalFile, SegmentRead, SegmentRepository,
+        SegmentRow, SeriesPlayback, SkipHabit, Upserted,
+    };
+    let db = Db::in_memory().await.expect("open");
+    let (media, episodes, library) = (
+        MediaRepository::new(&db),
+        EpisodeRepository::new(&db),
+        LibraryRepository::new(&db),
+    );
+    let item = |kind, title: &'static str| NewMediaItem {
+        kind: Some(kind),
+        primary_title: title.into(),
+        ..Default::default()
+    };
+    let film = media
+        .insert(&NewMediaItem::film("Sunrise", 1927))
+        .await
+        .unwrap();
+    let series = media
+        .insert(&item(MediaKind::Series, "A Show"))
+        .await
+        .unwrap();
+    episodes.create_series(series, false).await.unwrap();
+    let season = episodes.create_season(series, 1, None).await.unwrap();
+    let mut ep = Vec::new();
+    for n in 1..=3 {
+        let id = media
+            .insert(&item(MediaKind::Episode, "An Episode"))
+            .await
+            .unwrap();
+        episodes
+            .create_episode(id, series, Some(season), Some(1), Some(n), None)
+            .await
+            .unwrap();
+        ep.push(id);
+    }
+    let folder = library.add_folder("D:/TV").await.unwrap();
+    let mut files = Vec::new();
+    for (path, id, confidence) in [
+        ("D:/TV/e2.mkv", ep[1], 0.95),
+        ("D:/TV/e1.mkv", ep[0], 0.95),
+        ("D:/TV/Sunrise.mkv", film, 0.95),
+        ("D:/TV/unsure.mkv", ep[2], 0.3),
+    ] {
+        let Upserted::New(file) = library
+            .upsert_file(&NewLocalFile {
+                path,
+                size_bytes: 10,
+                modified_at: Some("2026-01-01"),
+                folder_id: folder,
+            })
+            .await
+            .unwrap()
+        else {
+            panic!("a new file is added");
+        };
+        library
+            .set_match(
+                file,
+                &FileMatch {
+                    media_item_id: id,
+                    confidence,
+                    method: MatchMethod::Filename,
+                    covers: 1,
+                    confirmed: false,
+                },
+            )
+            .await
+            .unwrap();
+        files.push(file);
+    }
+    let repo = SegmentRepository::new(&db);
+
+    // local_titles: the episodes in order, then the films; a guess waiting for review is neither.
+    let here = repo.local_titles().await.unwrap();
+    assert_eq!(
+        here.iter().map(|t| t.media_item_id).collect::<Vec<_>>(),
+        [ep[0], ep[1], film]
+    );
+    assert_eq!(
+        (here[0].series_id, here[0].season, here[0].episode),
+        (Some(series), Some(1), Some(1))
+    );
+    assert_eq!((here[2].series_id, here[2].season), (None, None));
+
+    // season_of: the whole season in order, whichever is asked about; a film has none.
+    assert_eq!(repo.season_of(ep[1]).await.unwrap(), ep);
+    assert!(repo.season_of(film).await.unwrap().is_empty());
+
+    // keep, of, reads
+    let read = |source, beside| SegmentRead {
+        source,
+        media_item_id: ep[0],
+        local_file_id: Some(files[1]),
+        rules: 1,
+        beside,
+    };
+    assert_eq!(repo.of("file:1").await.unwrap(), None, "never read");
+    let part = |kind: &str, from, to| SegmentRow {
+        kind: kind.into(),
+        from,
+        to,
+    };
+    let found = [
+        part("opening", 1.5, Some(31.0)),
+        part("credits", 1300.0, None),
+        part("chapter", 600.0, None),
+    ];
+    repo.keep(&read("file:1", ""), &found).await.unwrap();
+    let kept = repo.of("file:1").await.unwrap().expect("read");
+    assert_eq!(
+        kept,
+        [found[0].clone(), found[2].clone(), found[1].clone()],
+        "in order"
+    );
+    // Read again beside a new episode: what was known of it is replaced, and nothing found is an answer too.
+    repo.keep(&read("file:1", "a,b"), &[]).await.unwrap();
+    assert_eq!(repo.of("file:1").await.unwrap(), Some(vec![]));
+    assert_eq!(
+        repo.reads().await.unwrap()["file:1"],
+        (1, "a,b".to_string())
+    );
+    // A stream belongs to no file, and a file taken out of the library takes its own with it.
+    let stream = SegmentRead {
+        local_file_id: None,
+        ..read("torrent:1", "")
+    };
+    repo.keep(&stream, &found[..1]).await.unwrap();
+    library.delete_file(files[1]).await.unwrap();
+    assert_eq!(repo.of("file:1").await.unwrap(), None);
+    assert_eq!(
+        repo.of("torrent:1").await.unwrap().map(|s| s.len()),
+        Some(1)
+    );
+
+    // shows_watched: the shows with a position, by anyone
+    let profiles = ProfileRepository::new(&db);
+    let viewer = profiles.ensure_default().await.unwrap();
+    assert!(repo.shows_watched().await.unwrap().is_empty());
+    let position = PlaybackPosition {
+        media_item_id: ep[0],
+        position_seconds: 10,
+        duration_seconds: Some(100),
+        audio_language: None,
+        subtitle_language: None,
+    };
+    profiles.save_position(viewer, &position).await.unwrap();
+    assert_eq!(repo.shows_watched().await.unwrap(), [series]);
+
+    // habit, note_offer, choose_skip: a run of one ends a run of the other, and choosing starts them over
+    assert_eq!(
+        repo.habit(viewer, "opening").await.unwrap(),
+        SkipHabit::default()
+    );
+    for taken in [false, false, true] {
+        repo.note_offer(viewer, "opening", taken).await.unwrap();
+    }
+    let habit = |passed, taken, chosen: Option<&str>| SkipHabit {
+        passed,
+        taken,
+        chosen: chosen.map(Into::into),
+    };
+    assert_eq!(
+        repo.habit(viewer, "opening").await.unwrap(),
+        habit(0, 1, None)
+    );
+    repo.note_offer(viewer, "opening", false).await.unwrap();
+    assert_eq!(
+        repo.habit(viewer, "opening").await.unwrap(),
+        habit(1, 0, None)
+    );
+    repo.choose_skip(viewer, "opening", Some("always"))
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.habit(viewer, "opening").await.unwrap(),
+        habit(0, 0, Some("always"))
+    );
+    repo.choose_skip(viewer, "opening", None).await.unwrap();
+    assert_eq!(
+        repo.habit(viewer, "opening").await.unwrap(),
+        habit(0, 0, None)
+    );
+    assert!(repo
+        .choose_skip(viewer, "opening", Some("sometimes"))
+        .await
+        .is_err());
+
+    // playback_of, set_playback (Appendix F, I05)
+    assert_eq!(
+        repo.playback_of(viewer, series).await.unwrap(),
+        SeriesPlayback::default()
+    );
+    let chosen = SeriesPlayback {
+        audio_language: Some("ja".into()),
+        audio_title: None,
+        subtitle_language: Some("".into()),
+        subtitle_title: None,
+        subtitle_delay_ms: -250,
+    };
+    repo.set_playback(viewer, series, &SeriesPlayback::default())
+        .await
+        .unwrap();
+    repo.set_playback(viewer, series, &chosen).await.unwrap();
+    assert_eq!(repo.playback_of(viewer, series).await.unwrap(), chosen);
+}

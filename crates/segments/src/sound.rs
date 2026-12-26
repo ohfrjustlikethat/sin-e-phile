@@ -64,40 +64,88 @@ impl Default for Printer {
 impl Printer {
     /// The print of `samples` (16 kHz, mono): moment `i` is centred `i / PER_SECOND` seconds in.
     pub fn print(&self, samples: &[i16]) -> Vec<Moment> {
-        let mut last = [0f32; BANDS];
-        let mut buf = vec![Complex32::default(); WINDOW];
-        (0..samples.len() / HOP)
-            .map(|i| {
-                let from = (i * HOP) as isize - (WINDOW / 2) as isize;
-                let mut power = 0.0;
-                for (k, slot) in buf.iter_mut().enumerate() {
-                    let at = usize::try_from(from + k as isize).ok();
-                    let x = at.and_then(|at| samples.get(at)).copied().unwrap_or(0);
-                    let x = f32::from(x) / 32768.0;
-                    power += x * x;
-                    *slot = Complex32::new(x * self.window[k], 0.0);
-                }
-                self.fft.process(&mut buf);
-                let mut bands = [0f32; BANDS];
-                for (b, band) in bands.iter_mut().enumerate() {
-                    let (from, to) = (self.edges[b], self.edges[b + 1].max(self.edges[b] + 1));
-                    let sum: f32 = buf[from..to].iter().map(|c| c.norm_sqr()).sum();
-                    *band = (sum / (to - from) as f32 + 1e-9).ln();
-                }
-                let (mut bits, mut sure) = (0u32, 0u32);
-                for b in 0..BANDS - 1 {
-                    let moved = (bands[b] - bands[b + 1]) - (last[b] - last[b + 1]);
-                    bits |= u32::from(moved > 0.0) << b;
-                    sure |= u32::from(moved.abs() > SURE) << b;
-                }
-                last = bands;
-                Moment {
-                    bits,
-                    sure,
-                    heard: power / WINDOW as f32 > SILENCE,
-                }
-            })
-            .collect()
+        let mut printing = self.begin();
+        printing.push(samples);
+        printing.finish()
+    }
+
+    /// A print made as the sound arrives, so that an hour of it is never held at once.
+    pub fn begin(&self) -> Printing<'_> {
+        Printing {
+            printer: self,
+            // Before the first sample is silence, for half a window.
+            held: vec![0; WINDOW / 2],
+            seen: 0,
+            last: [0.0; BANDS],
+            buf: vec![Complex32::default(); WINDOW],
+            out: Vec::new(),
+        }
+    }
+}
+
+/// A print being made ([`Printer::begin`]).
+pub struct Printing<'a> {
+    printer: &'a Printer,
+    /// The sound from the start of the next moment's window.
+    held: Vec<i16>,
+    seen: usize,
+    last: [f32; BANDS],
+    buf: Vec<Complex32>,
+    out: Vec<Moment>,
+}
+
+impl Printing<'_> {
+    pub fn push(&mut self, samples: &[i16]) {
+        self.seen += samples.len();
+        self.held.extend_from_slice(samples);
+        let mut used = 0;
+        while self.held.len() - used >= WINDOW {
+            self.moment(used);
+            used += HOP;
+        }
+        self.held.drain(..used);
+    }
+
+    pub fn finish(mut self) -> Vec<Moment> {
+        // After the last sample is silence too.
+        let moments = self.seen / HOP;
+        self.held.resize(self.held.len() + WINDOW, 0);
+        let mut used = 0;
+        while self.out.len() < moments {
+            self.moment(used);
+            used += HOP;
+        }
+        self.out
+    }
+
+    /// The next moment, its window starting at `from` in what is held.
+    fn moment(&mut self, from: usize) {
+        let Printer { fft, window, edges } = self.printer;
+        let mut power = 0.0;
+        for (k, slot) in self.buf.iter_mut().enumerate() {
+            let x = f32::from(self.held[from + k]) / 32768.0;
+            power += x * x;
+            *slot = Complex32::new(x * window[k], 0.0);
+        }
+        fft.process(&mut self.buf);
+        let mut bands = [0f32; BANDS];
+        for (b, band) in bands.iter_mut().enumerate() {
+            let (from, to) = (edges[b], edges[b + 1].max(edges[b] + 1));
+            let sum: f32 = self.buf[from..to].iter().map(|c| c.norm_sqr()).sum();
+            *band = (sum / (to - from) as f32 + 1e-9).ln();
+        }
+        let (mut bits, mut sure) = (0u32, 0u32);
+        for b in 0..BANDS - 1 {
+            let moved = (bands[b] - bands[b + 1]) - (self.last[b] - self.last[b + 1]);
+            bits |= u32::from(moved > 0.0) << b;
+            sure |= u32::from(moved.abs() > SURE) << b;
+        }
+        self.last = bands;
+        self.out.push(Moment {
+            bits,
+            sure,
+            heard: power / WINDOW as f32 > SILENCE,
+        });
     }
 }
 
@@ -141,6 +189,20 @@ pub(crate) mod tests {
             of += both.count_ones();
         }
         far as f32 / of as f32
+    }
+
+    #[test]
+    fn a_print_made_in_pieces_is_the_same_print() {
+        let printer = Printer::default();
+        let song = music(1, 9.33);
+        let whole = printer.print(&song);
+        assert_eq!(whole.len(), 93);
+        for size in [1000, 1600, 5000, 40_000] {
+            let mut printing = printer.begin();
+            song.chunks(size).for_each(|c| printing.push(c));
+            assert_eq!(printing.finish(), whole, "{size}");
+        }
+        assert!(printer.print(&song[..100]).is_empty());
     }
 
     #[test]

@@ -5657,6 +5657,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sinephile-binge"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sinephile-persistence",
+ "sinephile-segments",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
 name = "sinephile-catalogue"
 version = "0.1.0"
 dependencies = [
