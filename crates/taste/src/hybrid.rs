@@ -87,9 +87,7 @@ impl Meaning for Semantic {
     }
 
     fn vector(&self, id: i64) -> Option<Vec<f32>> {
-        self.index
-            .vector(id)
-            .map(|v| v.iter().map(|x| f32::from(*x)).collect())
+        Semantic::vector(self, id).map(|v| v.iter().map(|x| f32::from(*x)).collect())
     }
 }
 

@@ -145,8 +145,10 @@ impl<'a> ListRepository<'a> {
         let rows = match list {
             ListRef::Watchlist => {
                 sqlx::query(
-                    "SELECT media_item_id, priority, note, added_at FROM watchlist_items
-                     WHERE profile_id = ? ORDER BY position, added_at DESC, media_item_id",
+                    "SELECT w.media_item_id, w.priority, w.note, w.added_at
+                       FROM watchlist_items w JOIN media_items m ON m.id = w.media_item_id
+                      WHERE w.profile_id = ? AND m.kind NOT IN ('manga_chapter', 'comic_issue')
+                      ORDER BY w.position, w.added_at DESC, w.media_item_id",
                 )
                 .bind(profile_id)
                 .fetch_all(self.db.pool())

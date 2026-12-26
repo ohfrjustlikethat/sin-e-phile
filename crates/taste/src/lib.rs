@@ -123,7 +123,7 @@ pub fn seed(semantic: &mut Semantic, liked: &[(i64, f64)], love: Option<&str>) -
     let mut vectors: Vec<(Vec<f32>, f64)> = liked
         .iter()
         .filter_map(|(id, w)| {
-            let v = semantic.index.vector(*id)?;
+            let v = semantic.vector(*id)?;
             Some((v.iter().map(|x| f32::from(*x)).collect(), *w))
         })
         .collect();

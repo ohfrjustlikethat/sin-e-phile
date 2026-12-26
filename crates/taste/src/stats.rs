@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use sinephile_persistence::repositories::{
-    LibraryRepository, MediaRepository, ProfileRepository, Viewing,
+    LibraryRepository, MediaRepository, ProfileRepository, Viewing, WorkRepository,
 };
 use sinephile_persistence::time::secs_of_any;
 use sinephile_persistence::{Db, DbError};
@@ -261,7 +261,15 @@ pub fn shelves(rows: &[FileShape]) -> Vec<Shelf> {
 pub async fn gather(db: &Db, profile: i64, year: i64) -> Result<(Stats, Vec<Shelf>), DbError> {
     let profiles = ProfileRepository::new(db);
     let viewings = profiles.viewings(profile).await?;
-    let ratings = profiles.ratings_stored(profile).await?;
+    let mut ratings = profiles.ratings_stored(profile).await?;
+    let rated: Vec<i64> = ratings.iter().map(|r| r.0).collect();
+    let books: HashSet<i64> = WorkRepository::new(db)
+        .works(&rated)
+        .await?
+        .into_iter()
+        .map(|w| w.id)
+        .collect();
+    ratings.retain(|r| !books.contains(&r.0));
     let mut ids: Vec<i64> = viewings.iter().map(|v| v.media_item_id).collect();
     ids.extend(ratings.iter().map(|r| r.0));
     ids.sort_unstable();

@@ -2,9 +2,9 @@
 //! and decayed, its modes built from the liked titles' vectors, and recommendations taken
 //! across the modes.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use sinephile_persistence::repositories::{MediaRepository, ProfileRepository};
+use sinephile_persistence::repositories::{EpisodeRepository, MediaRepository, ProfileRepository};
 use sinephile_persistence::{Db, DbError};
 use sinephile_search_engine::Semantic;
 
@@ -24,6 +24,10 @@ pub fn day_of(text: &str) -> Option<f64> {
     Some((era * 146_097 + doe - 719_468) as f64)
 }
 
+/// Parts of a show, or of a series of books, finished before it counts as one gone through: once, however many follow.
+/// Fewer if it has fewer.
+pub const FOLLOWED: usize = 3;
+
 /// Every signal of a profile with its age in days at `today` (days since 1970).
 pub async fn signals(
     db: &Db,
@@ -34,7 +38,27 @@ pub async fn signals(
     let media = MediaRepository::new(db);
     let age = |t: &str| day_of(t).map_or(0.0, |d| (today - d).max(0.0));
     let mut out = Vec::new();
-    for v in profiles.viewings(profile).await? {
+    let mut viewings = profiles.viewings(profile).await?;
+    viewings.extend(profiles.readings(profile).await?);
+    let ids: Vec<i64> = viewings.iter().map(|v| v.media_item_id).collect();
+    let whole: HashMap<i64, i64> = EpisodeRepository::new(db)
+        .series_of_many(&ids)
+        .await?
+        .into_iter()
+        .collect();
+    // Each show or series of books with parts met: the parts finished, and when one last was.
+    let mut parts: HashMap<i64, (HashSet<i64>, f64)> = HashMap::new();
+    for v in viewings {
+        if let Some(series) = whole.get(&v.media_item_id) {
+            let (finished, last) = parts
+                .entry(*series)
+                .or_insert_with(|| (HashSet::new(), f64::MAX));
+            if v.completed {
+                finished.insert(v.media_item_id);
+                *last = last.min(age(&v.started_at));
+            }
+            continue;
+        }
         let s = if v.completed {
             Signal::Completed
         } else {
@@ -50,10 +74,28 @@ pub async fn signals(
         };
         out.push((v.media_item_id, s, age(&v.started_at)));
     }
+    let begun: Vec<i64> = parts.keys().copied().collect();
+    let there_are: HashMap<i64, i64> = EpisodeRepository::new(db)
+        .how_many_of(&begun)
+        .await?
+        .into_iter()
+        .collect();
+    for (series, (finished, last)) in parts {
+        let all = there_are.get(&series).copied().unwrap_or(0);
+        let followed = finished.len() >= FOLLOWED || (all > 0 && finished.len() as i64 >= all);
+        // One begun is met, and says no more until it is followed.
+        out.push(match followed {
+            true => (series, Signal::Completed, last),
+            false => (series, Signal::AlreadySeen, 0.0),
+        });
+    }
     for (id, stars, at) in profiles.ratings(profile).await? {
         out.push((id, Signal::Rated(stars), age(&at)));
     }
     for id in profiles.watchlist(profile).await? {
+        out.push((id, Signal::Watchlisted, 0.0));
+    }
+    for id in profiles.to_read(profile).await? {
         out.push((id, Signal::Watchlisted, 0.0));
     }
     // Phase 18's dismissals: "not for me" against the title, "already seen" as met. "Not
@@ -85,7 +127,7 @@ pub async fn build(
         .into_iter()
         .filter(|(_, w)| *w > 0.0)
         .filter_map(|(id, w)| {
-            let v = semantic.index.vector(id)?;
+            let v = semantic.vector(id)?;
             Some((id, v.iter().map(|x| f32::from(*x)).collect(), w))
         })
         .collect();

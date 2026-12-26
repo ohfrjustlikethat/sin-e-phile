@@ -435,6 +435,12 @@ async fn episode_repository_surface() {
         None,
         "not an episode"
     );
+    // how_many_of: the episodes of each; one with none is not named
+    assert_eq!(
+        repo.how_many_of(&[series, s1e4]).await.unwrap(),
+        [(series, 3)]
+    );
+
     // series_of_many: each episode's series; what is not an episode is left out
     let mut of = repo.series_of_many(&[s2e1, series, s1e4]).await.unwrap();
     of.sort_unstable();
@@ -5863,8 +5869,8 @@ async fn work_repository_surface() {
 #[tokio::test]
 async fn nothing_to_read_is_among_what_is_watched() {
     use sinephile_persistence::repositories::{
-        CatalogueRepository, FileMatch, LibraryRepository, MatchMethod, NewLocalFile, NewWork,
-        Numbers, WorkRepository,
+        CatalogueRepository, FileMatch, LibraryRepository, ListRef, ListRepository, MatchMethod,
+        NewLocalFile, NewWork, Numbers, Viewing, WorkRepository,
     };
     use sinephile_persistence::Form;
 
@@ -5983,5 +5989,21 @@ async fn nothing_to_read_is_among_what_is_watched() {
     let recent = profiles.recent_positions(me, 9).await.unwrap();
     assert_eq!((recent.len(), recent[0].media_item_id), (1, film));
     let going = profiles.continue_watching(me, 9).await.unwrap();
+    for id in [part, film] {
+        profiles.record_viewing(me, id, 60, true, 10).await.unwrap();
+    }
+    for id in [lights, film] {
+        profiles.add_to_watchlist(me, id, None).await.unwrap();
+    }
+    let of = |log: Vec<Viewing>| log.iter().map(|v| v.media_item_id).collect::<Vec<_>>();
+    assert_eq!(of(profiles.viewings(me).await.unwrap()), [film]);
+    assert_eq!(of(profiles.readings(me).await.unwrap()), [part]);
+    assert_eq!(profiles.watchlist(me).await.unwrap(), [film]);
+    assert_eq!(profiles.to_read(me).await.unwrap(), [lights]);
+    let saved = ListRepository::new(&db)
+        .entries(me, ListRef::Watchlist)
+        .await
+        .unwrap();
+    assert_eq!((saved.len(), saved[0].media_item_id), (1, film));
     assert_eq!((going.len(), going[0].media_item_id), (1, film));
 }

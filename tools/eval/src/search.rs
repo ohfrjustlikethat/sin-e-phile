@@ -51,10 +51,11 @@ fn engine_with(
         .map_err(|e| EvalError::Missing(e.to_string()))?;
     let index = open(&index)?;
     Ok((
-        Engine::hybrid(Semantic {
+        Engine::hybrid(Semantic::new(
+            data_dir,
             index,
-            embedder: sinephile_search_engine::model::QueryModel::loaded(embedder),
-        }),
+            sinephile_search_engine::model::QueryModel::loaded(embedder),
+        )),
         true,
     ))
 }

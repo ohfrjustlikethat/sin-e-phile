@@ -39,6 +39,7 @@ use std::collections::HashMap;
 use sinephile_persistence::repositories::{Hit, MatchReason, MediaRepository, SearchRepository};
 use sinephile_persistence::{Db, DbError};
 use sinephile_vector_index::brute::cosine_i8;
+use sinephile_vector_index::flat::{self, Flat};
 use sinephile_vector_index::VectorIndex;
 
 pub use sinephile_embedder::{EmbedError, Embedder};
@@ -112,8 +113,33 @@ pub enum SearchError {
 /// queried, and an embedder with no index has nothing to search.
 pub struct Semantic {
     pub index: VectorIndex,
+    /// What there is to read, apart from the films, so that nothing found among films changes (Phase 26).
+    pub reading: Flat,
     /// Loaded when first needed and let go when idle in the app; loaded for good in the harnesses (Phase 22).
     pub embedder: model::QueryModel,
+}
+
+impl Semantic {
+    /// The films' index and what there is to read beside it, in `data_dir`.
+    pub fn new(
+        data_dir: &std::path::Path,
+        index: VectorIndex,
+        embedder: model::QueryModel,
+    ) -> Self {
+        let reading = flat::reading_path(data_dir);
+        Self {
+            reading: Flat::open(&reading, index.dimensions()),
+            index,
+            embedder,
+        }
+    }
+
+    /// Where a title is among the meanings, watched or read.
+    pub fn vector(&self, id: i64) -> Option<Vec<i8>> {
+        self.index
+            .vector(id)
+            .or_else(|| self.reading.vector(id).map(<[i8]>::to_vec))
+    }
 }
 
 pub struct Engine {
