@@ -24,10 +24,12 @@ async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "error"; e
 const KEY = ["subtitle-settings"];
 const FONTS = ["Segoe UI", "Arial", "Verdana", "Georgia", "Calibri"].map((f) => ({ value: f, label: f }));
 
+const SECOND = ["en", "fr", "de", "es", "it", "ja", "hi", "pt", "nl", "ko", "zh", "ru", "ar", "sv", "pl", "tr"];
+
 /** "en, French, de" → ["en", "fr", "de"]: codes or English names, in order. */
 export function parseLanguages(text: string): string[] {
   const byName = new Map<string, string>();
-  for (const code of ["en", "fr", "de", "es", "it", "ja", "hi", "pt", "nl", "ko", "zh", "ru", "ar", "sv", "pl", "tr"]) {
+  for (const code of SECOND) {
     byName.set(languageName(code).toLowerCase(), code);
   }
   const out: string[] = [];
@@ -88,6 +90,17 @@ function Form({ view, onSaved }: { view: SubtitleSettingsView; onSaved: () => vo
           label="Show subtitles even when the film is in one of these"
           description="Off: a film in a language you read plays without them, and a foreign one gets them."
         />
+      </div>
+
+      <div className="mt-4 max-w-[50%] pr-3">
+        {/* Appendix F, I06. */}
+        <Select
+          label="A second language, shown above"
+          options={[{ value: "", label: "None" }, ...SECOND.filter((c) => c !== parsed[0]).map((c) => ({ value: c, label: languageName(c) }))]}
+          value={s.second ?? ""}
+          onChange={(e) => set({ second: e.target.value || null })}
+        />
+        <p className="mt-1.5 text-[11px] leading-relaxed text-ink-faint">Shown with the first when the film has both.</p>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3">

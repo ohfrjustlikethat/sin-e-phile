@@ -54,3 +54,17 @@ CREATE TABLE series_playback (
     updated_at        TEXT    NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (profile_id, series_id)
 );
+
+-- Appendix F, I11: subtitles a person passed over for the next one, for one file, so it does not open with them again.
+-- The names are `subtitle_nudges`'.
+CREATE TABLE subtitle_rejects (
+    file_key     TEXT NOT NULL,
+    subtitle_key TEXT NOT NULL,
+    PRIMARY KEY (file_key, subtitle_key)
+) WITHOUT ROWID;
+
+-- Appendix F, I13: how many of a followed show's next episodes to keep on this PC (0 for none), and the sound and
+-- the quality to fetch them in.
+ALTER TABLE followed_shows ADD COLUMN keep_next INTEGER NOT NULL DEFAULT 0 CHECK (keep_next BETWEEN 0 AND 10);
+ALTER TABLE followed_shows ADD COLUMN keep_audio TEXT;
+ALTER TABLE followed_shows ADD COLUMN keep_quality TEXT;

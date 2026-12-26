@@ -61,6 +61,16 @@ interface MenuProps {
   /** The sleep timer, as it stands; each press moves it on (I02). */
   sleep: string;
   onSleep: () => void;
+  /** The part played over and over, as it stands (I09). */
+  repeat: string;
+  onRepeat: () => void;
+  /** Quiet speech brought up and loud scenes held down, for this profile (I04); null while it is asked. */
+  night: boolean | null;
+  onNight: () => void;
+  /** The next best subtitles, when the ones showing are wrong (I11). */
+  onNextSubtitles: () => void;
+  /** A second language with the first (I06). */
+  onSecondSubtitles: (id: number | null) => void;
   onSpeed: (faster: boolean) => void;
   onAudio: (id: number) => void;
   onSubtitles: (id: number | null) => void;
@@ -80,8 +90,10 @@ const small = "h-8 w-8 rounded-sm border border-line-strong text-[15px] text-ink
 export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerMenu(p, ref) {
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
+  const [seconds, setSeconds] = useState(false);
   const audio = p.tracks.filter((t) => t.kind === "audio");
   const subs = p.tracks.filter((t) => t.kind === "sub");
+  const second = subs.find((t) => t.second);
   const step = (key: "brightness" | "contrast" | "saturation", by: number) =>
     p.onPicture({ ...p.picture, [key]: Math.max(-100, Math.min(100, p.picture[key] + by)) });
   const zoom = (by: number) =>
@@ -95,7 +107,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
       data-cutout
       role="dialog"
       aria-label="Player menu"
-      className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(420px,38%)] flex-col gap-5 overflow-y-auto rounded-sm bg-surface px-5 py-5"
+      className="absolute top-[68px] right-3 bottom-[var(--above-bar,96px)] flex w-[min(420px,38%)] flex-col gap-5 overflow-y-auto rounded-sm bg-surface px-5 py-5"
     >
       {p.soundBusy && (
         <section aria-label="Sound device">
@@ -108,20 +120,33 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
           </button>
         </section>
       )}
-      {audio.length > 1 && (
-        <section aria-label="Sound">
-          <h2 className="label mb-1.5">Sound</h2>
-          {audio.map((t, i) => (
+      <section aria-label="Sound">
+        {!p.soundBusy && <h2 className="label mb-1.5">Sound</h2>}
+        {audio.length > 1 &&
+          audio.map((t, i) => (
             <button key={t.id} ref={i === 0 && !p.soundBusy ? first : undefined} type="button" className={row} onClick={() => p.onAudio(t.id)}>
               <span className="text-ink">{label(t)}</span>
               {t.selected && <span className="label text-ink-faint">Playing</span>}
             </button>
           ))}
-        </section>
-      )}
+        <button
+          type="button"
+          ref={audio.length > 1 || p.soundBusy ? undefined : first}
+          className={row}
+          aria-pressed={p.night === true}
+          onClick={p.onNight}
+          disabled={p.night === null}
+        >
+          <span>
+            <span className="block text-ink">Night mode</span>
+            <span className="block text-[12px] text-ink-faint">Speech brought up, loud scenes held down</span>
+          </span>
+          <span className="label text-ink-faint">{p.night ? "On" : "Off"}</span>
+        </button>
+      </section>
       <section aria-label="Subtitles">
         <h2 className="label mb-1.5">Subtitles</h2>
-        <button type="button" ref={audio.length > 1 || p.soundBusy ? undefined : first} className={row} onClick={() => p.onSubtitles(null)}>
+        <button type="button" className={row} onClick={() => p.onSubtitles(null)}>
           <span className="text-ink">Off</span>
           {!subs.some((t) => t.selected) && <span className="label text-ink-faint">Now</span>}
         </button>
@@ -131,6 +156,34 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
             {t.selected && <span className="label text-ink-faint">Now</span>}
           </button>
         ))}
+        {subs.some((t) => t.selected) && (
+          <button type="button" className={row} onClick={p.onNextSubtitles}>
+            <span className="text-ink-muted">Wrong ones? Try the next</span>
+          </button>
+        )}
+        {subs.length > 1 && (
+          <>
+            <button type="button" className={row} aria-expanded={seconds} onClick={() => setSeconds((v) => !v)}>
+              <span className="text-ink">A second language</span>
+              <span className="truncate text-[13px] text-ink-muted">{second ? label(second) : "Off"}</span>
+            </button>
+            {seconds && (
+              <div className="ml-2 flex flex-col border-l border-line-subtle pl-2" aria-label="A second language">
+                {second && (
+                  <button type="button" className={row} onClick={() => p.onSecondSubtitles(null)}>
+                    <span className="text-[13px] text-ink">Off</span>
+                  </button>
+                )}
+                {subs.filter((t) => !t.selected).map((t) => (
+                  <button key={t.id} type="button" className={row} onClick={() => p.onSecondSubtitles(t.id)}>
+                    <span className="text-[13px] text-ink">{label(t)}</span>
+                    {t.second && <span className="label text-ink-faint">Now</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
         <div className="mt-1 flex items-center gap-2 px-2">
           <span className="flex-1 text-[13px] text-ink-muted">Timing</span>
           <button type="button" className={small} aria-label="Subtitles earlier" onClick={() => p.onSubtitleDelay(-100)}>−</button>
@@ -198,6 +251,10 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
           <span className="text-ink">Sleep timer</span>
           <span className="tabular-nums text-ink-muted">{p.sleep}</span>
         </button>
+        <button type="button" className={row} aria-label={`Repeat a part: ${p.repeat}`} onClick={p.onRepeat}>
+          <span className="text-ink">Repeat a part</span>
+          <span className="tabular-nums text-ink-muted">{p.repeat}</span>
+        </button>
         <button type="button" className={row} onClick={p.onStats}>
           <span className="text-ink">Statistics</span>
           {p.stats && <span className="label text-ink-faint">On</span>}
@@ -239,7 +296,7 @@ export function ChaptersPanel({
       data-cutout
       role="dialog"
       aria-label="Chapters"
-      className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(420px,38%)] flex-col overflow-y-auto rounded-sm bg-surface px-5 py-5"
+      className="absolute top-[68px] right-3 bottom-[var(--above-bar,96px)] flex w-[min(420px,38%)] flex-col overflow-y-auto rounded-sm bg-surface px-5 py-5"
     >
       <h2 className="label mb-1.5">Chapters</h2>
       {chapters.map((c, i) => (

@@ -82,6 +82,44 @@ impl Direct {
     }
 }
 
+/// A film's two ends, each this long, are what a subtitle site knows it by.
+const END: u64 = 64 * 1024;
+
+/// The length of what `url` streams, its first 64 KiB and its last (Appendix F, I53; D71), asked for as ranges so that
+/// nothing between them is fetched. `None` for a server that does not say or does not do ranges, and for anything too
+/// short to be a film.
+pub async fn ends(url: &str, wait: Duration) -> Option<(u64, Vec<u8>, Vec<u8>)> {
+    let client = reqwest::Client::builder().timeout(wait).build().ok()?;
+    let part = |range: String| {
+        let request = client.get(url).header(reqwest::header::RANGE, range);
+        async move {
+            let r = request.send().await.ok()?;
+            if r.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+                return None;
+            }
+            let said = r.headers().get(reqwest::header::CONTENT_RANGE)?;
+            let total: u64 = said.to_str().ok()?.rsplit('/').next()?.parse().ok()?;
+            // A server may send more than it was asked for; no more than this is ever read.
+            let (mut r, mut got) = (r, Vec::new());
+            while (got.len() as u64) < END {
+                match r.chunk().await.ok()? {
+                    Some(c) => got.extend_from_slice(&c),
+                    None => break,
+                }
+            }
+            got.truncate(END as usize);
+            Some((total, got))
+        }
+    };
+    let (total, head) = part(format!("bytes=0-{}", END - 1)).await?;
+    if total < 2 * END {
+        return None;
+    }
+    let (_, tail) = part(format!("bytes={}-{}", total - END, total - 1)).await?;
+    let whole = head.len() as u64 == END && tail.len() as u64 == END;
+    whole.then_some((total, head, tail))
+}
+
 /// `<path>.part`: where the bytes go until the last one is in.
 pub fn part_of(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();

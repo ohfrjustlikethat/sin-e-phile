@@ -838,6 +838,26 @@ try {
   check(held.length >= 3 && held.every((a) => a.action.seconds === -10),
     `Left held for 0.9 s scrubs back: ${held.length} steps of 10 s`);
 
+  // Phase 24: at an opening the skip is offered with its button, and A takes it: the film is not paused by the press.
+  const at = (position) => evalJs(`__emit("player-state", { position: ${position}, duration: 5640, paused: false, buffered_until: null,
+    volume: 105, muted: false, speed: 1, hwdec: null, ended: false, started: true, chapter: 0, dropped_frames: 0, stall: null,
+    tracks: [{ id: 1, kind: "audio", lang: "en", title: "English", selected: true, second: false },
+             { id: 3, kind: "sub", lang: "en", title: "English", selected: true, second: false },
+             { id: 4, kind: "sub", lang: "de", title: "German", selected: false, second: false }] })`);
+  await at(1999.8);
+  const pausedBefore = (await calls("player_pause_still")).length;
+  await at(2000.1);
+  await waitFor(() => evalJs(`document.body.textContent.includes("Skip intro")`), "the skip to be offered", 25);
+  await shoot("05b-skip");
+  const clear = await evalJs(`(() => { const [c, b] = [document.querySelector("[data-skip]"), document.querySelector("[data-player-bar]")].map((e) => e?.getBoundingClientRect());
+    return c && b ? Math.round(b.top - c.bottom) : null; })()`);
+  check(clear !== null && clear >= 8, `the skip clears the bar, its line of pad buttons too (${clear} px over it)`);
+  await press(B.A);
+  const past = await waitFor(async () => (await actions("seek_to")).find((a) => a.action.seconds === 2062), "the opening skipped", 25);
+  check(!!past && (await calls("player_pause_still")).length === pausedBefore, "A on 'Skip intro' goes to its end (34:22), and does not pause");
+  check((await calls("note_skip")).some((c) => c.kind === "opening" && c.taken === true), "and it is learnt from");
+  await at(2063);
+
   // Phase 16 E1: every control in the full panel is reachable by pad. Walk it row by row —
   // right along a row until focus stops moving, then down — marking what focus lands on,
   // and compare with every enabled control the panel holds.

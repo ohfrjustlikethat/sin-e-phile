@@ -7,6 +7,7 @@ import { usePlaybackChoice } from "@/lib/playbackChoice";
 import { shortPlace } from "@/features/player/place";
 import { airsLine } from "./airing";
 import { ChoiceRow } from "./ChoiceRow";
+import { SeasonDownload } from "./SeasonDownload";
 import { SeriesMarks } from "./Watched";
 import { SeasonHeader } from "@/features/ratings/TitleRating";
 
@@ -148,6 +149,16 @@ export function SeriesSection({ id }: { id: number }) {
           seasonTotal={episodes.data?.length ?? 0}
           showSeen={series.data.watched}
           showTotal={seasons.reduce((n, s) => n + s.episodes, 0)}
+        />
+      )}
+      {series.data && seasons.length > 0 && (
+        <SeasonDownload
+          series={id}
+          season={chosen}
+          toFetch={seasons.find((s) => s.number === chosen)?.to_fetch ?? 0}
+          seen={(episodes.data ?? []).filter((e) => e.watched).length}
+          total={episodes.data?.length ?? 0}
+          keep={series.data.keep_next}
         />
       )}
       {series.data && series.data.on_this_pc + series.data.also_here.length > 0 && (

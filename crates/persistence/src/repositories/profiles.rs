@@ -78,6 +78,16 @@ pub enum WatchScope {
     Series(i64),
 }
 
+/// A show whose next episodes one profile keeps on this PC (Appendix F, I13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptShow {
+    pub profile_id: i64,
+    pub series_id: i64,
+    pub episodes: i64,
+    pub audio: Option<String>,
+    pub quality: Option<String>,
+}
+
 pub struct ProfileRepository<'a> {
     db: &'a Db,
 }
@@ -455,6 +465,53 @@ impl<'a> ProfileRepository<'a> {
             .await?
             .rows_affected();
         Ok(changed == 1)
+    }
+
+    /// Keep the next `episodes` of a show on this PC (Appendix F, I13), fetched in this sound and quality when they say;
+    /// 0 is no longer. Keeping a show's next episodes follows it: what airs next is part of what is next.
+    pub async fn keep_next(
+        &self,
+        profile_id: i64,
+        series_id: i64,
+        episodes: i64,
+        audio: Option<&str>,
+        quality: Option<&str>,
+    ) -> Result<(), DbError> {
+        if episodes > 0 {
+            self.follow(profile_id, series_id, true).await?;
+        }
+        sqlx::query(
+            "UPDATE followed_shows SET keep_next = ?3, keep_audio = ?4, keep_quality = ?5
+              WHERE profile_id = ?1 AND series_id = ?2",
+        )
+        .bind(profile_id)
+        .bind(series_id)
+        .bind(episodes)
+        .bind(audio)
+        .bind(quality)
+        .execute(self.db.pool())
+        .await?;
+        Ok(())
+    }
+
+    /// Every show whose next episodes are kept, by every profile.
+    pub async fn kept_shows(&self) -> Result<Vec<KeptShow>, DbError> {
+        let rows = sqlx::query(
+            "SELECT profile_id, series_id, keep_next, keep_audio, keep_quality FROM followed_shows
+              WHERE keep_next > 0 ORDER BY profile_id, series_id",
+        )
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|r| KeptShow {
+                profile_id: r.get(0),
+                series_id: r.get(1),
+                episodes: r.get(2),
+                audio: r.get(3),
+                quality: r.get(4),
+            })
+            .collect())
     }
 
     /// Whether this profile follows the show.

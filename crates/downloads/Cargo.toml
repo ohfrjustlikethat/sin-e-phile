@@ -12,6 +12,7 @@ description = "The download queue: priorities, schedules, limits, a pluggable ba
 sinephile-persistence = { path = "../persistence" }
 sinephile-torrent = { path = "../torrent" }
 sinephile-library = { path = "../library" }
+source-protocol = { path = "../source-protocol" }
 async-trait = "=0.1.92"
 sinephile-metadata-api = { path = "../metadata-api" }
 serde = { version = "1", features = ["derive"] }

@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use sinephile_persistence::repositories::SubtitleRepository;
 use sinephile_persistence::Db;
 use sinephile_subtitles::opensubtitles::OpenSubtitles;
-use sinephile_subtitles::plan::{plan, Alignment, Film, Show, Speech, Track, Wants};
+use sinephile_subtitles::plan::{
+    plan, same_track, Alignment, Asked, Before, Film, Show, Speech, Stream, Track, Wants,
+};
 use subtitle_align::cue::{cues, Format};
 
 const DAY: &str = "2026-11-06";
@@ -82,17 +84,25 @@ fn folder(subtitle: &str) -> (tempfile::TempDir, PathBuf) {
 fn wants() -> Wants {
     Wants {
         languages: vec!["en".into()],
-        always: false,
+        ..Wants::default()
     }
 }
 
 fn film<'a>(path: &'a Path, audio: Option<&'a str>, tracks: Vec<Track>) -> Film<'a> {
     Film {
-        target: path.to_str().unwrap(),
-        local: Some(path),
         audio_language: audio,
         tracks,
-        torrent: vec![],
+        ..Film::on_disk(path, path.to_str().unwrap())
+    }
+}
+
+fn track(id: i64, language: &str, title: &str, forced: bool) -> Track {
+    let some = |s: &str| (!s.is_empty()).then(|| s.to_string());
+    Track {
+        id,
+        language: some(language),
+        title: some(title),
+        forced,
     }
 }
 
@@ -127,18 +137,7 @@ async fn audio_in_your_language_needs_no_subtitles_unless_asked() {
 async fn an_embedded_track_in_your_language_is_shown_as_it_is() {
     let (dir, path) = folder(&srt(0, 1.0));
     let db = Db::in_memory().await.unwrap();
-    let tracks = vec![
-        Track {
-            id: 2,
-            language: Some("fra".into()),
-            forced: false,
-        },
-        Track {
-            id: 3,
-            language: Some("eng".into()),
-            forced: false,
-        },
-    ];
+    let tracks = vec![track(2, "fra", "", false), track(3, "eng", "", false)];
     let f = film(&path, Some("ja"), tracks);
     let p = run(&f, &wants(), Alignment::Speech(&trace()), dir.path(), &db).await;
     assert_eq!(
@@ -158,6 +157,7 @@ async fn a_file_beside_the_film_is_aligned_to_its_speech() {
         path: out,
         note,
         language,
+        in_step: true,
     } = &p.show
     else {
         panic!("{:?}", p.show)
@@ -325,6 +325,7 @@ async fn a_persons_subtitles_come_before_ones_made_here_and_a_forced_track_does_
     let track = |forced| Track {
         id: 4,
         language: Some("eng".into()),
+        title: None,
         forced,
     };
     let f = film(&path, Some("ja"), vec![track(false)]);
@@ -336,5 +337,292 @@ async fn a_persons_subtitles_come_before_ones_made_here_and_a_forced_track_does_
         matches!(&p.show, Show::File { path, .. } if *path == made),
         "{:?}",
         p.show
+    );
+}
+
+#[test]
+fn a_show_goes_on_with_the_track_it_was_watched_with() {
+    let tracks = [
+        track(1, "eng", "Signs", true),
+        track(2, "eng", "", false),
+        track(3, "eng", "SDH", false),
+        track(4, "fra", "SDH", false),
+    ];
+    let pick = |l: Option<&str>, t: Option<&str>| same_track(&tracks, l, t).map(|t| t.id);
+    assert_eq!(
+        pick(Some("en"), Some("SDH")),
+        Some(3),
+        "the same name in the same language"
+    );
+    assert_eq!(
+        pick(Some("fr"), Some("Full")),
+        Some(4),
+        "the language, if the name is gone"
+    );
+    assert_eq!(
+        pick(Some("en"), None),
+        Some(2),
+        "a full track before a forced one"
+    );
+    assert_eq!(
+        pick(Some("de"), Some("SDH")),
+        None,
+        "another language is another track"
+    );
+    assert_eq!(
+        pick(None, Some("SDH")),
+        None,
+        "one with a language is not one without"
+    );
+    let unnamed = [
+        track(1, "", "Stereo", false),
+        track(2, "", "Commentary", false),
+    ];
+    assert_eq!(
+        same_track(&unnamed, None, Some("Commentary")).map(|t| t.id),
+        Some(2)
+    );
+    assert_eq!(
+        same_track(&unnamed, None, None).map(|t| t.id),
+        None,
+        "nothing to go by"
+    );
+}
+
+#[tokio::test]
+async fn a_shows_subtitles_are_the_last_episodes() {
+    let (dir, path) = folder(&srt(0, 1.0));
+    let db = Db::in_memory().await.unwrap();
+    let tracks = || {
+        vec![
+            track(1, "eng", "", false),
+            track(2, "fra", "", false),
+            track(3, "fra", "SDH", false),
+        ]
+    };
+    let watched = |before: Before| Wants { before, ..wants() };
+    let at = |w: Wants, audio: &'static str| {
+        let (f, db, dir) = (film(&path, Some(audio), tracks()), &db, dir.path());
+        async move { run(&f, &w, Alignment::Duration(None), dir, db).await }
+    };
+    // French ones chosen over English sound: again, with the shift they were given.
+    let french = Before {
+        language: Some("fr".into()),
+        title: Some("SDH".into()),
+        delay_ms: 400,
+        ..Before::default()
+    };
+    let p = at(watched(french.clone()), "eng").await;
+    assert_eq!(p.show, Show::Embedded { track_id: 3 });
+    assert_eq!((p.nudge_ms, p.title.as_deref()), (400, Some("SDH")));
+    // This episode's own shift is its own.
+    SubtitleRepository::new(&db)
+        .set_nudge(&p.file_key, "embedded:3", -100)
+        .await
+        .unwrap();
+    assert_eq!(at(watched(french), "eng").await.nudge_ms, -100);
+    // Turned off for the show: off, whatever the sound.
+    let off = Before {
+        off: true,
+        ..Before::default()
+    };
+    assert!(matches!(
+        at(watched(off), "jpn").await.show,
+        Show::Off { .. }
+    ));
+    // A language this episode does not have: as if nothing had been chosen.
+    let korean = Before {
+        language: Some("ko".into()),
+        delay_ms: 400,
+        ..Before::default()
+    };
+    assert!(matches!(
+        at(watched(korean.clone()), "eng").await.show,
+        Show::Off { .. }
+    ));
+    let p = at(watched(korean), "jpn").await;
+    assert_eq!(
+        (p.show, p.nudge_ms),
+        (Show::Embedded { track_id: 1 }, 0),
+        "and no shift meant for others"
+    );
+}
+
+#[tokio::test]
+async fn a_shift_given_to_other_subtitles_is_not_added_to_ones_put_in_step() {
+    let (dir, path) = folder(&srt(1_500, 1.0));
+    let db = Db::in_memory().await.unwrap();
+    let w = Wants {
+        before: Before {
+            language: Some("en".into()),
+            delay_ms: 900,
+            ..Before::default()
+        },
+        ..wants()
+    };
+    let f = film(&path, Some("ja"), vec![]);
+    let p = run(&f, &w, Alignment::Speech(&trace()), dir.path(), &db).await;
+    assert!(
+        matches!(p.show, Show::File { in_step: true, .. }),
+        "{:?}",
+        p.show
+    );
+    assert_eq!(p.nudge_ms, 0);
+    // Where nothing puts them in step, the shift is what does.
+    let p = run(&f, &w, Alignment::Duration(None), dir.path(), &db).await;
+    assert!(
+        matches!(p.show, Show::File { in_step: false, .. }),
+        "{:?}",
+        p.show
+    );
+    assert_eq!(p.nudge_ms, 900);
+}
+
+#[tokio::test]
+async fn one_passed_over_is_not_shown_again_and_the_next_is() {
+    let (dir, path) = folder(&srt(0, 1.0));
+    let db = Db::in_memory().await.unwrap();
+    let repo = SubtitleRepository::new(&db);
+    let f = film(
+        &path,
+        Some("ja"),
+        vec![track(1, "eng", "", false), track(2, "eng", "SDH", false)],
+    );
+    let english = Wants {
+        languages: vec!["en".into()],
+        ..Wants::default()
+    };
+    let next = || run(&f, &english, Alignment::Duration(None), dir.path(), &db);
+    let mut seen = vec![];
+    for _ in 0..3 {
+        let p = next().await;
+        let key = p.subtitle_key.clone().expect("another");
+        repo.reject(&p.file_key, &key).await.unwrap();
+        seen.push(key);
+    }
+    assert_eq!(
+        seen,
+        ["embedded:1", "embedded:2", "file:Sunrise.1927.en.srt"]
+    );
+    let p = next().await;
+    assert!(
+        matches!(p.show, Show::Off { .. }),
+        "none left: {:?}",
+        p.show
+    );
+    repo.accept(&p.file_key, Some("embedded:2")).await.unwrap();
+    assert_eq!(
+        next().await.show,
+        Show::Embedded { track_id: 2 },
+        "chosen by hand after all"
+    );
+    repo.accept(&p.file_key, None).await.unwrap();
+    assert_eq!(
+        next().await.show,
+        Show::Embedded { track_id: 1 },
+        "the round starts again"
+    );
+}
+
+#[tokio::test]
+async fn a_second_language_goes_with_the_first() {
+    let (dir, path) = folder(&srt(0, 1.0));
+    let db = Db::in_memory().await.unwrap();
+    let two = |second: &str| Wants {
+        second: Some(second.into()),
+        ..wants()
+    };
+    let tracks = vec![track(1, "fra", "", false), track(2, "jpn", "", false)];
+    let f = film(&path, Some("jpn"), tracks.clone());
+    let p = run(&f, &two("ja"), Alignment::Duration(None), dir.path(), &db).await;
+    assert!(matches!(p.show, Show::File { .. }), "{:?}", p.show);
+    assert_eq!(p.second, Some(Show::Embedded { track_id: 2 }));
+    // The one language twice is one.
+    assert_eq!(
+        run(&f, &two("en"), Alignment::Duration(None), dir.path(), &db)
+            .await
+            .second,
+        None
+    );
+    // Nothing shown, nothing beside it.
+    let own = film(&path, Some("eng"), tracks);
+    let p = run(&own, &two("ja"), Alignment::Duration(None), dir.path(), &db).await;
+    assert!(matches!(p.show, Show::Off { .. }));
+    assert_eq!(p.second, None);
+}
+
+/// A torrent's stream: what it was asked for is counted.
+struct Swarm {
+    subtitle: PathBuf,
+    hashed: std::sync::atomic::AtomicU32,
+    fetched: std::sync::Mutex<Vec<u32>>,
+}
+impl Stream for Swarm {
+    fn hash(&self) -> Asked<'_, String> {
+        self.hashed
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Box::pin(async { Some("8e245d9679d31e12".to_string()) })
+    }
+    fn fetch(&self, index: u32) -> Asked<'_, PathBuf> {
+        self.fetched.lock().unwrap().push(index);
+        Box::pin(async { Some(self.subtitle.clone()) })
+    }
+}
+
+#[tokio::test]
+async fn subtitles_in_the_torrent_are_fetched_when_they_are_the_ones() {
+    let (dir, _) = folder(&srt(0, 1.0));
+    let db = Db::in_memory().await.unwrap();
+    let swarm = Swarm {
+        subtitle: dir.path().join("Sunrise.1927.en.srt"),
+        hashed: 0.into(),
+        fetched: std::sync::Mutex::default(),
+    };
+    let files = ["Sunrise.mkv", "Subs/French.srt", "Subs/English.srt"];
+    let torrent: Vec<(u32, String)> = (0..).zip(files.map(String::from)).collect();
+    let f = |tracks| Film {
+        target: "http://127.0.0.1:9/a/b",
+        local: None,
+        key: Some("torrent:b".into()),
+        audio_language: Some("de"),
+        tracks,
+        torrent: torrent.clone(),
+        file_index: 0,
+        stream: Some(&swarm),
+    };
+    let p = run(
+        &f(vec![]),
+        &wants(),
+        Alignment::Duration(None),
+        dir.path(),
+        &db,
+    )
+    .await;
+    assert!(
+        matches!(&p.show, Show::File { path, .. } if *path == swarm.subtitle),
+        "{:?}",
+        p.show
+    );
+    assert_eq!(p.subtitle_key.as_deref(), Some("torrent:Subs/English.srt"));
+    assert_eq!(
+        p.file_key, "torrent:b",
+        "kept by the torrent, not by an address that changes"
+    );
+    assert_eq!(*swarm.fetched.lock().unwrap(), [2]);
+    // An English track inside the film: nothing is asked of the swarm.
+    let p = run(
+        &f(vec![track(1, "eng", "", false)]),
+        &wants(),
+        Alignment::Duration(None),
+        dir.path(),
+        &db,
+    )
+    .await;
+    assert_eq!(p.show, Show::Embedded { track_id: 1 });
+    assert_eq!(swarm.fetched.lock().unwrap().len(), 1);
+    assert_eq!(
+        swarm.hashed.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "with no provider, no hash either"
     );
 }

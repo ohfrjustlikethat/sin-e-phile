@@ -71,6 +71,40 @@ impl<'a> SubtitleRepository<'a> {
         Ok(())
     }
 
+    /// Appendix F, I11: the subtitles passed over for the next one, for this file.
+    pub async fn rejected(&self, file_key: &str) -> Result<Vec<String>, DbError> {
+        Ok(sqlx::query_scalar(
+            "SELECT subtitle_key FROM subtitle_rejects WHERE file_key = ?1 ORDER BY subtitle_key",
+        )
+        .bind(file_key)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
+    /// This subtitle is wrong for this file: the next one, please.
+    pub async fn reject(&self, file_key: &str, subtitle_key: &str) -> Result<(), DbError> {
+        sqlx::query(
+            "INSERT INTO subtitle_rejects (file_key, subtitle_key) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+        )
+        .bind(file_key)
+        .bind(subtitle_key)
+        .execute(self.db.pool())
+        .await?;
+        Ok(())
+    }
+
+    /// Chosen by hand after all (`Some`), or every one gone through and the round starts again (`None`).
+    pub async fn accept(&self, file_key: &str, subtitle_key: Option<&str>) -> Result<(), DbError> {
+        sqlx::query(
+            "DELETE FROM subtitle_rejects WHERE file_key = ?1 AND (?2 IS NULL OR subtitle_key = ?2)",
+        )
+        .bind(file_key)
+        .bind(subtitle_key)
+        .execute(self.db.pool())
+        .await?;
+        Ok(())
+    }
+
     pub async fn quota(&self, provider: &str, day: &str) -> Result<QuotaDay, DbError> {
         let row = sqlx::query(
             "SELECT used, server_remaining FROM subtitle_quota WHERE provider = ?1 AND day = ?2",

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use sinephile_metadata_api::{FakeTransport, Response, Transport};
 use sinephile_persistence::repositories::SubtitleRepository;
 use sinephile_persistence::Db;
-use sinephile_subtitles::fetch::{fetch, offers, pick, take};
+use sinephile_subtitles::fetch::{fetch, offers, pick, take, Asked};
 use sinephile_subtitles::opensubtitles::{OpenSubtitles, FREE_DAILY};
 use sinephile_subtitles::{Found, Origin};
 
@@ -16,6 +16,14 @@ const DAY: &str = "2026-11-06";
 
 fn en() -> Vec<String> {
     vec!["en".into()]
+}
+
+fn asking<'a>(languages: &'a [String], today: &'a str) -> Asked<'a> {
+    Asked {
+        languages,
+        rejected: &[],
+        today,
+    }
 }
 
 fn search(file_id: i64, lang: &str, hash_match: bool) -> Response {
@@ -72,8 +80,7 @@ async fn an_embedded_track_is_used_without_a_single_request() {
         s.dir.path(),
         Some("8e245d9679d31e12"),
         vec![embedded.clone()],
-        &en(),
-        DAY,
+        asking(&en(), DAY),
     )
     .await
     .unwrap();
@@ -94,8 +101,7 @@ async fn a_download_is_asked_for_properly_and_cached() {
         &s.os,
         s.dir.path(),
         "8E245D9679D31E12",
-        &["fr".into(), "en".into()],
-        DAY,
+        asking(&["fr".into(), "en".into()], DAY),
     )
     .await
     .unwrap()
@@ -130,9 +136,15 @@ async fn a_download_is_asked_for_properly_and_cached() {
     assert_eq!((q.used, q.server_remaining), (1, Some(4)));
 
     // The same file and language again: from the cache, no request.
-    let again = fetch(&s.db, &s.os, s.dir.path(), "8E245D9679D31E12", &en(), DAY)
-        .await
-        .unwrap();
+    let again = fetch(
+        &s.db,
+        &s.os,
+        s.dir.path(),
+        "8E245D9679D31E12",
+        asking(&en(), DAY),
+    )
+    .await
+    .unwrap();
     assert_eq!(again, Some(got));
     assert_eq!(s.fake.request_count(), 3);
 }
@@ -145,15 +157,23 @@ async fn the_daily_quota_is_never_exceeded() {
     for i in 0..FREE_DAILY {
         one_download(&s.fake, 100 + i, 99);
         let hash = format!("{:016x}", i + 1);
-        assert!(fetch(&s.db, &s.os, s.dir.path(), &hash, &en(), DAY)
-            .await
-            .unwrap()
-            .is_some());
+        assert!(
+            fetch(&s.db, &s.os, s.dir.path(), &hash, asking(&en(), DAY),)
+                .await
+                .unwrap()
+                .is_some()
+        );
     }
     let before = s.fake.request_count();
-    let more = fetch(&s.db, &s.os, s.dir.path(), "00000000000000ff", &en(), DAY)
-        .await
-        .unwrap();
+    let more = fetch(
+        &s.db,
+        &s.os,
+        s.dir.path(),
+        "00000000000000ff",
+        asking(&en(), DAY),
+    )
+    .await
+    .unwrap();
     assert_eq!(more, None);
     assert_eq!(
         s.fake.request_count(),
@@ -175,8 +195,7 @@ async fn the_daily_quota_is_never_exceeded() {
         &s.os,
         s.dir.path(),
         "00000000000000ff",
-        &en(),
-        "2026-11-07"
+        asking(&en(), "2026-11-07"),
     )
     .await
     .unwrap()
@@ -187,17 +206,27 @@ async fn the_daily_quota_is_never_exceeded() {
 async fn the_providers_own_count_wins_when_it_is_lower() {
     let s = setup().await;
     one_download(&s.fake, 1, 0); // "0 left"
-    assert!(
-        fetch(&s.db, &s.os, s.dir.path(), "0000000000000001", &en(), DAY)
-            .await
-            .unwrap()
-            .is_some()
-    );
+    assert!(fetch(
+        &s.db,
+        &s.os,
+        s.dir.path(),
+        "0000000000000001",
+        asking(&en(), DAY),
+    )
+    .await
+    .unwrap()
+    .is_some());
     let before = s.fake.request_count();
     assert_eq!(
-        fetch(&s.db, &s.os, s.dir.path(), "0000000000000002", &en(), DAY)
-            .await
-            .unwrap(),
+        fetch(
+            &s.db,
+            &s.os,
+            s.dir.path(),
+            "0000000000000002",
+            asking(&en(), DAY),
+        )
+        .await
+        .unwrap(),
         None
     );
     assert_eq!(s.fake.request_count(), before);
@@ -209,18 +238,28 @@ async fn a_failed_attempt_gives_its_reservation_back() {
     // Nothing in English: the search was free, so the reservation returns.
     s.fake.push(search(5, "de", true));
     assert_eq!(
-        fetch(&s.db, &s.os, s.dir.path(), "0000000000000003", &en(), DAY)
-            .await
-            .unwrap(),
+        fetch(
+            &s.db,
+            &s.os,
+            s.dir.path(),
+            "0000000000000003",
+            asking(&en(), DAY),
+        )
+        .await
+        .unwrap(),
         None
     );
     // A refused key: an error, and the reservation returns.
     s.fake.push(Response::new(401, "{}"));
-    assert!(
-        fetch(&s.db, &s.os, s.dir.path(), "0000000000000004", &en(), DAY)
-            .await
-            .is_err()
-    );
+    assert!(fetch(
+        &s.db,
+        &s.os,
+        s.dir.path(),
+        "0000000000000004",
+        asking(&en(), DAY),
+    )
+    .await
+    .is_err());
     assert_eq!(
         SubtitleRepository::new(&s.db)
             .quota("opensubtitles", DAY)
@@ -247,10 +286,16 @@ async fn the_best_offer_is_this_files_own_timing() {
             {"attributes":{"language":"en","download_count":3,"moviehash_match":true,"files":[{"file_id":2}]}}
         ]}"#,
     ));
-    fetch(&s.db, &s.os, s.dir.path(), "0000000000000005", &en(), DAY)
-        .await
-        .unwrap()
-        .unwrap();
+    fetch(
+        &s.db,
+        &s.os,
+        s.dir.path(),
+        "0000000000000005",
+        asking(&en(), DAY),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     let requests = s.fake.requests.lock().unwrap().clone();
     assert_eq!(
         requests[1].body.as_deref(),
@@ -339,6 +384,74 @@ async fn the_viewer_chooses_among_the_offers_and_only_a_download_spends_the_budg
     .await
     .is_err());
     assert_eq!(quota().await, 1);
+}
+
+#[tokio::test]
+async fn one_passed_over_is_not_taken_from_the_cache_nor_downloaded_again() {
+    // Appendix F, I11: these are wrong for this film, the next please.
+    let s = setup().await;
+    let get = |rejected: Vec<String>| {
+        let s = &s;
+        async move {
+            fetch(
+                &s.db,
+                &s.os,
+                s.dir.path(),
+                "0000000000000011",
+                Asked {
+                    rejected: &rejected,
+                    ..asking(&en(), DAY)
+                },
+            )
+            .await
+            .unwrap()
+        }
+    };
+    one_download(&s.fake, 1, 9);
+    let first = get(vec![]).await.expect("the best offer");
+    let asked = s.fake.request_count();
+
+    s.fake.push(Response::new(
+        200,
+        "1\n00:00:01,000 --> 00:00:02,000\nHello\n",
+    ));
+    s.fake.push(Response::new(
+        200,
+        r#"{"link":"https://dl.example.test/2.srt","remaining":8}"#,
+    ));
+    s.fake.push(Response::new(
+        200,
+        r#"{"data":[
+            {"attributes":{"language":"en","download_count":900,"moviehash_match":true,"files":[{"file_id":1}]}},
+            {"attributes":{"language":"en","download_count":3,"moviehash_match":false,"files":[{"file_id":2}]}}
+        ]}"#,
+    ));
+    let passed = vec![first.origin.key()];
+    let second = get(passed.clone()).await.expect("the next offer");
+    let id = |f: &Found| match &f.origin {
+        Origin::Downloaded { file_id, .. } => file_id.clone(),
+        o => panic!("{o:?}"),
+    };
+    assert_eq!((id(&first).as_str(), id(&second).as_str()), ("1", "2"));
+    assert_eq!(s.fake.request_count(), asked + 3);
+
+    // Next time it is the second, from the cache.
+    assert_eq!(get(passed.clone()).await.as_ref(), Some(&second));
+    assert_eq!(s.fake.request_count(), asked + 3);
+
+    // Both passed over and nothing else offered: none, and nothing spent on finding that out.
+    s.fake.push(Response::new(
+        200,
+        r#"{"data":[{"attributes":{"language":"en","download_count":900,"moviehash_match":true,"files":[{"file_id":1}]}}]}"#,
+    ));
+    let both = vec![first.origin.key(), second.origin.key()];
+    assert_eq!(get(both).await, None);
+    let used = SubtitleRepository::new(&s.db)
+        .quota("opensubtitles", DAY)
+        .await
+        .unwrap()
+        .used;
+    assert_eq!(used, 2);
 }
 
 #[tokio::test]

@@ -5721,6 +5721,7 @@ dependencies = [
  "sinephile-metadata-api",
  "sinephile-persistence",
  "sinephile-torrent",
+ "source-protocol",
  "tempfile",
  "thiserror 2.0.20",
  "tokio",
@@ -5846,6 +5847,7 @@ name = "sinephile-playback"
 version = "0.1.0"
 dependencies = [
  "librqbit",
+ "sinephile-downloads",
  "sinephile-metadata-api",
  "sinephile-persistence",
  "sinephile-player",

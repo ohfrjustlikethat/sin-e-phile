@@ -13,6 +13,7 @@ description = "From a catalogue item to something playing: query, sources, ranki
 [dependencies]
 sinephile-tiers = { path = "../tiers" }
 sinephile-persistence = { path = "../persistence" }
+sinephile-downloads = { path = "../downloads" }
 sinephile-selection = { path = "../selection" }
 sinephile-sources = { path = "../sources" }
 sinephile-torrent = { path = "../torrent" }

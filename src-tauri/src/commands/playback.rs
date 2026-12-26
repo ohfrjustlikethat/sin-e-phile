@@ -282,6 +282,35 @@ pub async fn prepare_next(
     Ok(view)
 }
 
+/// What this machine plays well and what the viewer asked for: the rules a copy is chosen by, whether it is played or
+/// downloaded.
+pub(crate) fn choice(
+    state: &AppState,
+    language: Option<String>,
+    quality: Option<String>,
+    preferred: Option<String>,
+) -> sinephile_playback::Context {
+    let tier = state.effective_tier();
+    let hardware = state.hardware_profile();
+    let resolution = |code: Option<String>| {
+        code.as_deref()
+            .and_then(sinephile_selection::resolution_from_code)
+    };
+    sinephile_playback::Context {
+        machine: sinephile_playback::machine(
+            tier.allows(crate::tiers::Capability::HighResPlayback),
+            hardware.hardware_decode,
+            sinephile_tiers::decoders(),
+            hardware.hdr_display,
+        ),
+        audio_language: language,
+        wanted: resolution(quality),
+        // Settings → Playback (Phase 16): the healthy copy nearest it wins.
+        preferred: resolution(preferred),
+        ..Default::default()
+    }
+}
+
 async fn plan(
     state: &AppState,
     id: i32,
@@ -298,27 +327,7 @@ async fn plan(
     // means swarms are skipped, not that nothing can play.
     let rt = state.torrent().await.ok();
     let torrent = rt.as_ref().map(|r| (&r.engine, &r.server));
-    let tier = state.effective_tier();
-    let choice = sinephile_playback::Context {
-        machine: {
-            let hardware = state.hardware_profile();
-            sinephile_playback::machine(
-                tier.allows(crate::tiers::Capability::HighResPlayback),
-                hardware.hardware_decode,
-                sinephile_tiers::decoders(),
-                hardware.hdr_display,
-            )
-        },
-        audio_language: language,
-        wanted: quality
-            .as_deref()
-            .and_then(sinephile_selection::resolution_from_code),
-        // Settings → Playback (Phase 16): the healthy copy nearest it wins.
-        preferred: preferred
-            .as_deref()
-            .and_then(sinephile_selection::resolution_from_code),
-        ..Default::default()
-    };
+    let choice = choice(state, language, quality, preferred);
     let profile = state.profile().await?;
     let plan = sinephile_playback::plan_as(
         &db,
@@ -558,7 +567,11 @@ pub async fn end_viewing(
     // Phase 21: Continue watching changed, and the jump list follows it.
     tauri::async_runtime::spawn(crate::commands::desktop::refresh_jump_list(app.clone()));
     // And the Explorer extension's watched marks.
-    tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(app));
+    tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(app.clone()));
+    // Phase 24 (I13): the next episodes of a show kept on this PC moved on by one.
+    if completed {
+        tauri::async_runtime::spawn(crate::commands::season::top_up(app));
+    }
     Ok(())
 }
 

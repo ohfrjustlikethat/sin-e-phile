@@ -77,6 +77,15 @@ pub fn best<'a>(offers: &'a [Offer], languages: &[String]) -> Option<&'a Offer> 
         .map(|(_, o)| o)
 }
 
+/// What is asked for: these languages, best first, but none of the ones passed over (`Origin::key`'s names), on this day
+/// of the provider's count.
+#[derive(Debug, Clone, Copy)]
+pub struct Asked<'a> {
+    pub languages: &'a [String],
+    pub rejected: &'a [String],
+    pub today: &'a str,
+}
+
 /// The whole chain for one film: what is already here (`local`: embedded tracks, files
 /// beside it or in its torrent) if any of it will do, and only otherwise a provider.
 /// Phase 10 E3: an embedded track in a preferred language is used without a single
@@ -87,14 +96,14 @@ pub async fn pick<P: Provider>(
     data: &Path,
     media_hash: Option<&str>,
     local: Vec<Found>,
-    languages: &[String],
-    today: &str,
+    asked: Asked<'_>,
 ) -> Result<Option<Found>, FetchError> {
+    let languages = asked.languages;
     if !crate::worth_fetching(&local, languages) {
         return Ok(crate::choose(&local, languages).cloned());
     }
     if let (Some(p), Some(hash)) = (provider, media_hash) {
-        if let Some(f) = fetch(db, p, data, hash, languages, today).await? {
+        if let Some(f) = fetch(db, p, data, hash, asked).await? {
             return Ok(Some(f));
         }
     }
@@ -104,20 +113,27 @@ pub async fn pick<P: Provider>(
 
 /// Find a subtitle for the file with `media_hash` in one of `languages` (preferred
 /// first). `data` is the data folder; files go under `cache/subtitles/`. `today` is the
-/// UTC date, `YYYY-MM-DD`. `Ok(None)`: nothing to be had today.
+/// UTC date, `YYYY-MM-DD`; `rejected` names the ones not to take again. `Ok(None)`: nothing to be had today.
 pub async fn fetch<P: Provider>(
     db: &Db,
     provider: &P,
     data: &Path,
     media_hash: &str,
-    languages: &[String],
-    today: &str,
+    asked: Asked<'_>,
 ) -> Result<Option<Found>, FetchError> {
+    let Asked {
+        languages,
+        rejected,
+        today,
+    } = asked;
     let repo = SubtitleRepository::new(db);
     for lang in languages {
         if let Some(c) = repo.cached(media_hash, lang).await? {
-            if data.join(&c.relative_path).is_file() {
-                return Ok(Some(found(c, lang)));
+            let cached = found(c, lang);
+            let here = matches!(&cached.origin, crate::Origin::Downloaded { relative_path, .. }
+                if data.join(relative_path).is_file());
+            if here && !rejected.contains(&cached.origin.key()) {
+                return Ok(Some(cached));
             }
         }
     }
@@ -127,7 +143,7 @@ pub async fn fetch<P: Provider>(
     {
         return Ok(None);
     }
-    match download(&repo, provider, data, media_hash, languages, today).await {
+    match download(&repo, provider, data, media_hash, asked).await {
         Ok(Some(f)) => Ok(Some(f)),
         Ok(None) => {
             repo.release(provider.id(), today).await?;
@@ -199,10 +215,15 @@ async fn download<P: Provider>(
     provider: &P,
     data: &Path,
     media_hash: &str,
-    languages: &[String],
-    today: &str,
+    asked: Asked<'_>,
 ) -> Result<Option<Found>, FetchError> {
-    let offers = provider.search(media_hash, languages).await?;
+    let Asked {
+        languages,
+        rejected,
+        today,
+    } = asked;
+    let mut offers = provider.search(media_hash, languages).await?;
+    offers.retain(|o| !rejected.contains(&format!("{}:{}", provider.id(), o.file_id)));
     let Some(offer) = best(&offers, languages) else {
         return Ok(None);
     };

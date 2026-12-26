@@ -27,6 +27,7 @@ pub mod profiles;
 pub mod ratings;
 pub mod reset;
 pub mod search;
+pub mod season;
 pub mod series;
 pub mod shell;
 pub mod sources;

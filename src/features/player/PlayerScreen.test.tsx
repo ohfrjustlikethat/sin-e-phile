@@ -7,8 +7,10 @@ import type { ReactElement } from "react";
 
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
 
+/** The fake profile's night mode. */
+let night = false;
 const commands = {
-  playerOpen: vi.fn(() => ok(null)),
+  playerOpen: vi.fn((_target: string, _start: number | null, _id: number | null) => ok(null)),
   playerClose: vi.fn(() => ok(null)),
   playerLayout: vi.fn(() => ok(null)),
   playerAction: vi.fn(() => ok(null)),
@@ -43,6 +45,13 @@ const commands = {
   playerStats: vi.fn(() => ok([{ name: "Decoder", value: "d3d11va" }, { name: "Dropped frames", value: "0" }])),
   titleRating: vi.fn(() => ok(null)),
   playerSoundRetry: vi.fn(() => ok(true)),
+  nightMode: vi.fn(() => ok(night)),
+  setNightMode: vi.fn((on: boolean) => {
+    night = on;
+    return ok(null);
+  }),
+  subtitleNext: vi.fn(() => ok("English (SDH)")),
+  downloadTitle: vi.fn(() => ok(null)),
   facesStatus: vi.fn(() => Promise.resolve({ allowed: false, ready: false, bytes: 38_928_942 })),
   facesWatch: vi.fn(() => ok(null)),
   facesOnScreen: vi.fn(() => ok([] as { person_id: number; face: string }[])),
@@ -534,7 +543,10 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
   const NEXT = { id: 42, season: 1, episode: 2, title: "Traces to Nowhere", air_date: null };
   const STATE = {
     position: 0, duration: 1440, paused: false, buffered_until: null, volume: 100, muted: false, speed: 1,
-    hwdec: null, ended: false, started: true, chapter: null, tracks: [],
+    hwdec: null, ended: false, started: true, chapter: null, tracks: [], stall: null,
+  } as {
+    position: number; duration: number; paused: boolean; buffered_until: number | null; volume: number; muted: boolean;
+    speed: number; hwdec: null; ended: boolean; started: boolean; chapter: null; tracks: []; stall: object | null;
   };
   async function inTauri(run: () => Promise<void>) {
     const w = window as unknown as Record<string, unknown>;
@@ -586,7 +598,7 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
   it("N plays the next episode (Phase 11)", async () => {
     commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: NEXT }));
     render(<PlayerScreen />);
-    await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalledWith(1, false));
     await waitFor(() => {
       fireEvent.keyDown(window, { key: "n" });
       expect(commands.preparePlay).toHaveBeenCalledWith(42, null, null, null);
@@ -797,6 +809,72 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
       expect(commands.prepareNext).not.toHaveBeenCalled();
     });
     commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: null }));
+  });
+
+  it("says why a stream stopped once it has lasted, and hands it to Downloads (I07)", async () => {
+    const stall = { coming: 4.2e5, needed: 1.1e6, peers: 3 };
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      vi.useFakeTimers();
+      report({ position: 100, stall });
+      act(() => vi.advanceTimersByTime(2500));
+      expect(screen.queryByRole("status", { name: "Waiting for the film" })).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(600));
+      vi.useRealTimers();
+      const note = screen.getByRole("status", { name: "Waiting for the film" });
+      expect(note).toHaveTextContent("3 people are sharing it. It is coming at 420 KB/s, and needs 1.1 MB/s.");
+      fireEvent.click(within(note).getByRole("button", { name: "Download instead" }));
+      await waitFor(() => expect(note).toHaveTextContent("Downloading it"));
+      expect(commands.downloadTitle).toHaveBeenCalledWith(1, false, expect.any(String), null);
+      report({ position: 101, stall: null });
+      expect(screen.queryByRole("status", { name: "Waiting for the film" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("repeats a part: R at its start, at its end, and to stop (I09)", async () => {
+    await inTauri(async () => {
+      const { container } = render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      report({ position: 90 });
+      fireEvent.keyDown(window, { key: "r" });
+      expect(commands.playerAction).toHaveBeenLastCalledWith({ kind: "repeat", from: null, to: null });
+      expect(await screen.findByText("Repeat: from 1:30")).toBeInTheDocument();
+      report({ position: 100 });
+      fireEvent.keyDown(window, { key: "r" });
+      expect(commands.playerAction).toHaveBeenLastCalledWith({ kind: "repeat", from: 90, to: 100 });
+      expect(container.querySelector("[data-repeat]")).not.toBeNull();
+      fireEvent.keyDown(window, { key: "r" });
+      expect(commands.playerAction).toHaveBeenLastCalledWith({ kind: "repeat", from: null, to: null });
+      expect(container.querySelector("[data-repeat]")).toBeNull();
+    });
+  });
+
+  it("tries the next subtitles, shows a second language, and hears night mode (I04, I06, I11)", async () => {
+    const tracks = [
+      { id: 1, kind: "sub", lang: "en", title: null, selected: true, second: false },
+      { id: 2, kind: "sub", lang: "fr", title: null, selected: false, second: false },
+    ];
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      report({ position: 10, tracks } as never);
+      fireEvent.keyDown(window, { key: "t" });
+      expect(await screen.findByText("English (SDH)")).toBeInTheDocument();
+      act(() => void sendPlayerIntent({ kind: "player_menu" }));
+      const menu = await screen.findByRole("dialog", { name: "Player menu" });
+      const night = await within(menu).findByRole("button", { name: /Night mode/ });
+      await waitFor(() => expect(night).toBeEnabled());
+      expect(night).toHaveFocus();
+      fireEvent.click(night);
+      expect(commands.setNightMode).toHaveBeenCalledWith(true);
+      await waitFor(() => expect(night).toHaveAttribute("aria-pressed", "true"));
+      fireEvent.click(within(menu).getByRole("button", { name: /A second language/ }));
+      fireEvent.click(within(within(menu).getByLabelText("A second language", { selector: "div" })).getByRole("button", { name: "French" }));
+      expect(commands.playerAction).toHaveBeenLastCalledWith({ kind: "second_subtitles", id: 2 });
+      fireEvent.click(within(menu).getByRole("button", { name: /Try the next/ }));
+      expect(commands.subtitleNext).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("lists the chapters, and goes to the one chosen (I08)", async () => {

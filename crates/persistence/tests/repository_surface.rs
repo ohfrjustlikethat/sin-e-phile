@@ -1856,6 +1856,23 @@ async fn subtitle_repository_surface() {
         .expect("clear");
     assert_eq!(repo.nudge("hash:1", "embedded:3").await.unwrap(), None);
 
+    // reject / rejected / accept — per file, once each; one taken back, then all of them (Phase 24, I11)
+    for key in ["file:x.srt", "embedded:3", "file:x.srt"] {
+        repo.reject("hash:1", key).await.expect("reject");
+    }
+    repo.reject("hash:2", "embedded:3").await.unwrap();
+    assert_eq!(
+        repo.rejected("hash:1").await.expect("rejected"),
+        ["embedded:3", "file:x.srt"]
+    );
+    repo.accept("hash:1", Some("embedded:3"))
+        .await
+        .expect("accept");
+    assert_eq!(repo.rejected("hash:1").await.unwrap(), ["file:x.srt"]);
+    repo.accept("hash:1", None).await.unwrap();
+    assert!(repo.rejected("hash:1").await.unwrap().is_empty());
+    assert_eq!(repo.rejected("hash:2").await.unwrap(), ["embedded:3"]);
+
     // quota / reserve / release / set_server_remaining — never past the budget
     let day = "2026-11-06";
     assert_eq!(
@@ -4643,6 +4660,172 @@ async fn follows_and_upcoming_surface() {
     assert!(repo.follow(me, frieren, false).await.unwrap());
     assert!(!repo.follows(me, frieren).await.unwrap());
     assert_eq!(episodes.upcoming(me, 1_600, 10).await.unwrap(), vec![]);
+    // keep_next / kept_shows: keeping follows; 0 keeps none and follows still; unfollowed, nothing is kept (I13)
+    repo.keep_next(me, frieren, 3, Some("ja"), Some("full_hd"))
+        .await
+        .expect("keep_next");
+    assert!(repo.follows(me, frieren).await.unwrap());
+    let kept = repo.kept_shows().await.expect("kept_shows");
+    assert_eq!(kept.len(), 1);
+    assert_eq!(
+        (kept[0].profile_id, kept[0].series_id, kept[0].episodes),
+        (me, frieren, 3)
+    );
+    assert_eq!(
+        (kept[0].audio.as_deref(), kept[0].quality.as_deref()),
+        (Some("ja"), Some("full_hd"))
+    );
+    repo.keep_next(me, frieren, 0, None, None).await.unwrap();
+    assert!(repo.kept_shows().await.unwrap().is_empty());
+    assert!(repo.follows(me, frieren).await.unwrap());
+    repo.keep_next(me, frieren, 1, None, None).await.unwrap();
+    repo.follow(me, frieren, false).await.unwrap();
+    assert!(repo.kept_shows().await.unwrap().is_empty());
+}
+
+/// Phase 24, I12 and I13: a show's episodes in the order they are watched, each with what decides whether to fetch it.
+#[tokio::test]
+async fn a_shows_run_says_what_is_out_seen_here_and_coming() {
+    use sinephile_persistence::repositories::{
+        DownloadRepository, DownloadState, FileMatch, LibraryRepository, MatchMethod, NewDownload,
+        NewLocalFile, RunEpisode,
+    };
+    let db = Db::in_memory().await.expect("open");
+    let media = MediaRepository::new(&db);
+    let repo = EpisodeRepository::new(&db);
+    let show = media
+        .insert(&NewMediaItem {
+            kind: Some(MediaKind::AnimeSeries),
+            ..NewMediaItem::film("Frieren", 2023)
+        })
+        .await
+        .unwrap();
+    repo.create_series(show, false).await.unwrap();
+    let mut ids = Vec::new();
+    for (season, number, year, aired) in [
+        (Some(0), Some(1), 2023, None),
+        (Some(2), Some(2), 2024, None),
+        (Some(1), Some(2), 2023, Some("2023-10-06")),
+        (Some(1), Some(1), 2023, None),
+        (Some(2), Some(1), 2024, None),
+        (Some(1), Some(3), 2023, Some("2999-01-01")),
+        (Some(1), Some(4), 2999, None),
+        (None, None, 2023, None),
+    ] {
+        let id = media
+            .insert(&NewMediaItem {
+                kind: Some(MediaKind::Episode),
+                ..NewMediaItem::film("An Episode", year)
+            })
+            .await
+            .unwrap();
+        repo.create_episode(id, show, None, season, number, None)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE episodes SET air_date = ? WHERE media_item_id = ?")
+            .bind(aired)
+            .bind(id)
+            .execute(db.pool())
+            .await
+            .unwrap();
+        ids.push(id);
+    }
+    let me = ProfileRepository::new(&db).ensure_default().await.unwrap();
+    let other = ProfileRepository::new(&db)
+        .create("Ada", false)
+        .await
+        .unwrap();
+    // Seen by one profile, begun by the other.
+    let profiles = ProfileRepository::new(&db);
+    profiles
+        .record_viewing(me, ids[3], 1400, true, 1440)
+        .await
+        .unwrap();
+    profiles
+        .record_viewing(other, ids[2], 300, false, 300)
+        .await
+        .unwrap();
+    // The season still running: its second episode airs in the far future, and season 1 is untouched by that.
+    repo.set_next_airing(show, 2, 4_102_444_800).await.unwrap();
+    // One here, one queued, and one that was cancelled and then queued again: its newest download is what counts.
+    let library = LibraryRepository::new(&db);
+    let folder = library.add_folder("D:/TV").await.unwrap();
+    let file = library
+        .upsert_file(&NewLocalFile {
+            folder_id: folder,
+            path: "D:/TV/Frieren S01E02.mkv",
+            size_bytes: 1,
+            modified_at: None,
+        })
+        .await
+        .unwrap()
+        .id();
+    library
+        .set_match(
+            file,
+            &FileMatch {
+                media_item_id: ids[2],
+                confidence: 1.0,
+                method: MatchMethod::Metadata,
+                covers: 1,
+                confirmed: true,
+            },
+        )
+        .await
+        .unwrap();
+    let downloads = DownloadRepository::new(&db);
+    let queue = |id| NewDownload {
+        media_item_id: Some(id),
+        title: "Frieren",
+        source: "infohash:0",
+        torrent: None,
+        backend: "librqbit",
+        priority: 0,
+        limit_kib: None,
+        not_before: None,
+        reason: None,
+        file_index: None,
+    };
+    let first = downloads.add(&queue(ids[4])).await.unwrap();
+    downloads
+        .set_state(first, DownloadState::Cancelled)
+        .await
+        .unwrap();
+    downloads.add(&queue(ids[4])).await.unwrap();
+
+    let run = repo.run(me, show).await.expect("run");
+    let placed: Vec<_> = run
+        .iter()
+        .map(|e| (e.season, e.number, e.aired, e.watched, e.here))
+        .collect();
+    assert_eq!(
+        placed,
+        [
+            (Some(1), Some(1), true, true, false),
+            (Some(1), Some(2), true, false, true),
+            (Some(1), Some(3), false, false, false),
+            (Some(1), Some(4), false, false, false),
+            (Some(2), Some(1), true, false, false),
+            (Some(2), Some(2), false, false, false),
+            (None, None, true, false, false),
+            (Some(0), Some(1), true, false, false),
+        ]
+    );
+    let played = |run: &[RunEpisode]| -> Vec<i64> {
+        run.iter()
+            .filter(|e| e.played_at.is_some())
+            .map(|e| e.media_item_id)
+            .collect()
+    };
+    assert_eq!(played(&run), [ids[3]]);
+    assert_eq!(run[4].download.as_deref(), Some("queued"));
+    assert!(run
+        .iter()
+        .all(|e| e.media_item_id == ids[4] || e.download.is_none()));
+    // Each profile has its own.
+    let theirs = repo.run(other, show).await.unwrap();
+    assert!(theirs.iter().all(|e| !e.watched));
+    assert_eq!(played(&theirs), [ids[2]]);
 }
 
 /// Appendix F, I27: accepted_files lists what each present, accepted file is, with an episode's place; not a guess

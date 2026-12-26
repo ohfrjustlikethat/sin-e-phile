@@ -11,6 +11,7 @@ import {
   type TrackView,
 } from "@/lib/ipc";
 import { useFaces } from "@/lib/onScreen";
+import { useNightMode } from "@/lib/night";
 import { useUi, type Playing } from "@/lib/store";
 import { chapterTarget, clock, glide, keyIntent, nextSpeed, type Intent } from "./intents";
 import { usePadMode } from "@/design-system/focus/FocusLayer";
@@ -21,7 +22,10 @@ import { ChaptersPanel, PICTURE_DEFAULT, PlayerMenu, ShortcutsPanel, StatsPanel,
 import { EndCard, NextEpisodeCard } from "./WhatNext";
 import { moment, playsAt, prepareNow } from "./endCard";
 import { asks, nextSleep, sleepWords, useEvening } from "./evening";
+import { pressed, repeatWords, type Repeat } from "./repeat";
 import { SkipChip, useSkips } from "./SkipChip";
+import { StallNote } from "./StallNote";
+import { useStall } from "./stall";
 import { known, type Part } from "./skips";
 import { previewLeft, tileAt } from "./scrubPreview";
 import { useMadeNotice } from "@/lib/madeSubtitles";
@@ -168,9 +172,9 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   // The episodes either side (SPEC.md Phase 11): N/P and the stick clicks, and the card.
   const play = useUi((s) => s.play);
   const neighbours = useQuery({
-    queryKey: ["neighbours", playing?.mediaItemId],
+    queryKey: ["neighbours", playing?.mediaItemId, playing?.shuffle === true],
     queryFn: async () => {
-      const r = await commands.episodeNeighbours(playing?.mediaItemId ?? 0);
+      const r = await commands.episodeNeighbours(playing?.mediaItemId ?? 0, playing?.shuffle === true);
       return r.status === "ok" ? r.data : { previous: null, next: null };
     },
     enabled: playing?.mediaItemId != null,
@@ -213,6 +217,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   }, [playing]);
   const sleep = useEvening((s) => s.sleep);
   const setSleep = useEvening((s) => s.setSleep);
+  const shuffle = playing?.shuffle === true;
   const goTo = useCallback(
     async (id: number) => {
       if (going.current) return;
@@ -228,9 +233,16 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       if (!plan) return;
       useEvening.getState().nextEpisode();
       if (useEvening.getState().sleep === "episode") setSleep(null);
-      play({ target: plan.open, title: plan.title, mediaItemId: id, start: plan.start, follows: made !== null });
+      play({
+        target: plan.open,
+        title: plan.title,
+        mediaItemId: id,
+        start: shuffle ? null : plan.start,
+        follows: made !== null,
+        shuffle,
+      });
     },
-    [audio, quality, preferred, play, setSleep],
+    [audio, quality, preferred, play, setSleep, shuffle],
   );
   const nextId = next?.id ?? null;
   const local = !/^https?:/i.test(playing?.target ?? "");
@@ -365,6 +377,15 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     return () => window.clearTimeout(t);
   }, [nudge]);
   const [fullscreen, setFs] = useState(false);
+  // Appendix F: a part played over and over (I09), night mode (I04), and a stop to wait for the film (I07).
+  const [repeat, setRepeat] = useState<Repeat | null>(null);
+  const night = useNightMode();
+  const stall = useStall(!paused && state?.started ? state.stall : null);
+  const [instead, setInstead] = useState<string | null>(null);
+  useEffect(() => {
+    setRepeat(null);
+    setInstead(null);
+  }, [playing]);
 
   const stage = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -443,6 +464,9 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     const root = stage.current;
     const s = root?.getBoundingClientRect();
     if (!root || !s) return;
+    // What sits over the bar clears it, whatever its height: with a pad its buttons add a line, and larger text more.
+    const bar = bottom.current?.getBoundingClientRect();
+    if (bar) root.style.setProperty("--above-bar", `${Math.round(s.bottom - bar.top) + 12}px`);
     const marked = paused ? [] : [...root.querySelectorAll<HTMLElement>("[data-cutout]")];
     const cutouts = marked
       .map((el) => {
@@ -475,7 +499,11 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     const offScale = onScaleChange(layout);
     // An overlay appearing or going away reshapes the holes in the same frame.
     let queued = 0;
+    // One that grows with what it says (a stall's reason, a list opened) reshapes its own hole.
+    const sizes = () => stage.current?.querySelectorAll("[data-cutout]").forEach((el) => ro.observe(el));
+    sizes();
     const mo = new MutationObserver(() => {
+      sizes();
       if (queued) return;
       queued = requestAnimationFrame(() => {
         queued = 0;
@@ -546,6 +574,13 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     }, Math.max(0, sleep.at - Date.now()));
     return () => window.clearTimeout(t);
   }, [sleep, setSleep]);
+
+  // Appendix F, I07: the film handed to Downloads, to be watched whole when it is here.
+  const downloadInstead = useCallback(async () => {
+    if (filmId === null) return;
+    const r = await commands.downloadTitle(filmId, false, "It did not come fast enough to watch as it came", null);
+    setInstead(r.status === "ok" ? "Downloading it: it will be in Downloads, and in your library when it is done." : r.error);
+  }, [filmId]);
 
   // Leaving: the frame on screen goes with the viewer, shrinking into the tile they came from (ADR-0044, E11). Paused,
   // the still is that frame already; playing, it is asked for first (the video is a native window).
@@ -709,6 +744,17 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
         case "speed":
           act({ kind: "speed", speed: nextSpeed(s?.speed ?? 1, intent.faster) });
           break;
+        case "subtitle_next":
+          setNudge("Looking for others…");
+          void commands.subtitleNext().then((r) => setNudge(r.status === "ok" ? r.data : r.error));
+          break;
+        case "repeat": {
+          const now = pressed(repeat, s?.position ?? 0);
+          setRepeat(now);
+          act({ kind: "repeat", from: now?.to == null ? null : now.from, to: now?.to ?? null });
+          setNudge(now ? `Repeat: ${repeatWords(now).toLowerCase()}` : "Playing on");
+          break;
+        }
         case "subtitles_menu":
           setMenu((m) => (m === "sub" ? null : "sub"));
           break;
@@ -761,7 +807,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     },
     [
       act, audioDelayMs, chapters, fullscreen, goTo, leave, menu, mini, neighbours.data, next, panel, pause, paused,
-      resume, setMini, showNextCard, skips, state, togglePip, wake,
+      repeat, resume, setMini, showNextCard, skips, state, togglePip, wake,
     ],
   );
 
@@ -937,6 +983,12 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           chapters={chapters.length}
           onChapters={() => setPanel("chapters")}
           sleep={sleepWords(sleep, Date.now())}
+          repeat={repeatWords(repeat)}
+          onRepeat={() => run({ kind: "repeat" })}
+          night={night.on}
+          onNight={night.toggle}
+          onNextSubtitles={() => run({ kind: "subtitle_next" })}
+          onSecondSubtitles={(id) => act({ kind: "second_subtitles", id })}
           onSleep={() => setSleep(nextSleep(sleep, Date.now(), place !== null))}
           onMini={() => {
             setPanel(null);
@@ -974,7 +1026,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
             ref={preview}
             data-cutout
             aria-hidden
-            className="absolute bottom-[96px] overflow-hidden rounded-sm bg-surface"
+            className="absolute bottom-[var(--above-bar,96px)] overflow-hidden rounded-sm bg-surface"
             style={{ left: previewLeft(hover.x, width + 8, hover.barLeft, hover.barWidth) }}
           >
             {img && tile && (
@@ -1004,6 +1056,13 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
         />
       )}
       {!showNextCard && !paused && !panel && <SkipChip {...skips} pad={pad} />}
+      {stall && !panel && (
+        <StallNote
+          stall={stall}
+          asked={instead}
+          onDownload={filmId !== null && /^https?:/i.test(playing.target) ? () => void downloadInstead() : undefined}
+        />
+      )}
       {finished && playing.mediaItemId !== null && (
         <EndCard
           mediaItemId={playing.mediaItemId}
@@ -1057,12 +1116,13 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           </div>
           )}
 
-          <div ref={bottom} data-cutout className="absolute inset-x-3 bottom-3 rounded-sm bg-surface px-4 pt-3 pb-2.5">
+          <div ref={bottom} data-cutout data-player-bar className="absolute inset-x-3 bottom-3 rounded-sm bg-surface px-4 pt-3 pb-2.5">
             <Scrub
               position={position}
               duration={duration}
               buffered={state?.buffered_until ?? null}
               chapters={chapters}
+              repeat={repeat}
               onSeek={(t) => act({ kind: "seek_to", seconds: t })}
               onHover={setHover}
             />
@@ -1100,6 +1160,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
               <TrackMenu label="Subtitles" kind="sub" open={menu === "sub"} tracks={tracks}
                 onToggle={() => run({ kind: "subtitles_menu" })}
                 onPick={(id) => { act({ kind: "subtitles", id }); setMenu(null); }}
+                onNext={() => { run({ kind: "subtitle_next" }); setMenu(null); }}
                 onMore={() => run({ kind: "player_menu" })} />
               <button type="button" onClick={() => run({ kind: "mute" })} className="px-2 py-1 text-ink-muted hover:text-ink">
                 {/* What the button does. The level is said once, beside it, when it changes
@@ -1115,7 +1176,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
               </>
               )}
             </div>
-            {pad && <PadHints paused={paused} />}
+            {pad && <PadHints paused={paused} skip={skips.chip?.kind === "offer"} />}
           </div>
         </>
       )}
@@ -1124,12 +1185,13 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
 }
 
 function Scrub({
-  position, duration, buffered, chapters, onSeek, onHover,
+  position, duration, buffered, chapters, repeat, onSeek, onHover,
 }: {
   position: number;
   duration: number;
   buffered: number | null;
   chapters: ChapterView[];
+  repeat: Repeat | null;
   onSeek: (t: number) => void;
   /** The time under the pointer, and where the pointer is; null when it leaves. */
   onHover: (h: { time: number; x: number; barLeft: number; barWidth: number } | null) => void;
@@ -1157,6 +1219,14 @@ function Scrub({
         <div className="absolute inset-y-0 left-0 rounded-sm bg-line-strong" style={{ width: pct(buffered) }} />
       )}
       <div className="absolute inset-y-0 left-0 rounded-sm bg-oxblood-bright" style={{ width: pct(position) }} />
+      {/* The part played over and over (I09): a line over it, or a mark where it starts. */}
+      {repeat && (
+        <div
+          data-repeat
+          className="absolute -top-1 h-[2px] min-w-[2px] bg-ink"
+          style={{ left: pct(repeat.from), width: repeat.to === null ? 0 : `calc(${pct(repeat.to)} - ${pct(repeat.from)})` }}
+        />
+      )}
       {/* Chapter marks (Phase 11): a gap in the bar where each chapter begins. */}
       {chapters
         .filter((c) => (c.time ?? 0) > 0)
@@ -1173,7 +1243,7 @@ function Scrub({
 }
 
 function TrackMenu({
-  label, kind, open, tracks, onToggle, onPick, onMore,
+  label, kind, open, tracks, onToggle, onPick, onNext, onMore,
 }: {
   label: string;
   kind: "audio" | "sub";
@@ -1181,6 +1251,8 @@ function TrackMenu({
   tracks: TrackView[];
   onToggle: () => void;
   onPick: (id: number | null) => void;
+  /** Appendix F, I11: these are wrong, the next best. */
+  onNext?: () => void;
   /** Where the rest is, when what the film brought is not enough. */
   onMore?: () => void;
 }) {
@@ -1217,8 +1289,15 @@ function TrackMenu({
             </li>
           ))}
           {list.length === 0 && <li className="px-3 py-1.5 text-ink-faint">None in this file</li>}
-          {onMore && (
+          {onNext && list.some((t) => t.selected) && (
             <li className="mt-1 border-t border-line pt-1">
+              <button type="button" role="menuitem" onClick={onNext} className="w-full px-3 py-1.5 text-left text-ink-muted hover:bg-surface hover:text-ink">
+                Wrong ones? Try the next
+              </button>
+            </li>
+          )}
+          {onMore && (
+            <li>
               <button type="button" role="menuitem" onClick={onMore} className="w-full px-3 py-1.5 text-left text-ink-muted hover:bg-surface hover:text-ink">
                 Find more…
               </button>
@@ -1251,10 +1330,12 @@ const PAUSED_HINTS: [string, string][] = [
   ...PAD_HINTS.slice(3),
 ];
 
-function PadHints({ paused }: { paused: boolean }) {
+function PadHints({ paused, skip }: { paused: boolean; skip: boolean }) {
+  // While a skip is offered A takes it, and the bar says the same as its button.
+  const playing = skip ? [["A", "Skip"] as [string, string], ...PAD_HINTS.slice(1)] : PAD_HINTS;
   return (
     <div aria-label="Controller buttons" role="note" className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-ink-muted">
-      {(paused ? PAUSED_HINTS : PAD_HINTS).map(([b, what]) => (
+      {(paused ? PAUSED_HINTS : playing).map(([b, what]) => (
         <span key={what} className="flex items-center gap-1.5">
           <span className="hint-glyph" aria-hidden>
             {b}

@@ -84,6 +84,9 @@ pub struct Track {
     pub title: Option<String>,
     pub codec: Option<String>,
     pub selected: bool,
+    /// Shown as the second language's subtitles, above the picture's own (Appendix F, I06); not `selected` then.
+    #[serde(default)]
+    pub second: bool,
     /// A forced subtitle: only the foreign-language lines.
     #[serde(default)]
     pub forced: bool,
@@ -160,6 +163,16 @@ pub struct State {
     /// The first frame of what was last loaded is on screen. Until then the screen is
     /// the page's "opening" state, not a black video window.
     pub started: bool,
+    /// Playing stopped to wait for more of the film (Appendix F, I07), and what it needs a second against what it gets.
+    #[serde(default)]
+    pub stall: Option<Stall>,
+}
+
+/// A stop to wait for the film, in bytes a second. Neither number is always known.
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+pub struct Stall {
+    pub coming: Option<f64>,
+    pub needed: Option<f64>,
 }
 
 pub struct Player {
@@ -168,6 +181,9 @@ pub struct Player {
     events: Option<JoinHandle<()>>,
     pointer: Arc<Mutex<Option<PointerHandler>>>,
 }
+
+/// Night mode's filter: `docs/eval-results.md` has what it does to a film's loudness range.
+pub const NIGHT: &str = "lavfi=[dynaudnorm=f=250:g=7:p=0.5:m=8]";
 
 /// What the mouse did over the picture: `"click"` or `"move"`.
 pub type PointerHandler = Box<dyn Fn(&str) + Send + Sync>;
@@ -199,6 +215,8 @@ impl Player {
         set("keep-open", "yes")?;
         set("hr-seek", "yes")?;
         set("cache", "yes")?;
+        // Interlaced television and DVDs, without comb lines (Appendix F, I10): only frames marked interlaced are touched.
+        set("deinterlace", "auto")?;
         // mpv would load a subtitle beside the file by itself, unaligned, and report it as
         // a track. The subtitle chain (crates/subtitles) finds, aligns and loads those.
         set("sub-auto", "no")?;
@@ -425,6 +443,49 @@ impl Player {
         self.prop("sid", &id.map_or("no".to_string(), |i| i.to_string()))
     }
 
+    /// Show a second subtitle track with the first, above the picture's own (Appendix F, I06), or none.
+    pub fn set_second_subtitles(&self, id: Option<i64>) -> Result<(), PlayerError> {
+        self.prop(
+            "secondary-sid",
+            &id.map_or("no".to_string(), |i| i.to_string()),
+        )
+    }
+
+    /// Load a subtitle file and show it as the second language's.
+    pub fn add_second_subtitle(
+        &self,
+        path: &str,
+        title: &str,
+        lang: Option<&str>,
+    ) -> Result<(), PlayerError> {
+        let last = |p: &Self| {
+            p.tracks()
+                .iter()
+                .filter(|t| t.kind == "sub")
+                .map(|t| t.id)
+                .max()
+        };
+        let before = last(self);
+        self.cmd(&["sub-add", path, "auto", title, lang.unwrap_or("")])?;
+        match last(self) {
+            now if now > before => self.set_second_subtitles(now),
+            _ => Ok(()),
+        }
+    }
+
+    /// Appendix F, I09: play the part from `a` to `b` over and over; either `None` clears it.
+    pub fn set_repeat(&self, a: Option<f64>, b: Option<f64>) -> Result<(), PlayerError> {
+        let at = |t: Option<f64>| t.map_or("no".to_string(), |t| format!("{t:.3}"));
+        self.prop("ab-loop-a", &at(a))?;
+        self.prop("ab-loop-b", &at(b))
+    }
+
+    /// Appendix F, I04: night mode. Quiet speech brought up and loud scenes held down, for a film heard at a low volume
+    /// with someone asleep. The sound must be decoded here for it, so it wins over passthrough to a receiver.
+    pub fn set_night_mode(&self, on: bool) -> Result<(), PlayerError> {
+        self.prop("af", if on { NIGHT } else { "" })
+    }
+
     /// Load a subtitle file and show it (SPEC.md Phase 10).
     pub fn add_subtitle(
         &self,
@@ -636,6 +697,10 @@ impl Player {
             ended: self.flag("eof-reached"),
             seeking: self.flag("seeking"),
             started: self.seen.0.lock().expect("seen").first_frame_at.is_some(),
+            stall: self.flag("paused-for-cache").then(|| Stall {
+                coming: self.num("cache-speed"),
+                needed: self.needed(),
+            }),
             chapter: self.num("chapter").filter(|c| *c >= 0.0).map(|c| c as i64),
             dropped_frames: self.num("frame-drop-count").map(|n| n as i64),
             video_size: self
@@ -665,18 +730,37 @@ impl Player {
             .collect()
     }
 
+    /// How much of the film goes by in a second, in bytes: its size over its length, else its streams' bitrates now.
+    fn needed(&self) -> Option<f64> {
+        let speed = self.num("speed").unwrap_or(1.0);
+        let whole = self.num("file-size").zip(self.num("duration"));
+        let rate = match whole.filter(|(size, secs)| *size > 0.0 && *secs > 0.0) {
+            Some((size, secs)) => size / secs,
+            None => {
+                let bits = |k| self.num(k).unwrap_or(0.0);
+                (bits("video-bitrate") + bits("audio-bitrate")) / 8.0
+            }
+        };
+        (rate > 0.0).then_some(rate * speed)
+    }
+
     pub fn tracks(&self) -> Vec<Track> {
         let n = self.num("track-list/count").unwrap_or(0.0) as usize;
+        let second = self.num("secondary-sid").map(|v| v as i64);
         (0..n)
             .map(|i| {
                 let p = |k: &str| self.get(&format!("track-list/{i}/{k}"));
+                let id = p("id").and_then(|v| v.parse().ok()).unwrap_or(0);
+                let kind = p("type").unwrap_or_default();
+                let is_second = kind == "sub" && second == Some(id);
                 Track {
-                    id: p("id").and_then(|v| v.parse().ok()).unwrap_or(0),
-                    kind: p("type").unwrap_or_default(),
+                    id,
+                    kind,
+                    second: is_second,
                     lang: p("lang"),
                     title: p("title"),
                     codec: p("codec"),
-                    selected: p("selected").as_deref() == Some("yes"),
+                    selected: p("selected").as_deref() == Some("yes") && !is_second,
                     forced: p("forced").as_deref() == Some("yes"),
                     external: p("external").as_deref() == Some("yes"),
                 }

@@ -111,7 +111,7 @@ export function useSkips(
   return { chip: chip && (fresh || chrome || chip.kind !== "offer") ? chip : null, take, decline };
 }
 
-const box = "absolute right-3 bottom-[96px] flex items-center rounded-sm bg-surface text-[15px] text-ink";
+const box = "absolute right-3 bottom-[var(--above-bar,96px)] flex items-center rounded-sm bg-surface text-[15px] text-ink";
 const button = "rounded-sm px-5 py-3 hover:bg-raised";
 
 /** `pad`: a controller is in use, and A takes it. */

@@ -121,6 +121,9 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::subtitles::subtitle_choose,
             commands::subtitles::subtitle_load,
             commands::subtitles::subtitle_realign,
+            commands::subtitles::subtitle_next,
+            commands::player::night_mode,
+            commands::player::set_night_mode,
             commands::series::series_detail,
             commands::series::season_episodes,
             commands::series::set_watched,
@@ -245,6 +248,10 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::profiles::set_private_session,
             commands::profiles::hide_from_history,
             commands::series::follow_show,
+            commands::season::download_season,
+            commands::season::season_fetch,
+            commands::season::keep_next,
+            commands::season::random_episode,
             commands::series::show_followed,
             commands::series::upcoming,
             commands::backup::backups,
@@ -363,6 +370,7 @@ pub fn run() {
             tauri::async_runtime::spawn(commands::library::library_loop(app.handle().clone()));
             commands::binge::start(app.handle().clone());
             tauri::async_runtime::spawn(commands::downloads::downloads_loop(app.handle().clone()));
+            tauri::async_runtime::spawn(commands::season::top_up_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::home::warm_models(app.handle().clone()));
             tauri::async_runtime::spawn(commands::browse::warm(app.handle().clone()));
             tauri::async_runtime::spawn(commands::search::model_upkeep(app.handle().clone()));

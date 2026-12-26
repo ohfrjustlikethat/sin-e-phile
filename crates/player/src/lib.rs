@@ -17,7 +17,8 @@ pub mod thumbs;
 #[cfg(windows)]
 pub use host::{Cutout, Placement, VideoHost};
 pub use player::{
-    hdr_options, Chapter, Options, Player, PlayerError, State, SubtitleStyle, Track, ASPECTS,
+    hdr_options, Chapter, Options, Player, PlayerError, Stall, State, SubtitleStyle, Track,
+    ASPECTS, NIGHT,
 };
 
 /// Where libmpv is: `SINEPHILE_LIBMPV` if set, else `lib/libmpv-2.dll` beside the

@@ -13,6 +13,7 @@ import { useSetWatched } from "./Watched";
 import { ICONS, RoundAction } from "./RoundAction";
 import { ListsAction } from "./ListsAction";
 import { FollowAction } from "./FollowAction";
+import { RandomEpisode } from "./RandomEpisode";
 import { StreamsPanel } from "./StreamsPanel";
 import { DOWNLOADS, useDownloads } from "@/features/downloads/useDownloads";
 import { WATCHLIST } from "@/features/watchlist/WatchlistScreen";
@@ -268,6 +269,7 @@ export function DetailScreen() {
             <WatchlistAction id={d.id} />
             <ListsAction id={d.id} />
             <FollowAction id={d.id} />
+            <RandomEpisode id={d.id} show={d.title} />
           </div>
           <SeriesSection id={d.id} />
         </>

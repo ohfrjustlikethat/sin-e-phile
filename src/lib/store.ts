@@ -77,6 +77,8 @@ export interface Playing {
   start: number | null;
   /** It goes on from the episode before it, made ready while that one ended (Phase 24): no "Opening" in between. */
   follows?: boolean;
+  /** Picked at random from its show (Phase 24, I12): another at random comes after it. */
+  shuffle?: boolean;
 }
 
 interface UiState {

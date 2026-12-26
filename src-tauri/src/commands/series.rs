@@ -22,6 +22,8 @@ pub struct SeasonView {
     /// `None`: episodes without a season number.
     pub number: Option<i32>,
     pub episodes: i32,
+    /// How many a press of Download season would fetch (Appendix F, I13).
+    pub to_fetch: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -46,6 +48,10 @@ pub struct SeriesView {
     /// The episode this profile is in the middle of, or the one after the last it
     /// finished: the page's Resume (Phase 16). `None` until one is started.
     pub up_next: Option<UpNextView>,
+    /// How many of its next episodes are kept on this PC; 0 for none (I13).
+    pub keep_next: i32,
+    /// Its episodes stand alone, or this profile has seen them all: any will do (I12).
+    pub any_will_do: bool,
 }
 
 /// The episode a show's page offers to resume (`sinephile_taste::continuing`).
@@ -193,8 +199,13 @@ pub async fn series_detail(state: State<'_, AppState>, id: i32) -> Result<Series
         Err(_) => None,
     };
 
+    let me = state.profile().await?;
+    let (to_fetch, keep_next, any_will_do) =
+        crate::commands::season::facts(&db, me, series).await?;
     Ok(SeriesView {
         up_next,
+        keep_next: keep_next as i32,
+        any_will_do,
         on_this_pc: on_this_pc as i32,
         also_here,
         watched: watched as i32,
@@ -203,6 +214,7 @@ pub async fn series_detail(state: State<'_, AppState>, id: i32) -> Result<Series
             .map(|(n, count)| SeasonView {
                 number: n.map(|n| n as i32),
                 episodes: count as i32,
+                to_fetch: to_fetch.get(&n).copied().unwrap_or(0) as i32,
             })
             .collect(),
         next_airing: episodes
@@ -316,9 +328,21 @@ pub struct Neighbours {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn episode_neighbours(state: State<'_, AppState>, id: i32) -> Result<Neighbours, String> {
+pub async fn episode_neighbours(
+    state: State<'_, AppState>,
+    id: i32,
+    shuffle: bool,
+) -> Result<Neighbours, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let repo = EpisodeRepository::new(&db);
+    // Phase 24 (I12): an episode played at random goes on to another at random.
+    if let (true, Some((series, ..))) = (shuffle, repo.placement(i64::from(id)).await.map_err(err)?)
+    {
+        return Ok(Neighbours {
+            previous: None,
+            next: crate::commands::season::random_episode(state, series as i32, Some(id)).await?,
+        });
+    }
     Ok(Neighbours {
         previous: repo
             .previous_before(i64::from(id))
