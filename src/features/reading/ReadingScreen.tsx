@@ -4,7 +4,7 @@ import { openSettingsAt } from "@/lib/openSettings";
 import { usePageHeight } from "@/lib/pageHeight";
 import type { ReadingHome, WorkCard } from "@/lib/ipc";
 import { EVERY_WORK, useUi, type ReadingTab } from "@/lib/store";
-import { FORM_NAMES, goOn, useReadingChanges, useReadingHome } from "./data";
+import { FORM_NAMES, goOn, useReadingHome } from "./data";
 import { WorkIndex } from "./WorkIndex";
 import { WorkRail } from "./WorkRail";
 
@@ -19,7 +19,6 @@ const TABS = [
 ];
 
 export function ReadingScreen() {
-  useReadingChanges();
   const tab = useUi((s) => s.readingTab);
   const setTab = useUi((s) => s.setReadingTab);
   const home = useReadingHome();

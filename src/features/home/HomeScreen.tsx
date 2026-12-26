@@ -9,7 +9,7 @@ import { RateCard } from "@/features/ratings/RateCard";
 import { TitleRail } from "./TitleRail";
 import { FeatureBand, type Featured } from "./FeatureBand";
 import type { RailView } from "@/lib/ipc";
-import { useReadingChanges, useReadingOnHome } from "@/features/reading/data";
+import { useReadingOnHome } from "@/features/reading/data";
 import { WorkRail } from "@/features/reading/WorkRail";
 
 /**
@@ -160,7 +160,6 @@ export function HomeScreen() {
   const setup = useSetupFacts();
   // And what is being read, for the same reason: it is one question of the database for somebody who reads nothing.
   const reading = useReadingOnHome();
-  useReadingChanges();
   if (home.isPending || !setupKnown(setup) || reading.isPending) {
     return (
       <div className="flex flex-col gap-10 px-16 pt-12">

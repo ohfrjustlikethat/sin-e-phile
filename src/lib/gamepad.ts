@@ -319,7 +319,8 @@ const FOCUSABLE =
 function visibleFocusables(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => {
     const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+    // What is inert never takes focus, so a press towards it would do nothing.
+    return r.width > 0 && r.height > 0 && !el.closest("[inert]") && getComputedStyle(el).visibility !== "hidden";
   });
 }
 

@@ -95,6 +95,8 @@ export const Words = forwardRef<Turner, Props>(function Words(p, ref) {
   };
 
   const placed = useRef(false);
+  // The page a new layout puts the place on, until that page is the one showing.
+  const laid = useRef<number | null>(null);
   useLayoutEffect(() => {
     const el = flow.current;
     const box = view.current;
@@ -108,20 +110,23 @@ export const Words = forwardRef<Turner, Props>(function Words(p, ref) {
       const top = (found && (rectOf(found)?.top ?? 0) - el.getBoundingClientRect().top) ?? 0;
       box.scrollTop = to === "end" ? box.scrollHeight : top <= set.line ? 0 : top;
       setPages(1);
-      setPage(0);
+      setPage((laid.current = 0));
     } else {
       const columns = Math.max(1, Math.round((el.scrollWidth + set.gap) / stride));
       const count = Math.ceil(columns / set.columns);
       setPages(count);
       const column = to === "end" ? columns - 1 : found ? columnOf(rectOf(found)) : 0;
-      setPage(Math.min(count - 1, Math.floor(column / set.columns)));
+      setPage((laid.current = Math.min(count - 1, Math.floor(column / set.columns))));
     }
     placed.current = true;
     setReady(true);
   }, [html.data, set, size, stride, columnOf]);
 
-  // What is on the page now, said to whoever keeps the place.
-  const say = useCallback(() => {
+  // What is on the page now, said to whoever keeps the place. The place is the first of it, unless the page was only
+  // laid out anew: then it stays at the words it was at, or every change of the window would take it a little back.
+  const say = useCallback((scrolled = false) => {
+    if (laid.current !== null && laid.current !== page) return;
+    laid.current = null;
     const here = parts[part];
     const el = flow.current;
     const box = view.current;
@@ -137,7 +142,10 @@ export const Words = forwardRef<Turner, Props>(function Words(p, ref) {
       first = firstOn(all.current, (at, whole) => columnOf(rectOf(at, whole)) < from);
       after = page + 1 >= pages ? null : firstOn(all.current, (at, whole) => columnOf(rectOf(at, whole)) < from + set.columns);
     }
-    const at = here.start + Math.min(first ?? 0, here.chars);
+    const was = want.current;
+    const stays =
+      !scrolled && was !== "end" && "char" in was && was.char >= (first ?? 0) && (after === null || was.char < after);
+    const at = here.start + Math.min(stays ? was.char : (first ?? 0), here.chars);
     const end = part === parts.length - 1 ? book.chars : here.start + here.chars;
     const to = after === null ? end : here.start + after;
     want.current = { char: at - here.start };
@@ -302,7 +310,7 @@ export const Words = forwardRef<Turner, Props>(function Words(p, ref) {
       onClick={(e) => void press(e)}
       onScroll={() => {
         window.clearTimeout(scrolling.current);
-        scrolling.current = window.setTimeout(say, 120);
+        scrolling.current = window.setTimeout(() => say(true), 120);
       }}
       onWheel={(e) => {
         if (e.ctrlKey) {

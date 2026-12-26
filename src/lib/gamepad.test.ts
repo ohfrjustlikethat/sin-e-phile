@@ -487,6 +487,18 @@ describe("focus and the right stick, on a page (Phase 16)", () => {
     expect(document.activeElement?.id).toBe("name");
   });
 
+  it("what is inert is passed over: a press towards it would do nothing (Phase 26)", () => {
+    document.body.innerHTML =
+      '<main><button id="tab">For you</button><div inert><button id="cover">a cover, for show</button></div>' +
+      '<button id="go">Go on reading</button></main>';
+    place(byId("tab"), 0, 0, 100, 40);
+    place(byId("cover"), 0, 100, 200, 300);
+    place(byId("go"), 240, 380, 200, 40);
+    byId("go").focus();
+    expect(moveFocus("up")).toBe(true);
+    expect(document.activeElement?.id).toBe("tab");
+  });
+
   it("a dialog holds the D-pad: Down at its foot stays in it, where a plain group lets go", () => {
     for (const role of ["dialog", "group"]) {
       document.body.innerHTML =

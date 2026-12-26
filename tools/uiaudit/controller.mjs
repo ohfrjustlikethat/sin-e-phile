@@ -14,8 +14,8 @@
  * on-screen keyboard, A on the result, A on Play, A to pause, RT to seek, B to leave.
  * Each step asserts what the app did, and a screenshot of it is written to --out.
  *
- * Usage:  node tools/uiaudit/controller.mjs [--out <dir>] [--live]
- *         --live runs only Live Channels (live.mjs), for working on it.
+ * Usage:  node tools/uiaudit/controller.mjs [--out <dir>] [--live | --reading]
+ *         --live runs only Live Channels (live.mjs), --reading only Reading (reading.mjs), for working on them.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
@@ -25,10 +25,12 @@ import { createServer as createHttpServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { FAKE } from "./fake.mjs";
+import { servedPage } from "./fakeReading.mjs";
 import { liveByPad } from "./live.mjs";
+import { readingByPad } from "./reading.mjs";
 
 const ARGS = process.argv.slice(2);
-const ONLY_LIVE = ARGS.includes("--live");
+const ONLY = ARGS.includes("--live") ? "Live" : ARGS.includes("--reading") ? "Reading" : null;
 const OUT = ARGS.includes("--out") ? ARGS[ARGS.indexOf("--out") + 1] : "tools/uiaudit/out/controller";
 
 const freePort = () =>
@@ -121,13 +123,14 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".ico": "image/x-icon" };
 const server = createHttpServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (servedPage(path, res)) return;
   const file = resolve(DIST, `.${path === "/" ? "/index.html" : path}`);
   if (!file.startsWith(DIST) || !existsSync(file)) {
     res.writeHead(404).end();
     return;
   }
   let body = readFileSync(file);
-  if (file.endsWith("index.html")) body = body.toString().replace("<head>", `<head><script>${FAKE}${ONLY_LIVE ? ";window.__onboarded = true; window.__profiles = [window.__profiles[0]];" : ""}</script>`);
+  if (file.endsWith("index.html")) body = body.toString().replace("<head>", `<head><script>${FAKE}${ONLY ? ";window.__onboarded = true; window.__profiles = [window.__profiles[0]];" : ""}</script>`);
   res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);
 });
 await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
@@ -431,15 +434,26 @@ const key = async (k) => {
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: k });
   await sleep(90);
 };
-const KIT = { B, press, key, evalJs, waitFor, check, active, lands, calls, steerToButton, steerToEl, fillByPad, shoot, layoutAtSizes, sleep };
+/** A stick held over for a while, then let go. */
+const axis = async (i, v, ms) => {
+  await evalJs(`__padAxis(${i}, ${v})`);
+  await sleep(ms);
+  await evalJs(`__padAxis(${i}, 0)`);
+  await sleep(120);
+};
+const KIT = { B, press, axis, key, evalJs, waitFor, check, active, lands, calls, steerToButton, steerToEl, fillByPad, shoot, layoutAtSizes, sleep };
 
 // ── the flow ────────────────────────────────────────────────────────────────
 flow: try {
-  if (ONLY_LIVE) {
-    const live = `[...document.querySelectorAll("header nav button")].find((b) => b.textContent.trim() === "Live")`;
-    await waitFor(() => evalJs(`!!${live}`), "the masthead", 40);
-    await evalJs(`${live}.focus()`);
+  if (ONLY) {
+    const tab = `[...document.querySelectorAll("header nav button")].find((b) => b.textContent.trim() === "${ONLY}")`;
+    await waitFor(() => evalJs(`!!${tab}`), "the masthead", 40);
+    await evalJs(`${tab}.focus()`);
     await press(B.A);
+    if (ONLY === "Reading") {
+      await readingByPad(KIT);
+      break flow;
+    }
     await waitFor(() => evalJs(`!!document.querySelector('section[aria-label="Live Channels"]')`), "Live", 25);
     await liveByPad(KIT);
     break flow;
@@ -1363,6 +1377,8 @@ flow: try {
   await waitFor(() => cardIn("[data-pad-grid]", "Sunrise"), "the TV Shows index", 25);
   check(await goTab("Live"), "RB reaches Live");
   await liveByPad(KIT);
+  check(await goTab("Reading"), "RB reaches Reading");
+  await readingByPad(KIT);
   check(await goTab("Home"), "LB walks back to Home");
 
   // Reduced motion: every transform goes, the ring stops gliding.

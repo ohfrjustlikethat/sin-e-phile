@@ -147,6 +147,7 @@ export function WordOptions({
                 className={`text-[12px] ${on ? "text-ink" : "text-ink-muted hover:text-ink"}`}
               >
                 <span
+                  aria-hidden
                   data-paper={p}
                   className={`paper mb-1.5 grid h-14 place-items-center rounded-sm border text-[19px] ${on ? "border-ink" : "border-line-strong"}`}
                   style={{ fontFamily: FACES[faceOf(type)].family }}

@@ -28,6 +28,7 @@ import { createServer as createHttpServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { FAKE } from "./fake.mjs";
+import { servedPage } from "./fakeReading.mjs";
 
 const ARGS = process.argv.slice(2);
 const OUT = ARGS.includes("--out") ? ARGS[ARGS.indexOf("--out") + 1] : "tools/uiaudit/out/home";
@@ -114,6 +115,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".ico": "image/x-icon" };
 const server = createHttpServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (servedPage(path, res)) return;
   const file = resolve(DIST, `.${path === "/" ? "/index.html" : path}`);
   if (!file.startsWith(DIST) || !existsSync(file)) {
     res.writeHead(404).end();

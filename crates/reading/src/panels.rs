@@ -46,6 +46,11 @@ const WIDEST: f32 = 0.05;
 const STEEP: f32 = 0.2;
 /// How unlike the paper a drawn border is.
 const WALL: u8 = 140;
+/// On a page that is not black at its edges, a black line narrower than this is a panel's own border and no gutter.
+const INK: usize = 6;
+/// Lines of paper this near one another are the gaps of a screen of dots, or of hatching, when there are several.
+const SCREEN: usize = 24;
+const MESH: u32 = 4;
 /// How far in from its ends a gutter is looked at for a border across it, in parts of the page's width.
 const ENDS: f32 = 0.012;
 /// The thinnest panel, in parts of the page's width, and the smallest, in parts of its area.
@@ -92,15 +97,19 @@ impl Found {
     }
 }
 
+/// What is along the page's four edges, a pixel in from them.
+fn rim(page: &image::RgbImage) -> impl Iterator<Item = [u8; 3]> + '_ {
+    let (w, h) = page.dimensions();
+    (0..w)
+        .flat_map(move |x| [(x, 1), (x, h.saturating_sub(2))])
+        .chain((0..h).flat_map(move |y| [(1, y), (w.saturating_sub(2), y)]))
+        .map(move |(x, y)| page.get_pixel(x.min(w - 1), y.min(h - 1)).0)
+}
+
 /// Colours the gutters could be: white, black, and what most of the page's edge is.
 fn papers(page: &image::RgbImage) -> Vec<[u8; 3]> {
-    let (w, h) = page.dimensions();
     let mut counts = std::collections::HashMap::<[u8; 3], u32>::new();
-    let edge = (0..w)
-        .flat_map(|x| [(x, 1), (x, h.saturating_sub(2))])
-        .chain((0..h).flat_map(|y| [(1, y), (w - 2, y)]));
-    for (x, y) in edge {
-        let p = page.get_pixel(x.min(w - 1), y.min(h - 1)).0;
+    for p in rim(page) {
         *counts.entry(p.map(|c| c / 16)).or_default() += 1;
     }
     let mut found = vec![[255, 255, 255], [0, 0, 0]];
@@ -119,6 +128,8 @@ fn papers(page: &image::RgbImage) -> Vec<[u8; 3]> {
 struct Page {
     w: usize,
     h: usize,
+    /// The narrowest a gutter can be, in lines.
+    least: usize,
     level: Edges,
     upright: Edges,
 }
@@ -168,6 +179,14 @@ impl Edges {
 impl Page {
     fn new(page: &image::RgbImage, paper: [u8; 3], near: u8) -> Self {
         let (w, h) = (page.width() as usize, page.height() as usize);
+        let dark = paper.iter().all(|c| *c < 64);
+        let edge: Vec<_> = rim(page).collect();
+        let black = edge.iter().filter(|p| p.iter().all(|c| *c < 64)).count();
+        let least = if dark && black * 2 < edge.len() {
+            INK
+        } else {
+            1
+        };
         let unlike: Vec<u8> = page
             .pixels()
             .map(|p| {
@@ -188,6 +207,7 @@ impl Page {
         Self {
             w,
             h,
+            least,
             level: Edges::new(by_columns(&rows), by_columns(&walls), h),
             upright: Edges::new(rows, walls, w),
         }
@@ -422,7 +442,10 @@ fn gutter(
         vec![0u16; count],
         vec![0u16; count],
     ];
-    for step in -steps..=steps {
+    let mut whole = vec![false; count];
+    let mut runs = vec![0u32; count + 1];
+    // The most level first: most gutters are, and what is found early saves looking at what cannot be better.
+    for step in (0..=steps * 2).map(|n| if n % 2 == 0 { n / 2 } else { -(n + 1) / 2 }) {
         let fall = step as f32 * 2.0 / length;
         sums.iter_mut().for_each(|s| s.fill(0));
         for (a, from, to) in &places {
@@ -451,16 +474,36 @@ fn gutter(
         }
         let [n, clear, before, after] = &sums;
         let part = |of: &[u16], i: usize| f32::from(of[i]) / f32::from(n[i].max(1));
-        // It must run most of the way across.
-        let whole = |i: usize| f32::from(n[i]) * 2.0 >= length * 0.5 && part(clear, i) >= CLEAR;
-        for i in (0..count).filter(|i| whole(*i) && part(before, *i) >= EITHER) {
-            for j in (i..(i + widest).min(count)).take_while(|j| whole(*j)) {
-                // Of equals, the more level.
-                let score =
-                    (part(before, i) + part(after, j)) / 2.0 - step.unsigned_abs() as f32 * 0.0004;
-                let better =
-                    part(after, j) >= EITHER && best.as_ref().is_none_or(|b| score > b.score);
-                if better && open_at(i, j, fall) {
+        for i in 0..count {
+            // It must run most of the way across.
+            whole[i] = f32::from(n[i]) * 2.0 >= length * 0.5 && part(clear, i) >= CLEAR;
+            let begins = whole[i] && (i == 0 || !whole[i - 1]);
+            runs[i + 1] = runs[i] + u32::from(begins);
+        }
+        let screened = |i: usize, j: usize| {
+            runs[(j + SCREEN).min(count)] - runs[i.saturating_sub(SCREEN)] > MESH
+        };
+        // Of equals, the more level.
+        let lean = step.unsigned_abs() as f32 * 0.0004;
+        // No gutter at this fall is better than its best two sides together.
+        let sides = (0..count).filter(|j| whole[*j]);
+        let most_after = sides.map(|j| part(after, j)).fold(0.0, f32::max);
+        for i in (0..count).filter(|i| whole[*i]) {
+            let start = part(before, i);
+            let bound = |end: f32| (start + end) / 2.0 - lean;
+            let could = |b: &Option<Cut>, end| b.as_ref().is_none_or(|b| bound(end) > b.score);
+            if start < EITHER || !could(&best, most_after) {
+                continue;
+            }
+            for j in (i..(i + widest).min(count)).take_while(|j| whole[*j]) {
+                let end = part(after, j);
+                let wide = j + 1 - i >= page.least;
+                if wide
+                    && end >= EITHER
+                    && could(&best, end)
+                    && !screened(i, j)
+                    && open_at(i, j, fall)
+                {
                     let line = |i: usize| {
                         let base = (first + i) as f32;
                         Line(base - middle * fall, base + (long as f32 - middle) * fall)
@@ -469,7 +512,7 @@ fn gutter(
                         level,
                         from: line(i),
                         to: line(j + 1),
-                        score,
+                        score: bound(end),
                     });
                 }
             }

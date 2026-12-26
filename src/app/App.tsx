@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Masthead } from "@/app/Masthead";
+import { useReadingChanges } from "@/features/reading/data";
 import { PlayerScreen } from "@/features/player/PlayerScreen";
 import { DetailScreen } from "@/features/detail/DetailScreen";
 import { useDropToPlay } from "@/features/player/useDropToPlay";
@@ -188,6 +189,7 @@ export function App() {
       unwatch();
     };
   }, [resumed]);
+  useReadingChanges();
   useDropToPlay();
   // Phase 21: a file, a folder or a magnet link handed over by Windows (ADR-0060).
   useLaunches();

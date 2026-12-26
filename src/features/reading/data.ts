@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { commands, type WorkForm } from "@/lib/ipc";
+import { commands, type WorkForm, type WorkPart } from "@/lib/ipc";
 import { onEvent } from "@/lib/events";
 import { useUi, type WorkFilter } from "@/lib/store";
 
@@ -14,7 +14,10 @@ export async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "er
 
 export const READING = ["reading"] as const;
 
-/** Read everything of Reading's again when the backend says that something changed, wherever it is shown. */
+/**
+ * Read everything of Reading's again when the backend says that something changed. For the whole app, once: while a book
+ * is open no page is there to hear that a chapter was finished, and each would come back as it was.
+ */
 export function useReadingChanges() {
   const client = useQueryClient();
   useEffect(() => {
@@ -51,6 +54,14 @@ export const useMadeFrom = (id: number) =>
 /** What is like a title, to watch and to read. Not under READING: it takes a while, and nothing read here changes it. */
 export const useLikeIt = (id: number, enabled = true) =>
   useQuery({ queryKey: ["like-it", id], queryFn: () => ok(commands.likeIt(id)), staleTime: FIVE_MINUTES, retry: false, enabled });
+
+/** The parts the person's own sources have of a work, among those that are here. */
+export const useFromSources = (id: number) =>
+  useQuery({ queryKey: [...READING, "from-sources", id], queryFn: () => ok(commands.fromSources(id, null)), staleTime: FIVE_MINUTES, retry: false });
+
+/** A part's id. One that only a source has gets one the first time anything is done with it. */
+export const idOf = async (work: number, part: WorkPart): Promise<number> =>
+  part.id > 0 ? part.id : ok(commands.takePart(work, { name: part.name, volume: part.volume, chapter: part.chapter }));
 
 /** How many works are on a page of the list (`A_PAGE` in commands/reading.rs). */
 export const A_PAGE = 60;

@@ -4902,6 +4902,18 @@ reading order. Tuned on half of the pages, judged on the other.
 Command: `cargo run --release -p sinephile-reading --example panels -- <folder> [tuned|held]`. Say Hello to Black Jack 1,
 Pepper&Carrot (CC BY 4.0, David Revoy), Little Nemo in Slumberland 1908 (public domain).
 
+**Pages drawn for a test found what scans had not** (26.8): sixty pages laid out as a manga is, in code, with leaning
+gutters, screens of dots and balloons across borders. A panel's own black border was read as a black gutter.
+
+| | Before | After |
+|---|---|---|
+| Drawn pages, right of 60 | 15 | **52** (6 wrong, 2 shown whole) |
+| The labelled 60, right / whole / wrong | 52 / 1 / 7 | 52 / 1 / 7, the held-out 26 / 0 / 3 as before |
+| The slowest page, release build | 2.3 s (a pale drawn one) | 0.58 s; of the labelled, 366 ms to 298 ms |
+
+The thirty that may be shared are in `fixtures/reading/panels` at 800 pixels wide, and `cargo test -p sinephile-reading
+--test panels` holds what is right of them: 23 of 25 modern pages, 1 of 5 of the newspaper's.
+
 ### The catalogue of works (2026-12-27)
 
 | What | Value |
