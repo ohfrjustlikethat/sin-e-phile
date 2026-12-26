@@ -20,8 +20,8 @@ pub struct Rules {
 
 /// Chosen from the tuning set by `eval faces --tune` (docs/eval-results.md, Phase 23).
 pub const RULES: Rules = Rules {
-    at_least: 0.40,
-    lead: 0.08,
+    at_least: 0.45,
+    lead: 0.05,
     smallest: 28.0,
 };
 

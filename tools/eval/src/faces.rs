@@ -225,6 +225,9 @@ pub async fn run(
         looked: &looked,
     };
     if set == "tune" {
+        if report {
+            compared.score(&RULES, true);
+        }
         println!("  at least  lead   right  missed  wrong   strangers named");
         for at_least in [0.30, 0.33, 0.36, 0.38, 0.40, 0.42, 0.45, 0.50] {
             for lead in [0.0, 0.05, 0.08, 0.12] {
