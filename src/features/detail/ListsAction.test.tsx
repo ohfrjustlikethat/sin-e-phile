@@ -67,7 +67,8 @@ describe("ListsAction by pad and keyboard (Phase 20, 20.1)", () => {
     // The app's Back (Escape, Backspace, the pad's B) takes the panel's step first.
     expect(useUi.getState().back()).toBe(true);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Your lists" })).not.toBeInTheDocument());
-    expect(document.activeElement).toBe(button);
+    // Focus goes back just after the panel has gone, not with it.
+    await waitFor(() => expect(document.activeElement).toBe(button));
     expect(useUi.getState().panelBack).toBeNull();
   });
 });
