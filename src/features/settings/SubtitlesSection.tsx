@@ -92,6 +92,15 @@ function Form({ view, onSaved }: { view: SubtitleSettingsView; onSaved: () => vo
         />
       </div>
 
+      <div className="mt-3">
+        <Toggle
+          checked={s.sdh ?? false}
+          onChange={(sdh) => set({ sdh })}
+          label="Prefer subtitles that describe sounds"
+          description="SDH and closed captions, for the deaf and hard of hearing. Off: plain ones, where there is a choice."
+        />
+      </div>
+
       <div className="mt-4 max-w-[50%] pr-3">
         {/* Appendix F, I06. */}
         <Select

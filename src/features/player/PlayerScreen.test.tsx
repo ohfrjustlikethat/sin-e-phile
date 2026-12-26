@@ -50,7 +50,7 @@ const commands = {
     night = on;
     return ok(null);
   }),
-  subtitleNext: vi.fn(() => ok("English (SDH)")),
+  subtitleNext: vi.fn(() => ok({ language: "en", title: "beside the film" } as { language: string; title: string } | null)),
   downloadTitle: vi.fn(() => ok(null)),
   facesStatus: vi.fn(() => Promise.resolve({ allowed: false, ready: false, bytes: 38_928_942 })),
   facesWatch: vi.fn(() => ok(null)),
@@ -860,7 +860,12 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
       await waitFor(() => expect(events.on["player-state"]).toBeDefined());
       report({ position: 10, tracks } as never);
       fireEvent.keyDown(window, { key: "t" });
-      expect(await screen.findByText("English (SDH)")).toBeInTheDocument();
+      expect(await screen.findByText("English · beside the film")).toBeInTheDocument();
+      // The quick menu opens on what is showing, not on Off.
+      fireEvent.click(screen.getByRole("button", { name: "Subtitles" }));
+      await waitFor(() => expect(screen.getByRole("menuitem", { name: /^English/ })).toHaveFocus());
+      expect(screen.getByRole("menuitem", { name: /^English/ })).toHaveAttribute("aria-current", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Subtitles" }));
       act(() => void sendPlayerIntent({ kind: "player_menu" }));
       const menu = await screen.findByRole("dialog", { name: "Player menu" });
       const night = await within(menu).findByRole("button", { name: /Night mode/ });
@@ -874,6 +879,9 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
       expect(commands.playerAction).toHaveBeenLastCalledWith({ kind: "second_subtitles", id: 2 });
       fireEvent.click(within(menu).getByRole("button", { name: /Try the next/ }));
       expect(commands.subtitleNext).toHaveBeenCalledTimes(2);
+      commands.subtitleNext.mockImplementationOnce(() => ok(null));
+      fireEvent.click(within(menu).getByRole("button", { name: /Try the next/ }));
+      expect(await screen.findByText("No other subtitles for this one")).toBeInTheDocument();
     });
   });
 

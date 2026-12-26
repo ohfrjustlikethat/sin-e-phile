@@ -84,6 +84,28 @@ pub struct Found {
     pub language: Option<String>,
     /// Forced: only the foreign-language lines, not a full subtitle.
     pub forced: bool,
+    /// For the deaf and hard of hearing: the sounds are described too ("SDH", "CC").
+    pub sdh: bool,
+}
+
+/// The name of subtitles made on this PC, in the player's list.
+pub const MADE_HERE: &str = "Made on this PC";
+
+impl Found {
+    /// What the player's list says of it after its language: what kind it is, and where it came from.
+    pub fn title(&self) -> String {
+        let from = match &self.origin {
+            Origin::Embedded { .. } => "in the film",
+            Origin::Sidecar { .. } => "beside the film",
+            Origin::Torrent { .. } => "with the film",
+            Origin::Downloaded { provider, .. } if provider == "opensubtitles" => "OpenSubtitles",
+            Origin::Downloaded { provider, .. } => provider,
+            Origin::Made { .. } => MADE_HERE,
+        };
+        let kind = [(self.forced, "Forced"), (self.sdh, "SDH")];
+        let words = kind.iter().filter(|(is, _)| *is).map(|(_, word)| *word);
+        words.chain([from]).collect::<Vec<_>>().join(" · ")
+    }
 }
 
 /// The subtitle to show, given the viewer's languages in order of preference.
@@ -92,8 +114,9 @@ pub struct Found {
 /// a downloaded English file, but a downloaded English file beats an embedded French one
 /// when English is preferred. A forced track is chosen only if no full one is in a
 /// preferred language. No preference matching means no subtitle: showing a language the
-/// viewer did not ask for is worse than showing none.
-pub fn choose<'a>(found: &'a [Found], languages: &[String]) -> Option<&'a Found> {
+/// viewer did not ask for is worse than showing none. Between two alike, the one that
+/// describes the sounds too only for a viewer who asked for that (`sdh`).
+pub fn choose<'a>(found: &'a [Found], languages: &[String], sdh: bool) -> Option<&'a Found> {
     let preference = |f: &Found| {
         f.language
             .as_deref()
@@ -102,7 +125,7 @@ pub fn choose<'a>(found: &'a [Found], languages: &[String]) -> Option<&'a Found>
     found
         .iter()
         .filter_map(|f| preference(f).map(|p| (p, f)))
-        .min_by_key(|(p, f)| (*p, f.forced, f.origin.rank()))
+        .min_by_key(|(p, f)| (*p, f.forced, f.origin.rank(), f.sdh != sdh))
         .map(|(_, f)| f)
 }
 
@@ -110,7 +133,7 @@ pub fn choose<'a>(found: &'a [Found], languages: &[String]) -> Option<&'a Found>
 /// already here is in a preferred language (§14: spend the quota only where 1 and 2
 /// failed).
 pub fn worth_fetching(found: &[Found], languages: &[String]) -> bool {
-    choose(found, languages).is_none_or(|f| f.forced)
+    choose(found, languages, false).is_none_or(|f| f.forced)
 }
 
 /// The UTC date of a Unix time, `YYYY-MM-DD`: the day a provider's quota counts in.
@@ -137,6 +160,7 @@ mod tests {
             origin,
             language: lang.map(String::from),
             forced,
+            sdh: false,
         }
     }
 
@@ -158,16 +182,36 @@ mod tests {
             found(Origin::Embedded { track_id: 4 }, Some("en"), false),
         ];
         assert_eq!(
-            choose(&all, &langs(&["en", "fr"])),
+            choose(&all, &langs(&["en", "fr"]), false),
             Some(&all[2]),
             "embedded English"
         );
-        assert_eq!(choose(&all, &langs(&["fr"])), Some(&all[0]));
+        assert_eq!(choose(&all, &langs(&["fr"]), false), Some(&all[0]));
         assert_eq!(
-            choose(&all, &langs(&["de"])),
+            choose(&all, &langs(&["de"]), false),
             None,
             "not a language they asked for"
         );
+    }
+
+    #[test]
+    fn the_sounds_are_described_only_for_those_who_ask() {
+        let mut described = found(Origin::Sidecar { path: "a".into() }, Some("en"), false);
+        described.sdh = true;
+        let plain = found(Origin::Sidecar { path: "b".into() }, Some("en"), false);
+        let both = [described.clone(), plain.clone()];
+        let english = langs(&["en"]);
+        assert_eq!(choose(&both, &english, false), Some(&plain));
+        assert_eq!(choose(&both, &english, true), Some(&described));
+        // Better than none, and better than fetching one.
+        assert_eq!(choose(&both[..1], &english, false), Some(&described));
+        assert!(!worth_fetching(&both[..1], &english));
+        assert_eq!(described.title(), "SDH · beside the film");
+        assert_eq!(plain.title(), "beside the film");
+        let made = Origin::Made {
+            relative_path: String::new(),
+        };
+        assert_eq!(found(made, Some("en"), false).title(), MADE_HERE);
     }
 
     #[test]
@@ -182,8 +226,8 @@ mod tests {
                 false,
             ),
         ];
-        assert_eq!(choose(&all, &langs(&["en"])), Some(&all[1]));
-        assert_eq!(choose(&all[..1], &langs(&["en"])), Some(&all[0]));
+        assert_eq!(choose(&all, &langs(&["en"]), false), Some(&all[1]));
+        assert_eq!(choose(&all[..1], &langs(&["en"]), false), Some(&all[0]));
         assert!(
             worth_fetching(&all[..1], &langs(&["en"])),
             "a forced track is not enough"

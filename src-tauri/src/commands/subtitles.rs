@@ -19,6 +19,7 @@ use sinephile_subtitles::opensubtitles::{OpenSubtitles, FREE_DAILY};
 use sinephile_subtitles::plan::{
     self, Alignment, Asked, Before, Ffmpeg, Film, Plan, Show, Stream, Track, Wants,
 };
+use sinephile_subtitles::{Found, Origin, MADE_HERE};
 
 use crate::commands::player::PlayerRuntime;
 use crate::state::AppState;
@@ -49,6 +50,9 @@ pub struct SubtitleSettings {
     /// A second language shown with the first (Appendix F, I06).
     #[serde(default)]
     pub second: Option<String>,
+    /// With the sounds described too, for the deaf and hard of hearing, where there is a choice.
+    #[serde(default)]
+    pub sdh: bool,
 }
 
 fn white() -> String {
@@ -72,6 +76,7 @@ impl Default for SubtitleSettings {
             colour: s.colour,
             outline: s.outline,
             second: None,
+            sdh: false,
         }
     }
 }
@@ -118,8 +123,18 @@ static PLAYING: Mutex<Option<Playing>> = Mutex::new(None);
 
 /// The subtitle file showing with its language, to be aligned again.
 static SHOWING: Mutex<Option<Showing>> = Mutex::new(None);
-/// Which subtitle each track loaded from a file is, by the player's track id: what its nudge is kept by.
-static LOADED: Mutex<Option<HashMap<i64, String>>> = Mutex::new(None);
+/// The subtitles loaded from files, by the player's track id.
+static LOADED: Mutex<Option<HashMap<i64, Loaded>>> = Mutex::new(None);
+
+struct Loaded {
+    /// Which subtitle it is: what its nudge is kept by.
+    key: String,
+    /// The file itself, listed as it is and not yet put in step: nobody has chosen it.
+    waiting: Option<Showing>,
+}
+
+/// Files beside a film listed in the player: a folder holding a film in every language is not a list to walk by pad.
+const LISTED: usize = 30;
 
 /// The subtitle file showing: its path, language, and the name the player's list gives it.
 type Showing = (std::path::PathBuf, Option<String>, String);
@@ -127,12 +142,6 @@ type Showing = (std::path::PathBuf, Option<String>, String);
 /// How long a subtitle file in a torrent may take to come, and a stream's two ends.
 const FETCH_WAIT: Duration = Duration::from_secs(45);
 const ENDS_WAIT: Duration = Duration::from_secs(20);
-
-/// The name of a track the app chose by itself (the chain's pick). A file a person loads or
-/// chooses is named for itself (round 10).
-const CHOSEN_BY_THE_APP: &str = "sin-e-phile";
-/// And for ones made here from the film's sound (`commands/made.rs`).
-const MADE_HERE: &str = "Made on this PC";
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -360,6 +369,7 @@ fn track(t: &sinephile_player::Track) -> Track {
         language: t.lang.clone(),
         title: t.title.clone(),
         forced: t.forced,
+        sdh: t.sdh,
     }
 }
 
@@ -401,9 +411,8 @@ pub(crate) async fn chose_subtitles(state: &AppState, id: Option<i64>) -> Result
         .lock()
         .expect("loaded")
         .as_ref()
-        .and_then(|l| l.get(&id).cloned());
-    let sub =
-        loaded.unwrap_or_else(|| sinephile_subtitles::Origin::Embedded { track_id: id }.key());
+        .and_then(|l| l.get(&id).map(|l| l.key.clone()));
+    let sub = loaded.unwrap_or_else(|| Origin::Embedded { track_id: id }.key());
     now_showing(&rt, &db, sub).await?;
     let (language, title) = (t.lang.clone(), t.title.clone().filter(|_| !t.external));
     remember(&db, |show| {
@@ -414,6 +423,64 @@ pub(crate) async fn chose_subtitles(state: &AppState, id: Option<i64>) -> Result
         }
     })
     .await;
+    put_in_step(state, Some(id)).await
+}
+
+/// Track `id`, if it is a file beside the film listed as it is, is wanted: it is put in step with the film while it
+/// shows, and then the one in step takes its place, unless the viewer has gone on to another by then.
+pub(crate) async fn put_in_step(state: &AppState, id: Option<i64>) -> Result<(), String> {
+    let (Some(rt), Some(id), Some(target)) = (state.player(), id, playing()) else {
+        return Ok(());
+    };
+    let waiting = LOADED.lock().expect("loaded").as_mut().and_then(|l| {
+        let loaded = l.get_mut(&id)?;
+        Some((loaded.key.clone(), loaded.waiting.take()?))
+    });
+    let Some((key, (path, language, title))) = waiting else {
+        return Ok(());
+    };
+    let Show::File { path: ready, .. } = prepared(state, path.clone(), language.clone()).await?
+    else {
+        return Ok(());
+    };
+    let tracks = rt.player.tracks();
+    let now = tracks.iter().find(|t| t.kind == "sub" && t.id == id);
+    let Some(now) = now.filter(|t| t.selected || t.second) else {
+        // Another was chosen meanwhile: this one is put in step if it is chosen again.
+        if let Some(l) = LOADED.lock().expect("loaded").as_mut() {
+            if let Some(loaded) = l.get_mut(&id) {
+                loaded.waiting = Some((path, language, title));
+            }
+        }
+        return Ok(());
+    };
+    if playing().as_deref() != Some(target.as_str()) {
+        return Ok(());
+    }
+    if now.selected {
+        *SHOWING.lock().expect("showing") = Some((ready.clone(), language.clone(), title.clone()));
+    }
+    if ready == path {
+        return Ok(());
+    }
+    let p = &rt.player;
+    let file = ready.to_string_lossy();
+    let shown = p
+        .list_subtitle(&file, &title, language.as_deref())
+        .map_err(err)?;
+    let Some(new) = shown else {
+        return Ok(());
+    };
+    if now.selected {
+        p.set_subtitles(Some(new)).map_err(err)?;
+    } else {
+        p.set_second_subtitles(Some(new)).map_err(err)?;
+    }
+    p.remove_subtitle(id).map_err(err)?;
+    let mut loaded = LOADED.lock().expect("loaded");
+    let loaded = loaded.get_or_insert_with(Default::default);
+    loaded.remove(&id);
+    loaded.insert(new, Loaded { key, waiting: None });
     Ok(())
 }
 
@@ -444,8 +511,65 @@ fn loaded_as(rt: &PlayerRuntime, sub: &str) {
             .lock()
             .expect("loaded")
             .get_or_insert_with(Default::default)
-            .insert(t.id, sub.into());
+            .insert(
+                t.id,
+                Loaded {
+                    key: sub.into(),
+                    waiting: None,
+                },
+            );
     }
+}
+
+/// The track a subtitle file was loaded as.
+fn track_of(key: &str) -> Option<i64> {
+    let loaded = LOADED.lock().expect("loaded");
+    let mut tracks = loaded.as_ref()?.iter();
+    tracks.find(|(_, l)| l.key == key).map(|(id, _)| *id)
+}
+
+/// List `others`, the files beside the film that are not showing, for the viewer to choose from.
+fn list(rt: &PlayerRuntime, others: &[Found]) {
+    let mut loaded = LOADED.lock().expect("loaded");
+    let loaded = loaded.get_or_insert_with(Default::default);
+    for found in others.iter().take(LISTED) {
+        let Origin::Sidecar { path } = &found.origin else {
+            continue;
+        };
+        let key = found.origin.key();
+        if loaded.values().any(|l| l.key == key) {
+            continue;
+        }
+        let title = found.title();
+        match rt
+            .player
+            .list_subtitle(path, &title, found.language.as_deref())
+        {
+            Ok(Some(id)) => {
+                let waiting = Some((path.into(), found.language.clone(), title));
+                loaded.insert(id, Loaded { key, waiting });
+            }
+            Ok(None) => {}
+            Err(error) => tracing::warn!(%error, path, "a subtitle file beside the film"),
+        }
+    }
+}
+
+/// Take out of the list the file `key`, listed as it is: it is about to be shown in step.
+fn unlist(rt: &PlayerRuntime, key: &str) {
+    let mut loaded = LOADED.lock().expect("loaded");
+    let Some(loaded) = loaded.as_mut() else {
+        return;
+    };
+    loaded.retain(|id, l| {
+        let is_it = l.key == key && l.waiting.is_some();
+        if is_it {
+            if let Err(error) = rt.player.remove_subtitle(*id) {
+                tracing::warn!(%error, "a subtitle file listed twice");
+            }
+        }
+        !is_it
+    });
 }
 
 /// A film that streams, for what only the stream can say (`plan::Stream`; Appendix F, I53).
@@ -501,6 +625,7 @@ pub(crate) async fn open_for(
         languages: wanted.languages.clone(),
         always: wanted.always,
         second: wanted.second.clone(),
+        sdh: wanted.sdh,
         before: memory.subtitles(),
     };
     let decided = decide(state, rt.clone(), wants).await?;
@@ -593,11 +718,10 @@ async fn decide(state: &AppState, rt: Arc<PlayerRuntime>, wants: Wants) -> Resul
 /// What was decided, given to the player.
 fn show(rt: &PlayerRuntime, decided: &Plan) -> Result<(), String> {
     let p = &rt.player;
-    let title = if decided.subtitle_key.as_deref() == Some("made") {
-        MADE_HERE
-    } else {
-        CHOSEN_BY_THE_APP
-    };
+    let second = decided.second.as_ref();
+    for found in decided.chosen.iter().chain(second.map(|(found, _)| found)) {
+        unlist(rt, &found.origin.key());
+    }
     match &decided.show {
         Show::Off { why } => {
             tracing::info!(%why, "subtitles off");
@@ -614,10 +738,18 @@ fn show(rt: &PlayerRuntime, decided: &Plan) -> Result<(), String> {
             ..
         } => {
             tracing::info!(path = %path.display(), %note, "subtitles: a file");
-            p.add_subtitle(&path.to_string_lossy(), title, language.as_deref())
-                .map_err(err)?;
-            *SHOWING.lock().expect("showing") =
-                Some((path.clone(), language.clone(), title.into()));
+            let title = decided
+                .chosen
+                .as_ref()
+                .map(Found::title)
+                .unwrap_or_default();
+            // Shown before, and passed over for another since: its track is in the list.
+            match decided.subtitle_key.as_deref().and_then(track_of) {
+                Some(id) => p.set_subtitles(Some(id)),
+                None => p.add_subtitle(&path.to_string_lossy(), &title, language.as_deref()),
+            }
+            .map_err(err)?;
+            *SHOWING.lock().expect("showing") = Some((path.clone(), language.clone(), title));
             if let Some(sub) = &decided.subtitle_key {
                 loaded_as(rt, sub);
             }
@@ -628,21 +760,30 @@ fn show(rt: &PlayerRuntime, decided: &Plan) -> Result<(), String> {
             .map_err(err)?;
         *CURRENT.lock().expect("current") = Some((decided.file_key.clone(), sub, decided.nudge_ms));
     }
-    match &decided.second {
-        Some(Show::Embedded { track_id }) => p.set_second_subtitles(Some(*track_id)),
-        Some(Show::File { path, language, .. }) => {
-            p.add_second_subtitle(&path.to_string_lossy(), title, language.as_deref())
+    match second {
+        Some((_, Show::Embedded { track_id })) => p.set_second_subtitles(Some(*track_id)),
+        Some((found, Show::File { path, language, .. })) => {
+            p.add_second_subtitle(&path.to_string_lossy(), &found.title(), language.as_deref())
         }
-        Some(Show::Off { .. }) | None => Ok(()),
+        Some((_, Show::Off { .. })) | None => Ok(()),
     }
-    .map_err(err)
+    .map_err(err)?;
+    list(rt, &decided.others);
+    Ok(())
+}
+
+/// Subtitles as the player's list names them.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct SubtitleNameView {
+    pub language: Option<String>,
+    pub title: String,
 }
 
 /// Appendix F, I11: "Try the next subtitle". The one showing is wrong for this film: it is passed over, and the next
-/// best shown in its place, now and whenever this film is opened. Says which it is, or that there is no other.
+/// best shown in its place, now and whenever this film is opened. Says which it is; `None`: there is no other.
 #[tauri::command]
 #[specta::specta]
-pub async fn subtitle_next(state: State<'_, AppState>) -> Result<String, String> {
+pub async fn subtitle_next(state: State<'_, AppState>) -> Result<Option<SubtitleNameView>, String> {
     let rt = state.player().ok_or("nothing is playing")?;
     let db = state.db().ok_or("the library is still opening")?;
     let repo = SubtitleRepository::new(&db);
@@ -654,13 +795,14 @@ pub async fn subtitle_next(state: State<'_, AppState>) -> Result<String, String>
     let wants = Wants {
         languages: wanted.languages.clone(),
         always: true,
+        sdh: wanted.sdh,
         ..Wants::default()
     };
     let decided = decide(&state, rt.clone(), wants).await?;
     if matches!(decided.show, Show::Off { .. }) {
         // Every one gone through: the next press starts the round again.
         repo.accept(&decided.file_key, None).await.map_err(err)?;
-        return Ok("No other subtitles for this one".into());
+        return Ok(None);
     }
     show(&rt, &decided)?;
     let (language, title) = (decided.language.clone(), decided.title.clone());
@@ -669,17 +811,10 @@ pub async fn subtitle_next(state: State<'_, AppState>) -> Result<String, String>
         show.subtitle_title = title;
     })
     .await;
-    let named = decided.title.or_else(|| {
-        let key = decided.subtitle_key?;
-        let (kind, name) = key.split_once(':').unwrap_or((key.as_str(), ""));
-        Some(match kind {
-            "file" | "torrent" => name.rsplit('/').next().unwrap_or(name).to_string(),
-            "made" => MADE_HERE.into(),
-            "embedded" => "The next track".into(),
-            _ => "Another from OpenSubtitles".into(),
-        })
-    });
-    Ok(named.unwrap_or_else(|| "The next subtitles".into()))
+    Ok(decided.chosen.map(|found| SubtitleNameView {
+        title: decided.title.unwrap_or_else(|| found.title()),
+        language: found.language,
+    }))
 }
 
 // ---- the player's own subtitle controls (Phase 16) -------------------------------------
@@ -691,6 +826,8 @@ pub struct SubtitleOfferView {
     pub hash_match: bool,
     pub downloads: i32,
     pub release: Option<String>,
+    /// With the sounds described too.
+    pub sdh: bool,
 }
 
 /// What is playing: a path or a URL.
@@ -773,24 +910,19 @@ async fn provider(state: &AppState) -> Result<OpenSubtitles, String> {
     Ok(OpenSubtitles::new(http, key))
 }
 
-/// Align `path` to the playing film where the tier allows, load it and show it. Returns
-/// what alignment did, in words.
-async fn show_file(
+/// The subtitle file at `path`, put in step with the playing film where the tier allows.
+async fn prepared(
     state: &AppState,
     path: std::path::PathBuf,
     language: Option<String>,
-    title: String,
-    sub: String,
-) -> Result<String, String> {
+) -> Result<Show, String> {
     let rt = state.player().ok_or("nothing is playing")?;
-    let db = state.db().ok_or("the library is still opening")?;
     let target = playing().ok_or("nothing is playing")?;
     let vad = state
         .effective_tier()
         .allows(Capability::VadSubtitleAlignment);
     let data = crate::logging::data_dir();
-    let (playing_now, language_shown, name) = (rt.clone(), language.clone(), sub.clone());
-    let note = tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || {
         let on_disk = std::path::Path::new(&target).is_file();
         let file_key = file_key(&target);
         let speech = Ffmpeg {
@@ -802,29 +934,42 @@ async fn show_file(
         } else {
             Alignment::Duration(rt.player.state().duration.map(|d| (d * 1000.0) as i64))
         };
-        let shown = plan::prepare(&data, &path, language, &file_key, alignment);
-        let Show::File {
-            path,
-            language,
-            note,
-            ..
-        } = shown
-        else {
-            return Err("that subtitle could not be prepared".to_string());
-        };
-        rt.player
-            .add_subtitle(&path.to_string_lossy(), &title, language.as_deref())
-            .map_err(err)?;
-        loaded_as(&rt, &name);
-        *SHOWING.lock().expect("showing") = Some((path, language, title));
-        Ok(note)
+        plan::prepare(&data, &path, language, &file_key, alignment)
     })
     .await
-    .map_err(err)??;
-    now_showing(&playing_now, &db, sub).await?;
+    .map_err(err)
+}
+
+/// Align `path` to the playing film where the tier allows, load it and show it. Returns
+/// what alignment did, in words.
+async fn show_file(
+    state: &AppState,
+    path: std::path::PathBuf,
+    language: Option<String>,
+    title: String,
+    sub: String,
+) -> Result<String, String> {
+    let rt = state.player().ok_or("nothing is playing")?;
+    let db = state.db().ok_or("the library is still opening")?;
+    let Show::File {
+        path,
+        language,
+        note,
+        ..
+    } = prepared(state, path, language).await?
+    else {
+        return Err("that subtitle could not be prepared".to_string());
+    };
+    unlist(&rt, &sub);
+    rt.player
+        .add_subtitle(&path.to_string_lossy(), &title, language.as_deref())
+        .map_err(err)?;
+    loaded_as(&rt, &sub);
+    *SHOWING.lock().expect("showing") = Some((path, language.clone(), title));
+    now_showing(&rt, &db, sub).await?;
     remember(&db, |show| {
-        if language_shown.is_some() {
-            show.subtitle_language = language_shown;
+        if language.is_some() {
+            show.subtitle_language = language;
             show.subtitle_title = None;
         }
     })
@@ -849,6 +994,7 @@ pub async fn subtitle_offers(state: State<'_, AppState>) -> Result<Vec<SubtitleO
             hash_match: o.hash_match,
             downloads: o.downloads.min(i64::from(i32::MAX)) as i32,
             release: o.release,
+            sdh: o.sdh,
         })
         .collect())
 }
@@ -875,13 +1021,14 @@ pub async fn subtitle_choose(
         hash_match: offer.hash_match,
         downloads: i64::from(offer.downloads),
         release: offer.release,
+        sdh: offer.sdh,
     };
     let data = crate::logging::data_dir();
     let found = sinephile_subtitles::fetch::take(&db, &os, &data, &hash, &chosen, &today())
         .await
         .map_err(err)?
         .ok_or("Today's subtitle downloads are used up; they reset at midnight UTC.")?;
-    let sinephile_subtitles::Origin::Downloaded { relative_path, .. } = &found.origin else {
+    let Origin::Downloaded { relative_path, .. } = &found.origin else {
         return Err("that subtitle could not be saved".into());
     };
     show_file(
@@ -925,7 +1072,7 @@ pub async fn subtitle_load(
     };
     let path = std::path::PathBuf::from(path);
     let title = sinephile_subtitles::files::track_title(&path);
-    let sub = sinephile_subtitles::Origin::Sidecar {
+    let sub = Origin::Sidecar {
         path: path.to_string_lossy().into_owned(),
     };
     show_file(&state, path, None, title, sub.key())

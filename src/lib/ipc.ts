@@ -350,9 +350,12 @@ export const commands = {
 	subtitleRealign: () => typedError<string, string>(__TAURI_INVOKE("subtitle_realign")),
 	/**
 	 *  Appendix F, I11: "Try the next subtitle". The one showing is wrong for this film: it is passed over, and the next
-	 *  best shown in its place, now and whenever this film is opened. Says which it is, or that there is no other.
+	 *  best shown in its place, now and whenever this film is opened. Says which it is; `None`: there is no other.
 	 */
-	subtitleNext: () => typedError<string, string>(__TAURI_INVOKE("subtitle_next")),
+	subtitleNext: () => typedError<{
+	language: string | null,
+	title: string,
+} | null, string>(__TAURI_INVOKE("subtitle_next")),
 	/**  Whether this profile hears films in night mode: quiet speech brought up, loud scenes held down. */
 	nightMode: () => typedError<boolean, string>(__TAURI_INVOKE("night_mode")),
 	setNightMode: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_night_mode", { on })),
@@ -2011,12 +2014,20 @@ export type SubtitleModelProgress = {
 	of: number | null,
 };
 
+/**  Subtitles as the player's list names them. */
+export type SubtitleNameView = {
+	language: string | null,
+	title: string,
+};
+
 export type SubtitleOfferView = {
 	file_id: string,
 	language: string,
 	hash_match: boolean,
 	downloads: number,
 	release: string | null,
+	/**  With the sounds described too. */
+	sdh: boolean,
 };
 
 /**  The viewer's subtitle settings, per profile. */
@@ -2035,6 +2046,8 @@ export type SubtitleSettings = {
 	outline?: number,
 	/**  A second language shown with the first (Appendix F, I06). */
 	second?: string | null,
+	/**  With the sounds described too, for the deaf and hard of hearing, where there is a choice. */
+	sdh?: boolean,
 };
 
 export type SubtitleSettingsView = {
@@ -2201,6 +2214,9 @@ export type TrackView = {
 	selected: boolean,
 	/**  The second language's subtitles (I06). */
 	second: boolean,
+	/**  Subtitles of the foreign lines only, and ones that describe the sounds too. */
+	forced: boolean,
+	sdh: boolean,
 };
 
 /**  Settings, Sync: everything the person sees of Trakt for the profile watching. */

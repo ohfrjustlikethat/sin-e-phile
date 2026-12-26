@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useRef, useState } from "react";
 import { commands, type ChapterView, type StatView, type TrackView } from "@/lib/ipc";
 import { clock, SHORTCUTS } from "./intents";
 import { changes, useControls } from "@/lib/controls";
-import { languageName } from "@/lib/playbackChoice";
+import { trackLabel } from "./trackLabel";
 import { SubtitleTools } from "./SubtitleTools";
 
 /**
@@ -94,12 +94,15 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
   const audio = p.tracks.filter((t) => t.kind === "audio");
   const subs = p.tracks.filter((t) => t.kind === "sub");
   const second = subs.find((t) => t.second);
+  // A second language is another one than the first's.
+  const spoken = subs.find((t) => t.selected)?.lang;
+  const others = subs.filter((t) => !t.selected && (t.second || t.lang === null || t.lang !== spoken));
   const step = (key: "brightness" | "contrast" | "saturation", by: number) =>
     p.onPicture({ ...p.picture, [key]: Math.max(-100, Math.min(100, p.picture[key] + by)) });
   const zoom = (by: number) =>
     p.onPicture({ ...p.picture, zoom: Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, p.picture.zoom + by)) });
   const shape = ASPECTS.find(([value]) => value === p.picture.aspect)?.[1] ?? "As filmed";
-  const label = (t: TrackView) => [t.lang && languageName(t.lang), t.title].filter(Boolean).join(" · ") || `Track ${t.id}`;
+  const label = trackLabel;
 
   return (
     <div
@@ -161,7 +164,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
             <span className="text-ink-muted">Wrong ones? Try the next</span>
           </button>
         )}
-        {subs.length > 1 && (
+        {others.length > 0 && (
           <>
             <button type="button" className={row} aria-expanded={seconds} onClick={() => setSeconds((v) => !v)}>
               <span className="text-ink">A second language</span>
@@ -174,7 +177,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
                     <span className="text-[13px] text-ink">Off</span>
                   </button>
                 )}
-                {subs.filter((t) => !t.selected).map((t) => (
+                {others.map((t) => (
                   <button key={t.id} type="button" className={row} onClick={() => p.onSecondSubtitles(t.id)}>
                     <span className="text-[13px] text-ink">{label(t)}</span>
                     {t.second && <span className="label text-ink-faint">Now</span>}

@@ -22,6 +22,7 @@ fn asking<'a>(languages: &'a [String], today: &'a str) -> Asked<'a> {
     Asked {
         languages,
         rejected: &[],
+        sdh: false,
         today,
     }
 }
@@ -73,6 +74,7 @@ async fn an_embedded_track_is_used_without_a_single_request() {
         origin: Origin::Embedded { track_id: 3 },
         language: Some("en".into()),
         forced: false,
+        sdh: false,
     };
     let got = pick(
         &s.db,

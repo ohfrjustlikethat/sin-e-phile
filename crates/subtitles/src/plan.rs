@@ -31,6 +31,8 @@ pub struct Track {
     /// Its name in the file ("Commentary", "English (SDH)").
     pub title: Option<String>,
     pub forced: bool,
+    /// The file marks it as describing the sounds too.
+    pub sdh: bool,
 }
 
 /// What the viewer wants.
@@ -42,6 +44,8 @@ pub struct Wants {
     pub always: bool,
     /// A second language shown with the first (Appendix F, I06).
     pub second: Option<String>,
+    /// With the sounds described too, for the deaf and hard of hearing, where there is a choice.
+    pub sdh: bool,
     /// How this show was last watched (I05); nothing for a film.
     pub before: Before,
 }
@@ -104,8 +108,12 @@ pub enum Show {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
     pub show: Show,
+    /// What it is, for its name in the player's list; nothing when off.
+    pub chosen: Option<Found>,
     /// The second language's (I06): never [`Show::Off`].
-    pub second: Option<Show>,
+    pub second: Option<(Found, Show)>,
+    /// The other files beside the film: a person may want one of these instead.
+    pub others: Vec<Found>,
     /// The file's identity for nudges: its hash, else its address.
     pub file_key: String,
     /// Which subtitle, for nudges.
@@ -169,8 +177,32 @@ pub fn same_track<'a>(
     })
 }
 
+/// What to show when `film` opens, and what else is beside it.
 #[allow(clippy::too_many_arguments)]
 pub async fn plan<P: Provider>(
+    db: &Db,
+    data: &Path,
+    provider: Option<&P>,
+    film: &Film<'_>,
+    wants: &Wants,
+    alignment: Alignment<'_>,
+    today: &str,
+) -> Result<Plan, FetchError> {
+    let mut plan = decide(db, data, provider, film, wants, alignment, today).await?;
+    let shown = [
+        plan.chosen.as_ref(),
+        plan.second.as_ref().map(|(found, _)| found),
+    ];
+    plan.others = here(film)
+        .into_iter()
+        .filter(|f| matches!(f.origin, Origin::Sidecar { .. }))
+        .filter(|f| !shown.contains(&Some(f)))
+        .collect();
+    Ok(plan)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn decide<P: Provider>(
     db: &Db,
     data: &Path,
     provider: Option<&P>,
@@ -186,7 +218,9 @@ pub async fn plan<P: Provider>(
         .unwrap_or_else(|| film.target.to_string());
     let off = |why: &str| Plan {
         show: Show::Off { why: why.into() },
+        chosen: None,
         second: None,
+        others: vec![],
         file_key: file_key.clone(),
         subtitle_key: None,
         language: None,
@@ -227,6 +261,7 @@ pub async fn plan<P: Provider>(
                 fetch::Asked {
                     languages: &languages,
                     rejected,
+                    sdh: wants.sdh,
                     today,
                 },
             )
@@ -283,22 +318,24 @@ pub async fn plan<P: Provider>(
         None if as_before && !in_step => before.delay_ms,
         None => 0,
     };
-    let title = match chosen.origin {
+    let title = match &chosen.origin {
         Origin::Embedded { track_id } => film
             .tracks
             .iter()
-            .find(|t| t.id == track_id)
+            .find(|t| t.id == *track_id)
             .and_then(|t| t.title.clone()),
         _ => None,
     };
     let second = match &wants.second {
         Some(l) if chosen.language.as_deref().is_none_or(|c| !same(c, l)) => {
             let others: Vec<Found> = local.into_iter().filter(|f| *f != chosen).collect();
-            let found = crate::choose(&others, &[primary(l)])
+            let found = crate::choose(&others, &[primary(l)], wants.sdh)
                 .cloned()
                 .or_else(|| crate::made::of(data, &file_key, &[primary(l)]));
             match found {
-                Some(f) => ready(film, data, &f, &file_key, alignment).await,
+                Some(f) => ready(film, data, &f, &file_key, alignment)
+                    .await
+                    .map(|show| (f, show)),
                 None => None,
             }
         }
@@ -309,7 +346,9 @@ pub async fn plan<P: Provider>(
         second,
         file_key,
         subtitle_key: Some(subtitle_key),
-        language: chosen.language,
+        language: chosen.language.clone(),
+        chosen: Some(chosen),
+        others: vec![],
         title,
         nudge_ms,
     })
@@ -320,6 +359,7 @@ fn embedded(t: &Track) -> Found {
         origin: Origin::Embedded { track_id: t.id },
         language: t.language.as_deref().map(primary),
         forced: t.forced,
+        sdh: t.sdh || t.title.as_deref().is_some_and(files::title_says_sdh),
     }
 }
 
@@ -385,6 +425,7 @@ pub fn prepare(
         },
         language,
         forced: false,
+        sdh: false,
     };
     in_step(data, path, &found, file_key, alignment)
 }

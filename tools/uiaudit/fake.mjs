@@ -26,7 +26,7 @@ export const FAKE = `(() => {
     choose_skip: () => null,
     night_mode: () => window.__night === true,
     set_night_mode: (a) => { window.__night = a.on; return null; },
-    subtitle_next: () => "English (SDH)",
+    subtitle_next: () => ({ language: "en", title: "SDH · beside the film" }),
     episode_neighbours: () => ({ previous: null, next: null }),
     season_fetch: () => null,
     // Appendix F, I39: the watchlist, saved from the film page and read by its own page.

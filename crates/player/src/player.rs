@@ -90,6 +90,9 @@ pub struct Track {
     /// A forced subtitle: only the foreign-language lines.
     #[serde(default)]
     pub forced: bool,
+    /// A subtitle marked as describing the sounds too, for the deaf and hard of hearing.
+    #[serde(default)]
+    pub sdh: bool,
     /// Loaded from a separate file rather than inside the media.
     #[serde(default)]
     pub external: bool,
@@ -458,19 +461,32 @@ impl Player {
         title: &str,
         lang: Option<&str>,
     ) -> Result<(), PlayerError> {
+        match self.list_subtitle(path, title, lang)? {
+            Some(id) => self.set_second_subtitles(Some(id)),
+            None => Ok(()),
+        }
+    }
+
+    /// Load a subtitle file without showing it: one more in the list. Its track, if there is one now.
+    pub fn list_subtitle(
+        &self,
+        path: &str,
+        title: &str,
+        lang: Option<&str>,
+    ) -> Result<Option<i64>, PlayerError> {
         let last = |p: &Self| {
-            p.tracks()
-                .iter()
-                .filter(|t| t.kind == "sub")
-                .map(|t| t.id)
-                .max()
+            let tracks = p.tracks();
+            let subs = tracks.iter().filter(|t| t.kind == "sub");
+            subs.map(|t| t.id).max()
         };
         let before = last(self);
         self.cmd(&["sub-add", path, "auto", title, lang.unwrap_or("")])?;
-        match last(self) {
-            now if now > before => self.set_second_subtitles(now),
-            _ => Ok(()),
-        }
+        Ok(last(self).filter(|now| Some(*now) > before))
+    }
+
+    /// Take a subtitle loaded from a file out of the list.
+    pub fn remove_subtitle(&self, id: i64) -> Result<(), PlayerError> {
+        self.cmd(&["sub-remove", &id.to_string()])
     }
 
     /// Appendix F, I09: play the part from `a` to `b` over and over; either `None` clears it.
@@ -762,6 +778,7 @@ impl Player {
                     codec: p("codec"),
                     selected: p("selected").as_deref() == Some("yes") && !is_second,
                     forced: p("forced").as_deref() == Some("yes"),
+                    sdh: p("hearing-impaired").as_deref() == Some("yes"),
                     external: p("external").as_deref() == Some("yes"),
                 }
             })

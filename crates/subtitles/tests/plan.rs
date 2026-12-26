@@ -7,7 +7,7 @@ use sinephile_persistence::repositories::SubtitleRepository;
 use sinephile_persistence::Db;
 use sinephile_subtitles::opensubtitles::OpenSubtitles;
 use sinephile_subtitles::plan::{
-    plan, same_track, Alignment, Asked, Before, Film, Show, Speech, Stream, Track, Wants,
+    plan, same_track, Alignment, Asked, Before, Film, Plan, Show, Speech, Stream, Track, Wants,
 };
 use subtitle_align::cue::{cues, Format};
 
@@ -103,6 +103,7 @@ fn track(id: i64, language: &str, title: &str, forced: bool) -> Track {
         language: some(language),
         title: some(title),
         forced,
+        sdh: false,
     }
 }
 
@@ -327,6 +328,7 @@ async fn a_persons_subtitles_come_before_ones_made_here_and_a_forced_track_does_
         language: Some("eng".into()),
         title: None,
         forced,
+        sdh: false,
     };
     let f = film(&path, Some("ja"), vec![track(false)]);
     let p = run(&f, &wants(), Alignment::Duration(None), dir.path(), &db).await;
@@ -533,22 +535,55 @@ async fn a_second_language_goes_with_the_first() {
         ..wants()
     };
     let tracks = vec![track(1, "fra", "", false), track(2, "jpn", "", false)];
+    let second = |p: &Plan| p.second.as_ref().map(|(_, show)| show.clone());
     let f = film(&path, Some("jpn"), tracks.clone());
     let p = run(&f, &two("ja"), Alignment::Duration(None), dir.path(), &db).await;
     assert!(matches!(p.show, Show::File { .. }), "{:?}", p.show);
-    assert_eq!(p.second, Some(Show::Embedded { track_id: 2 }));
+    assert_eq!(second(&p), Some(Show::Embedded { track_id: 2 }));
     // The one language twice is one.
-    assert_eq!(
-        run(&f, &two("en"), Alignment::Duration(None), dir.path(), &db)
-            .await
-            .second,
-        None
-    );
+    let once = run(&f, &two("en"), Alignment::Duration(None), dir.path(), &db).await;
+    assert_eq!(second(&once), None);
     // Nothing shown, nothing beside it.
     let own = film(&path, Some("eng"), tracks);
     let p = run(&own, &two("ja"), Alignment::Duration(None), dir.path(), &db).await;
     assert!(matches!(p.show, Show::Off { .. }));
-    assert_eq!(p.second, None);
+    assert_eq!(second(&p), None);
+}
+
+#[tokio::test]
+async fn the_other_files_beside_the_film_are_offered_whatever_is_shown() {
+    let (dir, path) = folder(&srt(0, 1.0));
+    for name in ["Sunrise.1927.en.sdh.srt", "Sunrise.1927.de.srt"] {
+        std::fs::write(dir.path().join(name), srt(0, 1.0)).unwrap();
+    }
+    let db = Db::in_memory().await.unwrap();
+    let names = |p: &Plan| {
+        let mut all: Vec<_> = p.others.iter().map(|f| f.origin.key()).collect();
+        all.sort();
+        all
+    };
+    let f = film(&path, Some("ja"), vec![]);
+    let p = run(&f, &wants(), Alignment::Duration(None), dir.path(), &db).await;
+    let (plain, described, german) = (
+        "file:Sunrise.1927.en.srt",
+        "file:Sunrise.1927.en.sdh.srt",
+        "file:Sunrise.1927.de.srt",
+    );
+    assert_eq!(p.subtitle_key.as_deref(), Some(plain));
+    assert_eq!(names(&p), [german, described]);
+    // For a viewer who wants the sounds described: the other way round.
+    let deaf = Wants {
+        sdh: true,
+        ..wants()
+    };
+    let p = run(&f, &deaf, Alignment::Duration(None), dir.path(), &db).await;
+    assert_eq!(p.subtitle_key.as_deref(), Some(described));
+    assert_eq!(names(&p), [german, plain]);
+    // Off, because the film speaks the viewer's language: all three are there to choose.
+    let own = film(&path, Some("eng"), vec![]);
+    let p = run(&own, &wants(), Alignment::Duration(None), dir.path(), &db).await;
+    assert!(matches!(p.show, Show::Off { .. }));
+    assert_eq!(names(&p).len(), 3);
 }
 
 /// A torrent's stream: what it was asked for is counted.

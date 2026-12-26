@@ -76,19 +76,59 @@ fn split_ext(name: &str) -> Option<(&str, String)> {
     Some((stem, ext.to_ascii_lowercase()))
 }
 
+/// What a subtitle's name says about it.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Said {
+    language: Option<String>,
+    forced: bool,
+    sdh: bool,
+}
+
+fn tokens(name: &str) -> Vec<&str> {
+    name.split(['.', '_', ' ', '-', '[', ']', '(', ')'])
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+/// "SDH" (for the deaf and hard of hearing) and "CC" (closed captions): the sounds are described too.
+fn says_sdh(token: &str) -> bool {
+    token.eq_ignore_ascii_case("sdh") || token.eq_ignore_ascii_case("cc")
+}
+
+/// Whether a track's own name says it describes the sounds: "English (SDH)", "English [CC]".
+pub fn title_says_sdh(title: &str) -> bool {
+    tokens(title).into_iter().any(says_sdh) || title.to_ascii_lowercase().contains("hearing")
+}
+
 /// What a subtitle file's name says about it, relative to the film's stem.
-fn describe(name: &str) -> (Option<String>, bool) {
+fn describe(name: &str) -> Said {
     let Some((stem, _)) = split_ext(name) else {
-        return (None, false);
+        return Said::default();
     };
-    let tokens: Vec<&str> = stem
-        .split(['.', '_', ' ', '-', '[', ']', '(', ')'])
-        .collect();
-    let forced = tokens.iter().any(|t| t.eq_ignore_ascii_case("forced"));
+    let all = tokens(stem);
+    let forced = all.iter().any(|t| t.eq_ignore_ascii_case("forced"));
+    let mut sdh = all.iter().any(|t| says_sdh(t));
     // The language is the last token that is one, scanning from the end, where names
     // put it ("Film.2019.en.forced").
-    let lang = tokens.iter().rev().find_map(|t| language(t));
-    (lang, forced)
+    let named: Vec<Option<String>> = all
+        .iter()
+        .filter(|t| !says_sdh(t))
+        .map(|t| language(t))
+        .collect();
+    let last = named.iter().rposition(Option::is_some);
+    let mut language = last.and_then(|i| named[i].clone());
+    // "Film.en.hi": hearing impaired, in English. "Film.hi" alone is Hindi.
+    if let (Some("hi"), Some(i)) = (language.as_deref(), last.filter(|i| *i > 0)) {
+        if named[i - 1].is_some() {
+            sdh = true;
+            language = named[i - 1].clone();
+        }
+    }
+    Said {
+        language,
+        forced,
+        sdh,
+    }
 }
 
 fn file_name(path: &str) -> &str {
@@ -114,13 +154,14 @@ pub fn beside(film: &str, names: &[String]) -> Vec<Found> {
         .filter(|n| is_subtitle(n))
         .filter(|n| films_here <= 1 || n.to_ascii_lowercase().starts_with(&stem))
         .map(|n| {
-            let (language, forced) = describe(n);
+            let said = describe(n);
             Found {
                 origin: Origin::Sidecar {
                     path: format!("{}{n}", &film[..dir]),
                 },
-                language,
-                forced,
+                language: said.language,
+                forced: said.forced,
+                sdh: said.sdh,
             }
         })
         .collect()
@@ -146,17 +187,17 @@ pub fn in_torrent(film_index: u32, files: &[(u32, String)]) -> Vec<Found> {
                 || p.to_ascii_lowercase().contains(&stem)
         })
         .map(|(i, p)| {
-            let (language, forced) = describe(file_name(p));
+            let said = describe(file_name(p));
             // A folder named for the language ("Subs/English.srt") says it as well.
-            let language =
-                language.or_else(|| p.split(['/', '\\']).rev().nth(1).and_then(language_folder));
+            let folder = || p.split(['/', '\\']).rev().nth(1).and_then(language_folder);
             Found {
                 origin: Origin::Torrent {
                     file_index: *i,
                     path: p.clone(),
                 },
-                language,
-                forced,
+                language: said.language.or_else(folder),
+                forced: said.forced,
+                sdh: said.sdh,
             }
         })
         .collect()
@@ -175,6 +216,28 @@ mod tests {
             .iter()
             .map(|f| (f.language.as_deref(), f.forced))
             .collect()
+    }
+
+    #[test]
+    fn a_name_says_whether_the_sounds_are_described() {
+        let said = |name: &str| {
+            let s = describe(name);
+            (s.language, s.sdh)
+        };
+        let en = || Some("en".to_string());
+        assert_eq!(said("Heat.1995.en.srt"), (en(), false));
+        assert_eq!(said("Heat.1995.en.sdh.srt"), (en(), true));
+        assert_eq!(said("Heat.1995.SDH.eng.srt"), (en(), true));
+        // Not a language of two letters.
+        assert_eq!(said("Heat.1995.en.cc.srt"), (en(), true));
+        // Hearing impaired after a language; Hindi by itself, whatever the film's name.
+        assert_eq!(said("Heat.1995.en.hi.srt"), (en(), true));
+        assert_eq!(said("Heat.1995.hi.srt"), (Some("hi".into()), false));
+        assert_eq!(said("Heat.1995.hin.srt"), (Some("hi".into()), false));
+        assert_eq!(said("Heat.srt"), (None, false));
+        assert!(title_says_sdh("English (SDH)") && title_says_sdh("English [CC]"));
+        assert!(title_says_sdh("For the hearing impaired"));
+        assert!(!title_says_sdh("English") && !title_says_sdh("Success"));
     }
 
     #[test]

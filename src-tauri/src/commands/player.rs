@@ -356,6 +356,10 @@ pub async fn player_action(state: State<'_, AppState>, action: PlayerAction) -> 
             p.set_subtitles(id.map(i64::from)).map_err(err)?;
             return super::subtitles::chose_subtitles(&state, id.map(i64::from)).await;
         }
+        PlayerAction::SecondSubtitles { id } => {
+            p.set_second_subtitles(id.map(i64::from)).map_err(err)?;
+            return super::subtitles::put_in_step(&state, id.map(i64::from)).await;
+        }
         _ => {}
     }
     match action {
@@ -366,8 +370,9 @@ pub async fn player_action(state: State<'_, AppState>, action: PlayerAction) -> 
         PlayerAction::Volume { percent } => p.set_volume(percent),
         PlayerAction::Mute { muted } => p.set_muted(muted),
         PlayerAction::Speed { speed } => p.set_speed(speed),
-        PlayerAction::Audio { .. } | PlayerAction::Subtitles { .. } => Ok(()),
-        PlayerAction::SecondSubtitles { id } => p.set_second_subtitles(id.map(i64::from)),
+        PlayerAction::Audio { .. }
+        | PlayerAction::Subtitles { .. }
+        | PlayerAction::SecondSubtitles { .. } => Ok(()),
         PlayerAction::Repeat { from, to } => p.set_repeat(from, to),
         PlayerAction::AudioDelay { seconds } => p.set_audio_delay(seconds),
         PlayerAction::Picture {
@@ -695,6 +700,9 @@ pub struct TrackView {
     pub selected: bool,
     /// The second language's subtitles (I06).
     pub second: bool,
+    /// Subtitles of the foreign lines only, and ones that describe the sounds too.
+    pub forced: bool,
+    pub sdh: bool,
 }
 
 /// The player as the chrome draws it, a few times a second.
@@ -774,6 +782,8 @@ fn view(state: &AppState, rt: &PlayerRuntime) -> PlayerStateView {
                 title: t.title,
                 selected: t.selected,
                 second: t.second,
+                forced: t.forced,
+                sdh: t.sdh,
             })
             .collect(),
     }

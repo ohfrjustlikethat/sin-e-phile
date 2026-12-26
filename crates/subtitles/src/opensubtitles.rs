@@ -92,6 +92,8 @@ struct Attributes {
     #[serde(default)]
     moviehash_match: bool,
     #[serde(default)]
+    hearing_impaired: bool,
+    #[serde(default)]
     files: Vec<FileRef>,
 }
 
@@ -144,6 +146,7 @@ impl Provider for OpenSubtitles {
                     hash_match: a.moviehash_match,
                     downloads: a.download_count,
                     release: a.release.filter(|r| !r.trim().is_empty()),
+                    sdh: a.hearing_impaired,
                 })
             })
             .collect())

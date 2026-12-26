@@ -33,6 +33,7 @@ import { usePlaybackChoice } from "@/lib/playbackChoice";
 import { setWindowFullscreen } from "@/lib/fullscreen";
 import { onScaleChange } from "@/lib/scale";
 import { toast } from "@/lib/toast";
+import { trackLabel } from "./trackLabel";
 
 /**
  * The player — SPEC.md Phase 8, ADR-0020 (solid chrome through cutouts) and ADR-0021
@@ -360,11 +361,13 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const stepBack = useRef<(() => boolean) | null>(null);
   const [chrome, setChrome] = useState(true);
   const [menu, setMenu] = useState<"audio" | "sub" | null>(null);
-  // A quick menu takes focus when it opens, on its first choice, so the pad is in it.
+  // A quick menu takes focus when it opens, on what is chosen now, so the pad is in it.
   useEffect(() => {
     if (!menu) return;
     const id = requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[role="menu"] [role="menuitem"]')?.focus();
+      const open = document.querySelector('[role="menu"]');
+      const now = open?.querySelector<HTMLElement>('[role="menuitem"][aria-current="true"]');
+      (now ?? open?.querySelector<HTMLElement>('[role="menuitem"]'))?.focus();
     });
     return () => cancelAnimationFrame(id);
   }, [menu]);
@@ -746,7 +749,11 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           break;
         case "subtitle_next":
           setNudge("Looking for others…");
-          void commands.subtitleNext().then((r) => setNudge(r.status === "ok" ? r.data : r.error));
+          void commands.subtitleNext().then((r) => {
+            if (r.status !== "ok") setNudge(r.error);
+            else if (!r.data) setNudge("No other subtitles for this one");
+            else setNudge(trackLabel({ id: 0, lang: r.data.language, title: r.data.title }));
+          });
           break;
         case "repeat": {
           const now = pressed(repeat, s?.position ?? 0);
@@ -1146,7 +1153,6 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
                 </button>
               ) : (
               <>
-              {state?.hwdec && <span className="label text-ink-faint">{state.hwdec}</span>}
               {soundBusy && <span className="label text-ink-faint">No sound</span>}
               {(state?.speed ?? 1) !== 1 && <span className="tabular-nums">{state?.speed}×</span>}
               {nudge && (
@@ -1258,6 +1264,9 @@ function TrackMenu({
 }) {
   const list = tracks.filter((t) => t.kind === kind);
   if (kind === "audio" && list.length < 2) return null;
+  // Room at the sides for the focus ring, which the scrolling list would cut.
+  const item = "flex w-full items-baseline justify-between gap-6 rounded-sm px-2.5 py-1.5 text-left hover:bg-surface";
+  const now = <span className="label text-ink-faint">Now</span>;
   return (
     <div className="relative">
       <button type="button" onClick={onToggle} aria-expanded={open} className="px-2 py-1 text-ink-muted hover:text-ink">
@@ -1270,35 +1279,36 @@ function TrackMenu({
           role="menu"
           data-cutout
           aria-label={label}
-          className="absolute right-0 bottom-9 max-h-[60vh] min-w-44 overflow-y-auto overscroll-contain rounded-sm border border-line bg-raised py-1"
+          className="absolute right-0 bottom-9 max-h-[60vh] w-max min-w-52 max-w-[420px] overflow-y-auto overscroll-contain rounded-sm border border-line bg-raised p-1.5"
         >
           {kind === "sub" && (
             <li>
-              <button type="button" role="menuitem" onClick={() => onPick(null)} className="w-full px-3 py-1.5 text-left hover:bg-surface">
+              <button type="button" role="menuitem" aria-current={!list.some((t) => t.selected)} onClick={() => onPick(null)} className={item}>
                 Off
+                {!list.some((t) => t.selected) && now}
               </button>
             </li>
           )}
           {list.map((t) => (
             <li key={t.id}>
-              <button type="button" role="menuitem" onClick={() => onPick(t.id)}
-                className={`w-full px-3 py-1.5 text-left hover:bg-surface ${t.selected ? "text-ink" : "text-ink-muted"}`}>
-                {t.title ?? t.lang ?? `Track ${t.id}`}
-                {t.lang && t.title ? <span className="text-ink-faint"> · {t.lang}</span> : null}
+              <button type="button" role="menuitem" aria-current={t.selected} onClick={() => onPick(t.id)}
+                className={`${item} ${t.selected ? "text-ink" : "text-ink-muted"}`}>
+                {trackLabel(t)}
+                {t.selected && now}
               </button>
             </li>
           ))}
-          {list.length === 0 && <li className="px-3 py-1.5 text-ink-faint">None in this file</li>}
+          {list.length === 0 && <li className="px-2.5 py-1.5 text-ink-faint">None in this file</li>}
           {onNext && list.some((t) => t.selected) && (
             <li className="mt-1 border-t border-line pt-1">
-              <button type="button" role="menuitem" onClick={onNext} className="w-full px-3 py-1.5 text-left text-ink-muted hover:bg-surface hover:text-ink">
+              <button type="button" role="menuitem" onClick={onNext} className={`${item} text-ink-muted hover:text-ink`}>
                 Wrong ones? Try the next
               </button>
             </li>
           )}
           {onMore && (
             <li>
-              <button type="button" role="menuitem" onClick={onMore} className="w-full px-3 py-1.5 text-left text-ink-muted hover:bg-surface hover:text-ink">
+              <button type="button" role="menuitem" onClick={onMore} className={`${item} text-ink-muted hover:text-ink`}>
                 Find more…
               </button>
             </li>
