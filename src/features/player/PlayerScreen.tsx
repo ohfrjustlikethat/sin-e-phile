@@ -1,4 +1,3 @@
-import { listen } from "@tauri-apps/api/event";
 import { shrinkInto } from "@/design-system/focus/leave";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -25,13 +24,20 @@ import { asks, nextSleep, sleepWords, useEvening } from "./evening";
 import { pressed, repeatWords, type Repeat } from "./repeat";
 import { SkipChip, useSkips } from "./SkipChip";
 import { StallNote } from "./StallNote";
+import {
+  useBars,
+  useFullscreen,
+  usePictureLayout,
+  usePicturePointer,
+  usePip,
+  usePointerHidden,
+  useTauriEvent,
+} from "./shell";
 import { useStall } from "./stall";
 import { known, type Part } from "./skips";
 import { previewLeft, tileAt } from "./scrubPreview";
 import { useMadeNotice } from "@/lib/madeSubtitles";
 import { usePlaybackChoice } from "@/lib/playbackChoice";
-import { setWindowFullscreen } from "@/lib/fullscreen";
-import { onScaleChange } from "@/lib/scale";
 import { toast } from "@/lib/toast";
 import { trackLabel } from "./trackLabel";
 
@@ -46,43 +52,6 @@ import { trackLabel } from "./trackLabel";
  * video window is hidden and the page draws the frame as an ordinary image, so the
  * pause overlay can dim it like any HTML.
  */
-
-/** Hide or show the pointer over the picture; outside the app's window (the UI audit's browser) there is none. */
-function tellPointer(hidden: boolean): void {
-  try {
-    void commands.playerCursor(hidden).catch(() => {});
-  } catch {
-    // Not inside Tauri.
-  }
-}
-
-// The author's answer (Phase 16): three seconds without the mouse or the pad, in a window and in full screen.
-const HIDE_AFTER_MS = 3000;
-// Two clicks on the picture this close together are a double click (Windows' default is 500 ms).
-const DOUBLE_CLICK_MS = 500;
-
-function inTauri(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
-/** A backend event, for as long as the component is mounted. Inert outside the Tauri shell. */
-function useTauriEvent<T>(name: string, on: (payload: T) => void) {
-  const handler = useRef(on);
-  handler.current = on;
-  useEffect(() => {
-    if (!inTauri()) return;
-    let unlisten: (() => void) | undefined;
-    let cancelled = false;
-    void listen<T>(name, (e) => handler.current(e.payload)).then((u) => {
-      if (cancelled) u();
-      else unlisten = u;
-    });
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, [name]);
-}
 
 /** `player-state`, four times a second, about the film playing now. */
 function usePlayerState(playing: Playing | null): PlayerStateView | null {
@@ -121,11 +90,6 @@ function Opening({ playing, heading, where }: { playing: Playing; heading: strin
       {where && <p className="text-[17px] text-ink-muted">{where}</p>}
     </div>
   );
-}
-
-async function setFullscreen(on: boolean) {
-  // From any window state: a maximised window kept its old height in full screen (src/lib/fullscreen.ts).
-  await setWindowFullscreen(on);
 }
 
 export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
@@ -339,8 +303,9 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const menuPanel = useRef<HTMLDivElement>(null);
   const statsPanel = useRef<HTMLDivElement>(null);
   const shortcutsPanel = useRef<HTMLDivElement>(null);
-  const pipFrom = useRef<{ x: number; y: number; w: number; h: number; maximized: boolean } | null>(null);
-  const [pip, setPip] = useState(false);
+  const full = useFullscreen();
+  const fullscreen = full.on;
+  const { pip, toggle: togglePip } = usePip(full);
   const [error, setError] = useState<string | null>(null);
   // Every copy was tried and none would start (SPEC.md Phase 9: fallback is silent
   // until there is nothing left to fall back to).
@@ -375,8 +340,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const [paused, setPaused] = useState(false);
   /** Set by the pause screen: one step back inside it, if there is one. */
   const stepBack = useRef<(() => boolean) | null>(null);
-  const [chrome, setChrome] = useState(true);
   const [menu, setMenu] = useState<"audio" | "sub" | null>(null);
+  const [chrome, wake] = useBars(!!menu);
   // A quick menu takes focus when it opens, on what is chosen now, so the pad is in it.
   useEffect(() => {
     if (!menu) return;
@@ -395,7 +360,6 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     const t = window.setTimeout(() => setNudge(null), 2500);
     return () => window.clearTimeout(t);
   }, [nudge]);
-  const [fullscreen, setFs] = useState(false);
   // Appendix F: a part played over and over (I09), night mode (I04), and a stop to wait for the film (I07).
   const [repeat, setRepeat] = useState<Repeat | null>(null);
   const night = useNightMode();
@@ -409,8 +373,6 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const stage = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
-  const hideTimer = useRef<number | undefined>(undefined);
-
 
   // Seconds actually played, for the taste model (Phase 15): paused time does not count.
   const played = useRef(0);
@@ -440,10 +402,11 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   }, [playing]);
 
   // Open on mount; save the position and close on unmount.
+  const setFull = full.set;
   const close = useCallback(() => {
     void commands.playerClose();
-    void setFullscreen(false);
-  }, []);
+    void setFull(false);
+  }, [setFull]);
   useEffect(() => {
     if (!playing) return;
     last.current = { position: 0, duration: null };
@@ -470,87 +433,16 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   }, [playing, close]);
   useEffect(
     () => () => {
-      if (useUi.getState().playing !== null) close();
+      // A channel that takes the player from a film has opened it for itself (Phase 25).
+      const now = useUi.getState().playing;
+      if (now !== null && now.channel === undefined) close();
     },
     [close],
   );
 
-  // Tell the native window where to sit and which shapes to cut out (ADR-0020). Every
-  // overlay is marked `data-cutout` and gets its hole by being on screen: a hand-kept list
-  // forgot the subtitles and sound menus, which opened unseen beneath the video (Phase 16,
-  // measured in the real window). Paused, the video window is hidden and needs none.
-  const layout = useCallback(() => {
-    const root = stage.current;
-    const s = root?.getBoundingClientRect();
-    if (!root || !s) return;
-    // What sits over the bar clears it, whatever its height: with a pad its buttons add a line, and larger text more.
-    const bar = bottom.current?.getBoundingClientRect();
-    if (bar) root.style.setProperty("--above-bar", `${Math.round(s.bottom - bar.top) + 12}px`);
-    const marked = paused ? [] : [...root.querySelectorAll<HTMLElement>("[data-cutout]")];
-    const cutouts = marked
-      .map((el) => {
-        const r = el.getBoundingClientRect();
-        return {
-          x: r.x,
-          y: r.y,
-          width: r.width,
-          height: r.height,
-          radius: Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0,
-        };
-      });
-    void commands.playerLayout(s.x, s.y, s.width, s.height, window.devicePixelRatio, cutouts);
-    if ((window as unknown as { __probe?: boolean }).__probe) {
-      void commands.devLog(
-        `probe layout at=${performance.now().toFixed(0)} chrome=${chrome} menu=${menu} holes=${cutouts
-          .map((c) => `${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.width)}x${Math.round(c.height)}`)
-          .join(" ")}`,
-      );
-    }
-  }, [chrome, paused, showNextCard, hover, panel, stats, mini, menu]);
-
-  useLayoutEffect(() => {
-    layout();
-    const ro = new ResizeObserver(layout);
-    if (stage.current) ro.observe(stage.current);
-    window.addEventListener("resize", layout);
-    // Phase 21, E5: moved to a monitor of another scale, the page may keep its CSS size, so no resize is seen; the
-    // native video window must still be placed again in the new physical pixels.
-    const offScale = onScaleChange(layout);
-    // An overlay appearing or going away reshapes the holes in the same frame.
-    let queued = 0;
-    // One that grows with what it says (a stall's reason, a list opened) reshapes its own hole.
-    const sizes = () => stage.current?.querySelectorAll("[data-cutout]").forEach((el) => ro.observe(el));
-    sizes();
-    const mo = new MutationObserver(() => {
-      sizes();
-      if (queued) return;
-      queued = requestAnimationFrame(() => {
-        queued = 0;
-        layout();
-      });
-    });
-    if (stage.current) mo.observe(stage.current, { childList: true, subtree: true });
-    return () => {
-      ro.disconnect();
-      mo.disconnect();
-      cancelAnimationFrame(queued);
-      window.removeEventListener("resize", layout);
-      offScale();
-    };
-  }, [layout, menu]);
-
-  // Chrome auto-hide while playing.
-  const wake = useCallback(() => {
-    setChrome(true);
-    window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => {
-      if (!menu) setChrome(false);
-    }, HIDE_AFTER_MS);
-  }, [menu]);
-  useEffect(() => {
-    wake();
-    return () => window.clearTimeout(hideTimer.current);
-  }, [wake]);
+  // Paused, the video window is hidden and needs no holes.
+  const shape = [chrome, paused, showNextCard, hover?.x, panel, stats, mini, menu].join(" ");
+  usePictureLayout(stage, bottom, paused, shape);
 
   const act = useCallback((a: Parameters<typeof commands.playerAction>[0]) => {
     void commands.playerAction(a);
@@ -613,53 +505,6 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     stopPlaying();
     if (frame) void shrinkInto(frame, id);
   }, [playing, still, stopPlaying]);
-
-  /** Picture-in-picture (Ctrl+P): the window small, on top, in the corner; again restores. */
-  const togglePip = useCallback(async () => {
-    if (!inTauri()) return;
-    const { getCurrentWindow, currentMonitor, PhysicalPosition, PhysicalSize, LogicalSize } = await import(
-      "@tauri-apps/api/window"
-    );
-    const w = getCurrentWindow();
-    const from = pipFrom.current;
-    if (from) {
-      pipFrom.current = null;
-      setPip(false);
-      await w.setAlwaysOnTop(false);
-      await w.setMinSize(new LogicalSize(1024, 640));
-      await w.setSize(new PhysicalSize(from.w, from.h));
-      await w.setPosition(new PhysicalPosition(from.x, from.y));
-      if (from.maximized) await w.maximize();
-      return;
-    }
-    if (fullscreen) {
-      setFs(false);
-      await setFullscreen(false);
-    }
-    // setSize sets the INNER size, so the inner size is what comes back; saving the outer
-    // one grew the window by its frame on every round trip (found in the Phase 11 E5 run).
-    const maximized = await w.isMaximized();
-    if (maximized) await w.unmaximize();
-    const pos = await w.outerPosition();
-    const size = await w.innerSize();
-    pipFrom.current = { x: pos.x, y: pos.y, w: size.width, h: size.height, maximized };
-    setPip(true);
-    const m = await currentMonitor();
-    const sf = m?.scaleFactor ?? 1;
-    const width = Math.round(480 * sf);
-    const height = Math.round(270 * sf);
-    await w.setMinSize(null);
-    await w.setAlwaysOnTop(true);
-    await w.setSize(new PhysicalSize(width, height));
-    if (m) {
-      await w.setPosition(
-        new PhysicalPosition(
-          m.position.x + m.size.width - width - Math.round(24 * sf),
-          m.position.y + m.size.height - height - Math.round(72 * sf),
-        ),
-      );
-    }
-  }, [fullscreen]);
 
   /** Returns false to decline an intent: the mini player declines everything but its own
    * toggle (Ctrl+M back to full) so the app can be browsed; with a panel open, the D-pad
@@ -752,10 +597,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           act({ kind: "mute", muted: !(s?.muted ?? false) });
           break;
         case "fullscreen":
-          setFs((f) => {
-            void setFullscreen(!f);
-            return !f;
-          });
+          void setFull(!fullscreen);
           break;
         case "frame":
           act({ kind: "frame_step", forward: intent.forward });
@@ -820,55 +662,32 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           else if (menu) setMenu(null);
           // Someone's films, opened in the pause panel, go back to the cast first.
           else if (paused && stepBack.current?.()) break;
-          else if (fullscreen) {
-            setFs(false);
-            void setFullscreen(false);
-          } else leave();
+          else if (fullscreen) void setFull(false);
+          else leave();
           break;
       }
       return true;
     },
     [
       act, audioDelayMs, chapters, fullscreen, goTo, leave, menu, mini, neighbours.data, next, panel, pause, paused,
-      repeat, resume, setMini, showNextCard, skips, state, togglePip, wake,
+      repeat, resume, setFull, setMini, showNextCard, skips, state, togglePip, wake,
     ],
   );
 
-  // A click on the picture pauses or plays, a double click goes full screen, and moving
-  // the mouse over it shows the controls. The picture is mpv's own window above the page,
-  // so the page hears of these only from mpv (Phase 16: "I can't click to pause").
-  // A click on the picture plays or pauses; a second within DOUBLE_CLICK_MS also toggles full
-  // screen (the author's answer). Clicks come from the native window while it plays and from the
-  // still frame while paused, so the double click is recognised here, across both.
-  const lastClick = useRef(0);
-  const clickPicture = useCallback(() => {
-    const now = performance.now();
-    const double = now - lastClick.current < DOUBLE_CLICK_MS;
-    lastClick.current = double ? 0 : now;
-    run({ kind: "toggle_pause" });
-    if (double) run({ kind: "fullscreen" });
-  }, [run]);
-  useTauriEvent<string>("player-pointer", (what) => {
-    useEvening.getState().touch();
-    if (what === "click") clickPicture();
-    // Appendix F, I14: the wheel over the picture is volume, a notch five points, as the D-pad's Up and Down.
-    else if (what === "wheel-up") run({ kind: "volume", delta: 5 });
-    else if (what === "wheel-down") run({ kind: "volume", delta: -5 });
-    else wake();
-  });
-  // Over the page's own parts (the bars, the panels), a movement is one only if the pointer is somewhere new: the
-  // content under a still pointer changes as the bars hide, and must not count (crates/player/src/host.rs).
-  const pointerAt = useRef<{ x: number; y: number } | null>(null);
-  const pointerMove = useCallback(
-    (e: React.MouseEvent) => {
-      const at = pointerAt.current;
-      if (at && at.x === e.screenX && at.y === e.screenY) return;
-      pointerAt.current = { x: e.screenX, y: e.screenY };
+  // A click on the picture plays or pauses; a second right after it also goes full screen (the author's answer). They
+  // come from the native window while it plays, and from the still frame while paused. The wheel is volume, a notch
+  // five points, as the D-pad's Up and Down (Appendix F, I14).
+  const { click: clickPicture, move: pointerMove } = usePicturePointer({
+    click: (double) => {
+      run({ kind: "toggle_pause" });
+      if (double) run({ kind: "fullscreen" });
+    },
+    wheel: (up) => run({ kind: "volume", delta: up ? 5 : -5 }),
+    move: () => {
       useEvening.getState().touch();
       wake();
     },
-    [wake],
-  );
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -911,10 +730,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   }, [gliding]);
   const position = gliding ? glide(reported.current, frameAt) : (state?.position ?? 0);
   const pad = usePadMode();
-  // The pointer goes with the bars, over the picture too (a native window: the host hides it there).
-  const pointerHidden = !!playing && !mini && !(chrome || paused || !!menu || !!panel);
-  useEffect(() => tellPointer(pointerHidden), [pointerHidden]);
-  useEffect(() => () => tellPointer(false), []);
+  usePointerHidden(!!playing && !mini && !(chrome || paused || !!menu || !!panel));
   if (!playing) return null;
   const duration = state?.duration ?? 0;
   const tracks = state?.tracks ?? [];

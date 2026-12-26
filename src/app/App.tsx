@@ -7,6 +7,8 @@ import { useLaunches } from "./launches";
 import { useDesktop, useTvStart } from "./desktop";
 import { sendPlayerIntent } from "@/features/player/intentBus";
 import { adjustValue, moveFocus, moveHeld, startGamepad } from "@/lib/gamepad";
+import { LiveNotices } from "@/features/live/LiveNotices";
+import { LivePlayer } from "@/features/live/LivePlayer";
 import { LiveScreen } from "@/features/live/LiveScreen";
 import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
 import { PadPicker, closePadPicker, openPadPicker } from "@/app/PadPicker";
@@ -64,6 +66,15 @@ function jumpInGrid(by: "letter" | "page", next: boolean): boolean {
   if (!grid) return false;
   grid.dispatchEvent(new CustomEvent("pad-jump", { detail: { by, next } }));
   return true;
+}
+
+/**
+ * A step within a part of the page that knows its own way better than the nearest box does (the guide, Phase 25: down
+ * is what is on there at the same hour): sent to it as `pad-move`, and true if it took it.
+ */
+function moveWithin(direction: string): boolean {
+  const own = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-pad-own]");
+  return !!own && !own.dispatchEvent(new CustomEvent("pad-move", { detail: direction, cancelable: true }));
 }
 
 /** The focused tile, if focus is on one (ADR-0042's tilt and press apply to tiles only). */
@@ -199,6 +210,10 @@ export function App() {
             case "move": {
               // A line picked up on a list moves with Up and Down, not focus (Phase 20).
               if (moveHeld(action.direction)) {
+                play("move");
+                break;
+              }
+              if (moveWithin(action.direction)) {
                 play("move");
                 break;
               }
@@ -435,6 +450,7 @@ export function App() {
         </div>
       )}
       <DownloadNotices />
+      <LiveNotices />
       <MadeNotices />
       <Toaster />
       {onboarding && !full && <Onboarding onDone={() => setOnboarding(false)} />}
@@ -451,7 +467,7 @@ export function App() {
           }
           data-no-focus-ring
         >
-          <PlayerScreen mini={mini} />
+          {playing.channel === undefined ? <PlayerScreen mini={mini} /> : <LivePlayer mini={mini} />}
           {full && <FocusLayer />}
         </div>
       )}
