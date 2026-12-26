@@ -16,6 +16,7 @@ mod discovery;
 mod embed;
 mod error;
 mod faces;
+mod film_speech;
 mod identify;
 mod imports;
 mod modes;
@@ -92,6 +93,7 @@ async fn main() {
             embed::compare(Path::new(&data_dir), &query, &ids).await
         }
         "embed" => embed::run(Path::new(&data_dir), report).await,
+        "film-speech" => film_speech::run(&args),
         "subs" if args.iter().any(|a| a == "--trace") => {
             let i = args.iter().position(|a| a == "--trace").expect("present");
             match (args.get(i + 1), args.get(i + 2)) {
