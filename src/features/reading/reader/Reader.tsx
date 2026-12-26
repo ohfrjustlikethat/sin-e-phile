@@ -675,7 +675,11 @@ function Open({ given, onBroken }: { given: BookView; onBroken: () => void }) {
           <PictureOptions shown={how} look={lookNow} onLook={setLook} onKeys={() => setPanel("keys")} onClose={() => setPanel(null)} />
         ))}
       {panel === "keys" && (
-        <div data-reader-chrome className="absolute inset-0 z-20">
+        <div
+          data-reader-chrome
+          className="absolute inset-0 z-20 bg-black/70"
+          onClick={(e) => e.target === e.currentTarget && setPanel(null)}
+        >
           <ShortcutsPanel onClose={() => setPanel(null)} of={READER_SHORTCUTS} />
         </div>
       )}

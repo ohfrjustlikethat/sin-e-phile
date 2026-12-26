@@ -31,3 +31,7 @@ export interface Turner {
   sticks?: (held: Sticks, dtMs: number) => Taken;
 }
 
+/** How a book scrolls when somebody goes on in it: gliding, unless they want nothing to move. The rule in tokens.css does
+ * not reach a scroll asked for here. */
+export const gliding = (): ScrollBehavior =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";

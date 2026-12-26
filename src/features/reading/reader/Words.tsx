@@ -7,7 +7,7 @@ import { usePadMode } from "@/design-system/focus/FocusLayer";
 import { ok } from "../data";
 import { blocks, firstOn, fromTheRight, rangeOf } from "./places";
 import { faceOf, FACES, paperOf, setting, type Type } from "./setting";
-import type { Spot, Turner } from "./turner";
+import { gliding, type Spot, type Turner } from "./turner";
 import { useSize } from "./useSize";
 
 /**
@@ -208,8 +208,7 @@ export const Words = forwardRef<Turner, Props>(function Words(p, ref) {
         const by = (on ? 1 : -1) * (box.clientHeight - set.line * 2);
         const top = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, box.scrollTop + by));
         if (Math.abs(top - box.scrollTop) > 2) {
-          const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-          box.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+          box.scrollTo({ top, behavior: gliding() });
           return true;
         }
       } else if (page + (on ? 1 : -1) >= 0 && page + (on ? 1 : -1) < pages) {
@@ -233,7 +232,7 @@ export const Words = forwardRef<Turner, Props>(function Words(p, ref) {
         if (!set.scrolled || !box) return turn(on);
         const room = on ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop;
         if (room < 2) return turn(on);
-        box.scrollBy({ top: (on ? 4 : -4) * set.line, behavior: "smooth" });
+        box.scrollBy({ top: (on ? 4 : -4) * set.line, behavior: gliding() });
         return true;
       },
       page: turn,

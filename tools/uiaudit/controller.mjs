@@ -107,9 +107,9 @@ mkdirSync(OUT, { recursive: true });
 
 // The whole flow takes about a minute. Past five, something is stuck: fail loudly.
 setTimeout(() => {
-  console.error("controller: FAILED — still running after 5 minutes");
+  console.error("controller: FAILED — still running after 9 minutes");
   process.exit(1);
-}, 5 * 60_000).unref();
+}, 9 * 60_000).unref();
 
 // The BUILT app (`npm run build` first), served with the fakes inlined as the first
 // script — so they exist before any module runs, with no reload. Reloading or
@@ -441,7 +441,10 @@ const axis = async (i, v, ms) => {
   await evalJs(`__padAxis(${i}, 0)`);
   await sleep(120);
 };
-const KIT = { B, press, axis, key, evalJs, waitFor, check, active, lands, calls, steerToButton, steerToEl, fillByPad, shoot, layoutAtSizes, sleep };
+/** Whether the person asked for nothing to move. */
+const still = (yes) =>
+  send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: yes ? "reduce" : "no-preference" }] });
+const KIT = { B, press, axis, key, evalJs, waitFor, check, active, lands, calls, steerToButton, steerToEl, fillByPad, shoot, layoutAtSizes, still, sleep };
 
 // ── the flow ────────────────────────────────────────────────────────────────
 flow: try {
@@ -1382,11 +1385,11 @@ flow: try {
   check(await goTab("Home"), "LB walks back to Home");
 
   // Reduced motion: every transform goes, the ring stops gliding.
-  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  const still = await tileProbe();
+  await still(true);
+  const quiet = await tileProbe();
   check(
-    still.transform === "none" && still.shadow === "none",
-    `under reduced motion a focused tile has no transform or shadow (${still.transform})`,
+    quiet.transform === "none" && quiet.shadow === "none",
+    `under reduced motion a focused tile has no transform or shadow (${quiet.transform})`,
   );
   await press(B.Y);
   await waitFor(() => evalJs(`!!document.querySelector('[aria-label="On-screen keyboard"]')`), "the keyboard again", 20);

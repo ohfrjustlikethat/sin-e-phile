@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { PageImage, type Source } from "./PageImage";
 import type { Fit, Size } from "./spreads";
 import { between, heightOf, laid, pageAt } from "./laid";
-import type { Spot, Turner } from "./turner";
+import { gliding, type Spot, type Turner } from "./turner";
 import { useSize } from "./useSize";
 
 /**
@@ -90,8 +90,7 @@ export const Strip = forwardRef<Turner, Props>(function Strip(p, ref) {
     if (!el) return false;
     const to = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, el.scrollTop + by));
     if (Math.abs(to - el.scrollTop) < 2) return false;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (glide && !reduce) el.scrollTo({ top: to, behavior: "smooth" });
+    if (glide) el.scrollTo({ top: to, behavior: gliding() });
     else el.scrollTop = to;
     return true;
   }, []);

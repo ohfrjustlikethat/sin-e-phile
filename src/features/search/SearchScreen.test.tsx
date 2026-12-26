@@ -67,7 +67,10 @@ describe("coming back to the results (Phase 25)", () => {
     await waitFor(() => expect(back).toHaveFocus());
     act(() => useUi.getState().searchNow());
     rerender(at(3));
-    expect(screen.getByLabelText("Search the catalogue")).toHaveFocus();
+    const field = screen.getByLabelText<HTMLInputElement>("Search the catalogue");
+    expect(field).toHaveFocus();
+    // The last search is there to be typed over.
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, "phantom".length]);
     useUi.setState({ searchQuery: "", tab: "home" });
   });
 });

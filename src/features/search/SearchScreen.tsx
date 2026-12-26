@@ -237,6 +237,11 @@ async function worksFor(text: string): Promise<WorksFound | null> {
   }
 }
 
+/** A field's words selected as it arrives with the focus. Outside the component, so it runs once a visit. */
+const selected = (field: HTMLInputElement | null) => {
+  if (field && field === document.activeElement) field.select();
+};
+
 export function SearchScreen() {
   const openDetail = useUi((s) => s.openDetail);
   // Opened from a search: a light signal for the taste model (Phase 15). Never in the way.
@@ -388,6 +393,8 @@ export function SearchScreen() {
       */}
       <input
         autoFocus={!returned}
+        // What was asked last is still here, and what is typed now takes its place.
+        ref={selected}
         value={query}
         onChange={(e) => setQuery(e.currentTarget.value)}
         onKeyDown={onKeyDown}

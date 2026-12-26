@@ -351,7 +351,7 @@ for (let i = 0; i < 14; i++) {
   order.push(await evalJs(`(() => { const a = document.activeElement;
     return { name: a?.getAttribute("aria-label") || a?.textContent?.trim() || "", inMain: !!a?.closest("main"), inHeader: !!a?.closest("header") }; })()`));
 }
-const WANT = [/Home$/, /^Home$/, /^Films$/, /^TV Shows$/, /^Watchlist$/, /^Live$/, /^Surprise me$/, /^Search/, /^Downloads/, /switch profile$/, /^Settings$/];
+const WANT = [/Home$/, /^Home$/, /^Films$/, /^TV Shows$/, /^Watchlist$/, /^Live$/, /^Reading$/, /^Surprise me$/, /^Search/, /^Downloads/, /switch profile$/, /^Settings$/];
 const walked = order.slice(0, WANT.length);
 const inOrder = walked.every((o, i) => o.inHeader && WANT[i].test(o.name));
 const thenPage = order[WANT.length]?.inMain === true;
@@ -362,7 +362,7 @@ await sleep(400);
 results.e5 = await evalJs(`(() => {
   const header = document.querySelector("header");
   const named = (n) => [...header.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") || b.textContent.trim()).startsWith(n));
-  const wanted = ["Home", "Films", "TV Shows", "Watchlist", "Live", "Search", "Downloads", "Settings"];
+  const wanted = ["Home", "Films", "TV Shows", "Watchlist", "Live", "Reading", "Search", "Downloads", "Settings"];
   const missing = wanted.filter((n) => { const b = named(n); if (!b) return true; const r = b.getBoundingClientRect();
     return r.width === 0 || r.right > innerWidth + 0.5 || r.left < 0 || b.scrollWidth > b.clientWidth + 1; });
   return { missing, overflow: header.scrollWidth > header.clientWidth + 1, width: innerWidth };
@@ -384,7 +384,7 @@ const visit = async (name, go) => {
   await sleep(300);
 };
 const tab = (label) => async () => evalJs(`[...document.querySelectorAll("header nav button")].find((b) => b.textContent.trim() === "${label}")?.click()`);
-for (const t of ["Home", "Films", "TV Shows", "Watchlist", "Live"]) await visit(t, tab(t));
+for (const t of ["Home", "Films", "TV Shows", "Watchlist", "Live", "Reading"]) await visit(t, tab(t));
 await visit("a title page", async () => {
   await tab("Home")();
   await sleep(400);

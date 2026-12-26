@@ -6,7 +6,7 @@
  * The works are the fake backend's (`fakeReading.mjs`): none of them exists. The pages are `fixtures/reading/panels`.
  */
 export async function readingByPad(kit) {
-  const { B, press, axis, evalJs, waitFor, check, active, lands, calls, steerToButton, steerToEl, shoot, layoutAtSizes, sleep } = kit;
+  const { B, press, axis, evalJs, waitFor, check, active, lands, calls, steerToButton, steerToEl, shoot, layoutAtSizes, still, sleep } = kit;
   const has = (text) => evalJs(`document.body.textContent.includes(${JSON.stringify(text)})`);
   const inPad = () => evalJs(`document.documentElement.dataset.input === "pad"`);
   const starting = (where, label) => `(() => [...document.querySelectorAll(${JSON.stringify(where)})]
@@ -179,6 +179,15 @@ export async function readingByPad(kit) {
   check(step > 300, `A goes down most of a screen of it (${Math.round(step)} px)`);
   await axis(1, 1, 900);
   check((await down()) > top + step + 300, `and the left stick scrolls it (${Math.round((await down()) - top - step)} px)`);
+  // Somebody who wants nothing to move is taken there at once: seen from the frame after the press, it is there or not yet.
+  await still(true);
+  const from = await down();
+  await evalJs(`void (window.__seen = new Set(), ${scroller}.addEventListener("scroll", (e) => window.__seen.add(Math.round(e.target.scrollTop))))`);
+  await press(B.A);
+  await sleep(500);
+  const steps = await evalJs(`window.__seen.size`);
+  check((await down()) > from + 300 && steps === 1, `under reduced motion A goes there in one step (${steps})`);
+  await still(false);
   const run = await evalJs(`(async () => {
     const el = ${scroller}; const out = []; let last = performance.now(); let blank = 0;
     // Three screens a second, which is faster than anybody reads.
