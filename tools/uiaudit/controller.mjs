@@ -266,6 +266,14 @@ const active = () =>
   evalJs(`(() => { const a = document.activeElement; if (!a || a === document.body) return null;
     const r = a.getBoundingClientRect(); return { text: (a.getAttribute("aria-label") || a.textContent || "").trim(),
     x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+/** Where focus lands: a menu gives it one frame after it is on the screen, so it is waited for, two seconds at most. */
+const lands = async (on) => {
+  for (let i = 0; i < 20; i++) {
+    if (((await active())?.text ?? "").startsWith(on)) return true;
+    await sleep(100);
+  }
+  return false;
+};
 const calls = (cmd) => evalJs(`__calls.filter(c => c[0] === ${JSON.stringify(cmd)}).map(c => c[1])`);
 
 let failures = 0;
@@ -488,7 +496,7 @@ try {
       await press(B.A);
       const list = `document.querySelector('[role="dialog"][aria-label="Use only this network adapter"]')`;
       await waitFor(() => evalJs(`!!${list}`), "the adapter list", 20);
-      check((await active())?.text.startsWith("Any connection"), "A on a list (the network adapter) opens it by pad, focus on the current choice");
+      check(await lands("Any connection"), "A on a list (the network adapter) opens it by pad, focus on the current choice");
       await steerToButton("VPN tunnel");
       await press(B.A);
       check((await evalJs(`${ADAPTER}().value`)) === "VPN tunnel" && !(await evalJs(`!!${list}`)) &&
@@ -536,7 +544,7 @@ try {
   await shoot("00-profiles");
   await press(B.A);
   await waitFor(() => evalJs(`document.body.textContent.includes("Jon's PIN")`), "the PIN pad", 25);
-  check((await active())?.text === "1", "a profile with a PIN opens the pad, focus on 1");
+  check(await lands("1"), "a profile with a PIN opens the pad, focus on 1");
   for (const d of ["1", "1", "1", "1"]) {
     await steerToButton(d);
     await press(B.A);
@@ -788,7 +796,7 @@ try {
   const holesBefore = await holes();
   await press(B.Y);
   await waitFor(() => evalJs(`!!document.querySelector('[role="menu"][aria-label="Subtitles"]')`), "the subtitles menu", 25);
-  check((await active())?.text === "Off", "Y opens the subtitles, focus on its first choice");
+  check(await lands("Off"), "Y opens the subtitles, focus on its first choice");
   await waitFor(async () => (await holes()) === holesBefore + 1, "a hole for the menu", 25);
   check(true, `the menu is cut out of the video: ${holesBefore} -> ${holesBefore + 1} holes`);
   const volumes = (await actions("volume")).length;
@@ -809,7 +817,7 @@ try {
              { id: 3, kind: "sub", lang: "en", title: "English", selected: false }] })`);
   await press(B.X);
   await waitFor(() => evalJs(`!!document.querySelector('[role="menu"][aria-label="Audio"]')`), "the sound menu", 25);
-  check((await active())?.text.startsWith("English"), `X opens the sound menu, focus on its first track (${(await active())?.text})`);
+  check(await lands("English"), `X opens the sound menu, focus on its first track (${(await active())?.text})`);
   await press(B.DOWN);
   await press(B.A);
   const sound = await waitFor(async () => (await actions("audio"))[0], "a sound track chosen", 25);
@@ -1272,7 +1280,7 @@ try {
       !(await settingsOpen()),
     "Menu held opens the system menu, focus inside it, and not Settings",
   );
-  check((await active())?.text === "Switch profile", "its first choice is Switch profile, with two profiles");
+  check(await lands("Switch profile"), "its first choice is Switch profile, with two profiles");
   await press(B.B);
   check(
     !(await evalJs(`!!document.querySelector('[role="dialog"][aria-label="System"]')`)) &&
@@ -1293,7 +1301,7 @@ try {
   await press(B.A);
   await waitFor(() => evalJs(`!document.body.textContent.includes("Who's watching?")`), "the picker to close by its way back", 25);
   check((await calls("switch_profile")).length === switches, "A on it goes back, keeping whoever is watching");
-  check((await active())?.text === "Jon: switch profile", "and focus is back on the avatar");
+  check(await lands("Jon: switch profile"), "and focus is back on the avatar");
 
   // Phase 19, E8: the browsing surfaces by pad alone: the Films index, a title's director, their page, TV Shows, Live.
   const current = () => evalJs(`document.querySelector('header nav button[aria-current="page"]')?.textContent.trim() ?? null`);
