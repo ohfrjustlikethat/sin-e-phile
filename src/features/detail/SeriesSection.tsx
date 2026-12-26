@@ -7,6 +7,7 @@ import { usePlaybackChoice } from "@/lib/playbackChoice";
 import { shortPlace } from "@/features/player/place";
 import { airsLine } from "./airing";
 import { ChoiceRow } from "./ChoiceRow";
+import { NoSource } from "./NoSource";
 import { SeasonDownload } from "./SeasonDownload";
 import { SeriesMarks } from "./Watched";
 import { SeasonHeader } from "@/features/ratings/TitleRating";
@@ -41,7 +42,8 @@ export function useSeries(id: number) {
 
 /**
  * The show's page, ready to resume (Phase 16, the author's round 8): Continue watching opens the show, and this wide
- * button plays the episode they are on, or the one after the last they finished, from where it was left.
+ * button plays the episode they are on, or the one after the last they finished, from where it was left. A show not
+ * begun starts at its first episode (Phase 24): a page for watching something always has something to press.
  */
 export function UpNext({ id, show }: { id: number; show: string }) {
   const series = useSeries(id);
@@ -61,6 +63,7 @@ export function UpNext({ id, show }: { id: number; show: string }) {
 function said(up: UpNextView, place: string): string {
   const line = up.line.replace(/^Next: /, "");
   if (line && line !== place) return up.line;
+  if (up.begins) return "The first one you haven't seen";
   return up.progress !== null ? "From where you left it" : "The episode after the last one you finished";
 }
 
@@ -101,6 +104,7 @@ function ResumeEpisode({ up, show }: { up: UpNextView; show: string }) {
       <p id="series-resume-line" className="mt-3 text-sm text-ink-muted" role="status">
         {status.finding ? "Asking your sources…" : (status.error ?? said(up, place))}
       </p>
+      {status.error && <NoSource what="shows" />}
     </div>
   );
 }
@@ -188,7 +192,7 @@ export function SeriesSection({ id }: { id: number }) {
             >
               <span className="w-8 shrink-0 text-right tabular-nums text-ink-faint">{e.episode ?? "·"}</span>
               <span className={`flex-1 text-[15px] ${e.watched ? "text-ink-muted" : "text-ink"}`}>{e.title}</span>
-              {up?.id === e.id && <span className="label text-ink">{up.progress !== null ? "Resume" : "Up next"}</span>}
+              {up?.id === e.id && !up.begins && <span className="label text-ink">{up.progress !== null ? "Resume" : "Up next"}</span>}
               {e.on_this_pc && <span className="label text-ink-muted">On this PC</span>}
               {e.watched && <span className="label text-ink-faint">Watched</span>}
               {e.air_date && <span className="label text-ink-faint">{e.air_date}</span>}

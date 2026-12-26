@@ -14,6 +14,7 @@ use sinephile_persistence::repositories::{
     EpisodeRepository, EpisodeRow, LibraryRepository, MediaRepository, ProfileRepository,
     WatchScope,
 };
+use sinephile_taste::continuing;
 
 use crate::state::AppState;
 
@@ -64,6 +65,8 @@ pub struct UpNextView {
     pub line: String,
     /// How far into it, 0 to 1; `None` when it starts from the beginning.
     pub progress: Option<f64>,
+    /// Nothing of the show is under way: this is where it begins (Phase 24).
+    pub begins: bool,
 }
 
 /// A file of the show's, placed by its own name rather than by the catalogue.
@@ -185,21 +188,21 @@ pub async fn series_detail(state: State<'_, AppState>, id: i32) -> Result<Series
         })
         .collect();
 
-    let up_next = match state.profile().await {
-        Ok(profile) => sinephile_taste::continuing::for_series(&db, profile, series)
-            .await
-            .map_err(err)?
-            .map(|c| UpNextView {
-                id: c.plays as i32,
-                season: c.season.map(|n| n as i32),
-                episode: c.episode.map(|n| n as i32),
-                line: c.note.unwrap_or_default(),
-                progress: c.progress,
-            }),
-        Err(_) => None,
-    };
-
     let me = state.profile().await?;
+    let under_way = continuing::for_series(&db, me, series).await.map_err(err)?;
+    let begins = under_way.is_none();
+    let up_next = match under_way {
+        Some(c) => Some(c),
+        None => continuing::beginning(&db, me, series).await.map_err(err)?,
+    }
+    .map(|c| UpNextView {
+        id: c.plays as i32,
+        season: c.season.map(|n| n as i32),
+        episode: c.episode.map(|n| n as i32),
+        line: c.note.unwrap_or_default(),
+        progress: c.progress,
+        begins,
+    });
     let (to_fetch, keep_next, any_will_do) =
         crate::commands::season::facts(&db, me, series).await?;
     Ok(SeriesView {

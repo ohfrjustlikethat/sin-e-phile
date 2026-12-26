@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, Skeleton, TypographicCard, type PosterFilm } from "@/design-system";
 import { commands, type CandidateView, type PlayPlanView } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
-import { openSettingsAt } from "@/lib/openSettings";
 import { clock } from "@/features/player/intents";
 import { languageName, qualityLabel, usePlaybackChoice } from "@/lib/playbackChoice";
 import { type Choice } from "./ChoiceRow";
 import { SourcePanel } from "./SourcePanel";
+import { NoSource } from "./NoSource";
+import { howLong, oneEach } from "./facts";
 import { SeriesSection, UpNext } from "./SeriesSection";
 import { useSetWatched } from "./Watched";
 import { ICONS, RoundAction } from "./RoundAction";
@@ -79,8 +80,6 @@ function unmetText(plan: PlayPlanView, audio: string | null, quality: string | n
 export function DetailScreen() {
   const id = useUi((s) => s.detail);
   const play = useUi((s) => s.play);
-  // No source can play this: Settings, at the place to add one, with focus there for a pad.
-  const addSource = () => openSettingsAt("Add a source");
   const [plan, setPlan] = useState<PlanState>({ phase: "finding" });
   const [offers, setOffers] = useState<Offers | null>(null);
   const { audio, quality, preferred, setAudio, setQuality, details } = usePlaybackChoice();
@@ -208,7 +207,7 @@ export function DetailScreen() {
   }
 
   const makers = d.credits.filter((c) => c.role === "director" || c.role === "creator");
-  const cast = d.credits.filter((c) => c.role === "actor" || c.role === "actress" || c.role === "self");
+  const cast = oneEach(d.credits.filter((c) => c.role === "actor" || c.role === "actress" || c.role === "self"));
   const byline = [
     makers.map((m) => m.name).join(", ") || null,
     d.year,
@@ -309,18 +308,7 @@ export function DetailScreen() {
           </p>
         )}
       </div>
-      {plan.phase === "none" && (
-        // Phase 16: the author could not download or stream anything and nothing said why.
-        <div className="mt-5 flex max-w-[62ch] flex-col items-start gap-3">
-          <p className="text-[14px] text-ink-muted">
-            Nothing you have set up can play or download this yet. sin·e·phile comes with no sources of its own:
-            add one you have chosen, by its address, and films like this one can play.
-          </p>
-          <Button variant="secondary" onClick={addSource}>
-            Add a source
-          </Button>
-        </div>
-      )}
+      {plan.phase === "none" && <NoSource what="films" />}
 
       <TitleActions
         id={d.id}
@@ -473,7 +461,7 @@ function Facts({
   if (d.genres?.length) rows.push(["Genres", d.genres.join(", ")]);
   if (d.countries?.length) rows.push(["From", d.countries.join(", ")]);
   if (cast.length) rows.push(["With", cast.join(", ")]);
-  if (d.runtime_minutes) rows.push(["Runtime", `${Math.floor(d.runtime_minutes / 60)} h ${String(d.runtime_minutes % 60).padStart(2, "0")}`]);
+  if (d.runtime_minutes) rows.push(["Runtime", howLong(d.runtime_minutes)]);
   if (from) rows.push(["Plays from", from]);
   if (rows.length === 0) return null;
   return (

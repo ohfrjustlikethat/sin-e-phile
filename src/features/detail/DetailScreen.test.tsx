@@ -410,6 +410,27 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     );
   });
 
+  it("a show not begun has its first episode to press, and says when nothing can play it (Phase 24)", async () => {
+    commands.itemDetail.mockImplementationOnce(() => ok({ ...DETAIL, title: "Twin Peaks", kind: "series" }));
+    commands.seriesDetail.mockImplementationOnce(() =>
+      ok({
+        seasons: [{ number: 1, episodes: 2, to_fetch: 0 }], next_airing: null as never, watched: 0, on_this_pc: 0,
+        also_here: [], keep_next: 0, any_will_do: false,
+        up_next: { id: 71, season: 1, episode: 1, line: "S1 E1", progress: null, begins: true },
+      } as never),
+    );
+    renderIt();
+    const start = await screen.findByRole("button", { name: "Play S1 E1" });
+    expect(screen.getByText("The first one you haven't seen")).toBeInTheDocument();
+    // Nothing of it is under way: no episode in the list is "up next".
+    expect(screen.queryByText("Up next")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add a source" })).not.toBeInTheDocument();
+    fireEvent.click(start);
+    resolvePlan({ status: "error", error: "No source has this." });
+    expect(await screen.findByText("No source has this.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a source" })).toBeInTheDocument();
+  });
+
   it("a season is fetched in one press, and says how it goes (Phase 24, I13)", async () => {
     const show = (toFetch: number, keep: number) =>
       ok({

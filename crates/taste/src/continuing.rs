@@ -220,6 +220,40 @@ pub async fn for_series(db: &Db, profile: i64, series: i64) -> Result<Option<Con
     resolve(db, &p, placement).await
 }
 
+/// Where a show begins for a profile that is in the middle of none of it (Phase 24): the first episode not seen. When
+/// that one is not on this PC and later ones are, the first of those: a kept second season is not begun at the first.
+/// `None` when every episode was seen, or the catalogue lists none.
+pub async fn beginning(db: &Db, profile: i64, series: i64) -> Result<Option<Continuing>, DbError> {
+    let run = EpisodeRepository::new(db).run(profile, series).await?;
+    let mut unseen = run
+        .iter()
+        .filter(|e| !e.watched && e.aired && e.number.is_some());
+    let Some(first) = unseen.next() else {
+        return Ok(None);
+    };
+    let first = if first.here {
+        first
+    } else {
+        unseen.find(|e| e.here).unwrap_or(first)
+    };
+    let title = MediaRepository::new(db)
+        .by_id(first.media_item_id)
+        .await?
+        .map(|m| m.primary_title);
+    let named = title.as_deref().and_then(episode_name);
+    Ok(Some(Continuing {
+        card: series,
+        plays: first.media_item_id,
+        is_show: true,
+        note: Some(note(false, first.season, first.number, named)),
+        progress: None,
+        resume_at: None,
+        season: first.season,
+        episode: first.number,
+        episode_title: named.map(str::to_string),
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

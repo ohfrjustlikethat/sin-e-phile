@@ -3,9 +3,12 @@
 
 use sinephile_persistence::model::{MediaKind, NewMediaItem};
 use sinephile_persistence::repositories::profiles::PlaybackPosition;
-use sinephile_persistence::repositories::{EpisodeRepository, MediaRepository, ProfileRepository};
+use sinephile_persistence::repositories::{
+    EpisodeRepository, FileMatch, LibraryRepository, MatchMethod, MediaRepository, NewLocalFile,
+    ProfileRepository,
+};
 use sinephile_persistence::Db;
-use sinephile_taste::continuing::{continuing, for_series};
+use sinephile_taste::continuing::{beginning, continuing, for_series};
 use sinephile_taste::home::rails;
 
 async fn item(db: &Db, title: &str, kind: MediaKind) -> i64 {
@@ -196,4 +199,61 @@ async fn a_removed_title_leaves_continue_watching_until_it_is_played_again() {
     assert_eq!(cards(db.clone()).await, vec![series], "the show is back");
     watched(&db, me, film, 1_500, 10_200, 0).await;
     assert_eq!(cards(db.clone()).await, vec![film, series], "and the film");
+}
+
+#[tokio::test]
+async fn a_show_not_begun_starts_at_the_first_not_seen_or_the_first_on_this_pc() {
+    let db = Db::in_memory().await.unwrap();
+    let me = ProfileRepository::new(&db).ensure_default().await.unwrap();
+    let (series, eps) = show(&db, "Twin Peaks", &["Pilot", "Episode #1.2", "Zen", "Rest"]).await;
+    let start = |db: Db| async move {
+        beginning(&db, me, series)
+            .await
+            .unwrap()
+            .map(|c| (c.plays, c.note.unwrap()))
+    };
+    assert_eq!(
+        start(db.clone()).await,
+        Some((eps[0], "S1 E1 · Pilot".into()))
+    );
+
+    // Marked as seen elsewhere: the first not seen.
+    watched(&db, me, eps[0], 2_800, 2_800, 10).await;
+    assert_eq!(start(db.clone()).await, Some((eps[1], "S1 E2".into())));
+
+    // Only the third is on this PC: begin there, not at one there is no copy of.
+    let library = LibraryRepository::new(&db);
+    let folder = library.add_folder("D:/TV").await.unwrap();
+    let file = library
+        .upsert_file(&NewLocalFile {
+            folder_id: folder,
+            path: "D:/TV/Twin Peaks S01E03.mkv",
+            size_bytes: 1,
+            modified_at: None,
+        })
+        .await
+        .unwrap()
+        .id();
+    library
+        .set_match(
+            file,
+            &FileMatch {
+                media_item_id: eps[2],
+                confidence: 1.0,
+                method: MatchMethod::Manual,
+                covers: 1,
+                confirmed: true,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        start(db.clone()).await,
+        Some((eps[2], "S1 E3 · Zen".into()))
+    );
+
+    for e in &eps {
+        watched(&db, me, *e, 2_800, 2_800, 5).await;
+    }
+    assert_eq!(start(db.clone()).await, None, "all seen");
 }

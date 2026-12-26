@@ -2237,6 +2237,8 @@ export type UpNextView = {
 	line: string,
 	/**  How far into it, 0 to 1; `None` when it starts from the beginning. */
 	progress: number | null,
+	/**  Nothing of the show is under way: this is where it begins (Phase 24). */
+	begins: boolean,
 };
 
 /**  A followed show's next episode, and when it airs. */

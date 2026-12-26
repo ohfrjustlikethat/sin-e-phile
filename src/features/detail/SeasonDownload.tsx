@@ -57,7 +57,7 @@ export function SeasonDownload({
   const now = fetching.data?.season === season ? fetching.data : null;
   const kept = keeping.isPending ? keeping.variables : keep;
   return (
-    <div className="mb-6 flex flex-col gap-3">
+    <div className="mb-6 mt-6 flex flex-col gap-6">
       {(toFetch > 0 || now) && (
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
           {toFetch > 0 && !now?.running && (
