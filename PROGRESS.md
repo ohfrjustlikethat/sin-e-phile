@@ -12,7 +12,7 @@
 
 **Phase 24 — Binge Intelligence** (`in_progress`, branch `phase/24-binge-intelligence`)
 
-1 of 4 exit criteria met with evidence.
+2 of 4 exit criteria met with evidence.
 
 > The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch, now carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. Receives D106 (the film's own faces as references) and D107 (a sentence searched without the meaning files).
 
@@ -33,7 +33,8 @@
 - [ ] **E1** Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures.
 - [x] **E2** Next episode starts in < 1 s when prefetched.
       - *Evidence:* docs/eval-results.md 24.7 (E2): in the real app (3cb6b41, debug build), press of the next-episode card to the first picture 62 and 74 ms for files on this PC, 627 to 642 ms from a web source answering in 80 ms at 4 MB/s, both made ready; target 1,000 ms.
-- [ ] **E3** Detection runs in the background without affecting playback.
+- [x] **E3** Detection runs in the background without affecting playback.
+      - *Evidence:* docs/eval-results.md 24.7 (E3): in the real app (ab30b11, debug build) a 1080p24 episode dropped 0 frames in 75 s while six episodes of its season were read behind it for 72 of them, 0 in 70 s with the app and its readers held to four logical processors, and 0 in 75 s from a web stream whose start was written out and read; 0 in 31 s with nothing to read. mpv's frame-drop-count, asked every second.
 - [ ] **E4** Failures are silent — no intro detected means no button, never a wrong button.
 
 ---
@@ -80,7 +81,7 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 21 | Windows Platform Integration | C | 12, 19 | 2–3 | 2/5 |
 | [x] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 3/5 |
 | [x] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
-| [~] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 1/4 |
+| [~] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 2/4 |
 | [ ] | 25 | Live Channels | D | 19 | 2 | 0/5 |
 | [ ] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 0/8 |
 | [ ] | 27 | Connected Playback | D | 11 | 2 | 0/5 |

@@ -4698,6 +4698,27 @@ the app's own `first_frame_ms` in brackets. Target: under 1,000 ms when made rea
 | A web source answering in 80 ms at 4 MB/s | yes | 627, 636, 642 ms (624, 634, 639) |
 | The same, by the N key later in the run | yes | 400, 398 ms |
 
+### 24.7 — reading while a film plays (E3), 2026-12-26
+
+The real app (debug build, `ab30b11`), a 1080p24 H.264 episode at 10.8 Mbit/s, six episodes of its season unread; mpv's
+`frame-drop-count` asked every second from the first picture, `tasklist` every five for the readers.
+
+| What | Read meanwhile | Dropped | Behind the clock |
+|---|---|---|---|
+| a file on this PC, its season being read | 72 of 75 s, six episodes | 0 | 0.1 s |
+| the same, nothing left to read | nothing | 0 in 31 s | 0.0 s |
+| the same, the app and its readers held to four logical processors | all of 70 s | 0 | 0.0 s |
+| a web stream at 6 MB/s, its start written out and read | written throughout, read in three goes of 2 to 4 s | 0 in 75 s | 0.8 s |
+
+The stream's 0.8 s is lost once, before the picture moves: the sound device waking (ADR-0063), the same with no reading at
+all (the tier set to Modest). A PC below that tier does none of this.
+
+### 24.4 — a source slower than its film (I07), 2026-12-26
+
+The same episode from a source giving 0.65 of the 1.35 MB/s it needs. Before: it played and stopped every one to two seconds
+(28 s of film in the first minute) and the player said nothing. Now (`ab30b11`): stopped 3.3 s, played 5.0, stopped 8.8,
+played 9.2, and the note says why from the second stop, five seconds in.
+
 ### 24.6 — a sentence searched without the meaning files (D107), 2026-12-26
 
 `SINEPHILE_DATA_DIR=<copy> eval.exe search`, release, `c64dd78`, the meaning files moved away and then back:

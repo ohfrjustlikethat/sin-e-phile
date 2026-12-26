@@ -83,8 +83,8 @@
       {
         "id": "E3",
         "text": "Detection runs in the background without affecting playback.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md 24.7 (E3): in the real app (ab30b11, debug build) a 1080p24 episode dropped 0 frames in 75 s while six episodes of its season were read behind it for 72 of them, 0 in 70 s with the app and its readers held to four logical processors, and 0 in 75 s from a web stream whose start was written out and read; 0 in 31 s with nothing to read. mpv's frame-drop-count, asked every second."
       },
       {
         "id": "E4",
@@ -2682,8 +2682,8 @@
         {
           "id": "E3",
           "text": "Detection runs in the background without affecting playback.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md 24.7 (E3): in the real app (ab30b11, debug build) a 1080p24 episode dropped 0 frames in 75 s while six episodes of its season were read behind it for 72 of them, 0 in 70 s with the app and its readers held to four logical processors, and 0 in 75 s from a web stream whose start was written out and read; 0 in 31 s with nothing to read. mpv's frame-drop-count, asked every second."
         },
         {
           "id": "E4",
