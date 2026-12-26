@@ -314,6 +314,7 @@ export function DetailScreen() {
       <TitleActions
         id={d.id}
         plan={plan.phase === "ready" ? plan.plan : null}
+        streams={listed.length}
         onStreams={() => setStreams(true)}
         streamsButton={streamsButton}
         onWatchedChange={() =>
@@ -498,12 +499,16 @@ function MoreLikeThis({ id }: { id: number }) {
 function TitleActions({
   id,
   plan,
+  streams,
   onStreams,
   streamsButton,
   onWatchedChange,
 }: {
   id: number;
   plan: PlayPlanView | null;
+  /** How many streams the panel lists. It keeps its list while a new choice is planned, and its button stays usable
+   *  as long: disabled for that moment, it could not take focus back when B closed the panel. */
+  streams: number;
   onStreams: () => void;
   streamsButton: React.RefObject<HTMLButtonElement | null>;
   onWatchedChange: () => void;
@@ -554,9 +559,9 @@ function TitleActions({
       />
       <RoundAction
         ref={streamsButton}
-        label={plan ? `Streams · ${plan.candidates.length}` : "Streams"}
+        label={streams > 0 ? `Streams · ${streams}` : "Streams"}
         icon={ICONS.streams}
-        disabled={plan === null || plan.candidates.length === 0}
+        disabled={streams === 0}
         aria-haspopup="dialog"
         onClick={onStreams}
       />

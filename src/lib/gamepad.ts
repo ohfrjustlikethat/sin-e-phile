@@ -530,13 +530,15 @@ export function noteFocus(): void {
 
 /**
  * Whether what held focus went with its whole screen: nothing it sat in is left on the page
- * below the main area or the masthead. A button that disabled itself, a form replaced by
+ * below the main area, the masthead or the app's root (the player sits beside the page, not
+ * inside it: with the root missing here, leaving it put focus on the title page's stars
+ * whenever its sources took longer to answer than a frame). A button that disabled itself, a form replaced by
  * what it saved, a card a rail dropped: each leaves its section behind. Opening another
  * screen does not, and that screen decides where focus starts.
  */
 function wentWithItsScreen(): boolean {
   const left = lastFocusChain.find((el) => el.isConnected);
-  return !left || left.matches("main, header, body, html");
+  return !left || left.matches("main, header, #root, body, html");
 }
 /** When the stick last moved something (ms, `performance.now`). */
 let lastScrollAt = -Infinity;

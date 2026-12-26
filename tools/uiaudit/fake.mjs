@@ -73,7 +73,9 @@ export const FAKE = `(() => {
     // The paused film's details, long enough to scroll (Phase 16's right stick).
     pause_details: () => ({ cast: Array.from({ length: 40 }, (_, i) => ({ person_id: i + 1, name: "Player " + (i + 1),
       part: "Part " + (i + 1) })), crew: [], ratings: [], more_like_this: [] }),
-    prepare_play: () => ({ title: "Sunrise", open: "https://films.example/sunrise.mp4", start: null,
+    // Asking the sources takes a real app a moment, and Play is disabled until they answer: with an instant answer the
+    // flow missed focus going to the stars after the player, except when CI's runner was slow (2026-12-26).
+    prepare_play: () => new Promise((r) => setTimeout(r, 400)).then(() => ({ title: "Sunrise", open: "https://films.example/sunrise.mp4", start: null,
       from: "Internet Archive", offered: 2, languages: ["en", "de"], original_language: null,
       qualities: ["full_hd", "hd"], unmet: null, why: "1080p · served directly",
       // Phase 16: the streams panel lists these; Play, the round Download and each row use them.
@@ -81,7 +83,7 @@ export const FAKE = `(() => {
         from: "Internet Archive", transport: "http", quality: index ? "720p" : "1080p", codec: "h264", total: 5 - index,
         sunk: null, unmet: null, local: false, chosen: index === 0, terms: [], index, hdr: false,
         size_bytes: 4.2 * 1024 ** 3, seeders: null, direct: true, audio: ["en"], subtitles: [], weak: null,
-        downloadable: true })) }),
+        downloadable: true })) })),
     play_candidate: (a) => "https://films.example/sunrise-" + a.index + ".mp4",
     player_pause_still: () => "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
     dev_autoplay: () => null,

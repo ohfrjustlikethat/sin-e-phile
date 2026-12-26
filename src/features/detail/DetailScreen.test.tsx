@@ -274,6 +274,10 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     // While it re-plans, the panel stays, with the list it had: it does not vanish under the D-pad.
     expect(screen.getByRole("dialog", { name: "Streams" })).toBeInTheDocument();
     expect(screen.getByRole("radiogroup", { name: "Audio" })).toBeInTheDocument();
+    // Closed before the new plan comes, focus goes back to its button, which can still take it.
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Streams" })).getByRole("button", { name: "Back to Sunrise" }));
+    expect(screen.queryByRole("dialog", { name: "Streams" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Streams · 3" })).toHaveFocus();
   });
 
   it("says plainly when no copy has the chosen language", async () => {

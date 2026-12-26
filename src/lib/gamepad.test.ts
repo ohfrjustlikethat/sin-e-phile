@@ -481,6 +481,27 @@ describe("focus and the right stick, on a page (Phase 16)", () => {
     }
   });
 
+  it("leaving the player leaves focus for the page it returns to, however long that page takes", () => {
+    // As App lays it out: the player sits beside the page under #root, not inside main.
+    document.body.innerHTML = '<div id="root"><div id="player"><button id="pause">Pause</button></div></div>';
+    place(byId("pause"), 100, 700, 40, 40);
+    document.documentElement.dataset.input = "pad";
+    try {
+      byId("pause").focus();
+      noteFocus();
+      byId("player").remove();
+      // The film's page is back; its Play is disabled until its sources answer.
+      byId("root").innerHTML =
+        '<div><main><input id="stars" type="range"><button id="play" disabled>Play</button></main></div>';
+      place(byId("stars"), 100, 300, 200, 30);
+      place(byId("play"), 100, 400, 600, 60);
+      rescueFocus(performance.now());
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      delete document.documentElement.dataset.input;
+    }
+  });
+
   it("scrolling a dialog keeps focus inside it, though the bar beneath is nearer", () => {
     document.body.innerHTML =
       '<header><button id="bar">bar</button></header>' +
