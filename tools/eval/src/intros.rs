@@ -6,7 +6,8 @@
 //!
 //! **What counts.** A button is right when both its edges are within two seconds of the label's. One that lands in the
 //! story (late), or that is there when nothing should be, is the fault that matters; landing early shows a few seconds
-//! more of the titles; and no button at all is allowed, always (E4).
+//! more of the titles, and so does a button that comes up late; and no button at all is allowed, always (E4). The last
+//! line but one counts the buttons that skip some of the programme.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -45,7 +46,9 @@ struct Count {
     late: usize,
     never: usize,
     early: usize,
+    /// It comes up during the titles, or, worse, before them, over a scene that it then skips.
     start: usize,
+    before: usize,
     series: usize,
     whole: usize,
     drawn: usize,
@@ -53,13 +56,18 @@ struct Count {
 
 impl Count {
     fn wrong(&self) -> usize {
-        self.late + self.never + self.early + self.start
+        self.late + self.never + self.early + self.start + self.before
+    }
+
+    /// Those that skip some of the programme.
+    fn skips(&self) -> usize {
+        self.late + self.never + self.before
     }
 
     fn line(&self, name: &str) -> String {
         format!(
-            "{name:<8} {:>5} right, {:>3} silent rightly, {:>3} missed; wrong: {} late, {} where there is none, {} early, {} late to start; {} of the {} series given a button have every one right",
-            self.right, self.silent, self.missed, self.late, self.never, self.early, self.start, self.whole, self.drawn
+            "{name:<8} {:>5} right, {:>3} silent rightly, {:>3} missed; wrong: {} late, {} where there is none, {} early, {} over a scene before it, {} late to start; {} of the {} series given a button have every one right",
+            self.right, self.silent, self.missed, self.late, self.never, self.early, self.before, self.start, self.whole, self.drawn
         )
     }
 }
@@ -187,7 +195,10 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result<bool, EvalError> {
                 .iter()
                 .min_by(|x, y| far(x).total_cmp(&far(y)))
                 .expect("not empty");
-            let known = |o: &&Stretch| label.also.is_some_and(|[a, b]| o.from >= a && o.to <= b);
+            let known = |o: &&Stretch| {
+                let mut also = label.also.iter();
+                also.any(|[a, b]| o.from >= a - NEAR && o.to <= b + NEAR)
+            };
             let extra = found.iter().filter(|o| *o != best && !known(o)).count();
             let (start, end) = off(best, wanted);
             let fault = if extra > 0 {
@@ -199,6 +210,9 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result<bool, EvalError> {
             } else if end < -NEAR {
                 count.early += 1;
                 "early"
+            } else if wanted[0] - best.from > NEAR {
+                count.before += 1;
+                "OVER A SCENE BEFORE IT"
             } else if start > NEAR {
                 count.start += 1;
                 "late to start"
@@ -228,6 +242,7 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result<bool, EvalError> {
             never: all.never + c.never,
             early: all.early + c.early,
             start: all.start + c.start,
+            before: all.before + c.before,
             series: all.series + c.series,
             whole: all.whole + c.whole,
             drawn: all.drawn + c.drawn,
@@ -248,7 +263,12 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result<bool, EvalError> {
     }
     let share = all.wrong() as f64 / buttons as f64;
     println!(
-        "\n{} of {buttons} buttons wrong, {:.1}% (at most {:.0}%): {}",
+        "\n{} of {buttons} buttons skip some of the programme, {:.1}%",
+        all.skips(),
+        all.skips() as f64 * 100.0 / buttons as f64
+    );
+    println!(
+        "{} of {buttons} buttons wrong, {:.1}% (at most {:.0}%): {}",
         all.wrong(),
         share * 100.0,
         WRONG * 100.0,
