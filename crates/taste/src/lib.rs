@@ -18,6 +18,7 @@ pub mod modes;
 pub mod mood;
 pub mod on_air;
 pub mod rate;
+pub mod reading;
 pub mod rounds;
 pub mod shelf;
 pub mod signals;

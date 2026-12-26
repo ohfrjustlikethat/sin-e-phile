@@ -13,6 +13,8 @@ sinephile-search-engine = { path = "../search-engine" }
 sinephile-embedding = { path = "../embedding" }
 sinephile-persistence = { path = "../persistence" }
 sinephile-recommend = { path = "../recommend" }
+sinephile-vector-index = { path = "../vector-index" }
+sinephile-works = { path = "../works" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

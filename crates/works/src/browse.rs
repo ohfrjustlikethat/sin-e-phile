@@ -1,0 +1,219 @@
+//! Every work, a page of cards at a time, by what is asked of them: a kind of thing to read, a genre, whom it is for.
+
+use std::collections::{BTreeMap, HashSet};
+
+use sinephile_persistence::model::Form;
+use sinephile_persistence::repositories::WorkNames;
+
+use crate::index::{plain, WorkIndex};
+
+/// Genres that are not for children, whatever else a work is.
+const GROWN: &[&str] = &["Adult", "Horror", "Thriller", "Crime", "War", "Film-Noir"];
+
+/// The same rule as for films (`MediaRepository::suitable_for_children`): one for children or a family, and nothing
+/// about it that is not.
+pub fn suits_children(genres: &[String]) -> bool {
+    genres.iter().any(|g| g == "Children" || g == "Family")
+        && !genres.iter().any(|g| GROWN.contains(&g.as_str()))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Order {
+    /// The widely known first.
+    #[default]
+    Known,
+    Newest,
+    Title,
+}
+
+/// What is asked for. Nothing asked is everything.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Ask {
+    pub forms: Vec<Form>,
+    pub genre: Option<String>,
+    pub audience: Option<String>,
+    /// The first year of ten.
+    pub decade: Option<i64>,
+    /// Only those that suit children.
+    pub children: bool,
+    /// Only these.
+    pub among: Option<HashSet<i64>>,
+    pub order: Order,
+}
+
+/// A choice, and how many there are with it as well as what is asked already.
+pub type Choice = (String, usize);
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Page {
+    pub ids: Vec<i64>,
+    pub total: usize,
+    pub genres: Vec<Choice>,
+    pub audiences: Vec<Choice>,
+    pub decades: Vec<(i64, usize)>,
+}
+
+/// The first year of the ten a year is in.
+fn decade(year: i64) -> i64 {
+    year - year.rem_euclid(10)
+}
+
+/// The works asked for, from the `skip`th, at most `take`.
+pub fn browse(index: &WorkIndex, ask: &Ask, skip: usize, take: usize) -> Page {
+    let wanted = |w: &WorkNames, but: &str| {
+        (ask.forms.is_empty() || ask.forms.contains(&w.form))
+            && ask.among.as_ref().is_none_or(|a| a.contains(&w.id))
+            && (!ask.children || suits_children(&w.genres))
+            && (but == "genre" || ask.genre.as_ref().is_none_or(|g| w.genres.contains(g)))
+            && (but == "audience" || ask.audience.is_none() || ask.audience == w.audience)
+            && (but == "decade" || ask.decade.is_none() || ask.decade == w.year.map(decade))
+    };
+    let mut all: Vec<&WorkNames> = Vec::new();
+    let mut genres: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut audiences: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut decades: BTreeMap<i64, usize> = BTreeMap::new();
+    // What a choice would leave is counted without the one made in its own row, so that another can be.
+    for work in index.works() {
+        if wanted(work, "") {
+            all.push(work);
+        }
+        if wanted(work, "genre") {
+            for genre in &work.genres {
+                *genres.entry(genre).or_default() += 1;
+            }
+        }
+        if wanted(work, "audience") {
+            if let Some(audience) = &work.audience {
+                *audiences.entry(audience).or_default() += 1;
+            }
+        }
+        if wanted(work, "decade") {
+            if let Some(year) = work.year {
+                *decades.entry(decade(year)).or_default() += 1;
+            }
+        }
+    }
+    match ask.order {
+        Order::Known => all.sort_by_key(|w| (std::cmp::Reverse(w.known), w.id)),
+        Order::Newest => all.sort_by_key(|w| {
+            (
+                std::cmp::Reverse(w.year.unwrap_or(i64::MIN)),
+                std::cmp::Reverse(w.known),
+                w.id,
+            )
+        }),
+        Order::Title => all.sort_by_cached_key(|w| (sorted_as(&w.title), w.id)),
+    }
+    let most = |counts: BTreeMap<&str, usize>| {
+        let mut counts: Vec<Choice> = counts
+            .into_iter()
+            .map(|(name, n)| (name.to_owned(), n))
+            .collect();
+        counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        counts
+    };
+    Page {
+        total: all.len(),
+        ids: all.iter().skip(skip).take(take).map(|w| w.id).collect(),
+        genres: most(genres),
+        audiences: most(audiences),
+        decades: decades.into_iter().rev().collect(),
+    }
+}
+
+/// "The Lamp" is under L.
+fn sorted_as(title: &str) -> String {
+    let title = plain(title);
+    for article in ["the ", "a ", "an "] {
+        if let Some(rest) = title.strip_prefix(article) {
+            return rest.to_owned();
+        }
+    }
+    title
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn index() -> WorkIndex {
+        let work =
+            |id, form, title: &str, year, known, genres: &[&str], audience: &str| WorkNames {
+                id,
+                form,
+                title: title.into(),
+                year: Some(year),
+                known,
+                names: vec![],
+                makers: vec![],
+                genres: genres.iter().map(|g| (*g).to_owned()).collect(),
+                audience: (!audience.is_empty()).then(|| audience.to_owned()),
+            };
+        WorkIndex::new(vec![
+            work(
+                1,
+                Form::Manga,
+                "The Harbour",
+                1998,
+                40,
+                &["Drama", "Crime"],
+                "seinen",
+            ),
+            work(2, Form::Manga, "Ferry Days", 2004, 9, &["Drama"], "shōjo"),
+            work(3, Form::Book, "Lamps", 1954, 70, &["Drama", "Family"], ""),
+            work(
+                4,
+                Form::Comic,
+                "A Night Out",
+                1991,
+                5,
+                &["Family", "Horror"],
+                "",
+            ),
+        ])
+    }
+
+    #[test]
+    fn what_is_asked_for_is_found_and_the_other_choices_are_counted() {
+        let index = index();
+        let ids = |ask: &Ask| browse(&index, ask, 0, 9).ids;
+        assert_eq!(ids(&Ask::default()), [3, 1, 2, 4]);
+        let ordered = |order| Ask {
+            order,
+            ..Ask::default()
+        };
+        assert_eq!(ids(&ordered(Order::Newest)), [2, 1, 4, 3]);
+        assert_eq!(ids(&ordered(Order::Title)), [2, 1, 3, 4]);
+        let manga = Ask {
+            forms: vec![Form::Manga],
+            audience: Some("seinen".into()),
+            ..Ask::default()
+        };
+        let page = browse(&index, &manga, 0, 9);
+        assert_eq!((page.ids, page.total), (vec![1], 1));
+        // The genres of what is left, and the other audience still to be chosen.
+        assert_eq!(page.genres, [("Crime".into(), 1), ("Drama".into(), 1)]);
+        assert_eq!(page.audiences, [("seinen".into(), 1), ("shōjo".into(), 1)]);
+        let nineties = Ask {
+            decade: Some(1990),
+            ..Ask::default()
+        };
+        assert_eq!(ids(&nineties), [1, 4]);
+        assert_eq!(browse(&index, &nineties, 1, 1).ids, [4]);
+        let drama = Ask {
+            genre: Some("Drama".into()),
+            among: Some([2, 3, 4].into()),
+            ..Ask::default()
+        };
+        assert_eq!(ids(&drama), [3, 2]);
+    }
+
+    #[test]
+    fn a_child_is_shown_what_suits_one() {
+        let ask = Ask {
+            children: true,
+            ..Ask::default()
+        };
+        assert_eq!(browse(&index(), &ask, 0, 9).ids, [3]);
+    }
+}
