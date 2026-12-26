@@ -690,6 +690,34 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
     commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: null }));
   });
 
+  it("never offers a next episode nothing can play, and says so once this one is over (Phase 24)", async () => {
+    commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: NEXT }));
+    const none = { status: "error" as const, error: "none of your sources has this" };
+    commands.prepareNext.mockImplementationOnce(() => Promise.resolve(none) as never);
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalled());
+      report({ position: 1400, buffered_until: 1440 });
+      await waitFor(() => expect(commands.prepareNext).toHaveBeenCalled());
+      report({ position: 1420 });
+      expect(screen.queryByRole("dialog", { name: "Next episode" })).not.toBeInTheDocument();
+      // Asked for by hand, this one plays on: it is not taken away for one that cannot be played.
+      commands.preparePlay.mockImplementation(() => Promise.resolve(none) as never);
+      fireEvent.keyDown(window, { key: "n", code: "KeyN" });
+      expect(await screen.findByText(/That episode cannot be played/)).toBeInTheDocument();
+      expect(screen.queryByText("This could not be played")).not.toBeInTheDocument();
+      report({ position: 1440, ended: true });
+      const over = await screen.findByRole("dialog", { name: "Finished" });
+      expect(over).toHaveTextContent("Not on this PC, and none of your sources has this.");
+      // A source added since: it is found, and plays.
+      commands.preparePlay.mockImplementation(() => ok({ title: "Next", open: "https://films.example/next.mp4", start: null }));
+      fireEvent.click(within(over).getByRole("button", { name: "Look again" }));
+      await waitFor(() => expect(useUi.getState().playing?.mediaItemId).toBe(42));
+    });
+    commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: null }));
+  });
+
   it("offers to skip the intro with the pad's A or Enter, and learns from the answer (Phase 24)", async () => {
     partsAre({ kind: "opening", from: 60, to: 90, skip: "ask" });
     await inTauri(async () => {

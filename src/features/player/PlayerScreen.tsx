@@ -184,11 +184,16 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const { autoplay, audio, quality, preferred } = usePlaybackChoice();
   const [dismissed, setDismissed] = useState(false);
   const [finished, setFinished] = useState(false);
+  // The next episode nothing here can play is not offered over this one: the end card says so instead.
+  const [gone, setGone] = useState<{ id: number; why: string } | null>(null);
   useEffect(() => {
     setDismissed(false);
     setFinished(false);
+    setGone(null);
   }, [playing]);
-  const next = neighbours.data?.next ?? null;
+  const following = neighbours.data?.next ?? null;
+  const missing = following !== null && gone?.id === following.id ? { next: following, why: gone.why } : null;
+  const next = missing ? null : following;
   // An episode is named by its show first, then where it sits (Phase 16, the author's round 8).
   const place = details.data?.show ?? null;
   const heading = place?.title ?? playing?.title ?? "";
@@ -226,8 +231,10 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       const made = ready.current?.id === id ? ready.current.plan : null;
       const r = made ? null : await commands.preparePlay(id, audio, quality, preferred);
       if (r?.status === "error") {
+        // This one is still playing, or its end card is up: it is not taken away for one that cannot be played.
         going.current = false;
-        setError(r.error);
+        setGone({ id, why: r.error });
+        setNudge(`That episode cannot be played: ${r.error}`);
         return;
       }
       const plan = made ?? r?.data;
@@ -255,7 +262,9 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     if (!prepare || nextId === null || ready.current?.id === nextId) return;
     ready.current = { id: nextId, plan: null };
     void commands.prepareNext(nextId, audio, quality, preferred).then((r) => {
-      if (r.status === "ok" && ready.current?.id === nextId) ready.current.plan = r.data;
+      if (ready.current?.id !== nextId) return;
+      if (r.status === "ok") ready.current.plan = r.data;
+      else setGone({ id: nextId, why: r.error });
     });
   }, [prepare, nextId, audio, quality, preferred]);
   // The card counts down over the credits, waits when autoplay is off or the sleep timer ends here, and asks when
@@ -1075,6 +1084,12 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           mediaItemId={playing.mediaItemId}
           title={playing.title}
           moreLikeThis={details.data?.more_like_this ?? []}
+          episode={where}
+          missing={missing}
+          onAgain={async () => {
+            ready.current = null;
+            if (missing) await goTo(missing.next.id);
+          }}
           onOpen={(id) => {
             stopPlaying();
             openDetail(id);
