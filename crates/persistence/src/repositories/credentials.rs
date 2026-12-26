@@ -132,7 +132,7 @@ impl<'a> CredentialRepository<'a> {
     ///
     /// Returns `(key removed, cached responses discarded)`.
     pub async fn clear_tmdb_key(&self, profile_id: i64) -> Result<(bool, u64), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
 
         let removed = sqlx::query("DELETE FROM profile_settings WHERE profile_id = ? AND key = ?")
             .bind(profile_id)

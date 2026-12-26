@@ -41,7 +41,7 @@ impl<'a> NeighbourRepository<'a> {
     /// transaction: a reader sees the old matrix or the new one, never half of each. The live
     /// sources' rows stay. Returns the rows written.
     pub async fn replace_all(&self, rows: &[(i64, i64, f32)]) -> Result<u64, DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM item_neighbours WHERE source = 'movielens'")
             .execute(&mut *tx)
             .await?;
@@ -71,7 +71,7 @@ impl<'a> NeighbourRepository<'a> {
         source: NeighbourSource,
         rows: &[(i64, f32)],
     ) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM item_neighbours WHERE media_item_id = ? AND source = ?")
             .bind(item)
             .bind(source.as_str())

@@ -102,7 +102,7 @@ impl<'a> ProfileRepository<'a> {
         // incumbent first rather than letting the insert fail. In one transaction: an
         // insert that fails (a name already taken) must not leave the demotion behind,
         // and no profile the default (round 10).
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         if is_default {
             sqlx::query("UPDATE profiles SET is_default = 0 WHERE is_default = 1")
                 .execute(&mut *tx)
@@ -171,7 +171,7 @@ impl<'a> ProfileRepository<'a> {
 
     /// The one opened on launch when nobody is asked.
     pub async fn set_default(&self, id: i64) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("UPDATE profiles SET is_default = 0 WHERE is_default = 1 AND id <> ?")
             .bind(id)
             .execute(&mut *tx)
@@ -188,7 +188,7 @@ impl<'a> ProfileRepository<'a> {
     /// profile is never deleted; deleting the default hands it to the most recently used.
     /// Returns whether anything was deleted.
     pub async fn delete(&self, id: i64) -> Result<bool, DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM profiles")
             .fetch_one(&mut *tx)
             .await?;
@@ -428,7 +428,7 @@ impl<'a> ProfileRepository<'a> {
         profile_id: i64,
         media_item_id: i64,
     ) -> Result<u64, DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         let scope = "(SELECT ?2 UNION SELECT media_item_id FROM episodes WHERE series_id = ?2)";
         let gone = sqlx::query(crate::fixed(format!(
             "DELETE FROM watch_events WHERE profile_id = ?1 AND media_item_id IN {scope}"
@@ -1033,7 +1033,7 @@ impl<'a> ProfileRepository<'a> {
             WatchScope::Title(id) | WatchScope::Series(id) => (id, None),
             WatchScope::Season { series, season } => (series, season),
         };
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         let changed = if watched {
             sqlx::query(crate::fixed(format!(
                 "INSERT INTO watch_events (profile_id, media_item_id, watched_seconds, completed, ended_at)

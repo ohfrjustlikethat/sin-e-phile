@@ -119,7 +119,7 @@ impl<'a> SearchRepository<'a> {
         people: &str,
         keywords: &str,
     ) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
 
         // A contentless FTS5 table cannot UPDATE in place, so re-indexing is a delete
         // and an insert. This is a plain DELETE only because the table declares

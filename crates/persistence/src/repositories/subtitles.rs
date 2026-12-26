@@ -125,7 +125,7 @@ impl<'a> SubtitleRepository<'a> {
     /// and nothing was taken. One statement, so two callers cannot both take the last.
     /// "Left" is the smaller of our own budget and what the provider last reported.
     pub async fn reserve(&self, provider: &str, day: &str, budget: i64) -> Result<bool, DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query(
             "INSERT INTO subtitle_quota (provider, day) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
         )

@@ -70,7 +70,7 @@ impl<'a> SegmentRepository<'a> {
 
     /// What a copy was found to be made of, in place of what was known of it.
     pub async fn keep(&self, read: &SegmentRead<'_>, found: &[SegmentRow]) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM segment_reads WHERE source = ?")
             .bind(read.source)
             .execute(&mut *tx)

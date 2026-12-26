@@ -2379,6 +2379,22 @@ async fn library_repository_surface() {
             .expect("episodes_on_this_pc"),
         vec![ep1]
     );
+    // waiting_for_episodes — a file known only as the show's, whose episodes are listed; not one already an episode's,
+    // not a guess.
+    assert!(repo
+        .waiting_for_episodes(folder)
+        .await
+        .expect("waiting_for_episodes")
+        .is_empty());
+    repo.set_match(have, &accepted(show, 0.95)).await.unwrap();
+    repo.set_match(unsure, &accepted(show, 0.07)).await.unwrap();
+    let waiting = repo.waiting_for_episodes(folder).await.unwrap();
+    assert_eq!(
+        waiting.iter().map(|(f, s)| (f.id, *s)).collect::<Vec<_>>(),
+        vec![(have, show)]
+    );
+    repo.set_match(have, &accepted(ep1, 0.95)).await.unwrap();
+    repo.set_match(unsure, &accepted(ep8, 0.07)).await.unwrap();
     // library_titles — the show once (through its episode), kept apart from the films; the
     // guessed episode adds nothing. Its kind is a series for this.
     sqlx::query("UPDATE media_items SET kind = 'anime_series' WHERE id = ?")

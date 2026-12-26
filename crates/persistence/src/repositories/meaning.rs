@@ -101,7 +101,7 @@ impl<'a> MeaningRepository<'a> {
 
     /// Record that these titles were asked for a synopsis now.
     pub async fn asked(&self, ids: &[i64]) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         for id in ids {
             sqlx::query(
                 "INSERT INTO new_meaning (media_item_id, asked_at) VALUES (?, datetime('now'))
@@ -118,7 +118,7 @@ impl<'a> MeaningRepository<'a> {
     /// Store a synopsis a source gave, and which source: one transaction, so a synopsis is
     /// never kept without its source or the reverse.
     pub async fn described(&self, id: i64, text: &str, source: &str) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("UPDATE media_items SET synopsis = ? WHERE id = ?")
             .bind(text)
             .bind(id)
@@ -161,7 +161,7 @@ impl<'a> MeaningRepository<'a> {
 
     /// Record that these titles' vectors are in the companion graph.
     pub async fn embedded(&self, ids: &[i64]) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         for id in ids {
             sqlx::query(
                 "INSERT INTO new_meaning (media_item_id, embedded_at) VALUES (?, datetime('now'))

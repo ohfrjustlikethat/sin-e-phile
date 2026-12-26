@@ -507,7 +507,7 @@ impl<'a> WikipediaRepository<'a> {
     /// Both writes in one transaction: a synopsis without a `fetched_at` would be
     /// re-fetched forever, and a `fetched_at` without a synopsis would be lost forever.
     pub async fn store(&self, media_item_id: i64, text: &str) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
 
         sqlx::query("UPDATE media_items SET synopsis = ? WHERE id = ?")
             .bind(text)

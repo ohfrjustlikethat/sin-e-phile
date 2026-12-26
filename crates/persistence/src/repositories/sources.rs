@@ -54,7 +54,7 @@ impl<'a> SourceRepository<'a> {
     /// Make sure every backend the app knows about has a row. New ones go at the end,
     /// enabled; existing rows — and the user's choices in them — are untouched.
     pub async fn ensure(&self, ids: &[&str]) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         for id in ids {
             sqlx::query(
                 "INSERT INTO source_backends (id, position)
@@ -118,7 +118,7 @@ impl<'a> SourceRepository<'a> {
                 "the new order must list every source exactly once".into(),
             ));
         }
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         for (position, id) in ids.iter().enumerate() {
             sqlx::query("UPDATE source_backends SET position = ?2 WHERE id = ?1")
                 .bind(id)
@@ -174,7 +174,7 @@ impl<'a> SourceRepository<'a> {
         manifest_url: &str,
         manifest_json: &str,
     ) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query(
             "INSERT INTO source_backends (id, position)
              VALUES (?1, (SELECT COALESCE(MAX(position) + 1, 0) FROM source_backends))
@@ -257,7 +257,7 @@ impl<'a> DirectLinkRepository<'a> {
     /// replaced, so re-importing a corrected playlist corrects it. Returns how many
     /// rows were written.
     pub async fn add(&self, links: &[(String, Option<i64>, String)]) -> Result<usize, DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         for (title, year, url) in links {
             sqlx::query(
                 "INSERT INTO direct_links (title, year, url) VALUES (?1, ?2, ?3)

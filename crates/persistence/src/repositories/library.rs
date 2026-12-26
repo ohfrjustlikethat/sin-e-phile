@@ -277,7 +277,7 @@ impl<'a> LibraryRepository<'a> {
     /// Record a file found on disk. A file whose size or modification time changed is
     /// reset: probed and identified again, unless a human confirmed its match.
     pub async fn upsert_file(&self, f: &NewLocalFile<'_>) -> Result<Upserted, DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         let existing =
             sqlx::query("SELECT id, size_bytes, modified_at FROM local_files WHERE path = ?1")
                 .bind(f.path)
@@ -371,7 +371,7 @@ impl<'a> LibraryRepository<'a> {
         folder_id: i64,
         extras: &[(String, i64, String)],
     ) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM local_extras WHERE folder_id = ?1")
             .bind(folder_id)
             .execute(&mut *tx)
@@ -472,7 +472,7 @@ impl<'a> LibraryRepository<'a> {
     /// already made for the new path (the scan saw it before it knew) is the same file,
     /// and is removed.
     pub async fn move_file(&self, id: i64, new_path: &str, folder_id: i64) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM local_files WHERE path = ?1 AND id <> ?2")
             .bind(new_path)
             .bind(id)
@@ -569,7 +569,7 @@ impl<'a> LibraryRepository<'a> {
 
     /// Replace what the review queue offers for a file: (media item, score), best first.
     pub async fn set_candidates(&self, id: i64, candidates: &[(i64, f64)]) -> Result<(), DbError> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM review_candidates WHERE local_file_id = ?1")
             .bind(id)
             .execute(&mut *tx)
@@ -719,6 +719,30 @@ impl<'a> LibraryRepository<'a> {
         .bind(crate::MATCH_ACCEPTED_AT)
         .fetch_all(self.db.pool())
         .await?)
+    }
+
+    /// This folder's present files known to be a show's, and no more than that, now that the catalogue lists episodes of
+    /// it: (file, series). A show too small for the first load gains its episodes at a refresh, once it is in a library.
+    pub async fn waiting_for_episodes(
+        &self,
+        folder_id: i64,
+    ) -> Result<Vec<(LocalFile, i64)>, DbError> {
+        let rows = sqlx::query(crate::fixed(format!(
+            "SELECT {FILE_COLUMNS},
+                    (SELECT m.media_item_id FROM local_file_matches m WHERE m.local_file_id = l.id) AS series
+               FROM local_files l
+              WHERE folder_id = ?1 AND missing_since IS NULL
+                AND EXISTS (SELECT 1 FROM local_file_matches m JOIN episodes e ON e.series_id = m.media_item_id
+                             WHERE m.local_file_id = l.id AND (m.is_confirmed = 1 OR m.confidence >= ?2))
+              ORDER BY id"
+        )))
+        .bind(folder_id)
+        .bind(crate::MATCH_ACCEPTED_AT)
+        .fetch_all(self.db.pool())
+        .await?;
+        rows.iter()
+            .map(|r| Ok((file(r)?, r.try_get("series")?)))
+            .collect()
     }
 
     /// Every present file accepted or confirmed as a film or episode, not ignored (Appendix F, I27), with its episode's
