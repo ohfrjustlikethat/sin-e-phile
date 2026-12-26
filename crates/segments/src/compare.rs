@@ -1,0 +1,192 @@
+//! What two prints share: every stretch of one that is also somewhere in the other.
+//!
+//! The two are slid past each other. At each distance the moments that line up score points for agreeing and lose them
+//! for differing, and the best-scoring run is a shared stretch, if it scores enough. A dropped second or a card with the
+//! episode's own name costs a run points without ending it.
+
+use crate::look::Look;
+use crate::sound::Moment;
+
+/// A stretch in both: from `a` in the first and `b` in the second, `len` moments long.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shared {
+    pub a: usize,
+    pub b: usize,
+    pub len: usize,
+    pub score: i32,
+}
+
+/// Bits of 32 that may differ in a moment of sound before it counts against a match. Unrelated sounds differ in 16.
+const SOUND_ALLOWED: i32 = 12;
+/// A run of sound ends once it has lost this much since its best: about four seconds of something else.
+const SOUND_DROP: i32 = 160;
+/// Bits of 64 that may differ in a picture before it counts against a match. Unrelated pictures differ in 32.
+const LOOK_ALLOWED: i32 = 16;
+const LOOK_DROP: i32 = 100;
+/// The least a stretch must score: about four seconds in which the sound agrees well.
+pub const SOUND_LEAST: i32 = 240;
+/// About five seconds in which the picture does.
+pub const LOOK_LEAST: i32 = 200;
+/// One fixed camera matches itself wherever it is laid, so a run of pictures must beat itself this far aside.
+const ASIDE: isize = 8;
+
+/// The stretches of sound two prints share, best first, scoring `least` or more.
+pub fn heard(a: &[Moment], b: &[Moment], least: i32) -> Vec<Shared> {
+    runs(a.len(), b.len(), least, SOUND_DROP, |i, j| {
+        let (x, y) = (a[i], b[j]);
+        match (x.heard, y.heard) {
+            (true, true) => SOUND_ALLOWED - (x.bits ^ y.bits).count_ones() as i32,
+            (false, false) => 0,
+            _ => -4,
+        }
+    })
+}
+
+/// The stretches of picture two prints share, best first.
+pub fn seen(a: &[Look], b: &[Look]) -> Vec<Shared> {
+    let point = |i: usize, j: usize| match a[i].apart(&b[j]) {
+        Some(far) => LOOK_ALLOWED - far,
+        // Black, or a blank wall, in both says nothing; in only one, that they differ.
+        None if a[i].blank() && b[j].blank() => 0,
+        None => -8,
+    };
+    let aside = |s: &Shared, by: isize| -> i32 {
+        (0..s.len)
+            .filter_map(|k| {
+                let j = usize::try_from((s.b + k) as isize + by).ok()?;
+                (j < b.len()).then(|| point(s.a + k, j).max(-LOOK_ALLOWED))
+            })
+            .sum()
+    };
+    let mut found = runs(a.len(), b.len(), LOOK_LEAST, LOOK_DROP, point);
+    found.retain(|s| s.score - aside(s, ASIDE).max(aside(s, -ASIDE)) >= LOOK_LEAST);
+    found
+}
+
+/// Every distance's best runs, and of those that cover the same stretch of the first, the best. One stretch of the
+/// second may come back twice in the first: a file that holds two episodes opens twice.
+fn runs(
+    a: usize,
+    b: usize,
+    least: i32,
+    drop: i32,
+    point: impl Fn(usize, usize) -> i32,
+) -> Vec<Shared> {
+    let mut found: Vec<Shared> = Vec::new();
+    for by in 1 - b as isize..a as isize {
+        let (a0, b0) = (by.max(0) as usize, (-by).max(0) as usize);
+        let n = (a - a0).min(b - b0);
+        let (mut sum, mut best, mut start, mut end) = (0i32, 0i32, 0usize, 0usize);
+        for i in 0..=n {
+            if i < n {
+                sum += point(a0 + i, b0 + i);
+                if sum > best {
+                    (best, end) = (sum, i + 1);
+                }
+            }
+            if i == n || sum <= 0 || sum < best - drop {
+                if best >= least {
+                    found.push(Shared {
+                        a: a0 + start,
+                        b: b0 + start,
+                        len: end - start,
+                        score: best,
+                    });
+                }
+                (sum, best, start, end) = (0, 0, i + 1, i + 1);
+            }
+        }
+    }
+    found.sort_by_key(|s| (-s.score, s.a, s.b));
+    let mut kept: Vec<Shared> = Vec::new();
+    for s in found {
+        let over = |k: &Shared| {
+            let common = (k.a + k.len).min(s.a + s.len).saturating_sub(k.a.max(s.a));
+            common * 2 > k.len.min(s.len)
+        };
+        if !kept.iter().any(over) {
+            kept.push(s);
+        }
+    }
+    kept
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sound::tests::music;
+    use crate::sound::Printer;
+
+    fn print(parts: &[(u64, f32)]) -> Vec<Moment> {
+        let sound: Vec<i16> = parts.iter().flat_map(|&(seed, s)| music(seed, s)).collect();
+        Printer::default().print(&sound)
+    }
+
+    #[test]
+    fn a_theme_is_found_wherever_it_is_in_each() {
+        let one = print(&[(10, 12.0), (1, 30.0), (11, 60.0)]);
+        let two = print(&[(20, 47.0), (1, 30.0), (21, 40.0)]);
+        let shared = heard(&one, &two, SOUND_LEAST);
+        assert_eq!(shared.len(), 1, "{shared:?}");
+        let s = shared[0];
+        assert!(s.a.abs_diff(120) <= 5 && s.b.abs_diff(470) <= 5, "{s:?}");
+        assert!((s.a + s.len).abs_diff(420) <= 10, "{s:?}");
+    }
+
+    #[test]
+    fn a_theme_heard_twice_in_one_is_found_twice() {
+        let one = print(&[(1, 20.0), (11, 60.0), (1, 20.0), (12, 20.0)]);
+        let two = print(&[(1, 20.0), (21, 60.0)]);
+        let mut at: Vec<usize> = heard(&one, &two, SOUND_LEAST).iter().map(|s| s.a).collect();
+        at.sort_unstable();
+        assert_eq!(at.len(), 2, "{at:?}");
+        assert!(at[0] <= 5 && at[1].abs_diff(800) <= 10, "{at:?}");
+    }
+
+    #[test]
+    fn two_different_sounds_share_nothing() {
+        assert!(heard(&print(&[(30, 120.0)]), &print(&[(31, 120.0)]), SOUND_LEAST).is_empty());
+    }
+
+    /// A picture whose shading changes every second of a `scene`, or never.
+    fn film(scene: u64, seconds: usize, still: bool) -> Vec<Look> {
+        (0..seconds * crate::look::PER_SECOND)
+            .map(|i| {
+                let step = if still {
+                    0
+                } else {
+                    (i / crate::look::PER_SECOND) as u64
+                };
+                let mut s = scene
+                    .wrapping_mul(31)
+                    .wrapping_add(step)
+                    .wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                let spots: [u8; 72] = std::array::from_fn(|_| {
+                    s ^= s << 13;
+                    s ^= s >> 7;
+                    s ^= s << 17;
+                    (s >> 40) as u8
+                });
+                use crate::look::{BYTES, WIDTH};
+                let picture: [u8; BYTES] =
+                    std::array::from_fn(|i| spots[i / WIDTH / 4 * 9 + i % WIDTH / 4]);
+                Look::of(&picture)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_same_film_matches_and_one_fixed_camera_does_not() {
+        let titles = film(1, 20, false);
+        let one = [film(2, 10, false), titles.clone(), film(3, 20, false)].concat();
+        let two = [titles, film(4, 30, false)].concat();
+        let found = seen(&one, &two);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].a.abs_diff(40) <= 1 && found[0].len.abs_diff(80) <= 2,
+            "{found:?}"
+        );
+        // A news desk: the same set, all episode long, in both.
+        assert!(seen(&film(5, 60, true), &film(5, 60, true)).is_empty());
+    }
+}

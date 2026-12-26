@@ -5876,6 +5876,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sinephile-segments"
+version = "0.1.0"
+dependencies = [
+ "rustfft",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
 name = "sinephile-selection"
 version = "0.1.0"
 dependencies = [
