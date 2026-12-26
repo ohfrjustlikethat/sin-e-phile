@@ -5549,3 +5549,237 @@ async fn live_repository_surface() {
     assert_eq!((kept.channel_id, kept.channel.as_str()), (None, "Alpha"));
     assert_eq!(repo.channel_counts(me).await.unwrap().all, 0);
 }
+
+/// Every method of `WorkRepository` (Phase 26): what is read, in the tables made for what is watched.
+#[tokio::test]
+async fn work_repository_surface() {
+    use sinephile_persistence::repositories::{
+        LibraryRepository, Maker, MeaningRepository, NewLocalFile, NewWork, Numbers, Pair,
+        WorkRepository, MAKERS_FROM,
+    };
+    use sinephile_persistence::Form;
+
+    let db = Db::in_memory().await.expect("open");
+    let me = ProfileRepository::new(&db)
+        .create("Reader", true)
+        .await
+        .unwrap();
+    let repo = WorkRepository::new(&db);
+    let writer = Maker {
+        person_id: Some(175),
+        name: "A. Writer".into(),
+        drew: false,
+    };
+    let artist = Maker {
+        person_id: Some(MAKERS_FROM + 12),
+        name: "B. Artist".into(),
+        drew: true,
+    };
+    let manga = NewWork {
+        form: Form::Manga,
+        title: "Harbour Lights".into(),
+        names: vec![
+            (TitleVariant::Native, "港の灯".into()),
+            (TitleVariant::Alternative, "Minato no Akari".into()),
+            (TitleVariant::Alternative, "Lights of the Harbour".into()),
+        ],
+        makers: vec![writer.clone(), artist.clone()],
+        genres: vec!["Drama".into(), "Mystery".into()],
+        year: Some(1998),
+        language: Some("ja".into()),
+        known: Some(40),
+        anilist: Some(30_021),
+        article: Some("Harbour Lights (manga)".into()),
+        synopsis: None,
+    };
+    let novel = NewWork {
+        form: Form::Book,
+        title: "The Return".into(),
+        names: vec![],
+        makers: vec![Maker {
+            person_id: None,
+            name: "C. Novelist".into(),
+            drew: false,
+        }],
+        genres: vec![],
+        year: Some(1954),
+        language: None,
+        known: None,
+        // Somebody else has this one already.
+        anilist: Some(30_021),
+        article: None,
+        synopsis: Some("x".repeat(400)),
+    };
+
+    // add, by_article, is_work, set_known, set_length, works, work
+    let ids = repo.add(&[manga, novel.clone()]).await.unwrap();
+    let (lights, back) = (ids[0], ids[1]);
+    assert_eq!(
+        repo.by_article().await.unwrap(),
+        [("Harbour Lights (manga)".to_owned(), lights)].into()
+    );
+    assert!(repo.is_work(lights).await.unwrap() && !repo.is_work(9_999).await.unwrap());
+    repo.set_known(&[(lights, 41)]).await.unwrap();
+    repo.set_length(lights, Some(120), Some("ended"))
+        .await
+        .unwrap();
+    let work = repo.work(lights).await.unwrap().unwrap();
+    assert_eq!(work.form, Form::Manga);
+    assert_eq!(work.makers, [writer, artist]);
+    assert_eq!(work.genres, ["Drama", "Mystery"]);
+    assert_eq!((work.known, work.anilist), (Some(41), Some(30_021)));
+    assert_eq!(
+        (work.chapters, work.status.as_deref()),
+        (Some(120), Some("ended"))
+    );
+    let other = repo.works(&[back, 9_999]).await.unwrap();
+    assert_eq!((other.len(), other[0].anilist), (1, None));
+    // One only a file names is the same person the next time a file names them.
+    let again = repo.add(&[novel]).await.unwrap()[0];
+    assert_eq!(
+        repo.work(again).await.unwrap().unwrap().makers,
+        other[0].makers
+    );
+    assert!(other[0].makers[0].person_id.unwrap() < MAKERS_FROM);
+
+    // names, counts, unread_articles, without_meaning, forget_meaning
+    let names = repo.names().await.unwrap();
+    let found = names.iter().find(|n| n.id == lights).unwrap();
+    assert_eq!((found.names.len(), found.makers.len()), (4, 2));
+    assert_eq!(repo.counts().await.unwrap(), (3, 2, 0));
+    assert_eq!(
+        repo.unread_articles(9).await.unwrap(),
+        [(lights, "Harbour Lights (manga)".to_owned())]
+    );
+    assert_eq!(repo.without_meaning(9).await.unwrap(), [back, again]);
+    let film = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Harbour Lights", 2003))
+        .await
+        .unwrap();
+    let meaning = MeaningRepository::new(&db);
+    meaning.embedded(&[back, film]).await.unwrap();
+    assert_eq!(repo.without_meaning(9).await.unwrap(), [again]);
+    assert_eq!(repo.forget_meaning().await.unwrap(), 1);
+    assert_eq!(meaning.counts().await.unwrap().embedded, 1, "the film's");
+
+    // keep_on_screen, on_screen
+    MediaRepository::new(&db)
+        .add_external_id(film, IdSource::Imdb, "tt0000001", 1.0)
+        .await
+        .unwrap();
+    let pairs = [
+        (lights, "tt0000001".to_owned()),
+        (lights, "tt0000001".to_owned()),
+        (lights, "tt0000002".to_owned()),
+    ];
+    assert_eq!(repo.keep_on_screen(&pairs).await.unwrap(), 1);
+    assert_eq!(
+        repo.on_screen().await.unwrap(),
+        [Pair {
+            work: lights,
+            title: film
+        }]
+    );
+
+    // part, parts, work_of
+    let n = |volume, chapter| Numbers { volume, chapter };
+    let tenth = repo
+        .part(lights, n(None, Some(10.5)), "Chapter 10.5")
+        .await
+        .unwrap();
+    let first = repo
+        .part(lights, n(Some(1.0), None), "Volume 1")
+        .await
+        .unwrap();
+    let extra = repo
+        .part(lights, Numbers::default(), "Annual")
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.part(lights, n(None, Some(10.5)), "10.5")
+            .await
+            .unwrap(),
+        tenth
+    );
+    assert_ne!(
+        repo.part(lights, Numbers::default(), "Another extra")
+            .await
+            .unwrap(),
+        extra
+    );
+    let library = LibraryRepository::new(&db);
+    let folder = library.add_folder("C:/Books").await.unwrap();
+    let file = library
+        .upsert_file(&NewLocalFile {
+            folder_id: folder,
+            path: "C:/Books/Harbour Lights v01.cbz",
+            size_bytes: 9,
+            modified_at: None,
+        })
+        .await
+        .unwrap()
+        .id();
+    let matched = |id| sinephile_persistence::repositories::FileMatch {
+        media_item_id: id,
+        confidence: 1.0,
+        method: sinephile_persistence::repositories::MatchMethod::Filename,
+        covers: 1,
+        confirmed: false,
+    };
+    library.set_match(file, &matched(first)).await.unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let place = |part, at| PlaybackPosition {
+        media_item_id: part,
+        position_seconds: at,
+        duration_seconds: Some(200),
+        audio_language: None,
+        subtitle_language: None,
+    };
+    profiles.save_position(me, &place(first, 12)).await.unwrap();
+    let parts = repo.parts(me, lights).await.unwrap();
+    let list: Vec<_> = parts.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(
+        list,
+        ["Volume 1", "Chapter 10.5", "Annual", "Another extra"]
+    );
+    assert_eq!(parts[0].file.as_ref().map(|f| f.id), Some(file));
+    assert_eq!(
+        parts[0].place.as_ref().map(|p| (p.at, p.of)),
+        Some((12, 200))
+    );
+    assert_eq!(parts[1].numbers, n(None, Some(10.5)));
+    assert_eq!(repo.work_of(tenth).await.unwrap(), Some(lights));
+    assert_eq!(repo.work_of(film).await.unwrap(), None);
+
+    // last_read, shelf: a film's place is not a book's.
+    profiles.save_position(me, &place(film, 60)).await.unwrap();
+    let last = repo.last_read(me, 9).await.unwrap();
+    assert_eq!(last.len(), 1);
+    assert_eq!(
+        (last[0].work, last[0].part, last[0].finished),
+        (lights, first, false)
+    );
+    let shelf = repo.shelf().await.unwrap();
+    assert_eq!((shelf.len(), shelf[0].work, shelf[0].files), (1, lights, 1));
+
+    // become_work: what a file told of becomes the work the catalogue knows, with its places and what was said of it.
+    let theirs = repo
+        .part(again, n(Some(1.0), None), "Volume 1")
+        .await
+        .unwrap();
+    let second = repo
+        .part(again, n(Some(2.0), None), "Volume 2")
+        .await
+        .unwrap();
+    library.set_match(file, &matched(theirs)).await.unwrap();
+    profiles.save_position(me, &place(second, 5)).await.unwrap();
+    profiles.rate(me, again, Some(9)).await.unwrap();
+    repo.become_work(again, lights).await.unwrap();
+    assert!(repo.work(again).await.unwrap().is_none());
+    let parts = repo.parts(me, lights).await.unwrap();
+    assert_eq!(parts.len(), 5);
+    assert_eq!(parts[0].id, first);
+    assert_eq!(parts[0].file.as_ref().map(|f| f.id), Some(file));
+    assert_eq!((parts[1].id, parts[1].place.is_some()), (second, true));
+    assert!(profiles.rating(me, lights).await.unwrap().is_some());
+}

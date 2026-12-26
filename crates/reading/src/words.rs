@@ -86,6 +86,20 @@ impl WordBook {
         self.from
             .read(self.names.get(number).ok_or(PageError::None)?)
     }
+
+    /// Its cover: the one it names, or a picture standing upright near its start.
+    pub fn front(&self) -> Option<Vec<u8>> {
+        let named = self.cover.as_deref().and_then(|n| self.from.read(n).ok());
+        named
+            .filter(|bytes| picture::shape(bytes).is_some())
+            .or_else(|| {
+                self.names.iter().take(3).find_map(|n| {
+                    let bytes = self.from.read(n).ok()?;
+                    let shape = picture::shape(&bytes)?;
+                    (shape.height > shape.width && shape.width >= 200).then_some(bytes)
+                })
+            })
+    }
 }
 
 /// What the pages of a book show and lead to, as they are cleaned.

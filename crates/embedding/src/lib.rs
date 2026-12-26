@@ -12,6 +12,7 @@ pub mod artefact;
 pub mod document;
 pub mod keys;
 pub mod quantise;
+pub mod story;
 
 /// The model this build's vectors were produced with, quantisation included.
 ///

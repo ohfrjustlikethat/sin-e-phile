@@ -2,10 +2,12 @@
 
 mod made;
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use made::*;
 use rars::ArchiveVersion;
+use sinephile_reading::desk::Desk;
 use sinephile_reading::info::{Direction, Role};
 use sinephile_reading::words::WordBook;
 use sinephile_reading::{open, Book, PageError, PictureBook, Refusal};
@@ -491,4 +493,47 @@ fn whatever_is_done_to_a_file_it_is_opened_or_refused() {
         opened > 100,
         "most of what is a little damaged still opens: {opened}"
     );
+}
+
+#[test]
+fn every_kind_of_book_has_a_cover() {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, bytes, wide) in [
+        ("a.cbz", zip(&comic()), 41),
+        ("a.pdf", pdf(&[(300, 450), (300, 450)]), 480),
+        ("a.epub", zip(&epub()), 47),
+        ("a.azw3", azw3(), 47),
+    ] {
+        let book = open(&put(dir.path(), name, &bytes), dir.path()).unwrap();
+        let cover = sinephile_reading::cover::cover(&book);
+        let width = cover.map_or(0, |c| image::load_from_memory(&c).unwrap().width());
+        assert_eq!(width, wide, "{name}");
+    }
+}
+
+#[test]
+fn a_book_left_alone_is_closed_and_opens_again_by_its_number() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = Desk::new(dir.path().join("scratch"));
+    let path = put(dir.path(), "a.cbz", &zip(&comic()));
+    let (number, first) = desk.open(&path).unwrap();
+    assert_eq!(desk.open(&path).unwrap().0, number);
+    assert!(Arc::ptr_eq(&first, &desk.get(number).unwrap().unwrap()));
+    assert_eq!(desk.idle(Duration::from_secs(60)), 0);
+    assert_eq!(desk.idle(Duration::ZERO), 1);
+    assert_eq!(desk.are_open(), 0);
+    let again = desk.get(number).unwrap().unwrap();
+    assert!(!Arc::ptr_eq(&first, &again));
+    assert!(desk.get(number + 1).is_none());
+
+    // The three last read stay open; the first of four does not.
+    let mut numbers = vec![number];
+    for n in 1..4 {
+        let path = put(dir.path(), &format!("{n}.cbz"), &zip(&comic()));
+        numbers.push(desk.open(&path).unwrap().0);
+    }
+    assert_eq!(desk.are_open(), 3);
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(desk.get(number).unwrap().err(), Some(Refusal::Gone));
+    assert!(desk.get(numbers[3]).unwrap().is_ok());
 }

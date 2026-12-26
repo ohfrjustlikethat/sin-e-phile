@@ -1,0 +1,924 @@
+//! What is read (Phase 26, ADR-0067), in the tables Phase 3 made for what is watched.
+//!
+//! - A **work** is a series, a book or a comic, as a show is one: an item of a reading kind with a `series` row. Its
+//!   [`Form`] is one of its keywords, and how widely it is known stands where a film's votes do.
+//! - A **part** is a volume, a chapter or an issue that can be opened, as an episode is: an item with an `episodes` row
+//!   under its work. Volumes and chapters are not always whole numbers, so its `sort_title` holds both exactly and in
+//!   order, and the `episodes` row holds what is left of the point.
+//! - A **place** in a part is a saved position: a page of so many, or a character of so many.
+//!
+//! No migration was needed. Two things have no table of their own: what the screen made of a work, which is one list
+//! read and written whole ([`WorkRepository::on_screen`]), and Wikidata's name for a work, which is known again by its
+//! article instead.
+
+use std::collections::HashMap;
+
+use sqlx::sqlite::SqliteRow;
+use sqlx::{QueryBuilder, Row};
+
+use crate::db::{Db, DbError};
+use crate::model::{Form, TitleVariant};
+use crate::repositories::search::normalise_query;
+
+/// Both kinds, for SQL.
+const READ: &str = "'manga_chapter', 'comic_issue'";
+
+/// Where the pairs of works and films are kept (settings).
+const ON_SCREEN: &str = "works.on_screen";
+
+/// People with no IMDb name are numbered from here on: a person's id is their IMDb number, which has eight digits.
+pub const MAKERS_FROM: i64 = 1_900_000_000;
+/// And those a file names and nobody else does, from here.
+const NAMED_FROM: i64 = 1_800_000_000;
+
+/// Somebody who made a work.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Maker {
+    /// `None` for one known only by name.
+    pub person_id: Option<i64>,
+    pub name: String,
+    /// They drew it, and may not have written it.
+    pub drew: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewWork {
+    pub form: Form,
+    pub title: String,
+    /// What else it is called.
+    pub names: Vec<(TitleVariant, String)>,
+    pub makers: Vec<Maker>,
+    pub genres: Vec<String>,
+    pub year: Option<i32>,
+    pub language: Option<String>,
+    /// How widely it is known: pages on it across Wikimedia's projects.
+    pub known: Option<i64>,
+    pub anilist: Option<i64>,
+    /// Its English Wikipedia article, by which the catalogue knows it again. `None` for one only a file told of.
+    pub article: Option<String>,
+    pub synopsis: Option<String>,
+}
+
+/// A work as a card or its page shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Work {
+    pub id: i64,
+    pub form: Form,
+    pub title: String,
+    pub year: Option<i64>,
+    pub makers: Vec<Maker>,
+    pub genres: Vec<String>,
+    pub known: Option<i64>,
+    pub synopsis: Option<String>,
+    pub language: Option<String>,
+    pub anilist: Option<i64>,
+    /// Chapters and volumes in all, when AniList has said.
+    pub chapters: Option<i64>,
+    /// 'continuing', 'ended', 'cancelled' or 'upcoming'.
+    pub status: Option<String>,
+    pub article: Option<String>,
+}
+
+/// A work as search looks for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkNames {
+    pub id: i64,
+    pub form: Form,
+    pub title: String,
+    pub year: Option<i64>,
+    pub known: i64,
+    pub names: Vec<String>,
+    pub makers: Vec<String>,
+    pub genres: Vec<String>,
+}
+
+/// Which part of a work something is. Neither for a book that is its own only part, or an extra beside the numbering.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Numbers {
+    pub volume: Option<f64>,
+    pub chapter: Option<f64>,
+}
+
+impl Numbers {
+    /// In order as text, and read back exactly. A volume by itself comes before its chapters, and what has no number
+    /// after everything that has.
+    fn key(self) -> String {
+        let one = |n: Option<f64>, none: &str| n.map_or(none.to_owned(), |n| format!("{n:08.2}"));
+        let whole = if self.volume.is_some() {
+            "--------"
+        } else {
+            "~~~~~~~~"
+        };
+        format!(
+            "{} {}",
+            one(self.volume, "~~~~~~~~"),
+            one(self.chapter, whole)
+        )
+    }
+
+    fn of(key: &str) -> Self {
+        let (volume, chapter) = key.split_once(' ').unwrap_or((key, ""));
+        Self {
+            volume: volume.parse().ok(),
+            chapter: chapter.parse().ok(),
+        }
+    }
+}
+
+/// How far somebody is in a part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    /// The page, or the character.
+    pub at: i64,
+    pub of: i64,
+    pub read_at: String,
+}
+
+/// A part of a work, for one profile.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub id: i64,
+    pub numbers: Numbers,
+    pub name: String,
+    /// Its file here, if there is one: its id, where it is, and how large.
+    pub file: Option<PartFile>,
+    pub place: Option<Place>,
+    pub finished: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartFile {
+    pub id: i64,
+    pub path: String,
+    pub size: i64,
+}
+
+/// The part of a work somebody read last.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastRead {
+    pub work: i64,
+    pub part: i64,
+    pub place: Place,
+    pub finished: bool,
+}
+
+/// A work with files here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shelved {
+    pub work: i64,
+    pub files: i64,
+    pub added_at: String,
+}
+
+/// The kinds the pairs of [`WorkRepository::on_screen`] join: a work, and what was made of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Pair {
+    pub work: i64,
+    pub title: i64,
+}
+
+pub struct WorkRepository<'a> {
+    db: &'a Db,
+}
+
+fn marks(n: usize) -> String {
+    vec!["?"; n].join(",")
+}
+
+impl<'a> WorkRepository<'a> {
+    pub fn new(db: &'a Db) -> Self {
+        Self { db }
+    }
+
+    // ---- the catalogue ----------------------------------------------------------
+
+    /// Works that came from the catalogue, by their articles.
+    pub async fn by_article(&self) -> Result<HashMap<String, i64>, DbError> {
+        let rows: Vec<(String, i64)> = sqlx::query_as(crate::fixed(format!(
+            "SELECT w.article, w.media_item_id FROM wikipedia_article w
+               JOIN media_items m ON m.id = w.media_item_id
+              WHERE m.kind IN ({READ})"
+        )))
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows.into_iter().collect())
+    }
+
+    /// Put works in the catalogue. One whose AniList id another work already has goes without it.
+    pub async fn add(&self, works: &[NewWork]) -> Result<Vec<i64>, DbError> {
+        let mut ids = Vec::with_capacity(works.len());
+        // Many short transactions: a film may be playing and saving its place meanwhile.
+        for some in works.chunks(100) {
+            let mut tx = self.db.write().await?;
+            for work in some {
+                ids.push(add_one(&mut tx, work).await?);
+            }
+            tx.commit().await?;
+        }
+        Ok(ids)
+    }
+
+    /// How widely works are known, as of now.
+    pub async fn set_known(&self, known: &[(i64, i64)]) -> Result<(), DbError> {
+        for some in known.chunks(500) {
+            let mut tx = self.db.write().await?;
+            for (id, known) in some {
+                sqlx::query("UPDATE media_items SET rating_votes = ?2 WHERE id = ?1 AND rating_votes IS NOT ?2")
+                    .bind(id)
+                    .bind(known)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            tx.commit().await?;
+        }
+        Ok(())
+    }
+
+    /// What AniList says of how long a work is and whether it goes on.
+    pub async fn set_length(
+        &self,
+        work: i64,
+        chapters: Option<i64>,
+        status: Option<&str>,
+    ) -> Result<(), DbError> {
+        sqlx::query("UPDATE series SET total_episodes = ?2, status = ?3 WHERE media_item_id = ?1")
+            .bind(work)
+            .bind(chapters)
+            .bind(status)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+
+    /// Works with an article nobody has read yet, the best known first.
+    pub async fn unread_articles(&self, limit: i64) -> Result<Vec<(i64, String)>, DbError> {
+        Ok(sqlx::query_as(crate::fixed(format!(
+            "SELECT m.id, w.article FROM wikipedia_article w
+               JOIN media_items m ON m.id = w.media_item_id
+              WHERE w.fetched_at IS NULL AND m.kind IN ({READ})
+              ORDER BY m.rating_votes DESC NULLS LAST, m.id LIMIT ?"
+        )))
+        .bind(limit)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
+    /// Works described and with no vector yet, the best known first.
+    pub async fn without_meaning(&self, limit: i64) -> Result<Vec<i64>, DbError> {
+        Ok(sqlx::query_scalar(crate::fixed(format!(
+            "SELECT m.id FROM media_items m
+               JOIN series s ON s.media_item_id = m.id
+               LEFT JOIN new_meaning n ON n.media_item_id = m.id
+              WHERE m.kind IN ({READ}) AND n.embedded_at IS NULL
+                AND length(trim(COALESCE(m.synopsis, ''))) >= {}
+              ORDER BY m.rating_votes DESC NULLS LAST, m.id LIMIT ?",
+            crate::repositories::catalogue::MIN_SYNOPSIS
+        )))
+        .bind(limit)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
+    /// The works' vectors are gone, and are all to be made again.
+    pub async fn forget_meaning(&self) -> Result<u64, DbError> {
+        Ok(sqlx::query(crate::fixed(format!(
+            "UPDATE new_meaning SET embedded_at = NULL WHERE embedded_at IS NOT NULL
+               AND media_item_id IN (SELECT id FROM media_items WHERE kind IN ({READ}))"
+        )))
+        .execute(self.db.pool())
+        .await?
+        .rows_affected())
+    }
+
+    /// Works in the catalogue, and of them how many are described and how many have a vector.
+    pub async fn counts(&self) -> Result<(i64, i64, i64), DbError> {
+        Ok(sqlx::query_as(crate::fixed(format!(
+            "SELECT COUNT(*), COUNT(NULLIF(trim(m.synopsis), '')), COUNT(n.embedded_at)
+               FROM media_items m JOIN series s ON s.media_item_id = m.id
+               LEFT JOIN new_meaning n ON n.media_item_id = m.id
+              WHERE m.kind IN ({READ})"
+        )))
+        .fetch_one(self.db.pool())
+        .await?)
+    }
+
+    /// Every work, as search looks for them.
+    pub async fn names(&self) -> Result<Vec<WorkNames>, DbError> {
+        type Row = (
+            i64,
+            String,
+            Option<i64>,
+            Option<i64>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        );
+        let rows: Vec<Row> = sqlx::query_as(crate::fixed(format!(
+            "SELECT m.id, m.primary_title, m.release_year, m.rating_votes,
+                    (SELECT group_concat(t.title, char(10)) FROM titles t WHERE t.media_item_id = m.id),
+                    (SELECT group_concat(p.name, char(10)) FROM credits c JOIN people p ON p.id = c.person_id
+                      WHERE c.media_item_id = m.id),
+                    (SELECT group_concat(g.name, char(10)) FROM media_genres mg JOIN genres g ON g.id = mg.genre_id
+                      WHERE mg.media_item_id = m.id),
+                    (SELECT k.name FROM media_keywords mk JOIN keywords k ON k.id = mk.keyword_id
+                      WHERE mk.media_item_id = m.id AND k.name LIKE 'form: %' LIMIT 1)
+               FROM media_items m JOIN series s ON s.media_item_id = m.id
+              WHERE m.kind IN ({READ}) AND m.is_adult = 0"
+        )))
+        .fetch_all(self.db.pool())
+        .await?;
+        let lines = |text: Option<String>| -> Vec<String> {
+            text.map(|t| t.split('\n').map(str::to_owned).collect())
+                .unwrap_or_default()
+        };
+        Ok(rows
+            .into_iter()
+            .map(
+                |(id, title, year, known, names, makers, genres, form)| WorkNames {
+                    id,
+                    form: form_of(form.as_deref()),
+                    title,
+                    year,
+                    known: known.unwrap_or(0),
+                    names: lines(names),
+                    makers: lines(makers),
+                    genres: lines(genres),
+                },
+            )
+            .collect())
+    }
+
+    /// These works, in no order. An id that is not a work's is left out.
+    pub async fn works(&self, ids: &[i64]) -> Result<Vec<Work>, DbError> {
+        let mut out = Vec::with_capacity(ids.len());
+        for some in ids.chunks(400) {
+            let marks = marks(some.len());
+            let sql = format!(
+                "SELECT m.id, m.primary_title, m.release_year, m.rating_votes, m.synopsis, m.original_language,
+                        s.total_episodes, s.status, x.external_id AS anilist, w.article,
+                        (SELECT k.name FROM media_keywords mk JOIN keywords k ON k.id = mk.keyword_id
+                          WHERE mk.media_item_id = m.id AND k.name LIKE 'form: %' LIMIT 1) AS form
+                   FROM media_items m JOIN series s ON s.media_item_id = m.id
+                   LEFT JOIN external_ids x ON x.media_item_id = m.id AND x.source = 'anilist'
+                   LEFT JOIN wikipedia_article w ON w.media_item_id = m.id
+                  WHERE m.kind IN ({READ}) AND m.id IN ({marks})"
+            );
+            let mut query = sqlx::query(crate::fixed(sql));
+            for id in some {
+                query = query.bind(id);
+            }
+            for row in query.fetch_all(self.db.pool()).await? {
+                out.push(work_of(&row)?);
+            }
+        }
+        let at: HashMap<i64, usize> = out.iter().enumerate().map(|(i, w)| (w.id, i)).collect();
+        let found: Vec<i64> = out.iter().map(|w| w.id).collect();
+        for some in found.chunks(400) {
+            let list = marks(some.len());
+            let sql = format!(
+                "SELECT c.media_item_id, p.id, p.name, c.role FROM credits c JOIN people p ON p.id = c.person_id
+                  WHERE c.media_item_id IN ({list}) ORDER BY c.media_item_id, c.billing, p.name"
+            );
+            let mut query = sqlx::query_as::<_, (i64, i64, String, String)>(crate::fixed(sql));
+            for id in some {
+                query = query.bind(id);
+            }
+            for (work, person_id, name, role) in query.fetch_all(self.db.pool()).await? {
+                out[at[&work]].makers.push(Maker {
+                    person_id: Some(person_id),
+                    name,
+                    drew: role == "creator",
+                });
+            }
+            let sql = format!(
+                "SELECT mg.media_item_id, g.name FROM media_genres mg JOIN genres g ON g.id = mg.genre_id
+                  WHERE mg.media_item_id IN ({list}) ORDER BY mg.media_item_id, g.name"
+            );
+            let mut query = sqlx::query_as::<_, (i64, String)>(crate::fixed(sql));
+            for id in some {
+                query = query.bind(id);
+            }
+            for (work, genre) in query.fetch_all(self.db.pool()).await? {
+                out[at[&work]].genres.push(genre);
+            }
+        }
+        Ok(out)
+    }
+
+    pub async fn work(&self, id: i64) -> Result<Option<Work>, DbError> {
+        Ok(self.works(&[id]).await?.pop())
+    }
+
+    pub async fn is_work(&self, id: i64) -> Result<bool, DbError> {
+        Ok(sqlx::query_scalar(crate::fixed(format!(
+            "SELECT EXISTS (SELECT 1 FROM media_items m JOIN series s ON s.media_item_id = m.id
+              WHERE m.id = ? AND m.kind IN ({READ}))"
+        )))
+        .bind(id)
+        .fetch_one(self.db.pool())
+        .await?)
+    }
+
+    // ---- the screen -------------------------------------------------------------
+
+    /// Every work with what the screen made of it.
+    pub async fn on_screen(&self) -> Result<Vec<Pair>, DbError> {
+        let kept: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
+            .bind(ON_SCREEN)
+            .fetch_optional(self.db.pool())
+            .await?;
+        Ok(kept
+            .unwrap_or_default()
+            .split(' ')
+            .filter_map(|pair| {
+                let (work, title) = pair.split_once(':')?;
+                Some(Pair {
+                    work: work.parse().ok()?,
+                    title: title.parse().ok()?,
+                })
+            })
+            .collect())
+    }
+
+    /// Replace the pairs, from works by their ids and films by their IMDb ids. Those the catalogue does not have are
+    /// left out. Returns how many were kept.
+    pub async fn keep_on_screen(&self, pairs: &[(i64, String)]) -> Result<usize, DbError> {
+        let mut titles: HashMap<&str, i64> = HashMap::new();
+        let mut wanted: Vec<&str> = pairs.iter().map(|(_, imdb)| imdb.as_str()).collect();
+        wanted.sort_unstable();
+        wanted.dedup();
+        for some in wanted.chunks(500) {
+            // An episode made from a story is not what somebody looks for beside the book.
+            let sql = format!(
+                "SELECT x.external_id, x.media_item_id FROM external_ids x JOIN media_items m ON m.id = x.media_item_id
+                  WHERE x.source = 'imdb' AND m.kind <> 'episode' AND x.external_id IN ({})",
+                marks(some.len())
+            );
+            let mut query = sqlx::query_as::<_, (String, i64)>(crate::fixed(sql));
+            for id in some {
+                query = query.bind(*id);
+            }
+            for (imdb, id) in query.fetch_all(self.db.pool()).await? {
+                if let Some(name) = some.iter().find(|n| **n == imdb) {
+                    titles.insert(name, id);
+                }
+            }
+        }
+        let mut kept: Vec<Pair> = pairs
+            .iter()
+            .filter_map(|(work, imdb)| {
+                Some(Pair {
+                    work: *work,
+                    title: *titles.get(imdb.as_str())?,
+                })
+            })
+            .collect();
+        kept.sort_unstable();
+        kept.dedup();
+        let text: Vec<String> = kept
+            .iter()
+            .map(|p| format!("{}:{}", p.work, p.title))
+            .collect();
+        sqlx::query(
+            "INSERT INTO settings (key, value) VALUES (?, ?)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
+        )
+        .bind(ON_SCREEN)
+        .bind(text.join(" "))
+        .execute(self.db.pool())
+        .await?;
+        Ok(kept.len())
+    }
+
+    // ---- parts ------------------------------------------------------------------
+
+    /// The part of a work with these numbers and, when it has none, this name; made if there is none.
+    pub async fn part(&self, work: i64, numbers: Numbers, name: &str) -> Result<i64, DbError> {
+        let key = numbers.key();
+        let mut tx = self.db.write().await?;
+        let known: Option<i64> = sqlx::query_scalar(
+            "SELECT m.id FROM episodes e JOIN media_items m ON m.id = e.media_item_id
+              WHERE e.series_id = ?1 AND m.sort_title = ?2 AND (?3 OR m.primary_title = ?4 COLLATE NOCASE)
+              ORDER BY m.id LIMIT 1",
+        )
+        .bind(work)
+        .bind(&key)
+        .bind(numbers != Numbers::default())
+        .bind(name)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if let Some(id) = known {
+            return Ok(id);
+        }
+        let id: i64 = sqlx::query_scalar(
+            "INSERT INTO media_items (kind, primary_title, sort_title)
+             SELECT kind, ?2, ?3 FROM media_items WHERE id = ?1 RETURNING id",
+        )
+        .bind(work)
+        .bind(name)
+        .bind(&key)
+        .fetch_one(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO episodes (media_item_id, series_id, season_number, episode_number, is_special)
+             VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(work)
+        .bind(numbers.volume.map(|n| n.floor() as i64))
+        .bind(numbers.chapter.map(|n| n.floor() as i64))
+        .bind(i64::from(numbers == Numbers::default()))
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(id)
+    }
+
+    /// Every part of a work in order, and how far a profile is in each.
+    pub async fn parts(&self, profile_id: i64, work: i64) -> Result<Vec<Part>, DbError> {
+        let rows = sqlx::query(
+            "SELECT m.id, m.primary_title, COALESCE(m.sort_title, '') AS key,
+                    f.id AS file, f.path, f.size_bytes,
+                    p.position_seconds, p.duration_seconds, p.updated_at,
+                    EXISTS (SELECT 1 FROM watch_events w WHERE w.profile_id = ?1 AND w.media_item_id = m.id
+                              AND w.completed = 1) AS finished
+               FROM episodes e JOIN media_items m ON m.id = e.media_item_id
+               LEFT JOIN playback_positions p ON p.profile_id = ?1 AND p.media_item_id = m.id
+               LEFT JOIN local_files f ON f.id = (
+                    SELECT l.id FROM local_file_matches lm JOIN local_files l ON l.id = lm.local_file_id
+                     WHERE lm.media_item_id = m.id AND l.missing_since IS NULL AND l.ignored_at IS NULL
+                     ORDER BY l.path LIMIT 1)
+              WHERE e.series_id = ?2
+              ORDER BY key, m.primary_title COLLATE NOCASE, m.id",
+        )
+        .bind(profile_id)
+        .bind(work)
+        .fetch_all(self.db.pool())
+        .await?;
+        rows.iter()
+            .map(|r| {
+                let file: Option<i64> = r.try_get("file")?;
+                let at: Option<i64> = r.try_get("position_seconds")?;
+                Ok(Part {
+                    id: r.try_get("id")?,
+                    numbers: Numbers::of(&r.try_get::<String, _>("key")?),
+                    name: r.try_get("primary_title")?,
+                    file: match file {
+                        Some(id) => Some(PartFile {
+                            id,
+                            path: r.try_get("path")?,
+                            size: r.try_get("size_bytes")?,
+                        }),
+                        None => None,
+                    },
+                    place: match at {
+                        Some(at) => Some(Place {
+                            at,
+                            of: r
+                                .try_get::<Option<i64>, _>("duration_seconds")?
+                                .unwrap_or(0),
+                            read_at: r.try_get("updated_at")?,
+                        }),
+                        None => None,
+                    },
+                    finished: r.try_get("finished")?,
+                })
+            })
+            .collect()
+    }
+
+    /// The work a part belongs to.
+    pub async fn work_of(&self, part: i64) -> Result<Option<i64>, DbError> {
+        Ok(sqlx::query_scalar(crate::fixed(format!(
+            "SELECT e.series_id FROM episodes e JOIN media_items m ON m.id = e.media_item_id
+              WHERE e.media_item_id = ? AND m.kind IN ({READ})"
+        )))
+        .bind(part)
+        .fetch_optional(self.db.pool())
+        .await?)
+    }
+
+    /// The part a profile read last of each work, the most recently read work first.
+    pub async fn last_read(&self, profile_id: i64, limit: i64) -> Result<Vec<LastRead>, DbError> {
+        let rows: Vec<(i64, i64, i64, Option<i64>, String, bool)> = sqlx::query_as(crate::fixed(format!(
+            "SELECT work, part, at, of, read_at, finished FROM (
+                SELECT e.series_id AS work, p.media_item_id AS part, p.position_seconds AS at,
+                       p.duration_seconds AS of, p.updated_at AS read_at,
+                       EXISTS (SELECT 1 FROM watch_events w WHERE w.profile_id = p.profile_id
+                                 AND w.media_item_id = p.media_item_id AND w.completed = 1) AS finished,
+                       ROW_NUMBER() OVER (PARTITION BY e.series_id ORDER BY p.updated_at DESC, p.rowid DESC) AS n
+                  FROM playback_positions p JOIN episodes e ON e.media_item_id = p.media_item_id
+                  JOIN media_items m ON m.id = p.media_item_id
+                 WHERE p.profile_id = ? AND m.kind IN ({READ}))
+              WHERE n = 1 ORDER BY read_at DESC, work LIMIT ?"
+        )))
+        .bind(profile_id)
+        .bind(limit)
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(work, part, at, of, read_at, finished)| LastRead {
+                work,
+                part,
+                place: Place {
+                    at,
+                    of: of.unwrap_or(0),
+                    read_at,
+                },
+                finished,
+            })
+            .collect())
+    }
+
+    /// Works with files here, the newest first.
+    pub async fn shelf(&self) -> Result<Vec<Shelved>, DbError> {
+        let rows: Vec<(i64, i64, String)> = sqlx::query_as(crate::fixed(format!(
+            "SELECT e.series_id, COUNT(DISTINCT f.id), MAX(l.matched_at) AS at
+               FROM local_file_matches l
+               JOIN local_files f ON f.id = l.local_file_id
+               JOIN episodes e ON e.media_item_id = l.media_item_id
+               JOIN media_items m ON m.id = e.series_id
+              WHERE m.kind IN ({READ}) AND f.missing_since IS NULL AND f.ignored_at IS NULL
+              GROUP BY e.series_id ORDER BY at DESC, e.series_id"
+        )))
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(work, files, added_at)| Shelved {
+                work,
+                files,
+                added_at,
+            })
+            .collect())
+    }
+
+    /// Give a work's parts to another work: a wrong match put right. Places and what was read go with them; a part the
+    /// other work has already takes what this one had.
+    pub async fn become_work(&self, from: i64, to: i64) -> Result<(), DbError> {
+        let parts: Vec<(i64, String, String)> = sqlx::query_as(
+            "SELECT m.id, COALESCE(m.sort_title, ''), m.primary_title FROM episodes e
+               JOIN media_items m ON m.id = e.media_item_id WHERE e.series_id = ?",
+        )
+        .bind(from)
+        .fetch_all(self.db.pool())
+        .await?;
+        let mut tx = self.db.write().await?;
+        for (part, key, name) in parts {
+            let there: Option<i64> = sqlx::query_scalar(
+                "SELECT m.id FROM episodes e JOIN media_items m ON m.id = e.media_item_id
+                  WHERE e.series_id = ?1 AND m.sort_title = ?2 AND (?3 OR m.primary_title = ?4 COLLATE NOCASE)
+                  LIMIT 1",
+            )
+            .bind(to)
+            .bind(&key)
+            .bind(Numbers::of(&key) != Numbers::default())
+            .bind(&name)
+            .fetch_optional(&mut *tx)
+            .await?;
+            match there {
+                None => {
+                    sqlx::query("UPDATE episodes SET series_id = ?2, season_id = NULL WHERE media_item_id = ?1")
+                        .bind(part)
+                        .bind(to)
+                        .execute(&mut *tx)
+                        .await?;
+                    sqlx::query(
+                        "UPDATE media_items SET kind = (SELECT kind FROM media_items WHERE id = ?2) WHERE id = ?1",
+                    )
+                    .bind(part)
+                    .bind(to)
+                    .execute(&mut *tx)
+                    .await?;
+                }
+                Some(there) => {
+                    for sql in [
+                        "UPDATE OR IGNORE local_file_matches SET media_item_id = ?2 WHERE media_item_id = ?1",
+                        "UPDATE OR IGNORE watch_events SET media_item_id = ?2 WHERE media_item_id = ?1",
+                        "UPDATE OR IGNORE playback_positions SET media_item_id = ?2 WHERE media_item_id = ?1",
+                        "DELETE FROM media_items WHERE id = ?1",
+                    ] {
+                        let query = sqlx::query(sql).bind(part);
+                        let query = if sql.contains("?2") {
+                            query.bind(there)
+                        } else {
+                            query
+                        };
+                        query.execute(&mut *tx).await?;
+                    }
+                }
+            }
+        }
+        // What was said of the work itself follows, unless the other has its own.
+        for table in ["ratings", "watchlist_items"] {
+            sqlx::query(crate::fixed(format!(
+                "UPDATE OR IGNORE {table} SET media_item_id = ?2 WHERE media_item_id = ?1"
+            )))
+            .bind(from)
+            .bind(to)
+            .execute(&mut *tx)
+            .await?;
+        }
+        // One only a file told of has nothing left to be.
+        sqlx::query(
+            "DELETE FROM media_items WHERE id = ?1
+               AND NOT EXISTS (SELECT 1 FROM wikipedia_article WHERE media_item_id = ?1)",
+        )
+        .bind(from)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+}
+
+fn form_of(keyword: Option<&str>) -> Form {
+    keyword.and_then(Form::of).unwrap_or(Form::Comic)
+}
+
+fn work_of(r: &SqliteRow) -> Result<Work, sqlx::Error> {
+    Ok(Work {
+        id: r.try_get("id")?,
+        form: form_of(r.try_get::<Option<String>, _>("form")?.as_deref()),
+        title: r.try_get("primary_title")?,
+        year: r.try_get("release_year")?,
+        makers: Vec::new(),
+        genres: Vec::new(),
+        known: r.try_get("rating_votes")?,
+        synopsis: r
+            .try_get::<Option<String>, _>("synopsis")?
+            .filter(|s| !s.trim().is_empty()),
+        language: r.try_get("original_language")?,
+        anilist: r
+            .try_get::<Option<String>, _>("anilist")?
+            .and_then(|a| a.parse().ok()),
+        chapters: r.try_get("total_episodes")?,
+        status: r.try_get("status")?,
+        article: r.try_get("article")?,
+    })
+}
+
+type Tx = sqlx::Transaction<'static, sqlx::Sqlite>;
+
+async fn add_one(tx: &mut Tx, work: &NewWork) -> Result<i64, DbError> {
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO media_items (kind, primary_title, release_year, original_language, synopsis, rating_votes)
+         VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+    )
+    .bind(work.form.kind().as_str())
+    .bind(&work.title)
+    .bind(work.year)
+    .bind(&work.language)
+    .bind(&work.synopsis)
+    .bind(work.known)
+    .fetch_one(&mut **tx)
+    .await?;
+    sqlx::query("INSERT INTO series (media_item_id) VALUES (?)")
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
+
+    // Names of one kind are told apart by a number where a film's have the country they are used in.
+    let mut names: QueryBuilder<sqlx::Sqlite> = QueryBuilder::new(
+        "INSERT OR IGNORE INTO titles (media_item_id, title, variant, region, normalised) ",
+    );
+    let first = (TitleVariant::Primary, work.title.clone());
+    let all = std::iter::once(&first).chain(&work.names).enumerate();
+    names.push_values(all, |mut row, (n, (variant, name))| {
+        row.push_bind(id)
+            .push_bind(name)
+            .push_bind(variant.as_str())
+            .push_bind((*variant == TitleVariant::Alternative).then(|| n.to_string()))
+            .push_bind(normalise_query(name));
+    });
+    names.build().execute(&mut **tx).await?;
+
+    for (n, maker) in work.makers.iter().enumerate() {
+        let person = person(tx, maker).await?;
+        sqlx::query(
+            "INSERT OR IGNORE INTO credits (media_item_id, person_id, role, billing) VALUES (?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(person)
+        // The schema has no artist. Whoever drew it is one of its creators.
+        .bind(if maker.drew { "creator" } else { "writer" })
+        .bind(n as i64)
+        .execute(&mut **tx)
+        .await?;
+    }
+    for genre in &work.genres {
+        sqlx::query("INSERT OR IGNORE INTO genres (name) VALUES (?)")
+            .bind(genre)
+            .execute(&mut **tx)
+            .await?;
+        sqlx::query(
+            "INSERT OR IGNORE INTO media_genres (media_item_id, genre_id) SELECT ?, id FROM genres WHERE name = ?",
+        )
+        .bind(id)
+        .bind(genre)
+        .execute(&mut **tx)
+        .await?;
+    }
+    sqlx::query("INSERT OR IGNORE INTO keywords (name) VALUES (?)")
+        .bind(work.form.keyword())
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query(
+        "INSERT INTO media_keywords (media_item_id, keyword_id) SELECT ?, id FROM keywords WHERE name = ?",
+    )
+    .bind(id)
+    .bind(work.form.keyword())
+    .execute(&mut **tx)
+    .await?;
+    if let Some(anilist) = work.anilist {
+        sqlx::query(
+            "INSERT OR IGNORE INTO external_ids (media_item_id, source, external_id) VALUES (?, 'anilist', ?)",
+        )
+        .bind(id)
+        .bind(anilist.to_string())
+        .execute(&mut **tx)
+        .await?;
+    }
+    if let Some(article) = &work.article {
+        sqlx::query("INSERT INTO wikipedia_article (media_item_id, article) VALUES (?, ?)")
+            .bind(id)
+            .bind(article)
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(id)
+}
+
+/// The person's row. One known only by name is whoever of that name has made something to read, or a new person: a
+/// name alone does not say it is the one in the films.
+async fn person(tx: &mut Tx, maker: &Maker) -> Result<i64, DbError> {
+    if let Some(id) = maker.person_id {
+        sqlx::query("INSERT INTO people (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING")
+            .bind(id)
+            .bind(&maker.name)
+            .execute(&mut **tx)
+            .await?;
+        return Ok(id);
+    }
+    let known: Option<i64> = sqlx::query_scalar(crate::fixed(format!(
+        "SELECT p.id FROM people p JOIN credits c ON c.person_id = p.id
+           JOIN media_items m ON m.id = c.media_item_id
+          WHERE p.name = ? COLLATE NOCASE AND m.kind IN ({READ}) LIMIT 1"
+    )))
+    .bind(&maker.name)
+    .fetch_optional(&mut **tx)
+    .await?;
+    if let Some(id) = known {
+        return Ok(id);
+    }
+    Ok(sqlx::query_scalar(
+        "INSERT INTO people (id, name) VALUES (
+            (SELECT COALESCE(MAX(id), ?1) + 1 FROM people WHERE id >= ?1 AND id < ?2), ?3) RETURNING id",
+    )
+    .bind(NAMED_FROM)
+    .bind(MAKERS_FROM)
+    .bind(&maker.name)
+    .fetch_one(&mut **tx)
+    .await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_are_in_order_as_text_and_come_back_exactly() {
+        let n = |volume, chapter| Numbers { volume, chapter };
+        let mut all = [
+            n(None, None),
+            n(None, Some(100.0)),
+            n(None, Some(10.5)),
+            n(None, Some(0.0)),
+            n(Some(2.0), None),
+            n(Some(1.0), Some(12.0)),
+            n(Some(1.0), Some(0.0)),
+            n(Some(1.0), None),
+            n(Some(10.5), None),
+        ];
+        for one in all {
+            assert_eq!(Numbers::of(&one.key()), one, "{}", one.key());
+        }
+        all.sort_by_key(|n| n.key());
+        assert_eq!(
+            all,
+            [
+                n(Some(1.0), None),
+                n(Some(1.0), Some(0.0)),
+                n(Some(1.0), Some(12.0)),
+                n(Some(2.0), None),
+                n(Some(10.5), None),
+                n(None, Some(0.0)),
+                n(None, Some(10.5)),
+                n(None, Some(100.0)),
+                n(None, None),
+            ]
+        );
+    }
+}

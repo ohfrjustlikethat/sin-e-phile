@@ -27,6 +27,7 @@ pub mod segments;
 pub mod sources;
 pub mod subtitles;
 pub mod sync;
+pub mod works;
 
 pub use artwork::{Address, ArtworkRepository};
 pub use availability::{Answer, AvailabilityRepository};
@@ -64,3 +65,7 @@ pub use sources::{
 };
 pub use subtitles::{CachedSubtitle, QuotaDay, SubtitleRepository};
 pub use sync::{Conflict, Link, Queued, SyncRepository, SyncState, Unplaced};
+pub use works::{
+    LastRead, Maker, NewWork, Numbers, Pair, Part, PartFile, Place, Shelved, Work, WorkNames,
+    WorkRepository, MAKERS_FROM,
+};

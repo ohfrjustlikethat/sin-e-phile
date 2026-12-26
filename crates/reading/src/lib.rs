@@ -3,6 +3,8 @@
 pub mod archive;
 mod book;
 pub mod clean;
+pub mod cover;
+pub mod desk;
 pub mod epub;
 mod error;
 pub mod info;

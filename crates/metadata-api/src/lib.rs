@@ -18,6 +18,7 @@ pub mod store;
 pub mod tmdb;
 pub mod transport;
 pub mod wikipedia;
+pub mod works;
 
 pub use anilist::{AniList, AniListError, Media, Page, Titles};
 pub use backoff::{classify, Backoff, Retryable};
