@@ -77,7 +77,9 @@ impl Reader<'_> {
 
         let mut opened = vec![Vec::new(); job.lineup.len()];
         if season && lacks(Kind::Opening) {
-            let heads = self.each(job, &about, Kept::Head, |a| Part::Head(head(a.duration)))?;
+            let heads = self.each(job, &about, Kept::Head, |a| {
+                Part::Head(start_of(a.duration))
+            })?;
             opened = openings(&heads);
         }
         let mut found = Vec::new();
@@ -235,7 +237,7 @@ impl Reader<'_> {
                 Some(p) => p,
                 None => {
                     self.ask()?;
-                    let secs = about[i].as_ref().map_or(HEAD, |a| head(a.duration));
+                    let secs = about[i].as_ref().map_or(HEAD, |a| start_of(a.duration));
                     self.prints(&title.path, Part::Head(secs), true)?
                 }
             };
@@ -254,7 +256,7 @@ impl Reader<'_> {
 }
 
 /// How much of the start is read, in seconds.
-pub(crate) fn head(duration: f64) -> u32 {
+pub fn start_of(duration: f64) -> u32 {
     (duration * START).min(f64::from(HEAD)) as u32
 }
 

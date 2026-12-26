@@ -4659,3 +4659,43 @@ Phase 22's figure, and a refresh of the catalogue moves it by 0.05 points.
 the 347 MB download of ADR-0050), a query written as a sentence matches no title on every word and falls to the trigram
 scan, which reads the whole catalogue: p50 872 ms, p95 1,283 ms against the 80 ms budget, for answers a typo tool gives.
 Older than this phase; to be fixed in Phase 24.
+
+## Phase 24 — Binge Intelligence
+
+In progress; E1 to E4 are not met yet.
+
+### 24.7 — openings (E1), 2026-12-26
+
+Labels made by eye from pictures every 2 s and every 0.5 s round the edges, before the detector ran on the set. A button is
+right with both edges within 2 s of the label's. Openly licensed or public-domain series, four episodes each.
+
+| Set | Series | Detector | Right | Silent rightly | Missed | Wrong | Series all right |
+|---|---|---|---|---|---|---|---|
+| C, sealed, one run | 10 | first version | 16 | | 13 | 1 | 4 |
+| D, sealed, one run | 21 | `d093d66` | 44 | 15 | 9 | 15 (worst end 77 s) | 8 |
+| A to D, all tuned on by now | 53 | `7454ae8` | 145 | 32 | 19 | 5 (1 late, 4 early) | 42 of those given a button have every one right |
+
+**Both sealed runs miss E1.** The last row is not evidence for it: every series in it has been tuned on, and the labels of A
+to C were corrected after output was seen. A fourth sealed set is needed. Set D's faults: a theme under the story taken for
+titles, and titles longer in some episodes than in the rest cut at the shorter length.
+
+### 24.6 — a sentence searched without the meaning files (D107), 2026-12-26
+
+`SINEPHILE_DATA_DIR=<copy> eval.exe search`, release, `c64dd78`, the meaning files moved away and then back:
+
+| | Phase 23 | Now |
+|---|---|---|
+| words only: meaning queries p50 / p95 | 872 / 1,283 ms | 28.8 / 50.2 ms |
+| words only: typos first / in the first five | 23 / 24 of 26 | the same; p95 604 ms, a short misspelling still goes to the letters |
+| with the meaning files: E2, E3 meaning, typos | 43/43, 0.3276, 24 of 26 | the same; meaning queries p95 18.4 ms |
+
+### The subtitle aligner on real films, 2026-12-26
+
+`eval subs --films <folder>` (`1a879c9`), four openly licensed films, their first ten minutes, each file moved 14 ways:
+28 right, 28 left alone (two films), 0 wrong; another film's subtitles accepted 0 times in 12. A fifth film was left out: its
+subtitles run 1.001 times too long, so one number cannot say where they belong.
+
+### Night mode (I04), 2026-12-26
+
+FFmpeg's `ebur128` on the filter as shipped. *Tears of Steel*: loudness range 20.8 to 7.8 LU, the quiet end -28.2 to -21.4
+LUFS, the loud end -7.4 to -13.6, peak +1.2 to -5.0 dBTP. A 1950s western episode 10.1 to 8.2 LU; a talk show 6.0 to 4.4.

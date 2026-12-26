@@ -11,7 +11,7 @@ use sinephile_segments::recap::recap;
 use sinephile_segments::season::{openings, NEIGHBOURS};
 use sinephile_segments::{Prints, Stretch};
 
-use crate::read::{head, rows, tail, Reader, Stopped};
+use crate::read::{rows, start_of, tail, Reader, Stopped};
 use crate::shelf::Kept;
 
 /// The start is read when this many seconds of it are here, and again when more are: titles in the first minute are
@@ -50,7 +50,7 @@ impl Live {
             _ => (at, at),
         };
         self.here = Some((from, to));
-        let whole = head(duration);
+        let whole = start_of(duration);
         if from <= 1.0 && self.head < whole {
             let ready = |secs: &u32| *secs < whole && to >= f64::from(*secs) + EDGE;
             let secs = if to >= f64::from(whole) + EDGE {

@@ -1,0 +1,205 @@
+# Where each episode's opening starts and ends, seen in its pictures by eye (Phase 24 E1). Tabs between:
+# set, series, episode, start from, start to, end from, end to, `o` if no button is owed; `-`: it has none.
+# Sets a and b were labelled with the detector's answers in view and c after one sealed run, and all three tuned on;
+# d was sealed until one run (docs/eval-results.md), then tuned on. The last two columns: a second opening it has.
+ab	petticoat	1	0	0	53	57
+ab	petticoat	2	0	0	53	57
+ab	petticoat	3	0	0	53	57
+ab	petticoat	4	0	0	53	57
+ab	holmes	1	0	0	46	58
+ab	holmes	2	0	0	45	56
+ab	holmes	3	0	0	40.5	57
+ab	holmes	4	0	0	49.5	60
+ab	bowie	1	0	0	25	28
+ab	bowie	2	0	0	25	27.5
+ab	bowie	3	0	0	25	27
+ab	bowie	4	0	0	42	44
+ab	elizabeth	1	0	0	26	28
+ab	elizabeth	2	0	0	26	26.5
+ab	elizabeth	3	0	0	24	25
+ab	elizabeth	4	0	0	25	26
+ab	veil	1	0	0	18	64
+ab	veil	2	0	0	18	54.5
+ab	veil	3	0	0	18	54.5
+ab	angel	1	0	0	19	22		310	336
+ab	angel	2	0	0	23	25		303	332
+ab	angel	4	0	0	18.5	22.5
+ab	bleep	1	0	0	25	31
+ab	bleep	2	0	0	25	31
+ab	bleep	3	0	0	22.5	29
+ab	bleep	4	0	0	25.5	32
+ab	racket	1	0	0	50	57
+ab	racket	2	0	0	37.5	43
+ab	racket	3	0	0	47.5	51
+ab	flash	1	0	0	43.5	47
+ab	flash	2	0	0	42.5	47
+ab	flash	3	0	0	21.5	25
+ab	century	1	0	0	28.5	30
+ab	century	2	0	0	28.5	29
+ab	century	3	0	0	28	29.5
+ab	suspense	1	0	0	58	58.5
+ab	suspense	2	0	0	62	89
+ab	suspense	3	0	0	68	98
+ab	bonanza	1	-	-	-	-
+ab	bonanza	3	-	-	-	-
+ab	bonanza	4	-	-	-	-
+ab	fourstar	1	-	-	-	-
+ab	fourstar	2	-	-	-	-
+ab	fourstar	3	-	-	-	-
+ab	fourstar	4	-	-	-	-
+ab	casper	1	0	0	9	10	?
+ab	casper	2	0	0	10	11	?
+ab	casper	3	-	-	-	-
+ab	casper	4	-	-	-	-
+ab	beverly	1	0	0	26	27
+ab	beverly	3	0	0	26	27
+ab	beverly	4	0	0	26	27
+ab	camera	1	0	0	12	13
+ab	camera	2	164	165	176	177
+ab	camera	3	-	-	-	-
+ab	camera	4	0	0	12	13
+ab	cisco	1	0	0	42	43
+ab	cisco	2	0	0	42	43
+ab	cisco	3	0	0	41.5	43
+ab	cisco	4	0	0	42	43
+ab	north	1	0	0	42.5	47
+ab	north	2	0	0	41	41.5
+ab	north	3	0	0	41	43.5
+ab	north	4	0	0	40.5	41
+ab	oakley	1	0	0	37.5	38
+ab	oakley	2	0	0	44.5	45
+ab	oakley	3	10.8	10.8	54.5	55.2
+ab	oakley	4	0	0	42.8	43.2
+ab	pioneer	1	0	0	28.5	28.5
+ab	pioneer	2	0	0	28.5	32
+ab	zro	1	0	0	86.5	86.5
+ab	zro	2	0	0	86	86
+ab	zro	3	0	0	106.5	106.5
+ab	zro	4	0	0	106.5	106.5
+ab	burns	1	0	0	21	22
+ab	burns	2	0	0	25	26
+ab	burns	3	0	0	23	24
+ab	burns	4	0	0	28	29
+c	decoy	1	0	0	14	18
+c	decoy	2	0	0	12	13
+c	decoy	3	0	0	15	16
+c	decoy	4	0	0	13.5	14.5
+c	dnow	1	0	0	13	14
+c	dnow	2	0	0	14	14
+c	dnow	3	0	0	14	14
+c	dnow	4	0	0	14	14.5
+c	dragnet	1	0	0	25	26
+c	dragnet	2	0	0	26.5	28
+c	dragnet	3	0	0	26	27
+c	dragnet	4	0	0	24	27
+c	lancelot	1	0	0	17.5	27
+c	lancelot	2	0	0	17	25
+c	lancelot	3	0	0	17.5	26
+c	lancelot	4	0	0	17	25
+c	linux	1	36	36	48	48
+c	linux	2	31.5	31.5	43	44
+c	linux	3	33	33	45	45
+c	linux	4	34	34	44	44.5
+c	onestep	1	0	19.5	26	27
+c	onestep	2	0	21	28.5	29
+c	onestep	3	0	20	27.5	29
+c	onestep	4	0	1	7.5	9
+c	thisweek	1	0	0	9	11
+c	thisweek	2	0	0	9	11
+c	thisweek	3	0	0	10	11
+c	thisweek	4	0	0	9	11
+c	tomorrow	1	0	0	17	21
+c	tomorrow	2	0	0	25	27
+c	tomorrow	3	0	0	18.5	31
+c	tomorrow	4	0	0	19	27
+c	topper	1	0	0	47.5	50
+c	topper	2	0	0	26.8	28
+c	topper	3	0	0	25	26
+c	topper	4	0	1	24	26
+c	vandyke	1	0	0	19	21
+c	vandyke	2	0	0	19	21
+c	vandyke	3	0	0	18	20
+c	vandyke	4	0	2	20	21.5
+d	corliss	1	0	0.5	3.5	4.2	o
+d	corliss	2	0	0.5	5.5	6.2	o
+d	corliss	3	0	0.5	5.5	6.2	o
+d	corliss	4	0	0.7	6.2	7.2	o
+d	defender	1	0	0	48.5	50
+d	defender	2	0	0	48	50.2
+d	defender	3	0	0	49.5	51.2
+d	defender	4	0	0	46.5	50.5
+d	diggnation	1	23.5	25	52	53.5
+d	diggnation	2	26.5	28	56.5	57.5
+d	diggnation	3	20	21.5	50	51
+d	diggnation	4	-
+d	dusty	1	0	0	59.5	61
+d	dusty	2	0	0	59.5	60.6
+d	dusty	3	0	0	59.5	60.6
+d	dusty	4	0	0	59.5	60.6
+d	father	1	0	13.5	17	18.5	o
+d	father	2	0	0	22.5	24.5
+d	father	3	0	0	17	19
+d	father	4	0	6	12.5	14	o
+d	gangbusters	1	-
+d	gangbusters	2	0	12	93	100
+d	gangbusters	3	0	0	78	81
+d	gangbusters	4	0	0	79	81.7
+d	hak5	1	0	4.2	11	12.5
+d	hak5	2	0	4.2	13.5	18.5
+d	hak5	3	12	13.5	24	29
+d	hak5	4	25	26.5	36	37
+d	hawkeye	1	0	0	29.5	31
+d	hawkeye	2	0	0	30.5	33
+d	hawkeye	3	0	0	30.5	32.5
+d	hawkeye	4	0	0	30.5	32.7
+d	jackbenny	1	0	0	3.3	6.5	o
+d	jackbenny	2	0	2.2	10	11.5	o
+d	jackbenny	3	0	1.2	8.5	10	o
+d	jackbenny	4	0	2.2	10	18.5	o
+d	joan	1	0	0	70	72.3
+d	joan	2	0	0	70.3	72.3
+d	joan	3	0	0	70.8	73
+d	joan	4	0	0	70.3	72.8
+d	kitcarson	1	0	0	10.5	15.5
+d	kitcarson	2	0	0	12.7	16
+d	kitcarson	3	0	0	13.3	18.5
+d	kitcarson	4	0	0	12.7	15
+d	loneranger	1	0	0	51.5	53.5
+d	loneranger	2	0	0	54.5	57
+d	loneranger	3	0	0	52	55
+d	loneranger	4	0	0	51	53.5
+d	margie	1	0	0	104	106.5
+d	margie	2	0	0	103.5	106.5
+d	margie	3	0	0	28	30.5
+d	margie	4	0	0	24.5	27.5
+d	nasaedge	1	-
+d	nasaedge	2	-
+d	nasaedge	3	-
+d	nasaedge	4	-
+d	ozzie	1	0	7	17	18	o
+d	ozzie	2	0	0	35.5	38	o
+d	ozzie	3	0	1.5	34.5	47	o
+d	ozzie	4	0	0	25.5	28	o
+d	robinhood	1	0	0	28	37.5
+d	robinhood	2	0	0	15	24
+d	robinhood	3	0	0	28.8	38
+d	robinhood	4	0	0	13.8	23
+d	royrogers	1	0	0	23	24
+d	royrogers	2	0	0	22.8	26.7
+d	royrogers	3	0	0	23	24.2
+d	royrogers	4	0	0	24	25
+d	sheena	1	0	0	50.8	54
+d	sheena	2	0	0	51.5	54.5
+d	sheena	3	0	0	45.5	46.5
+d	sheena	4	0	0	49.3	52.3
+d	snafu	1	0	7	13	15.7	o
+d	snafu	2	0	0	5.8	8.2	o
+d	snafu	3	0	0.5	6.3	10	o
+d	snafu	4	0	2.5	7.5	14	o
+d	twentysix	1	0	0	76	78.7
+d	twentysix	2	0	2.2	76.3	78.6
+d	twentysix	3	0	0	51	53.7
+d	yourbet	1	0	0	39.7	40.5
+d	yourbet	2	0	0	17.7	18.5	o
+d	yourbet	3	0	0	49.2	50
+d	yourbet	4	0	0	19.5	20.5	o

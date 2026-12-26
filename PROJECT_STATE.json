@@ -33,31 +33,31 @@
       {
         "id": "24.3",
         "text": "Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71).",
-        "status": "in_progress",
-        "commit": null
+        "status": "complete",
+        "commit": "5cdadf0"
       },
       {
         "id": "24.4",
         "text": "Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10).",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "5cdadf0"
       },
       {
         "id": "24.5",
         "text": "Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13).",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "5cdadf0"
       },
       {
         "id": "24.6",
         "text": "D107 fixed and measured; D106 decided.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
         "id": "24.7",
         "text": "The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -2714,31 +2714,31 @@
         {
           "id": "24.3",
           "text": "Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71).",
-          "status": "in_progress",
-          "commit": null
+          "status": "complete",
+          "commit": "5cdadf0"
         },
         {
           "id": "24.4",
           "text": "Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10).",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "5cdadf0"
         },
         {
           "id": "24.5",
           "text": "Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13).",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "5cdadf0"
         },
         {
           "id": "24.6",
           "text": "D107 fixed and measured; D106 decided.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
           "id": "24.7",
           "text": "The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -2939,15 +2939,8 @@
       ]
     }
   ],
-  "next_action": "Phase 24, 24.3 (sound and subtitles): on branch phase/24-binge-intelligence finish `crates/subtitles/src/plan.rs` (Before, second, Stream) and its commands in `src-tauri/src/commands/subtitles.rs`, then night mode in `crates/player/src/player.rs`.",
-  "blockers": [
-    {
-      "id": "B22",
-      "raised": "2026-12-26",
-      "needs_user": false,
-      "description": "CI red on two flaky checks, both explained and fixed in 051e243, which this push carries: main's run 51909202760 lost a PIN digit pressed the moment a wrong PIN was answered (a real fault: the pad's busy flag was state; now a ref, with a test), and the Phase 23 branch's run 51909202880 had two stalled frames in the shrink (now done again up to three times; a shrink made slow on purpose still fails). Remove when main's CI is green."
-    }
-  ],
+  "next_action": "Phase 24, 24.7, on branch phase/24-binge-intelligence (never pushed). (1) Run `cargo run --release -p eval -- intros <folder>` for the first time (tools/eval/src/intros.rs, labels in fixtures/intros/labels.tsv; it has compiled but never run) and check it gives 145 right, 1 late, 4 early on sets ab, c and d. (2) E1 is NOT met: both sealed runs failed (docs/eval-results.md Phase 24). Label a fourth set by eye before the detector sees it, then run the detector of 7454ae8 on it once and record the result as it is. (3) Measure E2 (press of the next episode to its first picture, prepared) and E3 in the real app with a scratch SINEPHILE_DATA_DIR. (4) Record D106 as decided: not built in Phase 24, because it would change what ADR-0064 promises about film frames; put it in the author's list. (5) Then 24.8: docs/specs/binge.md, the learning note, SETUP, Appendix F, the regression check, prepush, merge and tag.",
+  "blockers": [],
   "decisions_pending": [
     {
       "id": "P1",

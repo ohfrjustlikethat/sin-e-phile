@@ -3084,3 +3084,11 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
 - **What was learned**: a check must compare like with like. A regression appeared to come from the branch and came
   from the evaluation data having refreshed itself; a copy made for measuring should not be opened by the app.
 - **Next time**: keep a frozen copy of the data for harnesses, and another for running the app.
+
+## 2026-12-26 — Phase 24, stopped part way (usage limit)
+
+- Done and committed on `phase/24-binge-intelligence` (not pushed): the write lock, D107, episodes placed later, the show page's
+  first episode, subtitle names and choices, the aligner on real films, three new rules for openings.
+- E1 is not met: a second sealed run got 8 of 21 series all right. The rules were then changed, so set D is tuning data now.
+- `eval intros` is written and compiles, and has never been run. E2 and E3 are not measured.
+- Next: `next_action` in `PROJECT_STATE.json`.
