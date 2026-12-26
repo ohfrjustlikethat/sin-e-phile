@@ -43,7 +43,7 @@ const OF_THIS_COPY: &[&str] = &[
     "works.",
 ];
 /// And of a profile's own: kept by a work's number, and carried with the work instead.
-const OF_ITS_WORKS: &str = "reading.look.";
+const OF_ITS_WORKS: [&str; 2] = ["reading.look.", "reading.reached."];
 
 fn travels(key: &str) -> bool {
     !OF_THIS_COPY.iter().any(|of| key.starts_with(of))
@@ -422,7 +422,7 @@ impl<'a> Archiver<'a> {
         .fetch_all(self.db.pool())
         .await?
         .into_iter()
-        .filter(|(key, _): &(String, String)| !key.starts_with(OF_ITS_WORKS))
+        .filter(|(key, _): &(String, String)| !OF_ITS_WORKS.iter().any(|of| key.starts_with(of)))
         .collect();
 
         // Anything the user cared about that cannot be carried. Honest reporting

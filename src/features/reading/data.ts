@@ -61,7 +61,14 @@ export const useFromSources = (id: number) =>
 
 /** A part's id. One that only a source has gets one the first time anything is done with it. */
 export const idOf = async (work: number, part: WorkPart): Promise<number> =>
-  part.id > 0 ? part.id : ok(commands.takePart(work, { name: part.name, volume: part.volume, chapter: part.chapter }));
+  part.id > 0 ? part.id : ok(
+        commands.takePart(work, {
+          name: part.name,
+          volume: part.volume,
+          chapter: part.chapter,
+          read: part.standing === "finished",
+        }),
+      );
 
 /** How many works are on a page of the list (`A_PAGE` in commands/reading.rs). */
 export const A_PAGE = 60;

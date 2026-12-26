@@ -4,7 +4,7 @@
 //! - [`letterboxd`]: the export `.zip`, or one of its CSVs.
 //! - [`imdb`]: the ratings CSV.
 //! - [`trakt`]: the JSON export (watched, ratings, watchlist; a `.zip` of them too).
-//! - [`mal`]: MyAnimeList's XML, which AniList also exports.
+//! - [`mal`]: MyAnimeList's XML, which AniList also exports: its anime, or its manga (Phase 26, [`reading`]).
 //! - [`netflix`]: Netflix's viewing activity (Title, Date), and [`kodi`]: Kodi's exported library (Phase 20, I60).
 //!
 //! Each is read into [`Entry`]s; [`import`] matches them to the catalogue (an IMDb or MAL
@@ -19,6 +19,7 @@ pub mod kodi;
 pub mod letterboxd;
 pub mod mal;
 pub mod netflix;
+pub mod reading;
 pub mod trakt;
 
 use std::collections::HashMap;
@@ -36,6 +37,8 @@ pub enum Kind {
     Film,
     Series,
     Anime,
+    /// Something to read.
+    Reading,
 }
 
 /// One title from an export, in the export's own words.
@@ -53,6 +56,8 @@ pub struct Entry {
     /// Each watch, as "YYYY-MM-DD" when dated, `None` when the export only says watched.
     pub watches: Vec<Option<String>>,
     pub watchlist: bool,
+    /// How far somebody read, for something to read.
+    pub read: Option<reading::Read>,
     /// The day it was rated, "YYYY-MM-DD", when the file says (Phase 20: the round trip keeps it).
     pub rated_on: Option<String>,
     /// The day it was put on the watchlist, "YYYY-MM-DD", when the file says.
@@ -121,11 +126,12 @@ pub fn read(path: &Path) -> Result<(Format, Vec<Entry>), ImportError> {
         return Ok((Format::Letterboxd, letterboxd::read_zip(path)?));
     }
     let bytes = std::fs::read(path).map_err(|e| ImportError::Read(name.clone(), e.to_string()))?;
+    let bytes = unzipped(bytes).map_err(|e| ImportError::Read(name.clone(), e.to_string()))?;
     let text = String::from_utf8_lossy(&bytes);
     if text.contains("<videodb") {
         return Ok((Format::Kodi, kodi::read(&text)?));
     }
-    if lower.ends_with(".xml")
+    if lower.trim_end_matches(".gz").ends_with(".xml")
         || text.trim_start().starts_with("<?xml")
         || text.contains("<myanimelist>")
     {
@@ -149,6 +155,21 @@ pub fn read(path: &Path) -> Result<(Format, Vec<Entry>), ImportError> {
         return Ok((Format::Letterboxd, letterboxd::read_one(&file, &table)));
     }
     Err(ImportError::Unknown(name))
+}
+
+/// MyAnimeList hands its exports out as `.xml.gz`, and few people know what to do with one.
+fn unzipped(bytes: Vec<u8>) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    /// More than any list is; what is past it is not read.
+    const MOST: u64 = 256 << 20;
+    if !bytes.starts_with(&[0x1f, 0x8b]) {
+        return Ok(bytes);
+    }
+    let mut out = Vec::new();
+    flate2::read::GzDecoder::new(bytes.as_slice())
+        .take(MOST)
+        .read_to_end(&mut out)?;
+    Ok(out)
 }
 
 fn zip_names(path: &Path) -> Result<Vec<String>, ImportError> {
@@ -212,6 +233,8 @@ pub struct Summary {
     pub ratings: usize,
     pub watches: usize,
     pub watchlist: usize,
+    /// Works read, or read further.
+    pub read: usize,
     pub unmatched: Vec<Unmatched>,
 }
 
@@ -223,6 +246,7 @@ fn kind_fits(kind: Option<Kind>, m: &MediaItem) -> bool {
         Some(Kind::Film) => film,
         Some(Kind::Series) => series,
         Some(Kind::Anime) => film || series,
+        Some(Kind::Reading) => false,
     }
 }
 
@@ -368,8 +392,17 @@ pub async fn import(
     let lists = ListRepository::new(db);
     // Each named list's titles by position, put in order once every entry is placed.
     let mut placed: Vec<(i64, i64, i64, Option<String>)> = Vec::new();
+    // What there is to read is looked up by its names, all of them at once.
+    let shelf = match entries.iter().any(|e| e.kind == Some(Kind::Reading)) {
+        true => Some(reading::Shelf::new(db).await?),
+        false => None,
+    };
     for e in entries {
-        let id = match place(db, e).await? {
+        let found = match &shelf {
+            Some(shelf) if e.kind == Some(Kind::Reading) => shelf.place(db, e).await?,
+            _ => place(db, e).await?,
+        };
+        let id = match found {
             Ok(id) => id,
             Err(why) => {
                 s.unmatched.push(Unmatched {
@@ -411,6 +444,9 @@ pub async fn import(
                     s.watches += 1;
                 }
             }
+        }
+        if let Some(read) = &e.read {
+            s.read += usize::from(reading::record(db, profile, id, read, now).await?);
         }
         if e.watchlist {
             match &e.saved_on {

@@ -18,6 +18,8 @@ use crate::repositories::{NewWork, WorkRepository};
 
 /// How a profile keeps the way one work is shown: this, and the work's number here.
 const LOOK: &str = "reading.look.";
+/// And how far a list kept elsewhere said it is in one.
+const REACHED: &str = "reading.reached.";
 
 /// A work, and what one profile did with it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -35,6 +37,7 @@ pub struct ReadingRecord {
     pub tags: Vec<String>,
     /// How its pages are shown.
     pub look: Option<String>,
+    pub reached: Option<String>,
     pub parts: Vec<PartRecord>,
 }
 
@@ -125,17 +128,19 @@ pub async fn export(db: &Db, profile: i64) -> Result<Vec<ReadingRecord>, DbError
             .bind(id)
             .fetch_all(db.pool())
             .await?,
-            look: sqlx::query_scalar(
-                "SELECT CAST(value AS TEXT) FROM profile_settings WHERE profile_id = ? AND key = ?",
-            )
-            .bind(profile)
-            .bind(format!("{LOOK}{id}"))
-            .fetch_optional(db.pool())
-            .await?,
+            look: kept(db, profile, format!("{LOOK}{id}")).await?,
+            reached: kept(db, profile, format!("{REACHED}{id}")).await?,
             parts: parts(db, profile, id).await?,
         });
     }
     Ok(out)
+}
+
+/// What a profile keeps under a key.
+async fn kept(db: &Db, profile: i64, key: String) -> Result<Option<String>, DbError> {
+    let sql = "SELECT CAST(value AS TEXT) FROM profile_settings WHERE profile_id = ? AND key = ?";
+    let query = sqlx::query_scalar(sql).bind(profile).bind(key);
+    Ok(query.fetch_optional(db.pool()).await?)
 }
 
 /// The parts of a work a profile was in.
@@ -322,14 +327,15 @@ pub async fn import(db: &Db, profile: i64, record: &ReadingRecord) -> Result<(),
             .execute(&mut *tx)
             .await?;
     }
-    if let Some(look) = &record.look {
+    for (key, value) in [(LOOK, &record.look), (REACHED, &record.reached)] {
+        let Some(value) = value else { continue };
         sqlx::query(
             "INSERT INTO profile_settings (profile_id, key, value, is_secret, updated_at)
              VALUES (?, ?, ?, 0, datetime('now')) ON CONFLICT (profile_id, key) DO NOTHING",
         )
         .bind(profile)
-        .bind(format!("{LOOK}{work}"))
-        .bind(look)
+        .bind(format!("{key}{work}"))
+        .bind(value)
         .execute(&mut *tx)
         .await?;
     }

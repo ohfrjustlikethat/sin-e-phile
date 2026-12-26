@@ -5926,6 +5926,7 @@ dependencies = [
  "serde_json",
  "sinephile-metadata-api",
  "sinephile-persistence",
+ "sinephile-works",
  "sqlx",
  "tempfile",
  "thiserror 2.0.20",

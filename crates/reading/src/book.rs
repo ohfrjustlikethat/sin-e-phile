@@ -13,6 +13,8 @@ use crate::{epub, mobi, pdf};
 
 /// How wide a PDF's page is drawn when nobody says: as wide as a page is on most screens.
 const WIDE: u32 = 1600;
+/// A page this many times as tall as it is wide is a length of a strip, which is scrolled and not turned.
+const STRIP: f64 = 2.2;
 
 pub enum Book {
     Pictures(PictureBook),
@@ -173,6 +175,18 @@ impl PictureBook {
             }
         };
         Some(*place.get_or_init(|| found))
+    }
+
+    /// Whether it is a strip cut into lengths, as a webtoon is: most of its first dozen pages say so.
+    pub fn is_strip(&self) -> bool {
+        let known: Vec<Shape> = (0..self.len().min(12))
+            .filter_map(|page| self.shape(page).flatten())
+            .collect();
+        let long = known
+            .iter()
+            .filter(|s| f64::from(s.height) > f64::from(s.width) * STRIP)
+            .count();
+        long * 2 > known.len()
     }
 
     /// A page, whole. `width` is how wide it will be shown, which only a PDF needs to know.

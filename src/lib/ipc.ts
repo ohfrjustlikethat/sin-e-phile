@@ -1655,6 +1655,8 @@ export type ImportView = {
 	ratings: number,
 	watches: number,
 	watchlist: number,
+	/**  Works read, or read further. */
+	read: number,
 	/**  What could not be placed, in words (the first hundred). */
 	unmatched: UnmatchedView[],
 	unmatched_total: number,
@@ -1979,6 +1981,8 @@ export type PartKey = {
 	name: string,
 	volume: number | null,
 	chapter: number | null,
+	/**  It is listed as read, by what a list elsewhere said. */
+	read: boolean,
 };
 
 export type PartStanding = "unread" | "begun" | "finished";

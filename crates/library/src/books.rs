@@ -52,6 +52,8 @@ pub struct About {
     pub info: Info,
     /// Words rather than pictures.
     pub prose: bool,
+    /// Pictures that are one long strip, as only a webtoon's are.
+    pub strip: bool,
 }
 
 /// What a file says it is: by its name and folders, and by what is inside. One that cannot be opened, locked or
@@ -63,6 +65,7 @@ pub fn about(root: &Path, path: &Path, scratch: &Path) -> About {
         Some(Book::Pictures(_)) => false,
         None => PROSE.contains(&extension(path).as_str()),
     };
+    let strip = matches!(&opened, Some(Book::Pictures(p)) if p.is_strip());
     let info = match opened {
         Some(Book::Words(w)) => w.info,
         Some(Book::Pictures(p)) => p.info,
@@ -81,6 +84,7 @@ pub fn about(root: &Path, path: &Path, scratch: &Path) -> About {
         named: named(&folders_between(root, path), &stem, prose),
         info,
         prose,
+        strip,
     }
 }
 
@@ -114,7 +118,9 @@ fn year(about: &About) -> Option<i32> {
 }
 
 fn place(about: &About) -> Placed {
-    let About { named, info, prose } = about;
+    let About {
+        named, info, prose, ..
+    } = about;
     let title = said(info.title.as_ref());
     let series = said(info.series.as_ref());
     let makers: Vec<String> = info.people.iter().map(|(_, name)| name.clone()).collect();
@@ -154,7 +160,7 @@ fn place(about: &About) -> Placed {
 
     guess.form = if info.manga || info.direction == Some(Direction::RightToLeft) {
         Some(Form::Manga)
-    } else if info.language.as_deref() == Some("ko") {
+    } else if info.language.as_deref() == Some("ko") || about.strip {
         Some(Form::Webtoon)
     } else {
         None
@@ -569,6 +575,7 @@ mod tests {
             named: named(&folders, stem, prose),
             info,
             prose,
+            strip: false,
         })
     }
 

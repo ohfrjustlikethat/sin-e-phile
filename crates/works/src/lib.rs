@@ -4,6 +4,7 @@
 //! ([`index`]): search asks it for a name or a maker, and the library asks it which work a file is.
 
 pub mod browse;
+pub mod elsewhere;
 pub mod genres;
 pub mod index;
 

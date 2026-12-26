@@ -126,6 +126,30 @@ fn a_folder_of_pictures_is_a_book() {
 }
 
 #[test]
+fn a_strip_is_told_from_pages_by_most_of_its_pictures() {
+    let of = |tall: &[u32]| {
+        let files = tall.iter().enumerate().map(|(i, tall)| {
+            let mut out = std::io::Cursor::new(Vec::new());
+            image::GrayImage::new(100, *tall)
+                .write_to(&mut out, image::ImageFormat::Png)
+                .unwrap();
+            (format!("{i:02}.png"), out.into_inner())
+        });
+        pictures("strip.cbz", &zip(&files.collect())).is_strip()
+    };
+    assert!(of(&[900, 900, 900]));
+    // Its first is a title and its last what was left over.
+    assert!(of(&[140, 900, 221, 900, 60]));
+    assert!(!of(&[150, 150, 150]));
+    assert!(!of(&[220, 220]));
+    assert!(!of(&[150, 900]));
+    // One long picture far into a book of pages is a fold-out.
+    let mut late = vec![150; 12];
+    late.extend([900; 20]);
+    assert!(!of(&late));
+}
+
+#[test]
 fn a_pdf_is_drawn_as_wide_as_it_is_shown() {
     let book = pictures("a.pdf", &pdf(&[(612, 792), (792, 612)]));
     assert_eq!(book.len(), 2);

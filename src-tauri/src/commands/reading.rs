@@ -27,7 +27,7 @@ use sinephile_reading::info::Direction;
 use sinephile_reading::{cover, Book, Picture};
 use sinephile_taste::reading as suggest;
 use sinephile_works::browse::{browse, suits_children, Ask, Order};
-use sinephile_works::WorkIndex;
+use sinephile_works::{elsewhere, WorkIndex};
 use tauri::http::{Request, Response};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -44,8 +44,6 @@ const ON_SHELF: usize = 40;
 const A_PAGE: usize = 60;
 /// Characters shown of what a work is about: its beginning, because the article goes on to tell how it ends.
 const TOLD: usize = 420;
-/// A page narrower than this share of its height is a strip to be scrolled.
-const STRIP: f64 = 2.2;
 
 fn text(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -281,9 +279,8 @@ async fn going(state: &AppState, me: i64, children: bool) -> Result<Vec<WorkCard
                 form: work.form.into(),
                 made_by: made_by(&makers),
                 genres: work.genres.iter().take(3).cloned().collect(),
-                // The cover of what is being read, not of the first.
-                cover: going.part.file.as_ref().and_then(cover_at),
-                here: 1,
+                here: i32::from(going.cover.is_some()),
+                cover: going.cover.as_ref().and_then(cover_at),
                 progress: progress(&going.part),
                 // A book of one part is called what it is called: its maker is said instead.
                 note: (going.part.numbers != Numbers::default()).then_some(going.part.name),
@@ -862,6 +859,11 @@ pub async fn mark_read(
         if read {
             super::offers::take_all(&state, &db, me, i64::from(id)).await?;
         }
+        if !read {
+            elsewhere::forget(&db, me, i64::from(id))
+                .await
+                .map_err(text)?;
+        }
         WatchScope::Series(i64::from(id))
     } else {
         WatchScope::Title(i64::from(id))
@@ -982,20 +984,6 @@ fn sizes(book: &Book, of: impl Iterator<Item = usize>) -> Vec<PageSize> {
     .collect()
 }
 
-/// Whether pages are strips: most of the first dozen are.
-fn is_strip(book: &Book) -> bool {
-    let Book::Pictures(pictures) = book else {
-        return false;
-    };
-    let some = sizes(book, 0..pictures.len().min(12));
-    let known: Vec<&PageSize> = some.iter().filter(|s| s.width > 0).collect();
-    let strips = known
-        .iter()
-        .filter(|s| f64::from(s.height) > f64::from(s.width) * STRIP)
-        .count();
-    !known.is_empty() && strips * 2 > known.len()
-}
-
 /// Open a part of a work.
 #[tauri::command]
 #[specta::specta]
@@ -1027,7 +1015,7 @@ pub async fn open_book(
     let started = Instant::now();
     let (number, open, strip) = tokio::task::spawn_blocking(move || {
         let (number, open) = room().desk.open(&path)?;
-        let strip = is_strip(&open.book);
+        let strip = matches!(&open.book, Book::Pictures(pages) if pages.is_strip());
         Ok::<_, sinephile_reading::Refusal>((number, open, strip))
     })
     .await

@@ -6,7 +6,7 @@
 
 use sinephile_persistence::repositories::profiles::PlaybackPosition;
 use sinephile_persistence::repositories::{
-    LastRead, Part, Place, ProfileRepository, WorkRepository,
+    LastRead, Part, PartFile, Place, ProfileRepository, WorkRepository,
 };
 use sinephile_persistence::{Db, DbError};
 
@@ -41,6 +41,21 @@ pub struct Going {
     pub part: Part,
     /// Whether anything of the work was read before.
     pub begun: bool,
+    /// The file whose cover it wears: the part's own, or where that was only fetched to be read, the first of the
+    /// person's own. `None` where none of the work is theirs.
+    pub cover: Option<PartFile>,
+}
+
+impl Going {
+    fn to(work: i64, part: &Part, among: &[Part], begun: bool) -> Self {
+        let own = |p: &Part| p.file.clone().filter(|f| !f.fetched);
+        Self {
+            work,
+            part: part.clone(),
+            begun,
+            cover: own(part).or_else(|| among.iter().find_map(own)),
+        }
+    }
 }
 
 /// What somebody should open of a work: the part they are in, else the first unread one after the last they read, else
@@ -58,11 +73,7 @@ pub fn next_among(
 ) -> Option<Going> {
     let at = last.and_then(|id| parts.iter().position(|p| p.id == id));
     let begun = at.is_some() || parts.iter().any(|p| standing(p) != Standing::Unread);
-    let going = |part: &Part| Going {
-        work,
-        part: part.clone(),
-        begun,
-    };
+    let going = |part: &Part| Going::to(work, part, parts, begun);
     if let Some(at) = at {
         if standing(&parts[at]) == Standing::Begun && there(&parts[at]) {
             return Some(going(&parts[at]));
@@ -102,11 +113,8 @@ pub async fn being_read(db: &Db, profile: i64, limit: usize) -> Result<Vec<Going
 /// them again.
 pub fn to_open_among(work: i64, parts: &[Part], there: impl Fn(&Part) -> bool) -> Option<Going> {
     next_among(work, parts, last_of(parts), &there).or_else(|| {
-        Some(Going {
-            work,
-            part: parts.iter().find(|p| there(p))?.clone(),
-            begun: false,
-        })
+        let first = parts.iter().find(|p| there(p))?;
+        Some(Going::to(work, first, parts, false))
     })
 }
 
@@ -185,7 +193,7 @@ pub async fn put_down(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sinephile_persistence::repositories::{Numbers, PartFile};
+    use sinephile_persistence::repositories::Numbers;
 
     fn part(id: i64, here: bool, place: Option<(i64, i64)>, finished: bool) -> Part {
         Part {
@@ -230,6 +238,20 @@ mod tests {
         let done = [part(1, false, None, true), part(2, true, None, true)];
         let again = to_open_among(9, &done, |p| p.file.is_some()).unwrap();
         assert_eq!((again.part.id, again.begun), (2, false));
+    }
+
+    #[test]
+    fn a_chapter_fetched_to_be_read_wears_the_cover_of_the_persons_own() {
+        let mut lent = part(3, true, Some((4, 12)), false);
+        lent.file.as_mut().unwrap().fetched = true;
+        let worn = |parts: &[Part], last| {
+            let cover = next_of(9, parts, Some(last)).unwrap().cover;
+            cover.map(|f| f.id)
+        };
+        let read = |id| part(id, true, Some((20, 20)), true);
+        assert_eq!(worn(&[read(1), read(2), lent.clone()], 3), Some(1));
+        assert_eq!(worn(&[lent], 3), None);
+        assert_eq!(worn(&[read(1), part(2, true, None, false)], 1), Some(2));
     }
 
     #[test]

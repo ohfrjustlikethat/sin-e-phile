@@ -279,6 +279,52 @@ async fn in_a_folder_of_books_folders_of_pictures_are_books_too() {
     assert_eq!(s.shelves().await[0].2.len(), 2);
 }
 
+/// A picture that says it is 800 by 5,000: only its first bytes are read to know that.
+fn tall() -> Vec<u8> {
+    let mut png = PNG.to_vec();
+    png[16..20].copy_from_slice(&800u32.to_be_bytes());
+    png[20..24].copy_from_slice(&5000u32.to_be_bytes());
+    png[29..33].copy_from_slice(&0x6c8a56f9u32.to_be_bytes());
+    png
+}
+
+#[tokio::test]
+async fn one_long_strip_is_a_webtoon_when_nothing_says_what_it_is() {
+    let s = Shelf::new().await;
+    let strip = tall();
+    let pages: &[(&str, &[u8])] = &[("1.png", &strip), ("2.png", &strip)];
+    zip(&s.at("Night Ferry 01.cbz"), pages);
+    zip(
+        &s.at("The Long Water 01.cbz"),
+        &[
+            ("1.png", &strip),
+            ("2.png", &strip),
+            (
+                "ComicInfo.xml",
+                b"<ComicInfo><Manga>Yes</Manga></ComicInfo>",
+            ),
+        ],
+    );
+    comic(&s.at("Harbour Lights 01.cbz"), "");
+    s.scan().await;
+    let mut forms: Vec<_> = WorkRepository::new(&s.db)
+        .names()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|w| (w.title, w.form))
+        .collect();
+    forms.sort();
+    assert_eq!(
+        forms,
+        [
+            ("Harbour Lights".to_owned(), Form::Comic),
+            ("Night Ferry".to_owned(), Form::Webtoon),
+            ("The Long Water".to_owned(), Form::Manga),
+        ]
+    );
+}
+
 #[tokio::test]
 async fn a_work_only_a_file_told_of_becomes_the_catalogues_when_it_has_one() {
     let s = Shelf::new().await;

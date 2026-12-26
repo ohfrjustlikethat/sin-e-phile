@@ -118,6 +118,8 @@ pub struct WorkIndex {
     said: Vec<Words>,
     /// Whole names, and whose they are.
     named: HashMap<Box<str>, Vec<u32>>,
+    /// The same of the names with a long vowel marked, [`short`]ened.
+    long: HashMap<Box<str>, Vec<u32>>,
 }
 
 /// Lower case, without accents or marks, words a space apart. "Kiki's" is one word, and "&" is "and".
@@ -142,6 +144,13 @@ pub fn plain(text: &str) -> String {
         }
     }
     out
+}
+
+/// A Japanese name's long vowels made short, however they were spelt: "Zunōsen" here is "Zunousen" on half of all files.
+fn short(name: &str) -> String {
+    name.replace("ou", "o")
+        .replace("oo", "o")
+        .replace("uu", "u")
 }
 
 /// Without "the" or "a" before it, which files leave out and catalogues do not.
@@ -239,6 +248,7 @@ impl WorkIndex {
             words: Vec::new(),
             said: Vec::new(),
             named: HashMap::new(),
+            long: HashMap::new(),
         };
         let mut numbers: HashMap<Box<str>, u32> = HashMap::new();
         for (i, work) in works.iter().enumerate() {
@@ -248,8 +258,8 @@ impl WorkIndex {
             let all = names
                 .map(|n| (n, false))
                 .chain(work.makers.iter().map(|m| (m, true)));
-            for (name, maker) in all {
-                let name = plain(name);
+            for (written, maker) in all {
+                let name = plain(written);
                 if name.is_empty() || (!maker && !seen.insert(name.clone())) {
                     continue;
                 }
@@ -265,6 +275,10 @@ impl WorkIndex {
                 if !maker {
                     let whose = index.named.entry(core(&name).into()).or_default();
                     if whose.last() != Some(&of) {
+                        whose.push(of);
+                    }
+                    if written.contains(['ō', 'ū', 'Ō', 'Ū']) {
+                        let whose = index.long.entry(short(core(&name)).into()).or_default();
                         whose.push(of);
                     }
                 }
@@ -453,7 +467,12 @@ impl WorkIndex {
         for name in &guess.names {
             let name = plain(name);
             for name in forms_of(&name) {
-                let whose = self.named.get(core(name)).map(Vec::as_slice).unwrap_or(&[]);
+                let whose = self
+                    .named
+                    .get(core(name))
+                    .or_else(|| self.long.get(short(core(name)).as_str()))
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
                 let mut best: Option<(f32, u32)> = None;
                 for of in whose {
                     let Some(score) = self.suits(guess, &self.works[*of as usize]) else {
@@ -677,6 +696,30 @@ mod tests {
             ..Guess::default()
         };
         assert_eq!(index.the_one(&second), Some(2));
+    }
+
+    #[test]
+    fn a_long_vowel_is_found_however_it_is_spelt() {
+        let index = WorkIndex::new(vec![
+            work(1, Form::Manga, "The Lighthouse", &["Tōdai no Hikari"], &[]),
+            work(2, Form::Manga, "Soul Food", &[], &[]),
+        ]);
+        let the_one = |name: &str| {
+            index.the_one(&Guess {
+                names: vec![name.into()],
+                ..Guess::default()
+            })
+        };
+        for spelt in [
+            "Tōdai no Hikari",
+            "Todai no Hikari",
+            "Toudai no Hikari",
+            "Toodai no Hikari",
+        ] {
+            assert_eq!(the_one(spelt), Some(1), "{spelt}");
+        }
+        // An English name has no long vowels to shorten.
+        assert_eq!(the_one("Sol Fod"), None);
     }
 
     #[test]

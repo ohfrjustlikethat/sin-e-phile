@@ -18,6 +18,7 @@ use sinephile_persistence::Db;
 use sinephile_sources::parts::{self, Together};
 use sinephile_sources::{overview, Resolver};
 use sinephile_works::browse::suits_children;
+use sinephile_works::elsewhere;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::reading::{beside, changed, part_view, Beside, OpenNext, WorkPart};
@@ -96,6 +97,24 @@ async fn language(db: &Db, me: i64, told: &Told) -> Result<Option<String>, Strin
     Ok(parts::language(&told.offered, wanted.as_deref()))
 }
 
+/// A work's parts and the ones offered, as one list, each with how far this profile is in it.
+async fn listed(
+    db: &Db,
+    me: i64,
+    work: i64,
+    told: &Told,
+    language: Option<&str>,
+) -> Result<Vec<Together>, String> {
+    let here = WorkRepository::new(db)
+        .parts(me, work)
+        .await
+        .map_err(text)?;
+    let mut all = parts::together(here, &told.offered, language);
+    let far = elsewhere::reached(db, me, work).await.map_err(text)?;
+    parts::read_as_far(&mut all, far.chapter, far.volume);
+    Ok(all)
+}
+
 /// The parts by themselves, and which of them can be opened.
 fn apart(all: &[Together]) -> (Vec<Part>, HashSet<i64>) {
     let there = all
@@ -149,8 +168,7 @@ pub async fn from_sources(
     let (_, ctx) = super::playback::resolver(&state).await?;
     let named = |id: &str| overview::display_name(id, &ctx.addons);
     let language = self::language(&db, me, &told).await?;
-    let here = works.parts(me, work.id).await.map_err(text)?;
-    let all = parts::together(here, &told.offered, language.as_deref());
+    let all = listed(&db, me, work.id, &told, language.as_deref()).await?;
     let (only, there) = apart(&all);
     let next = places::to_open_among(work.id, &only, |p| there.contains(&p.id));
     Ok(FromSources {
@@ -186,6 +204,8 @@ pub struct PartKey {
     pub name: String,
     pub volume: Option<f64>,
     pub chapter: Option<f64>,
+    /// It is listed as read, by what a list elsewhere said.
+    pub read: bool,
 }
 
 /// The part a source offers under this number, made one of the work's so that it can be opened and its place kept.
@@ -201,8 +221,8 @@ pub async fn take_part(
         volume: part.volume,
         chapter: part.chapter,
     };
-    let id = WorkRepository::new(&db)
-        .part(i64::from(work), numbers, &part.name)
+    let me = state.profile().await?;
+    let id = elsewhere::take(&db, me, i64::from(work), numbers, &part.name, part.read)
         .await
         .map_err(text)?;
     Ok(id as i32)
@@ -331,20 +351,18 @@ pub async fn book_around(
     };
     let (_, told) = told(&state, &db, &work).await?;
     let language = language(&db, me, &told).await?;
-    let here = works.parts(me, work.id).await.map_err(text)?;
-    let all = parts::together(here, &told.offered, language.as_deref());
+    let all = listed(&db, me, work.id, &told, language.as_deref()).await?;
     let (only, there) = apart(&all);
     let (before, after) = places::around_among(&only, id, |p| there.contains(&p.id));
     let known = |part: Option<&Part>| {
         let part = part.cloned();
-        let (works, work) = (&works, work.id);
+        let (db, work) = (&db, work.id);
         async move {
             let Some(mut part) = part else {
                 return Ok::<_, String>(None);
             };
             if part.id < 0 {
-                part.id = works
-                    .part(work, part.numbers, &part.name)
+                part.id = elsewhere::take(db, me, work, part.numbers, &part.name, part.finished)
                     .await
                     .map_err(text)?;
             }

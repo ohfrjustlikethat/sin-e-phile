@@ -16,6 +16,7 @@ use sinephile_persistence::repositories::{
 };
 use sinephile_persistence::time::{iso_of, secs_of_any, sql_of};
 use sinephile_persistence::{Db, TitleVariant};
+use sinephile_works::elsewhere::{self, ends, restarts, Reached};
 use sinephile_works::genres::genres;
 use sinephile_works::{plain, same_person, Guess, WorkIndex};
 
@@ -27,8 +28,6 @@ use super::SERVICE;
 const LOOKED_FOR: usize = 20;
 /// Days before one AniList did not have is looked for again.
 const LOOK_AGAIN: i64 = 30;
-/// Chapters read before somebody is reading a thing, and not trying it.
-const TRIED: i64 = 3;
 
 /// What one sync moved.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -491,62 +490,18 @@ impl Run<'_> {
         report: &mut Report,
     ) -> Result<(), ListError> {
         let there = &line.there;
-        let all = there.status.finished();
-        let again = restarts(parts);
-        let reached = |p: &Part| {
-            let (volume, chapter) = ends(p);
-            all || (!again && chapter.is_some_and(|n| n <= there.far.chapter as f64))
-                || volume.is_some_and(|n| n <= there.far.volume as f64)
+        let to = Reached {
+            chapter: there.far.chapter,
+            volume: there.far.volume,
+            all: there.status.finished(),
+            reading: !matches!(there.status, Status::Planning | Status::Dropped),
         };
-        let mut read: Vec<i64> = parts
-            .iter()
-            .filter(|p| !p.finished && !marked.contains(&p.id) && reached(p))
-            .map(|p| p.id)
-            .collect();
-        let mut last = parts.iter().rfind(|p| reached(p)).map(|p| p.id);
-
-        // Where they are, when no part here says it.
-        let said = parts.iter().any(|p| {
-            let (volume, chapter) = ends(p);
-            (there.far.chapter > 0 && chapter.is_some_and(|n| n >= there.far.chapter as f64))
-                || (there.far.volume > 0 && volume.is_some_and(|n| n >= there.far.volume as f64))
-        });
-        let reading = !matches!(there.status, Status::Planning | Status::Dropped)
-            && (all || there.far.chapter >= TRIED || there.far.volume >= 1);
-        let alone = Numbers::default();
-        let place = match there.far {
-            _ if said || !reading => None,
-            Far { chapter, .. } if chapter > 0 => Some((
-                Numbers {
-                    volume: None,
-                    chapter: Some(chapter as f64),
-                },
-                format!("Chapter {chapter}"),
-            )),
-            Far { volume, .. } if volume > 0 => Some((
-                Numbers {
-                    volume: Some(volume as f64),
-                    chapter: None,
-                },
-                format!("Volume {volume}"),
-            )),
-            _ if parts.is_empty() => Some((alone, work.title.clone())),
-            _ => None,
-        };
-        if let Some((numbers, name)) = place {
-            let id = self.works().part(work.id, numbers, &name).await?;
-            if !marked.contains(&id) {
-                read.push(id);
-                last = Some(id);
-            }
-        }
+        let at = if there.at > 0 { there.at } else { self.now };
+        let read =
+            elsewhere::read(self.db, self.profile, work, parts, to, marked, &sql_of(at)).await?;
         if read.is_empty() {
             return Ok(());
         }
-        let at = if there.at > 0 { there.at } else { self.now };
-        self.works()
-            .read_elsewhere(self.profile, &read, last, &sql_of(at))
-            .await?;
         report.read_in += 1;
         for part in read {
             self.link("watch", part, "", at).await?;
@@ -694,33 +649,6 @@ impl Run<'_> {
 }
 
 // ---- a work's parts, as AniList counts --------------------------------------------
-
-/// The last volume and chapter in a part. "Volumes 1–3" is numbered by its first and read to its last.
-fn ends(part: &Part) -> (Option<f64>, Option<f64>) {
-    let to = part
-        .name
-        .strip_prefix("Volumes ")
-        .or_else(|| part.name.strip_prefix("Chapters "))
-        .and_then(|span| span.split(':').next()?.split_once('–'))
-        .and_then(|(_, to)| to.trim().parse::<f64>().ok());
-    let Numbers { volume, chapter } = part.numbers;
-    match chapter {
-        Some(n) => (volume, Some(to.map_or(n, |to| to.max(n)))),
-        None => (volume.map(|n| to.map_or(n, |to| to.max(n))), None),
-    }
-}
-
-/// Whether each volume counts its chapters from one, as comics do. AniList counts them through.
-fn restarts(parts: &[Part]) -> bool {
-    let mut seen: HashMap<u64, Option<u64>> = HashMap::new();
-    parts.iter().any(|p| {
-        let Some(chapter) = p.numbers.chapter else {
-            return false;
-        };
-        let volume = p.numbers.volume.map(f64::to_bits);
-        *seen.entry(chapter.to_bits()).or_insert(volume) != volume
-    })
-}
 
 fn here(work: i64, parts: &[Part], mine: &Mine, length: Length) -> Here {
     let again = restarts(parts);

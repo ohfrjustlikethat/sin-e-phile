@@ -234,6 +234,21 @@ pub fn together(parts: Vec<Part>, offered: &[Offered], language: Option<&str>) -
     all
 }
 
+/// What a list kept elsewhere says was read, "to chapter 120" or "to volume 9", is read of what is offered too. A part
+/// somebody has opened here speaks for itself.
+pub fn read_as_far(all: &mut [Together], chapter: i64, volume: i64) {
+    let within = |n: Option<f64>, to: i64| n.is_some_and(|n| n <= to as f64);
+    for one in all.iter_mut().filter(|t| t.part.id < 0) {
+        let Numbers {
+            volume: of,
+            chapter: n,
+        } = one.part.numbers;
+        let printed = one.offered.as_ref().and_then(|o| o.volume);
+        // Issues that begin again in every volume are counted by volume only.
+        one.part.finished = (of.is_none() && within(n, chapter)) || within(of.or(printed), volume);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -393,6 +408,37 @@ mod tests {
             had,
             [(1, false), (2, true), (-1, true), (3, true), (-2, true)]
         );
+    }
+
+    #[test]
+    fn what_a_list_says_was_read_is_read_of_what_is_offered() {
+        let read = |form, found: &[(Option<f64>, Option<f64>)], here, chapter, volume| {
+            let found = found.iter().map(|(v, c)| one("a", "", *v, *c, "en"));
+            let mut all = together(
+                here,
+                &offered("Harbour Lights", form, found.collect(), &[]),
+                Some("en"),
+            );
+            read_as_far(&mut all, chapter, volume);
+            let read = all.into_iter().filter(|t| t.part.finished);
+            read.map(|t| t.part.name).collect::<Vec<_>>()
+        };
+        let four = [1.0, 2.0, 2.5, 3.0].map(|n| (None, Some(n)));
+        assert_eq!(
+            read(Form::Manga, &four, vec![], 2, 0),
+            ["Chapter 1", "Chapter 2"]
+        );
+        assert!(read(Form::Manga, &four, vec![], 0, 0).is_empty());
+        // One opened here, and not read to its end.
+        let begun = vec![part(9, at(None, Some(1.0)), "Chapter 1", true)];
+        assert_eq!(read(Form::Manga, &four, begun, 2, 0), ["Chapter 2"]);
+        // By the volume a chapter is printed in, where the list counts those.
+        let printed = [(Some(1.0), Some(1.0)), (Some(2.0), Some(2.0))];
+        assert_eq!(read(Form::Manga, &printed, vec![], 0, 1), ["Chapter 1"]);
+        // An American series has a first issue in every volume.
+        assert_eq!(read(Form::Comic, &printed, vec![], 2, 1), ["Issue 1"]);
+        let volumes = [(Some(1.0), None), (Some(2.0), None)];
+        assert_eq!(read(Form::Manga, &volumes, vec![], 0, 1), ["Volume 1"]);
     }
 
     #[test]

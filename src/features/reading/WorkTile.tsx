@@ -94,7 +94,7 @@ function WorkItems({ work, going, done }: { work: WorkCard; going: boolean; done
   };
   return (
     <>
-      {work.here > 0 && (
+      {(going || work.here > 0) && (
         <button type="button" className={MENU_ITEM} onClick={() => void goOn(work.id)}>
           {work.progress !== null ? "Go on reading" : "Read"}
         </button>

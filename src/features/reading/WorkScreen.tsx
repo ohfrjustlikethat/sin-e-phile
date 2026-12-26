@@ -242,7 +242,10 @@ export function whatIsHere(v: Known): string {
   const theirs = v.parts.filter((p) => !owned(p) && p.from);
   if (theirs.length > 0) {
     const from = sourcesOf(theirs);
-    return here.length === 0 ? `From ${from}` : `${count(here.length, kindOf(here))} on this PC, ${theirs.length.toLocaleString()} more from ${from}`;
+    const what = here.length === 0 ? `From ${from}` : `${count(here.length, kindOf(here))} on this PC, ${theirs.length.toLocaleString()} more from ${from}`;
+    // Read as far as there is to read, and why the button says "again".
+    const caughtUp = at && v.parts.every((p) => p.standing === "finished" || !(p.here || p.from));
+    return caughtUp ? `${what}. You have read to ${midSentence(at.name)}.` : what;
   }
   // Nobody offers it now, and what was fetched of it is still to be read.
   if (here.length === 0) return `${count(v.parts.filter((p) => p.here).length, kindOf(v.parts))} still here from before`;

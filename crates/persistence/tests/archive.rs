@@ -388,6 +388,8 @@ async fn what_was_read_survives_a_different_installation() {
     let own_settings = CredentialRepository::new(&old);
     let look = format!("reading.look.{known}");
     own_settings.set(me, &look, "strip").await.unwrap();
+    let reached = format!("reading.reached.{known}");
+    own_settings.set(me, &reached, "120 0").await.unwrap();
     for (key, value) in [("works.on_screen", "1:2"), ("theme", "dark")] {
         profiles.set_setting(key, value).await.unwrap();
     }
@@ -426,10 +428,12 @@ async fn what_was_read_survives_a_different_installation() {
         assert_eq!(works.parts(me, own).await.unwrap().len(), 1);
         assert_eq!(profiles.readings(me).await.unwrap().len(), 1, "read once");
         assert_eq!(profiles.ratings_stored(me).await.unwrap()[0].1, 9);
-        let look = CredentialRepository::new(&new)
-            .get(me, &format!("reading.look.{known}"))
-            .await;
-        assert_eq!(look.unwrap().as_deref(), Some("strip"));
+        for (key, kept) in [("look", "strip"), ("reached", "120 0")] {
+            let now = CredentialRepository::new(&new)
+                .get(me, &format!("reading.{key}.{known}"))
+                .await;
+            assert_eq!(now.unwrap().as_deref(), Some(kept));
+        }
         assert_eq!(profiles.setting("works.on_screen").await.unwrap(), None);
     }
 }

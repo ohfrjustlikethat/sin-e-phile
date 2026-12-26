@@ -134,7 +134,7 @@ describe("what the person's own sources have", () => {
     await show();
     fireEvent.click(await screen.findByRole("button", { name: "Go on: Chapter 2" }));
     await waitFor(() => expect(useUi.getState().book).toBe(50));
-    expect(commands.takePart).toHaveBeenCalledWith(7, { name: "Chapter 2: The Pier", volume: null, chapter: 2 });
+    expect(commands.takePart).toHaveBeenCalledWith(7, { name: "Chapter 2: The Pier", volume: null, chapter: 2, read: false });
     expect(screen.getByText("The Pier")).toBeInTheDocument();
     expect(screen.getByText(/1 chapter on this PC, 2 more from Tidewater$/)).toBeInTheDocument();
   });
@@ -209,6 +209,10 @@ describe("how far somebody is", () => {
     // What was fetched to be read is nobody's own.
     const lent = part(1, "Chapter 1", { fetched: true, from: "Tidewater" });
     expect(whatIsHere(known([lent, part(2, "Chapter 2", { here: false, from: "Tidewater" })]))).toBe("From Tidewater");
+    // Somebody who is as far as it goes, by a list kept elsewhere.
+    const read = part(2, "Chapter 2: The Pier", { here: false, from: "Tidewater", standing: "finished" });
+    expect(whatIsHere(known([{ ...lent, standing: "finished" }, read]))).toBe("From Tidewater. You have read to chapter 2: The Pier.");
+    expect(whatIsHere(known([{ ...lent, standing: "finished" }, read, part(3, "Chapter 3", { from: "Tidewater" })]))).not.toMatch(/You have read/);
     expect(whatIsHere(known([{ ...lent, from: null }, part(2, "Chapter 2", { here: false })]))).toBe("1 chapter still here from before");
     expect(kindOf([part(1, "Volume 1"), part(2, "Annual")])).toBe("part");
   });
