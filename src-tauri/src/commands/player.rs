@@ -100,6 +100,7 @@ pub async fn player_open(
     state: State<'_, AppState>,
     target: String,
     start: Option<f64>,
+    media_item_id: Option<i32>,
 ) -> Result<(), String> {
     tracing::info!(%target, ?start, "player open");
     let t0 = std::time::Instant::now();
@@ -114,10 +115,7 @@ pub async fn player_open(
     // page underneath says what is opening, instead of a black rectangle.
     rt.host.lock().expect("host").hide();
     // What to fall back to, if this is what the last plan chose (SPEC.md Phase 9, 9.4).
-    let planned = crate::commands::playback::PLANNED
-        .lock()
-        .expect("planned")
-        .take_if(|p| p.open == target);
+    let planned = crate::commands::playback::planned_for(&target);
     let (backend, fallbacks) = planned
         .map(|p| (p.backend, p.fallbacks))
         .unwrap_or_else(|| ("this source".into(), vec![]));
@@ -167,6 +165,12 @@ pub async fn player_open(
                 );
                 // Scrub thumbnails for a file on this machine, in the background (Phase 11).
                 crate::commands::thumbs::start_for(&s.open, screen.rt.player.state().video_size);
+                // Its opening, recap and credits (Phase 24).
+                if !screen.superseded() {
+                    crate::commands::binge::opened(&state, media_item_id.map(i64::from), &s.open)
+                        .await;
+                    let _ = app.emit("player-parts", ());
+                }
                 // Then the subtitles (SPEC.md Phase 10), never delaying the picture.
                 let still_this_film = move || OPENS.load(Ordering::SeqCst) == generation;
                 if let Err(e) = crate::commands::subtitles::open_for(
@@ -194,6 +198,9 @@ pub async fn player_open(
 /// sees the count move and stops, so it never opens a copy over the next film.
 static OPENS: AtomicU64 = AtomicU64::new(0);
 
+/// Which opening the player has loaded, for its reports: until the next film is loaded they are still about the last.
+static LOADED: AtomicU64 = AtomicU64::new(0);
+
 /// The app's player as the fallback loop sees it.
 struct AppScreen {
     rt: Arc<PlayerRuntime>,
@@ -202,7 +209,9 @@ struct AppScreen {
 
 impl Screen for AppScreen {
     fn open(&self, target: &str, start: Option<f64>) -> Result<(), String> {
-        self.rt.player.load(target, start).map_err(err)
+        self.rt.player.load(target, start).map_err(err)?;
+        LOADED.store(self.generation, Ordering::SeqCst);
+        Ok(())
     }
     fn wait_loaded(&self, timeout: std::time::Duration) -> Result<(), String> {
         self.rt.player.wait_loaded(timeout).map_err(err)
@@ -563,15 +572,18 @@ pub struct ChapterView {
 #[specta::specta]
 pub async fn player_chapters(state: State<'_, AppState>) -> Result<Vec<ChapterView>, String> {
     let rt = state.player().ok_or("nothing is playing")?;
-    Ok(rt
-        .player
-        .chapters()
-        .into_iter()
-        .map(|c| ChapterView {
-            time: c.time,
-            title: c.title,
-        })
-        .collect())
+    let own = rt.player.chapters();
+    if own.len() < 2 {
+        // Phase 24: a film whose file marks none has marks made for it, each where a scene starts.
+        let made = super::binge::marks(&state).await;
+        let view = |time| ChapterView { time, title: None };
+        return Ok(made.into_iter().map(view).collect());
+    }
+    let view = |c: sinephile_player::Chapter| ChapterView {
+        time: c.time,
+        title: c.title,
+    };
+    Ok(own.into_iter().map(view).collect())
 }
 
 /// Show the video again after the pause overlay.
@@ -589,10 +601,12 @@ pub async fn player_resume_video(state: State<'_, AppState>) -> Result<(), Strin
 pub async fn player_close(state: State<'_, AppState>) -> Result<(), String> {
     OPENS.fetch_add(1, Ordering::SeqCst);
     super::faces::let_go();
+    super::binge::closed();
     if let Some(rt) = state.player() {
         rt.host.lock().expect("host").hide();
         rt.player.stop().map_err(err)?;
     }
+    super::playback::drop_next(&state).await;
     Ok(())
 }
 
@@ -608,6 +622,8 @@ pub struct TrackView {
 /// The player as the chrome draws it, a few times a second.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct PlayerStateView {
+    /// Which `player_open` this is about.
+    pub open: u32,
     pub position: Option<f64>,
     pub duration: Option<f64>,
     pub paused: bool,
@@ -629,6 +645,7 @@ pub struct PlayerStateView {
 fn view(rt: &PlayerRuntime) -> PlayerStateView {
     let s = rt.player.state();
     PlayerStateView {
+        open: LOADED.load(Ordering::SeqCst) as u32,
         position: s.position,
         duration: s.duration,
         paused: s.paused,
@@ -672,6 +689,7 @@ pub async fn state_loop(app: AppHandle) {
                 // Phase 21: the display kept awake while playing (I18), the media flyout's play state.
                 let s = rt.player.state();
                 crate::commands::desktop::player_tick(&app, !s.idle, s.paused);
+                crate::commands::binge::tick(&s);
                 let _ = app.emit("player-state", view(&rt));
             }
             None => crate::commands::desktop::player_tick(&app, false, false),

@@ -98,6 +98,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::player::dev_player_prop,
             commands::playback::item_detail,
             commands::playback::prepare_play,
+            commands::playback::prepare_next,
             commands::playback::play_candidate,
             commands::playback::save_position,
             commands::ratings::rate_title,
@@ -128,6 +129,10 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::overlay::pause_details,
             commands::overlay::filmography,
             commands::player::player_chapters,
+            commands::binge::player_parts,
+            commands::binge::note_skip,
+            commands::binge::choose_skip,
+            commands::binge::skip_choices,
             commands::player::player_stats,
             commands::thumbs::scrub_thumbs,
             commands::thumbs::scrub_sheet,
@@ -356,6 +361,7 @@ pub fn run() {
             tauri::async_runtime::spawn(commands::torrent::progress_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::player::state_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::library::library_loop(app.handle().clone()));
+            commands::binge::start(app.handle().clone());
             tauri::async_runtime::spawn(commands::downloads::downloads_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::home::warm_models(app.handle().clone()));
             tauri::async_runtime::spawn(commands::browse::warm(app.handle().clone()));

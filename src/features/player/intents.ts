@@ -29,6 +29,8 @@ export type Intent =
   | { kind: "mini" }
   | { kind: "audio_delay"; ms: number }
   | { kind: "audio_menu" }
+  /** Phase 24: what the corner of the picture offers, "Skip intro" or the next episode. The pad's A does it too. */
+  | { kind: "skip" }
   | { kind: "back" };
 
 /**
@@ -120,6 +122,8 @@ export function keyIntent(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" 
       return { kind: "player_menu" };
     case "?":
       return { kind: "shortcuts" };
+    case "Enter":
+      return { kind: "skip" };
     case "Escape":
       return { kind: "back" };
     default:
@@ -185,6 +189,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "G / H", pad: null, does: "Subtitles earlier or later, remembered (on the pad: Menu, Timing)", sample: k("g"), intent: { kind: "subtitle_delay", ms: -100 } },
   { keys: "Ctrl + [ / ]", pad: null, does: "Sound earlier or later", sample: k("[", { ctrlKey: true }), intent: { kind: "audio_delay", ms: -100 } },
   { keys: "N / P", pad: "RB / LB", does: "Next or previous episode", sample: k("n"), intent: { kind: "episode", next: true } },
+  { keys: "Enter", pad: "A", does: "Skip the intro, recap or credits, or play the next episode, when offered", sample: k("Enter"), intent: { kind: "skip" } },
   { keys: "I", pad: null, does: "Statistics", sample: k("i"), intent: { kind: "stats" } },
   { keys: "Ctrl + M", pad: null, does: "Keep watching in a corner while you browse", sample: k("m", { ctrlKey: true }), intent: { kind: "mini" } },
   { keys: "Ctrl + P", pad: null, does: "Picture in picture, over other windows", sample: k("p", { ctrlKey: true }), intent: { kind: "pip" } },

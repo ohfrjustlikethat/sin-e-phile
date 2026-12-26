@@ -209,6 +209,29 @@ pub(crate) struct Planned {
 
 pub(crate) static PLANNED: Mutex<Option<Planned>> = Mutex::new(None);
 
+/// The next episode's plan, made while this one's credits play (Phase 24): kept apart, because the one playing still
+/// has its own streams to show and to fall back on.
+static NEXT: Mutex<Option<Planned>> = Mutex::new(None);
+
+/// The player closed without going on to the episode made ready: its swarm is paused, so nothing is fetched that nobody
+/// watches. What came stays in the stream cache.
+pub(crate) async fn drop_next(state: &AppState) {
+    let next = NEXT.lock().expect("next").take();
+    if let (Some(next), Some(rt)) = (next, state.torrent_if_started()) {
+        sinephile_torrent::play::abandon(&rt.engine, &rt.server, &next.open).await;
+    }
+}
+
+/// What was planned for `target`, for the player opening it.
+pub(crate) fn planned_for(target: &str) -> Option<Planned> {
+    let is = |p: &mut Planned| p.open == target;
+    let next = NEXT.lock().expect("next").take_if(is);
+    if next.is_some() {
+        return next;
+    }
+    PLANNED.lock().expect("planned").take_if(is)
+}
+
 /// The sources as configured now: the same resolver the plan used.
 pub(crate) async fn resolver(
     state: &AppState,
@@ -238,11 +261,39 @@ pub async fn prepare_play(
     quality: Option<String>,
     preferred: Option<String>,
 ) -> Result<PlayPlanView, String> {
+    let (planned, view) = plan(&state, id, language, quality, preferred).await?;
+    *PLANNED.lock().expect("planned") = Some(planned);
+    Ok(view)
+}
+
+/// Phase 24: the same for the next episode, while this one ends. A torrent starts here, so its first minutes are on
+/// this PC by the time they are wanted.
+#[tauri::command]
+#[specta::specta]
+pub async fn prepare_next(
+    state: State<'_, AppState>,
+    id: i32,
+    language: Option<String>,
+    quality: Option<String>,
+    preferred: Option<String>,
+) -> Result<PlayPlanView, String> {
+    let (planned, view) = plan(&state, id, language, quality, preferred).await?;
+    *NEXT.lock().expect("next") = Some(planned);
+    Ok(view)
+}
+
+async fn plan(
+    state: &AppState,
+    id: i32,
+    language: Option<String>,
+    quality: Option<String>,
+    preferred: Option<String>,
+) -> Result<(Planned, PlayPlanView), String> {
     let db = state.db().ok_or("the library is still opening")?;
-    if !allowed(&state, &db, i64::from(id)).await? {
+    if !allowed(state, &db, i64::from(id)).await? {
         return Err("This isn't available on a kids profile.".into());
     }
-    let (resolver, ctx) = resolver(&state).await?;
+    let (resolver, ctx) = resolver(state).await?;
     // The engine starts here if a swarm might be needed; a failure to start it only
     // means swarms are skipped, not that nothing can play.
     let rt = state.torrent().await.ok();
@@ -280,7 +331,7 @@ pub async fn prepare_play(
     .await
     .map_err(|e| e.to_string())?;
     let chosen = plan.ranked.get(plan.chosen);
-    *PLANNED.lock().expect("planned") = Some(Planned {
+    let planned = Planned {
         open: plan.open.clone(),
         backend: plan.backend.clone(),
         fallbacks: plan.fallbacks(),
@@ -298,8 +349,8 @@ pub async fn prepare_play(
             .runtime_minutes
             .map(|m| f64::from(m) * 60.0)
             .or_else(|| chosen.and_then(|(c, _)| c.duration_seconds.map(f64::from))),
-    });
-    Ok(PlayPlanView {
+    };
+    let view = PlayPlanView {
         from: overview::display_name(&plan.backend, &ctx.addons),
         title: plan.title,
         open: plan.open,
@@ -358,7 +409,8 @@ pub async fn prepare_play(
             })
             .collect(),
         unmet: plan.score.unmet,
-    })
+    };
+    Ok((planned, view))
 }
 
 /// Play one candidate from the streams panel (Phase 16): it is resolved (a torrent starts

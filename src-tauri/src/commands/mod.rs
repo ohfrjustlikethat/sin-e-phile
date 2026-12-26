@@ -7,6 +7,7 @@
 pub mod artwork;
 pub mod assets;
 pub mod backup;
+pub mod binge;
 pub mod browse;
 pub mod catalogue;
 pub mod closing;

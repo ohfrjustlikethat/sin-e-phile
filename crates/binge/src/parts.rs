@@ -21,6 +21,16 @@ pub fn parts(chapters: &[Chapter], duration: f64, kept: &[SegmentRow]) -> Vec<Se
     out
 }
 
+/// What was known of a copy, with what was just read in place of the same `kinds` of part.
+pub fn replaced(was: Vec<SegmentRow>, kinds: &[&str], read: &[SegmentRow]) -> Vec<SegmentRow> {
+    let mut out: Vec<SegmentRow> = was
+        .into_iter()
+        .filter(|p| !kinds.contains(&p.kind.as_str()))
+        .collect();
+    out.extend_from_slice(read);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -31,6 +41,27 @@ mod tests {
             from,
             to,
         }
+    }
+
+    #[test]
+    fn reading_the_start_again_keeps_what_is_known_of_the_end() {
+        let was = vec![
+            row("opening", 5.0, Some(20.0)),
+            row("recap", 0.0, Some(5.0)),
+            row("credits", 1300.0, None),
+        ];
+        let now = replaced(
+            was,
+            &["opening", "recap"],
+            &[row("opening", 6.0, Some(36.0))],
+        );
+        assert_eq!(
+            now,
+            [
+                row("credits", 1300.0, None),
+                row("opening", 6.0, Some(36.0))
+            ]
+        );
     }
 
     #[test]

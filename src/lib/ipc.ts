@@ -201,7 +201,7 @@ export const commands = {
 	torrentResume: (id: string) => typedError<null, string>(__TAURI_INVOKE("torrent_resume", { id })),
 	torrentRemove: (id: string, deleteFiles: boolean) => typedError<null, string>(__TAURI_INVOKE("torrent_remove", { id, deleteFiles })),
 	/**  Open something to play: an `http(s)` address or a file path. `start` resumes. */
-	playerOpen: (target: string, start: number | null) => typedError<null, string>(__TAURI_INVOKE("player_open", { target, start })),
+	playerOpen: (target: string, start: number | null, mediaItemId: number | null) => typedError<null, string>(__TAURI_INVOKE("player_open", { target, start, mediaItemId })),
 	/**
 	 *  Appendix F, I20: the sound device asked again, after the person closed what held it ("Try sound again"). True if
 	 *  the film has its sound back.
@@ -233,6 +233,8 @@ export const commands = {
 	/**  Stop and hide the video. */
 	playerClose: () => typedError<null, string>(__TAURI_INVOKE("player_close")),
 	playerState: () => typedError<{
+	/**  Which `player_open` this is about. */
+	open: number,
 	position: number | null,
 	duration: number | null,
 	paused: boolean,
@@ -284,6 +286,11 @@ export const commands = {
 	countries: string[],
 } | null, string>(__TAURI_INVOKE("item_detail", { id })),
 	preparePlay: (id: number, language: string | null, quality: string | null, preferred: string | null) => typedError<PlayPlanView, string>(__TAURI_INVOKE("prepare_play", { id, language, quality, preferred })),
+	/**
+	 *  Phase 24: the same for the next episode, while this one ends. A torrent starts here, so its first minutes are on
+	 *  this PC by the time they are wanted.
+	 */
+	prepareNext: (id: number, language: string | null, quality: string | null, preferred: string | null) => typedError<PlayPlanView, string>(__TAURI_INVOKE("prepare_next", { id, language, quality, preferred })),
 	/**
 	 *  Play one candidate from the streams panel (Phase 16): it is resolved (a torrent starts
 	 *  streaming) and becomes what the plan chose, so the player's fallbacks are the honest
@@ -353,6 +360,16 @@ export const commands = {
 	/**  A cast or crew member's other work, from the overlay. */
 	filmography: (personId: number) => typedError<TitleView[], string>(__TAURI_INVOKE("filmography", { personId })),
 	playerChapters: () => typedError<ChapterView[], string>(__TAURI_INVOKE("player_chapters")),
+	/**
+	 *  The parts of what plays that can be skipped, and what this profile wants done about each. The `player-parts` event
+	 *  says when there is more to know.
+	 */
+	playerParts: () => typedError<PartView[], string>(__TAURI_INVOKE("player_parts")),
+	/**  The button was used, or its part played through without it. Learnt from, except in a private session. */
+	noteSkip: (kind: string, taken: boolean) => typedError<null, string>(__TAURI_INVOKE("note_skip", { kind, taken })),
+	/**  `ask`, `always` or `never`; None to learn from what they do again. */
+	chooseSkip: (kind: string, chosen: string | null) => typedError<null, string>(__TAURI_INVOKE("choose_skip", { kind, chosen })),
+	skipChoices: () => typedError<SkipChoiceView[], string>(__TAURI_INVOKE("skip_choices")),
 	playerStats: () => typedError<StatView[], string>(__TAURI_INVOKE("player_stats")),
 	/**  The playing film's sheets, once made. */
 	scrubThumbs: () => typedError<{
@@ -995,8 +1012,10 @@ export type Capability =
  *  heuristics, and a manual nudge that is remembered per file.
  */
 "vad_subtitle_alignment" | 
-/**  Intro/credit detection across a season. Tier 1+. */
+/**  Intro/credit detection across a season. Tier 1+. Below that, what a file's own chapters name. */
 "binge_detection" | 
+/**  The same for every show in the library, not only those being watched, read ahead while nothing plays. Tier 2. */
+"binge_read_ahead" | 
 /**  Playback above 1080p by default. Tier 1+ (users may override). */
 "high_res_playback" | 
 /**  Face recognition in the pause overlay. Tier 2 only. */
@@ -1462,6 +1481,15 @@ export type OptionalAsset = {
 	unusable_reason: string | null,
 };
 
+/**  An opening, a recap or the credits of what plays. */
+export type PartView = {
+	kind: string,
+	from: number | null,
+	/**  None: to the end of the film. Credits that say where they end have something after them. */
+	to: number | null,
+	skip: SkipView,
+};
+
 export type PauseDetails = {
 	/**  For an episode: its show, season and number. */
 	show: ShowPlace | null,
@@ -1538,6 +1566,8 @@ export type PlayerAction = { kind: "pause"; paused: boolean } | { kind: "seek_to
 
 /**  The player as the chrome draws it, a few times a second. */
 export type PlayerStateView = {
+	/**  Which `player_open` this is about. */
+	open: number,
 	position: number | null,
 	duration: number | null,
 	paused: boolean,
@@ -1802,6 +1832,22 @@ export type ShownView = {
 	done_by: number | null,
 	closeness: number | null,
 };
+
+/**  One kind of part, for Settings. */
+export type SkipChoiceView = {
+	kind: string,
+	/**  What they chose themselves, if they did. */
+	chosen: string | null,
+	/**  What happens now, chosen or learnt. */
+	now: SkipView,
+};
+
+/**  What the player does when a part comes (`sinephile_binge::habit`). */
+export type SkipView = 
+/**  A button. */
+"ask" | 
+/**  A button, and once it is used, the offer to do it by itself from now on. */
+"ask_always" | "by_itself" | "never";
 
 /**  One row of the Sources list. */
 export type SourceInfo = {

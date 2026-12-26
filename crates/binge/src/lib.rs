@@ -22,7 +22,7 @@ pub fn file_source(file_id: i64, size_bytes: i64, modified_at: Option<&str>) -> 
     format!("file:{file_id}:{size_bytes}:{}", modified_at.unwrap_or(""))
 }
 
-/// The name of one file of a torrent.
-pub fn torrent_source(info_hash: &str, file: usize) -> String {
-    format!("torrent:{}:{file}", info_hash.to_lowercase())
+/// The name of one file of a torrent, from its route on this PC's stream server (its hash and its file).
+pub fn torrent_source(route: &str) -> String {
+    format!("torrent:{route}")
 }

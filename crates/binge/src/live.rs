@@ -45,8 +45,9 @@ impl Live {
     pub fn see(&mut self, at: f64, buffered: f64, duration: f64) -> Option<Due> {
         let (from, to) = match self.here {
             Some((from, to)) if at >= from - 1.0 && at <= to + 1.0 => (from, to.max(buffered)),
-            // A jump past what is here leaves a hole, and reading over a hole would fetch it.
-            _ => (at, buffered),
+            // A jump past what is here leaves a hole, and reading over a hole would fetch it. What the player says is
+            // buffered may still be the old place's, so it counts from the next time.
+            _ => (at, at),
         };
         self.here = Some((from, to));
         let whole = head(duration);
@@ -189,7 +190,8 @@ mod tests {
     #[test]
     fn a_stream_is_read_as_it_comes_and_each_part_once() {
         let mut live = Live::default();
-        assert_eq!(live.see(0.0, 30.0, 2700.0), None);
+        assert_eq!(live.see(0.0, 80.0, 2700.0), None, "it has only just begun");
+        assert_eq!(live.see(0.2, 30.0, 2700.0), None);
         assert_eq!(
             live.see(1.0, 66.0, 2700.0),
             Some(Due::Head {
@@ -226,7 +228,7 @@ mod tests {
         let mut live = Live::default();
         live.see(0.0, 40.0, 2700.0);
         // To the middle, and the end comes: the end can be read, and the whole of it cannot.
-        assert_eq!(live.see(1500.0, 1600.0, 2700.0), None);
+        assert_eq!(live.see(1500.0, 2700.0, 2700.0), None);
         assert_eq!(
             live.see(1501.0, 2700.0, 2700.0),
             Some(Due::End { whole: false })
@@ -234,10 +236,12 @@ mod tests {
         // Into the last minutes: its end is not all here either.
         let mut live = Live::default();
         live.see(0.0, 40.0, 2700.0);
-        assert_eq!(live.see(2500.0, 2700.0, 2700.0), None);
+        live.see(2500.0, 2700.0, 2700.0);
+        assert_eq!(live.see(2500.2, 2700.0, 2700.0), None);
         // Going back to the start, the start is here again.
+        live.see(0.0, 2700.0, 2700.0);
         assert_eq!(
-            live.see(0.0, 80.0, 2700.0),
+            live.see(0.2, 80.0, 2700.0),
             Some(Due::Head {
                 secs: 60,
                 whole: false

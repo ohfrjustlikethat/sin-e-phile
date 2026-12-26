@@ -32,6 +32,10 @@ const commands = {
   episodeNeighbours: vi.fn(() =>
     ok({ previous: null, next: null } as { previous: unknown; next: unknown }),
   ),
+  playerParts: vi.fn(() => ok([] as { kind: string; from: number; to: number | null; skip: string }[])),
+  noteSkip: vi.fn(() => ok(null)),
+  chooseSkip: vi.fn(() => ok(null)),
+  prepareNext: vi.fn(() => ok({ title: "Next", open: "https://films.example/ready.mp4", start: null })),
   preparePlay: vi.fn(() => ok({ title: "Next", open: "https://films.example/next.mp4", start: null })),
   rateTitle: vi.fn(() => ok(null)),
   scrubThumbs: vi.fn(() => ok({ interval: 10, cols: 10, rows: 10, tile_width: 160, tile_height: 90, count: 1 })),
@@ -79,6 +83,7 @@ function MiniPlayerScreen(): ReactElement {
   );
 }
 const { sendPlayerIntent } = await import("./intentBus");
+const { useEvening } = await import("./evening");
 
 beforeAll(() => {
   globalThis.ResizeObserver = class {
@@ -92,12 +97,14 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
   beforeEach(() => {
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     vi.clearAllMocks();
+    useEvening.getState().begin();
+    useEvening.getState().setSleep(null);
     useUi.setState({ playing: { target: "https://films.example/a.mp4", title: "Nosferatu", mediaItemId: 1, start: 42 } });
   });
 
   it("opens what was asked for, from where it was left", () => {
     render(<PlayerScreen />);
-    expect(commands.playerOpen).toHaveBeenCalledWith("https://films.example/a.mp4", 42);
+    expect(commands.playerOpen).toHaveBeenCalledWith("https://films.example/a.mp4", 42, 1);
   });
 
   it("says what is opening until the first frame, not a black screen", () => {
@@ -617,14 +624,198 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
       render(<PlayerScreen />);
       await waitFor(() => expect(events.on["player-state"]).toBeDefined());
       await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalled());
-      vi.useFakeTimers();
-      act(() => events.on["player-state"]?.({ payload: { ...STATE, position: 1430 } }));
-      expect(screen.getByRole("dialog", { name: "Next episode" })).toHaveTextContent("Play in 10");
-      for (let i = 0; i < 10; i++) act(() => vi.advanceTimersByTime(1000));
-      vi.useRealTimers();
-      await waitFor(() => expect(commands.preparePlay).toHaveBeenCalledWith(42, null, null, null));
+      report({ position: 1430 });
+      // Nothing says where the credits start, so the next one waits for the end: the story is never cut.
+      expect(await screen.findByRole("dialog", { name: "Next episode" })).toHaveTextContent("Play in 10");
+      report({ position: 1438.5 });
+      expect(screen.getByRole("dialog", { name: "Next episode" })).toHaveTextContent("Play in 2");
+      expect(useUi.getState().playing?.mediaItemId).toBe(1);
+      report({ position: 1440, ended: true });
+      await waitFor(() => expect(useUi.getState().playing?.mediaItemId).toBe(42));
     });
     commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: null }));
+  });
+
+  /** Every player command's order, for what must not happen between two episodes. */
+  const report = (state: Partial<typeof STATE> & { open?: number }) =>
+    act(() => events.on["player-state"]?.({ payload: { ...STATE, ...state } }));
+  const partsAre = (...parts: { kind: string; from: number; to: number | null; skip: string }[]) =>
+    commands.playerParts.mockImplementation(() => ok(parts));
+
+  it("makes the next episode ready before the credits, and goes on to it in the same player (Phase 24)", async () => {
+    commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: NEXT }));
+    partsAre({ kind: "credits", from: 1350, to: null, skip: "ask" });
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalled());
+      report({ position: 1000, buffered_until: 1300, open: 1 });
+      await waitFor(() => expect(commands.playerParts).toHaveBeenCalled());
+      expect(commands.prepareNext).not.toHaveBeenCalled();
+      report({ position: 1240, buffered_until: 1440, open: 1 });
+      await waitFor(() => expect(commands.prepareNext).toHaveBeenCalledWith(42, null, null, null));
+      // The credits: ten seconds of them, and then the next.
+      report({ position: 1351, open: 1 });
+      expect(await screen.findByRole("dialog", { name: "Next episode" })).toHaveTextContent("Play in 10");
+      report({ position: 1361.2, open: 1 });
+      await waitFor(() => expect(useUi.getState().playing?.target).toBe("https://films.example/ready.mp4"));
+      expect(commands.prepareNext).toHaveBeenCalledTimes(1);
+      expect(commands.preparePlay).not.toHaveBeenCalled();
+      expect(commands.playerOpen).toHaveBeenLastCalledWith("https://films.example/ready.mp4", null, 42);
+      expect(commands.playerClose).not.toHaveBeenCalled();
+      expect(fullscreen).not.toHaveBeenCalled();
+      // What the player still says of the last one is not the new one's.
+      commands.savePosition.mockClear();
+      report({ position: 1361.4, open: 1 });
+      expect(screen.queryByRole("dialog", { name: "Next episode" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Opening")).not.toBeInTheDocument();
+      report({ position: 2, open: 2 });
+      act(() => useUi.setState({ playing: null }));
+      expect(commands.savePosition).toHaveBeenCalledWith(42, 2, 1440);
+      expect(commands.playerClose).toHaveBeenCalledTimes(1);
+    });
+    partsAre();
+    commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: null }));
+  });
+
+  it("offers to skip the intro with the pad's A or Enter, and learns from the answer (Phase 24)", async () => {
+    partsAre({ kind: "opening", from: 60, to: 90, skip: "ask" });
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      report({ position: 58 });
+      await waitFor(() => expect(commands.playerParts).toHaveBeenCalled());
+      expect(screen.queryByRole("button", { name: "Skip intro" })).not.toBeInTheDocument();
+      report({ position: 60.2 });
+      expect(await screen.findByRole("button", { name: "Skip intro" })).toBeInTheDocument();
+      // Space still pauses: only the pad's A and Enter are the button's.
+      act(() => void sendPlayerIntent({ kind: "toggle_pause" }, "a"));
+      expect(commands.playerPauseStill).not.toHaveBeenCalled();
+      expect(commands.playerAction).toHaveBeenCalledWith({ kind: "seek_to", seconds: 90 });
+      expect(commands.noteSkip).toHaveBeenCalledWith("opening", true);
+      expect(screen.queryByRole("button", { name: "Skip intro" })).not.toBeInTheDocument();
+      // Back into it by hand: they want to see it, and are not asked again.
+      report({ position: 90 });
+      report({ position: 62 });
+      expect(screen.queryByRole("button", { name: "Skip intro" })).not.toBeInTheDocument();
+      expect(commands.noteSkip).toHaveBeenCalledTimes(1);
+    });
+    partsAre();
+  });
+
+  it("an intro watched to its end is an answer too; never means never (Phase 24)", async () => {
+    partsAre({ kind: "opening", from: 60, to: 64, skip: "ask" }, { kind: "recap", from: 70, to: 90, skip: "never" });
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      report({ position: 58 });
+      await waitFor(() => expect(commands.playerParts).toHaveBeenCalled());
+      for (const position of [60.1, 61, 62, 63, 64, 65]) report({ position });
+      expect(commands.noteSkip).toHaveBeenCalledWith("opening", false);
+      report({ position: 71 });
+      expect(screen.queryByRole("button", { name: /Skip/ })).not.toBeInTheDocument();
+    });
+    partsAre();
+  });
+
+  it("skips by itself when asked to, once, and can be taken back (Phase 24)", async () => {
+    partsAre({ kind: "opening", from: 60, to: 90, skip: "by_itself" });
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      report({ position: 58 });
+      await waitFor(() => expect(commands.playerParts).toHaveBeenCalled());
+      report({ position: 60.1 });
+      expect(await screen.findByText("Skipped the intro")).toBeInTheDocument();
+      expect(commands.playerAction).toHaveBeenCalledWith({ kind: "seek_to", seconds: 90 });
+      report({ position: 90 });
+      fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+      expect(commands.playerAction).toHaveBeenLastCalledWith({ kind: "seek_to", seconds: 60 });
+      commands.playerAction.mockClear();
+      report({ position: 60 });
+      report({ position: 61 });
+      expect(commands.playerAction).not.toHaveBeenCalled();
+    });
+    partsAre();
+  });
+
+  it("offers to always skip to somebody who always does (Phase 24)", async () => {
+    partsAre({ kind: "opening", from: 60, to: 90, skip: "ask_always" });
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      report({ position: 58 });
+      await waitFor(() => expect(commands.playerParts).toHaveBeenCalled());
+      report({ position: 60.1 });
+      fireEvent.keyDown(window, { key: "Enter" });
+      const ask = await screen.findByRole("dialog", { name: "Always skip intros?" });
+      fireEvent.click(within(ask).getByRole("button", { name: "Always" }));
+      expect(commands.chooseSkip).toHaveBeenCalledWith("opening", "always");
+      expect(screen.queryByRole("dialog", { name: "Always skip intros?" })).not.toBeInTheDocument();
+    });
+    partsAre();
+  });
+
+  it("asks whether anyone is still watching after three quiet episodes (I03)", async () => {
+    commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: NEXT }));
+    useEvening.getState().nextEpisode();
+    useEvening.getState().nextEpisode();
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalled());
+      report({ position: 1430 });
+      const card = await screen.findByRole("dialog", { name: "Still watching?" });
+      report({ position: 1440, ended: true });
+      expect(useUi.getState().playing?.mediaItemId).toBe(1);
+      fireEvent.click(within(card).getByRole("button", { name: "Keep watching" }));
+      await waitFor(() => expect(useUi.getState().playing?.mediaItemId).toBe(42));
+      expect(useEvening.getState().quiet).toBe(0);
+    });
+    commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: null }));
+  });
+
+  it("the sleep timer pauses the film, or ends with the episode (I02)", async () => {
+    commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: NEXT }));
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      await waitFor(() => expect(commands.episodeNeighbours).toHaveBeenCalled());
+      report({ position: 100 });
+      act(() => void sendPlayerIntent({ kind: "player_menu" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Sleep timer: Off" }));
+      expect(screen.getByRole("button", { name: "Sleep timer: In 30 min" })).toBeInTheDocument();
+      act(() => useEvening.getState().setSleep({ at: Date.now() + 30 }));
+      await waitFor(() => expect(commands.playerPauseStill).toHaveBeenCalled());
+      expect(useEvening.getState().sleep).toBeNull();
+      act(() => useEvening.getState().setSleep("episode"));
+      report({ position: 1430 });
+      const card = await screen.findByRole("dialog", { name: "Next episode" });
+      expect(card).not.toHaveTextContent("Play in");
+      report({ position: 1440, ended: true });
+      expect(useUi.getState().playing?.mediaItemId).toBe(1);
+      expect(commands.prepareNext).not.toHaveBeenCalled();
+    });
+    commands.episodeNeighbours.mockImplementation(() => ok({ previous: null, next: null }));
+  });
+
+  it("lists the chapters, and goes to the one chosen (I08)", async () => {
+    commands.playerChapters.mockImplementation(() =>
+      ok([{ time: 0, title: "Prologue" }, { time: 600, title: null }, { time: 1200, title: "00:20:00.000" }]),
+    );
+    await inTauri(async () => {
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      report({ position: 700 });
+      act(() => void sendPlayerIntent({ kind: "player_menu" }));
+      fireEvent.click(await screen.findByRole("button", { name: /Chapters/ }));
+      const list = await screen.findByRole("dialog", { name: "Chapters" });
+      await waitFor(() => expect(within(list).getByRole("button", { name: /Chapter 2/ })).toHaveFocus());
+      fireEvent.click(within(list).getByRole("button", { name: /Chapter 3/ }));
+      expect(commands.playerAction).toHaveBeenCalledWith({ kind: "seek_to", seconds: 1200 });
+      expect(screen.queryByRole("dialog", { name: "Chapters" })).not.toBeInTheDocument();
+    });
+    commands.playerChapters.mockImplementation(() => ok([]));
   });
 
   it("a film's credits play out, then the end card asks for a rating", async () => {

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef } from "react";
 import type { EpisodeView, TitleView } from "@/lib/ipc";
 import { StarRating, starWords } from "@/design-system";
 import { useTitleRating } from "@/features/ratings/useRating";
@@ -7,36 +7,27 @@ import { useTitleRating } from "@/features/ratings/useRating";
  * What comes next — SPEC.md Phase 11, ADR-0043.
  *
  * `NextEpisodeCard`: bottom right over the video (cut out of it like the controls), the
- * next episode with a ten-second countdown when autoplay is on. A plays it now, B dismisses.
+ * next episode and how long until it plays by itself. A plays it now, B dismisses. After three
+ * episodes nobody touched it asks instead (Appendix F, I03).
  *
  * `EndCard`: after a film's credits, a calm card: what you watched, your rating, and what
  * to watch next.
  */
 
-export const COUNTDOWN_SECONDS = 10;
-
 interface CardProps {
   next: EpisodeView;
-  autoplay: boolean;
+  /** Seconds until it plays by itself; null when it waits to be asked. */
+  left: number | null;
+  /** Nobody has touched anything for a while: it asks. */
+  still: boolean;
   onPlay: () => void;
   onDismiss: () => void;
 }
 
 export const NextEpisodeCard = forwardRef<HTMLDivElement, CardProps>(function NextEpisodeCard(
-  { next, autoplay, onPlay, onDismiss },
+  { next, left, still, onPlay, onDismiss },
   ref,
 ) {
-  const [left, setLeft] = useState(COUNTDOWN_SECONDS);
-  useEffect(() => {
-    if (!autoplay) return;
-    if (left <= 0) {
-      onPlay();
-      return;
-    }
-    const t = window.setTimeout(() => setLeft((l) => l - 1), 1000);
-    return () => window.clearTimeout(t);
-  }, [autoplay, left, onPlay]);
-
   const label = [next.season != null ? `S${next.season}` : null, next.episode != null ? `E${next.episode}` : null]
     .filter(Boolean)
     .join(" ");
@@ -45,9 +36,10 @@ export const NextEpisodeCard = forwardRef<HTMLDivElement, CardProps>(function Ne
       ref={ref}
       data-cutout
       role="dialog"
-      aria-label="Next episode"
+      aria-label={still ? "Still watching?" : "Next episode"}
       className="absolute right-3 bottom-[96px] w-[360px] rounded-sm bg-surface px-5 py-4"
     >
+      {still && <p className="mb-2.5 font-display text-[20px] font-semibold text-ink">Still watching?</p>}
       <p className="label text-ink-faint">Next episode{label && ` · ${label}`}</p>
       <p className="mt-1.5 truncate text-[17px] text-ink">{next.title}</p>
       <div className="mt-3 flex items-center gap-3">
@@ -56,10 +48,10 @@ export const NextEpisodeCard = forwardRef<HTMLDivElement, CardProps>(function Ne
           onClick={onPlay}
           className="rounded-sm bg-oxblood px-4 py-2 text-[12px] tracking-[0.12em] text-ink uppercase hover:bg-oxblood-hover"
         >
-          {autoplay ? `Play in ${left}` : "Play"}
+          {left !== null ? `Play in ${left}` : still ? "Keep watching" : "Play"}
         </button>
         <button type="button" onClick={onDismiss} className="px-3 py-2 text-[13px] text-ink-muted hover:text-ink">
-          Not now
+          {still ? "Stop here" : "Not now"}
         </button>
       </div>
     </div>

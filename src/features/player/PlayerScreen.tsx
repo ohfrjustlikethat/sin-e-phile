@@ -2,17 +2,27 @@ import { listen } from "@tauri-apps/api/event";
 import { shrinkInto } from "@/design-system/focus/leave";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { commands, type ChapterView, type OnScreenView, type PlayerStateView, type TrackView } from "@/lib/ipc";
+import {
+  commands,
+  type ChapterView,
+  type OnScreenView,
+  type PlayerStateView,
+  type PlayPlanView,
+  type TrackView,
+} from "@/lib/ipc";
 import { useFaces } from "@/lib/onScreen";
-import { useUi } from "@/lib/store";
+import { useUi, type Playing } from "@/lib/store";
 import { chapterTarget, clock, glide, keyIntent, nextSpeed, type Intent } from "./intents";
 import { usePadMode } from "@/design-system/focus/FocusLayer";
 import { onPlayerIntent, type Hand } from "./intentBus";
 import { PauseOverlay } from "./PauseOverlay";
 import { episodeLine, nextLine, shortPlace, named } from "./place";
-import { PICTURE_DEFAULT, PlayerMenu, ShortcutsPanel, StatsPanel, type Picture } from "./PlayerPanels";
+import { ChaptersPanel, PICTURE_DEFAULT, PlayerMenu, ShortcutsPanel, StatsPanel, type Picture } from "./PlayerPanels";
 import { EndCard, NextEpisodeCard } from "./WhatNext";
-import { moment } from "./endCard";
+import { moment, playsAt, prepareNow } from "./endCard";
+import { asks, nextSleep, sleepWords, useEvening } from "./evening";
+import { SkipChip, useSkips } from "./SkipChip";
+import { known, type Part } from "./skips";
 import { previewLeft, tileAt } from "./scrubPreview";
 import { useMadeNotice } from "@/lib/madeSubtitles";
 import { usePlaybackChoice } from "@/lib/playbackChoice";
@@ -69,11 +79,43 @@ function useTauriEvent<T>(name: string, on: (payload: T) => void) {
   }, [name]);
 }
 
-/** `player-state`, four times a second. */
-function usePlayerState(): PlayerStateView | null {
+/** `player-state`, four times a second, about the film playing now. */
+function usePlayerState(playing: Playing | null): PlayerStateView | null {
   const [state, setState] = useState<PlayerStateView | null>(null);
-  useTauriEvent<PlayerStateView>("player-state", setState);
+  // One episode follows another without the player closing, and until the next is loaded its reports are still about
+  // the last: taken for the new one's, they would skip its opening from the old place, and save that place.
+  const seen = useRef<number | null>(null);
+  const before = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    before.current = seen.current;
+    setState(null);
+  }, [playing]);
+  useTauriEvent<PlayerStateView>("player-state", (s) => {
+    seen.current = s.open ?? null;
+    if (before.current === null || s.open !== before.current) setState(s);
+  });
   return state;
+}
+
+/** What is opening, until its first frame. An episode that follows another starts at once, and says so only if it
+ * does not. */
+const FOLLOWS_WITHIN_MS = 1200;
+function Opening({ playing, heading, where }: { playing: Playing; heading: string; where: string | null }) {
+  const [said, setSaid] = useState(!playing.follows);
+  useEffect(() => {
+    setSaid(!playing.follows);
+    if (!playing.follows) return;
+    const t = window.setTimeout(() => setSaid(true), FOLLOWS_WITHIN_MS);
+    return () => window.clearTimeout(t);
+  }, [playing]);
+  if (!said) return null;
+  return (
+    <div className="absolute inset-x-0 top-[36%] flex flex-col items-center gap-4 text-center">
+      <p className="label text-ink-muted">{playing.start ? `Resuming from ${clock(playing.start)}` : "Opening"}</p>
+      <h1 className="max-w-[70%] font-serif text-[52px] leading-[1.02] tracking-[-0.015em]">{heading}</h1>
+      {where && <p className="text-[17px] text-ink-muted">{where}</p>}
+    </div>
+  );
 }
 
 async function setFullscreen(on: boolean) {
@@ -85,7 +127,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const playing = useUi((s) => s.playing);
   const stopPlaying = useUi((s) => s.stopPlaying);
   const openDetail = useUi((s) => s.openDetail);
-  const state = usePlayerState();
+  const state = usePlayerState(playing);
   // The pause overlay's data, fetched as playback starts so pausing only paints.
   const details = useQuery({
     queryKey: ["pause-details", playing?.mediaItemId],
@@ -97,15 +139,31 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     enabled: playing?.mediaItemId != null,
     staleTime: Infinity,
   });
-  // Chapters, once the file is open: their titles for the overlay, their marks for the bar.
+  // Chapters, once the file is open: their titles for the overlay, their marks for the bar. And its opening, recap and
+  // credits (Phase 24), which may be found while it plays.
   const [chapters, setChapters] = useState<ChapterView[]>([]);
-  useEffect(() => {
-    if (!state?.started) return;
+  const [parts, setParts] = useState<Part[]>([]);
+  const askParts = useCallback(() => {
     void commands.playerChapters().then((r) => setChapters(r.status === "ok" ? r.data : []));
-  }, [state?.started]);
+    void commands.playerParts().then((r) => setParts(r.status === "ok" ? known(r.data) : []));
+  }, []);
+  useEffect(() => {
+    setChapters([]);
+    setParts([]);
+  }, [playing]);
+  useEffect(() => {
+    if (state?.started) askParts();
+  }, [state?.started, askParts]);
+  useTauriEvent<null>("player-parts", askParts);
   // A chapter named only by its time ("00:00:00.000", as some files have) says nothing the clock does not.
   const rawChapter = state?.chapter != null ? (chapters[state.chapter]?.title ?? null) : null;
   const chapterTitle = rawChapter && !/^[\d:.]+$/.test(rawChapter.trim()) ? rawChapter : null;
+
+  // The latest position, for saving on the way out (Phase 8 E4).
+  const last = useRef<{ position: number; duration: number | null }>({ position: 0, duration: null });
+  useEffect(() => {
+    if (state?.position != null) last.current = { position: state.position, duration: state.duration };
+  }, [state]);
 
   // The episodes either side (SPEC.md Phase 11): N/P and the stick clicks, and the card.
   const play = useUi((s) => s.play);
@@ -118,7 +176,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     enabled: playing?.mediaItemId != null,
     staleTime: Infinity,
   });
-  const { autoplay, audio, quality } = usePlaybackChoice();
+  const { autoplay, audio, quality, preferred } = usePlaybackChoice();
   const [dismissed, setDismissed] = useState(false);
   const [finished, setFinished] = useState(false);
   useEffect(() => {
@@ -133,14 +191,13 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const barTitle = place
     ? [place.title, shortPlace(place.season, place.episode) || null, named(place.episode_title)].filter(Boolean).join(" · ")
     : (playing?.title ?? "");
-  const now = moment({
-    hasNext: !!next,
-    position: state?.position ?? null,
-    duration: state?.duration ?? null,
-    ended: !!state?.ended,
-    chapterTitle,
-  });
-  const showNextCard = now === "next-episode" && !dismissed && !!next;
+  const at = state?.position ?? null;
+  const length = state?.duration ?? null;
+  const ends = parts.filter((p) => p.kind === "credits").at(-1);
+  // Somebody who watches the credits is not asked over them: the card comes at the end.
+  const credits = ends ? (ends.skip === "never" && length !== null ? { from: length, to: null } : ends) : null;
+  const now = moment({ hasNext: !!next, position: at, duration: length, ended: !!state?.ended, credits, dismissed });
+  const showNextCard = now === "next-episode" && !!next;
   useEffect(() => {
     // A film's credits have played: stop the video, and the end card takes the screen.
     if (now === "end-card" && !finished) {
@@ -148,15 +205,71 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       void commands.playerClose();
     }
   }, [now, finished]);
+  // The next episode is made ready as this one ends (Phase 24, E2), and what was asked for is not asked for twice.
+  const ready = useRef<{ id: number; plan: PlayPlanView | null } | null>(null);
+  const going = useRef(false);
+  useEffect(() => {
+    going.current = false;
+  }, [playing]);
+  const sleep = useEvening((s) => s.sleep);
+  const setSleep = useEvening((s) => s.setSleep);
   const goTo = useCallback(
     async (id: number) => {
-      const r = await commands.preparePlay(id, audio, quality, usePlaybackChoice.getState().preferred);
-      if (r.status === "ok") play({ target: r.data.open, title: r.data.title, mediaItemId: id, start: r.data.start });
-      else setError(r.error);
+      if (going.current) return;
+      going.current = true;
+      const made = ready.current?.id === id ? ready.current.plan : null;
+      const r = made ? null : await commands.preparePlay(id, audio, quality, preferred);
+      if (r?.status === "error") {
+        going.current = false;
+        setError(r.error);
+        return;
+      }
+      const plan = made ?? r?.data;
+      if (!plan) return;
+      useEvening.getState().nextEpisode();
+      if (useEvening.getState().sleep === "episode") setSleep(null);
+      play({ target: plan.open, title: plan.title, mediaItemId: id, start: plan.start, follows: made !== null });
     },
-    [audio, quality, play],
+    [audio, quality, preferred, play, setSleep],
   );
-  const card = useRef<HTMLDivElement>(null);
+  const nextId = next?.id ?? null;
+  const local = !/^https?:/i.test(playing?.target ?? "");
+  const prepare =
+    !dismissed &&
+    sleep !== "episode" &&
+    prepareNow({ hasNext: nextId !== null, position: at, duration: length, credits }, state?.buffered_until ?? null, local);
+  useEffect(() => {
+    if (!prepare || nextId === null || ready.current?.id === nextId) return;
+    ready.current = { id: nextId, plan: null };
+    void commands.prepareNext(nextId, audio, quality, preferred).then((r) => {
+      if (r.status === "ok" && ready.current?.id === nextId) ready.current.plan = r.data;
+    });
+  }, [prepare, nextId, audio, quality, preferred]);
+  // The card counts down over the credits, waits when autoplay is off or the sleep timer ends here, and asks when
+  // nobody has touched anything for three episodes. Decided as it comes up: reaching for it is not an answer.
+  const [card, setCard] = useState<{ at: number; how: "counts" | "waits" | "asks" } | null>(null);
+  useEffect(() => {
+    if (!showNextCard) return setCard(null);
+    const evening = useEvening.getState();
+    const how = !autoplay || evening.sleep === "episode" ? "waits" : asks(evening) ? "asks" : "counts";
+    setCard((c) => c ?? { at: last.current.position, how });
+  }, [showNextCard, autoplay]);
+  const left =
+    card?.how === "counts" && at !== null && length !== null
+      ? Math.max(0, state?.ended ? 0 : Math.ceil(playsAt(length, credits, card.at) - at))
+      : null;
+  const atOnce = showNextCard && card?.how === "counts" && ends?.skip === "by_itself";
+  useEffect(() => {
+    if (nextId !== null && (left === 0 || atOnce)) void goTo(nextId);
+  }, [left, atOnce, nextId, goTo]);
+  /** The card is answered: learnt from, as the other parts' buttons are. */
+  const answerNext = (yes: boolean) => {
+    useEvening.getState().touch();
+    if (ends && ends.to === null) void commands.noteSkip("credits", yes);
+    if (yes && nextId !== null) void goTo(nextId);
+    else setDismissed(true);
+  };
+  const nextCard = useRef<HTMLDivElement>(null);
 
   // Scrub thumbnails (Phase 11): made in the background for a file on this machine; asked
   // for until they exist. A stream has none, and the preview shows the time alone.
@@ -190,7 +303,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   // Phase 11's controls: the pad's menu, the shortcuts list, statistics, picture,
   // the sound's timing, picture-in-picture and the mini player.
   const setMini = useUi((s) => s.setMini);
-  const [panel, setPanel] = useState<"menu" | "shortcuts" | null>(null);
+  const [panel, setPanel] = useState<"menu" | "shortcuts" | "chapters" | null>(null);
   const [stats, setStats] = useState(false);
   const [picture, setPicture] = useState<Picture>(PICTURE_DEFAULT);
   const [audioDelayMs, setAudioDelayMs] = useState(0);
@@ -258,11 +371,6 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const bottom = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<number | undefined>(undefined);
 
-  // The latest position, for saving on the way out (Phase 8 E4).
-  const last = useRef<{ position: number; duration: number | null }>({ position: 0, duration: null });
-  useEffect(() => {
-    if (state?.position != null) last.current = { position: state.position, duration: state.duration };
-  }, [state]);
 
   // Seconds actually played, for the taste model (Phase 15): paused time does not count.
   const played = useRef(0);
@@ -292,9 +400,14 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   }, [playing]);
 
   // Open on mount; save the position and close on unmount.
+  const close = useCallback(() => {
+    void commands.playerClose();
+    void setFullscreen(false);
+  }, []);
   useEffect(() => {
     if (!playing) return;
-    void commands.playerOpen(playing.target, playing.start).then((r) => {
+    last.current = { position: 0, duration: null };
+    void commands.playerOpen(playing.target, playing.start, playing.mediaItemId).then((r) => {
       if (r.status === "error") setError(r.error);
     });
     const save = () => {
@@ -311,10 +424,16 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       if (playing.mediaItemId !== null) {
         void commands.endViewing(playing.mediaItemId, played.current, last.current.position, last.current.duration);
       }
-      void commands.playerClose();
-      void setFullscreen(false);
+      // One episode follows another in the same player and the same full screen.
+      if (useUi.getState().playing === null) close();
     };
-  }, [playing]);
+  }, [playing, close]);
+  useEffect(
+    () => () => {
+      if (useUi.getState().playing !== null) close();
+    },
+    [close],
+  );
 
   // Tell the native window where to sit and which shapes to cut out (ADR-0020). Every
   // overlay is marked `data-cutout` and gets its hole by being on screen: a hand-kept list
@@ -389,6 +508,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const act = useCallback((a: Parameters<typeof commands.playerAction>[0]) => {
     void commands.playerAction(a);
   }, []);
+  const seekTo = useCallback((seconds: number) => act({ kind: "seek_to", seconds }), [act]);
+  const skips = useSkips(playing, parts, showNextCard ? null : at, chrome, seekTo);
 
   const pause = useCallback(async () => {
     (window as { __pausedAt?: number }).__pausedAt = performance.now();
@@ -412,6 +533,19 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     setPaused(false);
     await commands.playerResumeVideo();
   }, []);
+
+  // Appendix F, I02: the sleep timer. The film waits where they fell asleep, and the screen goes dark as it does paused.
+  const pauseNow = useRef(pause);
+  pauseNow.current = pause;
+  useEffect(() => {
+    if (sleep === null || sleep === "episode") return;
+    const t = window.setTimeout(() => {
+      setSleep(null);
+      if (running.current) void pauseNow.current();
+      toast("Paused by the sleep timer.", "neutral");
+    }, Math.max(0, sleep.at - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [sleep, setSleep]);
 
   // Leaving: the frame on screen goes with the viewer, shrinking into the tile they came from (ADR-0044, E11). Paused,
   // the still is that frame already; playing, it is asked for first (the video is a native window).
@@ -478,6 +612,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
    * and A move focus within it. */
   const run = useCallback(
     (intent: Intent, hand?: Hand): boolean => {
+      useEvening.getState().touch();
       if (mini) {
         if (intent.kind !== "mini") return false;
         setMini(false);
@@ -498,6 +633,18 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       // Paused, the D-pad walks the pause screen and A presses what it is on (ADR-0043: "the D-pad moves into the
       // panel"). The triggers still move through the film.
       if (paused && !menu && hand) return false;
+      // Phase 24: what the corner of the picture offers is taken with the pad's A, or Enter.
+      if (intent.kind === "skip" || (intent.kind === "toggle_pause" && hand)) {
+        if (showNextCard) {
+          answerNext(true);
+          return true;
+        }
+        if (skips.chip && skips.chip.kind !== "skipped") {
+          skips.take();
+          return true;
+        }
+        if (intent.kind === "skip") return false;
+      }
       wake();
       const s = state;
       switch (intent.kind) {
@@ -533,11 +680,6 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           break;
         }
         case "toggle_pause":
-          // With the next-episode card up, A plays it.
-          if (showNextCard && next) {
-            void goTo(next.id);
-            break;
-          }
           if (paused || s?.paused) void resume();
           else void pause();
           break;
@@ -604,7 +746,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           setMenu((m) => (m === "audio" ? null : "audio"));
           break;
         case "back":
-          if (showNextCard) setDismissed(true);
+          if (showNextCard) answerNext(false);
+          else if (skips.chip?.kind === "always") skips.decline();
           else if (menu) setMenu(null);
           // Someone's films, opened in the pause panel, go back to the cast first.
           else if (paused && stepBack.current?.()) break;
@@ -618,7 +761,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     },
     [
       act, audioDelayMs, chapters, fullscreen, goTo, leave, menu, mini, neighbours.data, next, panel, pause, paused,
-      resume, setMini, showNextCard, state, togglePip, wake,
+      resume, setMini, showNextCard, skips, state, togglePip, wake,
     ],
   );
 
@@ -637,6 +780,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     if (double) run({ kind: "fullscreen" });
   }, [run]);
   useTauriEvent<string>("player-pointer", (what) => {
+    useEvening.getState().touch();
     if (what === "click") clickPicture();
     // Appendix F, I14: the wheel over the picture is volume, a notch five points, as the D-pad's Up and Down.
     else if (what === "wheel-up") run({ kind: "volume", delta: 5 });
@@ -651,6 +795,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       const at = pointerAt.current;
       if (at && at.x === e.screenX && at.y === e.screenY) return;
       pointerAt.current = { x: e.screenX, y: e.screenY };
+      useEvening.getState().touch();
       wake();
     },
     [wake],
@@ -660,6 +805,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     const onKey = (e: KeyboardEvent) => {
       const intent = keyIntent(e);
       if (!intent) return;
+      // Enter is the button's that has focus, if one has.
+      if (intent.kind === "skip" && document.activeElement?.closest("button, a, input, [role='slider']")) return;
       // The app is being browsed in mini; its keys are its own (run declines all but Ctrl+M).
       if (run(intent)) e.preventDefault();
     };
@@ -787,6 +934,10 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
             act({ kind: "picture", ...p });
           }}
           onStats={() => setStats((v) => !v)}
+          chapters={chapters.length}
+          onChapters={() => setPanel("chapters")}
+          sleep={sleepWords(sleep, Date.now())}
+          onSleep={() => setSleep(nextSleep(sleep, Date.now(), place !== null))}
           onMini={() => {
             setPanel(null);
             setMini(true);
@@ -800,6 +951,17 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
         />
       )}
       {panel === "shortcuts" && <ShortcutsPanel ref={shortcutsPanel} onClose={() => setPanel(null)} />}
+      {panel === "chapters" && (
+        <ChaptersPanel
+          chapters={chapters}
+          position={position}
+          onPick={(seconds) => {
+            setPanel(null);
+            seekTo(seconds);
+          }}
+          onClose={() => setPanel(null)}
+        />
+      )}
       {stats && <StatsPanel ref={statsPanel} />}
 
       {hover && showChrome && (() => {
@@ -833,13 +995,15 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
 
       {showNextCard && next && (
         <NextEpisodeCard
-          ref={card}
+          ref={nextCard}
           next={next}
-          autoplay={autoplay}
-          onPlay={() => void goTo(next.id)}
-          onDismiss={() => setDismissed(true)}
+          left={left}
+          still={card?.how === "asks"}
+          onPlay={() => answerNext(true)}
+          onDismiss={() => answerNext(false)}
         />
       )}
+      {!showNextCard && !paused && !panel && <SkipChip {...skips} pad={pad} />}
       {finished && playing.mediaItemId !== null && (
         <EndCard
           mediaItemId={playing.mediaItemId}
@@ -859,17 +1023,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
 
       {/* Until the first frame: what is opening, not a black rectangle. The video
           window stays hidden until then (src-tauri player_open). */}
-      {!paused && !error && !state?.started && (
-        <div className="absolute inset-x-0 top-[36%] flex flex-col items-center gap-4 text-center">
-          <p className="label text-ink-muted">
-            {playing.start ? `Resuming from ${clock(playing.start)}` : "Opening"}
-          </p>
-          <h1 className="max-w-[70%] font-serif text-[52px] leading-[1.02] tracking-[-0.015em]">
-            {heading}
-          </h1>
-          {where && <p className="text-[17px] text-ink-muted">{where}</p>}
-        </div>
-      )}
+      {!paused && !error && !state?.started && <Opening playing={playing} heading={heading} where={where} />}
 
       {error && (
         <div className="absolute inset-0 grid place-items-center">

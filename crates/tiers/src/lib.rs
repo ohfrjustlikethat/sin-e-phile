@@ -54,8 +54,10 @@ pub enum Capability {
     /// VAD-based subtitle alignment. Tier 1+. Below that: hash match, duration
     /// heuristics, and a manual nudge that is remembered per file.
     VadSubtitleAlignment,
-    /// Intro/credit detection across a season. Tier 1+.
+    /// Intro/credit detection across a season. Tier 1+. Below that, what a file's own chapters name.
     BingeDetection,
+    /// The same for every show in the library, not only those being watched, read ahead while nothing plays. Tier 2.
+    BingeReadAhead,
     /// Playback above 1080p by default. Tier 1+ (users may override).
     HighResPlayback,
     /// Face recognition in the pause overlay. Tier 2 only.
@@ -77,7 +79,9 @@ impl Tier {
             | BingeDetection
             | HighResPlayback
             | FullMotion => self >= Tier::Standard,
-            FaceRecognition | LocalTranscription | BackgroundPreEmbedding => self == Tier::Capable,
+            FaceRecognition | LocalTranscription | BackgroundPreEmbedding | BingeReadAhead => {
+                self == Tier::Capable
+            }
         }
     }
 }
@@ -554,6 +558,7 @@ mod tests {
             HighResPlayback,
             FaceRecognition,
             LocalTranscription,
+            BingeReadAhead,
             BackgroundPreEmbedding,
             FullMotion,
         ] {

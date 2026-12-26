@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useRef, useState } from "react";
-import { commands, type StatView, type TrackView } from "@/lib/ipc";
-import { SHORTCUTS } from "./intents";
+import { commands, type ChapterView, type StatView, type TrackView } from "@/lib/ipc";
+import { clock, SHORTCUTS } from "./intents";
 import { changes, useControls } from "@/lib/controls";
 import { languageName } from "@/lib/playbackChoice";
 import { SubtitleTools } from "./SubtitleTools";
@@ -55,6 +55,12 @@ interface MenuProps {
   /** Playback speed, 1 normal. */
   speed: number;
   stats: boolean;
+  /** How many chapters it has, and the list of them (Appendix F, I08). */
+  chapters: number;
+  onChapters: () => void;
+  /** The sleep timer, as it stands; each press moves it on (I02). */
+  sleep: string;
+  onSleep: () => void;
   onSpeed: (faster: boolean) => void;
   onAudio: (id: number) => void;
   onSubtitles: (id: number | null) => void;
@@ -182,6 +188,16 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
         </button>
       </section>
       <section aria-label="More" className="flex flex-col">
+        {p.chapters > 1 && (
+          <button type="button" className={row} onClick={p.onChapters}>
+            <span className="text-ink">Chapters</span>
+            <span className="tabular-nums text-ink-faint">{p.chapters}</span>
+          </button>
+        )}
+        <button type="button" className={row} aria-label={`Sleep timer: ${p.sleep}`} onClick={p.onSleep}>
+          <span className="text-ink">Sleep timer</span>
+          <span className="tabular-nums text-ink-muted">{p.sleep}</span>
+        </button>
         <button type="button" className={row} onClick={p.onStats}>
           <span className="text-ink">Statistics</span>
           {p.stats && <span className="label text-ink-faint">On</span>}
@@ -202,6 +218,42 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
     </div>
   );
 });
+
+/** Appendix F, I08: every chapter, the one playing first in focus; choosing one goes there. */
+export function ChaptersPanel({
+  chapters, position, onPick, onClose,
+}: {
+  chapters: ChapterView[];
+  position: number;
+  onPick: (seconds: number) => void;
+  onClose: () => void;
+}) {
+  const now = useRef<HTMLButtonElement>(null);
+  useEffect(() => now.current?.focus(), []);
+  // The last one that has begun.
+  const at = Math.max(0, chapters.filter((c) => (c.time ?? 0) <= position + 0.5).length - 1);
+  // A chapter named only by its time says what the clock beside it does.
+  const name = (c: ChapterView, i: number) => (c.title && !/^[\d:.]+$/.test(c.title.trim()) ? c.title : `Chapter ${i + 1}`);
+  return (
+    <div
+      data-cutout
+      role="dialog"
+      aria-label="Chapters"
+      className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(420px,38%)] flex-col overflow-y-auto rounded-sm bg-surface px-5 py-5"
+    >
+      <h2 className="label mb-1.5">Chapters</h2>
+      {chapters.map((c, i) => (
+        <button key={i} ref={i === at ? now : undefined} type="button" className={row} onClick={() => onPick(c.time ?? 0)}>
+          <span className={i === at ? "text-ink" : "text-ink-muted"}>{name(c, i)}</span>
+          <span className="tabular-nums text-ink-faint">{clock(c.time)}</span>
+        </button>
+      ))}
+      <button type="button" className={`${row} mt-2`} onClick={onClose}>
+        <span className="text-ink-muted">Close</span>
+      </button>
+    </div>
+  );
+}
 
 export const StatsPanel = forwardRef<HTMLDivElement, object>(function StatsPanel(_props, ref) {
   const [stats, setStats] = useState<StatView[]>([]);

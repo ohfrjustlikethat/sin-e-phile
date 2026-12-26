@@ -75,6 +75,8 @@ export interface Playing {
   mediaItemId: number | null;
   /** Seconds to start from (position resume). */
   start: number | null;
+  /** It goes on from the episode before it, made ready while that one ended (Phase 24): no "Opening" in between. */
+  follows?: boolean;
 }
 
 interface UiState {
