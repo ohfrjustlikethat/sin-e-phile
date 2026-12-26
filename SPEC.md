@@ -1431,7 +1431,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 
 **Goal.** The pause overlay knows who is on screen.
 
-**Deliverables.** On pause (Tier 2 only): capture the current frame, run face detection, generate embeddings for detected faces, and match against embeddings precomputed from the title's cast photos (Wikidata's portraits on Wikimedia Commons, with no key, and TMDB's with the profile's own key; ADR-0064; only the embeddings are kept, per title, computed lazily on first play). The overlay shows the face cut from the paused frame, never a published photo; the frame is not written down or sent. Show the matched actors prominently in the overlay with character names, with the full cast still available below. All models via ONNX Runtime; a small face detector plus a face-recognition embedding model, both quantised. Strict budget: the whole pass must complete in under 400 ms or it is abandoned and the overlay shows the full cast list. Confidence threshold — showing the wrong actor is worse than showing none. Models are an optional download, not bundled, with a clear size and purpose shown before downloading. Graceful and complete absence on Tier 0 and 1.
+**Deliverables.** On pause (Tier 2 only): capture the current frame, run face detection, generate embeddings for detected faces, and match against embeddings precomputed from the title's cast photos (Wikidata's portraits on Wikimedia Commons, with no key, and TMDB's with the profile's own key; ADR-0064; only the embeddings are kept, per title, computed lazily on first play). The overlay shows the face cut from the paused frame, never a published photo; the frame is not kept or sent. Show the matched actors prominently in the overlay with character names, with the full cast still available below. All models via ONNX Runtime; a small face detector plus a face-recognition embedding model, both quantised. Strict budget: the whole pass must complete in under 400 ms or it is abandoned and the overlay shows the full cast list. Confidence threshold — showing the wrong actor is worse than showing none. Models are an optional download, not bundled, with a clear size and purpose shown before downloading. Graceful and complete absence on Tier 0 and 1.
 
 **Exit criteria.**
 - [ ] Correct identification on a hand-checked set of 50 paused frames across varied films, lighting, and eras.
@@ -1803,7 +1803,7 @@ Minor: where one deliverable's input comes from; no exit criterion changes.
 
 | # | Section | What changed | ADR |
 |---|---|---|---|
-| A50 | §15 Phase 23 | **The cast's photos come from Wikidata and Wikimedia Commons as well as TMDB.** With TMDB alone the feature would be missing for everyone without a key, the author included. The overlay shows the face cut from the paused frame, so no published photo is displayed; only the film's own listed cast is compared; the frame is never written down or sent. | ADR-0064 |
+| A50 | §15 Phase 23 | **The cast's photos come from Wikidata and Wikimedia Commons as well as TMDB.** With TMDB alone the feature would be missing for everyone without a key, the author included. The overlay shows the face cut from the paused frame, so no published photo is displayed; only the film's own listed cast is compared; the frame is never kept or sent. | ADR-0064 |
 
 ### spec_version 4.11.0 — 2026-12-26 (the installed size and the first frame)
 

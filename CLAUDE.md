@@ -334,7 +334,7 @@ their films, best known first.
 
 **Who is on screen** (ADR-0064, Tier 2): YuNet and SFace (openly licensed) behind a button with their size; cast photos by
 IMDb id from Wikidata and Commons with no key, and TMDB with one. Only the film's listed cast is ever compared, the frame
-is never written down or sent, only the numbers of published photos are kept, and it never runs on a person's own pictures.
+is never kept or sent, only the numbers of published photos are kept, and it never runs on a person's own pictures.
 
 **TMDB is optional, and no key ever ships** (ADR-0013, ADR-0027). The app is fully
 functional on the offline IMDb + MovieLens catalogue with no key. Each user supplies

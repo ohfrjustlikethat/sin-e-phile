@@ -3051,5 +3051,7 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   `git cat-file --batch` now answers for all of them (20 s); a leak committed and then removed in a scratch clone is
   still reported.
 - CI's pad flow failed on `515b1ef`, a commit that changed only state files ("timed out waiting for Play after the
-  player"); it had failed the same way once on 2026-12-25. It is a fault in the app or the check, not in the commit, and
-  is being reproduced under CPU throttling.
+  player"); it had failed the same way once on 2026-12-25. It was a fault in
+  the app: on a slow machine the stars, and not Play, had focus after the player. Reproduced at 4x to 20x CPU
+  throttle and fixed in `4299af3`; the audit's fake source now takes 400 ms to answer, which shows it every time, and
+  showed two more like it (B closing Streams while they were asked again; no focus at all while they were first asked).

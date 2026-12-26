@@ -34,8 +34,8 @@ nothing said when unsure. Four things it leaves open.
    as they look in this film.
 4. **Limits, as rules of the code rather than intentions:**
    - The only question asked is "is this one of this film's listed cast?". There is no list of people to search.
-   - A face that matches no one is forgotten at once. The frame, and anything computed from it, stays in memory and is
-     never written down or sent anywhere.
+   - A face that matches no one is forgotten at once. The frame, and anything computed from it, is never kept or
+     sent anywhere. (The player hands its still over through a temporary file, deleted as soon as it is read.)
    - What is kept is the numbers made from the cast's published photos, one small file per title, at most 400 titles.
    - It never runs on a person's own pictures (profile pictures, screenshots).
    - Nothing is asked of Wikidata or Commons until the models have been fetched by choice, and the button says so.
