@@ -17,6 +17,12 @@
 - **Search** (I37, I36): an exact title skips the meaning half; misspelt titles are respelt from the index's own words.
 - **TMDB picture addresses kept** (I82), **HEIC and AVIF profile pictures** through Windows' decoders (I83), and **logs
   that follow the data folder** (I85).
+- **The database looked at query by query** (22.3): an audit of every statement's plan, and two indexes rebuilt so a cold
+  Tier 0 Home fell from 5.0 to 2.6 s and director searches from 115 to 0.1 ms; Home's fonts preloaded (850 to 510 ms).
+- **The installed app made whole** (ADR-0062): the installer now carries the player it always needed, checked at every
+  bundle, under a 200 MB budget, with the exe 10% smaller (fat LTO).
+- **A security fix through a major upgrade** (D92): sqlx 0.9 and a patched SQLite, with every dynamic SQL string audited.
+- **Hover previews** for films on this PC (D96), built once their cost at Tier 0 was measured.
 
 ## 2. Why
 
@@ -61,4 +67,13 @@
 
 ## 4. The five questions
 
-*Written at the phase's close.*
+1. Idle memory fell from 398 MB to 173 MB without making anything slower to use. Which two things did the app stop
+   holding, how does each come back when it is needed, and what does that cost the person the first time?
+2. CI's benchmarks count allocations and bytes, not milliseconds. Why would a 10% gate on time fail CI for nothing, and
+   what kind of slowdown could a count of allocations miss?
+3. The cold Tier 0 Home took 5 s because of one read. Why did it cost 1.9 s cold and almost nothing warm, and why did a
+   *covering* index fix it where the index it already used did not?
+4. The local first frame is about 380 ms with the sound device awake and about a second with it asleep. Where does the
+   second go, why did waking the device at launch not help, and what would the "picture first" option have cost?
+5. sqlx 0.9 refuses `sqlx::query(&format!(...))` until the string is said to be audited. What makes a dynamic SQL string
+   safe in this code base, and which one string did we bind instead of asserting safe, and why?

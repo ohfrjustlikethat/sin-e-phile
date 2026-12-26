@@ -77,6 +77,18 @@ pub struct Outcome {
     pub top: Vec<(String, Option<String>, f64)>,
 }
 
+/// A meaning query and its graded answers (IMDb id to grade).
+pub(crate) type MeaningCase = (String, BTreeMap<String, f64>);
+
+/// The meaning queries of a fixture, each with its graded answers: what B19's probe scores.
+pub(crate) fn meaning_cases(path: &Path) -> Result<Vec<MeaningCase>, EvalError> {
+    Ok(load(path)?
+        .into_iter()
+        .filter(|c| c.kind == "meaning")
+        .map(|c| (c.query, c.graded))
+        .collect())
+}
+
 fn load(path: &Path) -> Result<Vec<Case>, EvalError> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| EvalError::Fixture(path.display().to_string(), e.to_string()))?;
@@ -143,7 +155,7 @@ fn dcg(grades: &[f64]) -> f64 {
         .sum()
 }
 
-fn ndcg(found: &[f64], available: &[f64]) -> f64 {
+pub(crate) fn ndcg(found: &[f64], available: &[f64]) -> f64 {
     // The best any ranking could do with these grades: all of them, best first.
     let mut ideal: Vec<f64> = available.to_vec();
     ideal.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));

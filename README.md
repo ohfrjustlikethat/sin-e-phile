@@ -217,11 +217,11 @@ hardware video decode, two cores. Not "degraded but functional" on such a machin
 |---|---|
 | Cold start to interactive | < 4 s (Tier 0) · < 2 s (Tier 2) |
 | Search keystroke → results | < 80 ms p95, *including query embedding* |
-| Play → first frame, local | < 500 ms |
+| Play → first frame, local | < 500 ms, the sound device awake (a sleeping one's wake is waited for) |
 | Play → first frame, healthy swarm | < 8 s |
 | Idle RAM | < 250 MB (Tier 0) |
 | Home screen scroll | 60 fps sustained |
-| Installed size | < 120 MB, excluding optional models |
+| Installed size | < 200 MB with the player, excluding optional models (checked at every bundle) |
 
 Features degrade by hardware tier through a single module, and **every gated feature
 degrades to something good, never to something broken or empty**. Face recognition
@@ -388,6 +388,11 @@ Honestly:
   list, taskbar progress and notifications; voice search by Windows' own speech, or on a fast PC by Whisper running on
   the PC; a pad system menu, remappable keys and buttons, library health, seeding and storage rules, and asking before
   quitting with downloads running (or carrying on in the tray).
+- ✅ **The low-end machine** (Phase 22): every budget measured inside a constrained configuration (4 GB, two cores,
+  no hardware decode): a cold start to Home in 2.6 s, search under 16 ms at p95 with the embedding, idle memory 168 MB
+  for the whole app, four hours of playback without growth; benchmarks in CI that fail a 10% regression; misspelt titles
+  corrected, a busy sound device that no longer holds the picture, two episodes of one pack downloading together, HDR
+  passed through or tone-mapped, previews of your own films, and an installer that carries its player.
 - ⬜ Everything else described above this section
 
 ---

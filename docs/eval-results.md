@@ -4466,3 +4466,62 @@ first time and kept, under a 100 MB budget (about 1,400 films), least recently p
 times; a real clip cut once and kept, a non-film failing with nothing half made; the card's dwell, cycle and leave, a
 short pass asking nothing, off and not-on-this-PC asking nothing, the Settings switch (seen to fail with previews off in
 the card). A stream gets none: it would mean fetching the film.
+
+### 22.6: B19's option (a), thematic documents, probed, 2026-12-26
+
+The decided path (B19, the author's "your call", 2026-12-24): option (a) in Phase 22; if E3 is still below 0.75, it is
+recorded as not met (option (c)) and not carried again. Probed before a full run: `eval themes --pool` (each meaning
+query's 200 nearest in the vector index and its graded answers: 1,597 titles), Wikidata's main subjects (P921) and
+genres (P136) asked for them (1,177 with either, 274 with a main subject; the query service was limiting every client to
+one request a minute that day), then `eval themes --score`: every pool title embedded by the real document builder as
+it is and with its themes added ("About grief, mourning. A heist film, neo-noir."), ranked by closeness, nDCG@10 by the
+fixture's grades. The meaning half alone, both ways on equal terms:
+
+| meaning query | as is | with themes |
+|---|---|---|
+| films about grief that aren't depressing | 0.2286 | 0.0795 |
+| a man returns to his hometown to care for his nephew after a death | 0 | 0 |
+| like Wong Kar-wai but Korean | 0.0752 | 0.0795 |
+| slow science fiction about memory | 0 | 0 |
+| anime about loneliness in a big city | 0 | **0.2658** |
+| heist films where the plan goes wrong | 0 | 0 |
+| documentaries about mountain climbing | 0.1518 | 0.1283 |
+| post-war Italian neorealism | 0 | 0 |
+| **mean** | **0.0570** | **0.0691** |
+
+A lower bound (a title outside the pools that its themes would have brought in is missed), but nowhere near what moving
+E3's 0.3276 (the whole engine) to 0.75 needs, and it costs the grief query. A full run would also need Wikidata asked
+for every title (at that day's limit, days) and a new meaning file published (the author's, ADR-0040). **Option (a)
+fails on measurement: E3 is recorded as not met, with its history, for Phase 28's case study (option (c)).** Phase 20
+E4's mood half has the same cause (plot-first documents say what a film is about, rarely how it feels) and the same
+remedy, so the same.
+
+### Regression check before merging Phase 22 (rule 13), 2026-12-26
+
+Every harness, release build of the tree after D92 and D96 (sqlx 0.9.1, SQLite 3.54), the development data's copy
+(migrations 0047 to 0050 applied by the runs), `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe <harness>`, against
+Phase 21's:
+
+| Harness | Phase 21 | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 19.8 and 21.4 ms quiet, 0.3276 | 43/43, **9.3 to 9.4 ms** quiet (23.9 as the first run after the compile), 0.3276; meaning queries p95 14.9 to 16.1 ms (new row) |
+| `search` typos (new, I36) | | 24 of 26 first |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | 80/80, 0/10 |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` read / slowest question | 10.3 s under load / 1.99 ms | **2.0 s** (22.2's covering index) / 1.80 ms |
+| `switch` p95, empty / 650 films | 1.3 / 1.4 ms | 1.1 / 1.5 ms |
+| `surprise` slowest press | 3.1 ms | 10.6 ms (the first run after the compile; within budget) |
+| `taste` as shipped | 40.71%, lift 98x, 1.17x over popularity | lift 98x, 1.17x over popularity |
+| `update` slowest | 94.3 ms | 105.4 ms (under 2,000) |
+| `import` 600 films | 598 right, 0 wrong, 2 asked | 598 right |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same |
+| `advise` | 9/10 | **10/10** |
+| `modes` | E1 met, purity 96.6% | E1 met, purity 96.6% |
+| `recommend` Recall@20 | +74.1% over popularity | +74.1% |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line |
+| `views --from 1150` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same |
+| `voice` | Windows' speech: titles first 26/43, word accuracy 58.5%, slowest 333 ms | 26/43, 58.5%, 323 ms (4,823 phrases: adult and unvoted titles now left out) |
+| `voice --whisper` | Whisper base.en: titles first 33/43, word accuracy 72.9%, slowest 321 ms | 33/43, 72.9%, 320 ms |
+
+No regression. E3 stays at 0.3276: recorded as not met for Phase 28's case study (B19, option (c)).

@@ -26,6 +26,7 @@ mod subs;
 mod surprise;
 mod switching;
 mod taste;
+mod themes;
 mod tvlayouts;
 mod update;
 mod vector;
@@ -145,6 +146,23 @@ async fn main() {
             voice::run(Path::new(&data_dir), n, whisper.as_deref()).await
         }
         "browse" => browse::run(Path::new(&data_dir)).await,
+        // B19's option (a), probed (Phase 22): `--pool <file>` writes the pools' IMDb ids; `--score <file>` scores.
+        "themes" => {
+            let arg = |flag: &str| {
+                args.iter()
+                    .position(|a| a == flag)
+                    .and_then(|i| args.get(i + 1))
+                    .cloned()
+            };
+            match (arg("--pool"), arg("--score")) {
+                (Some(out), _) => themes::pool(Path::new(&data_dir), Path::new(&out)).await,
+                (_, Some(file)) => themes::score(Path::new(&data_dir), Path::new(&file)).await,
+                _ => Err(error::EvalError::Fixture(
+                    "themes".into(),
+                    "--pool <file> or --score <file>".into(),
+                )),
+            }
+        }
         "tvlayouts" if args.iter().any(|a| a == "--folder") => {
             let at = args.iter().position(|a| a == "--folder").unwrap_or(0) + 1;
             let root = args.get(at).cloned().unwrap_or_default();

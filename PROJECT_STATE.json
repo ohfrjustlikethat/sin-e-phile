@@ -50,9 +50,9 @@
       },
       {
         "id": "22.6",
-        "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak), I36 misspelt titles respelt from the index's words (4800e27: typo set 24/26 first from 13, p95 39.6 ms from 690; D31 resolved, D30 narrowed; docs/specs/spelling.md). I84 two episodes of one pack at once (77536ca; D87 resolved), I20 a busy sound device no longer delays the picture (1cc63b2; measured live: 319 to 333 ms with the device held; a sleeping free device costs about 1 s, P16). I51 connection health in Downloads (9700c1d). I52 DHT saved every 10 s and abandoned swarms paused (6c80b28; D69 resolved, D61/D63 narrowed). I19 HDR passed through or tone-mapped, display and GPU decoders probed (1bccc0b; D67 narrowed to throughput). Appendix F items for 22 all built. D92 resolved (sqlx 0.9.1, libsqlite3-sys 0.40). D96 resolved (hover previews for films on this PC). Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92.",
-        "status": "in_progress",
-        "commit": null
+        "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak), I36 misspelt titles respelt from the index's words (4800e27: typo set 24/26 first from 13, p95 39.6 ms from 690; D31 resolved, D30 narrowed; docs/specs/spelling.md). I84 two episodes of one pack at once (77536ca; D87 resolved), I20 a busy sound device no longer delays the picture (1cc63b2; measured live: 319 to 333 ms with the device held; a sleeping free device costs about 1 s, P16). I51 connection health in Downloads (9700c1d). I52 DHT saved every 10 s and abandoned swarms paused (6c80b28; D69 resolved, D61/D63 narrowed). I19 HDR passed through or tone-mapped, display and GPU decoders probed (1bccc0b; D67 narrowed to throughput). Appendix F items for 22 all built. D92 resolved (sqlx 0.9.1, libsqlite3-sys 0.40). D96 resolved (hover previews for films on this PC). Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92. DONE 2026-12-26: every Appendix F item for 22 built (I19, I20, I36, I37, I51, I52, I65, I82, I83, I84, I85); D92 and D96 resolved; B19's option (a) probed and failed, so Phase 5 E3, E4 and Phase 20 E4's mood half carried to Phase 28's case study (D105).",
+        "status": "complete",
+        "commit": "8017439"
       },
       {
         "id": "22.7",
@@ -66,7 +66,9 @@
         "id": "E1",
         "text": "Every budget in Section 2.3 met on the constrained test configuration.",
         "met": false,
-        "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch. AMENDED 2026-12-26 by the author's answers (ADR-0062, ADR-0063; SPEC 4.11.0, A48 and A49): installed size now under 200 MB with the player, 186 MB as Windows counts with fat LTO (the installer now carries libmpv, checked at bundling by tools/bundle/check_size.py); the local first frame measured with the sound device awake (363-373 ms at Tier 0, met), the sleeping device's 2.1 s recorded beside it. Left for E1: a real swarm's first frame and the real window's scroll, by hand."
+        "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch. AMENDED 2026-12-26 by the author's answers (ADR-0062, ADR-0063; SPEC 4.11.0, A48 and A49): installed size now under 200 MB with the player, 186 MB as Windows counts with fat LTO (the installer now carries libmpv, checked at bundling by tools/bundle/check_size.py); the local first frame measured with the sound device awake (363-373 ms at Tier 0, met), the sleeping device's 2.1 s recorded beside it. Left for E1: a real swarm's first frame and the real window's scroll, by hand.",
+        "carried_to_phase": 23,
+        "carried_reason": "Every row measured in the constrained configuration and met but two that need the author: a real healthy swarm's first frame (the app's own path on loopback 24-33 ms; peers found on the internet in 2-55 s here, D61) and Home's scroll in the real window (met headless). docs/MANUAL_TESTS.md, the Phase 22 batch."
       },
       {
         "id": "E2",
@@ -90,7 +92,9 @@
         "id": "E5",
         "text": "The Tier 0 experience is genuinely good, not merely functional — verified by the manual test plan.",
         "met": false,
-        "evidence": "NOT MET YET: needs the author's eyes on a weak machine (or this one inside tools/tier0/launch.py): the plan is docs/MANUAL_TESTS.md, the Phase 22 batch (2026-12-26)."
+        "evidence": "NOT MET YET: needs the author's eyes on a weak machine (or this one inside tools/tier0/launch.py): the plan is docs/MANUAL_TESTS.md, the Phase 22 batch (2026-12-26).",
+        "carried_to_phase": 23,
+        "carried_reason": "A judgement of the Tier 0 experience on real use, which is the author's (docs/MANUAL_TESTS.md, the Phase 22 batch: a weak PC, or this one inside tools/tier0/launch.py). Everything measurable at Tier 0 is measured and met (E1, E2, E3)."
       }
     ]
   },
@@ -740,10 +744,8 @@
         {
           "id": "E1",
           "text": "p95 keystroke-to-results < 80 ms over the full catalogue.",
-          "met": false,
-          "evidence": "MEASURED 2026-10-25, carried (ADR-0036): `cargo run --release -p eval -- search --report` -> hybrid p95 15.2 ms (p50 6.4, max 69.6) over the real catalogue including query embedding, BM25, vectors and fusion, at 814fc41, on Tier 2. The search screen's byline lookup adds p95 10.3 ms for 20 ids (docs/eval-results.md). Under 80 ms here; unmeasured on Tier 0.",
-          "carried_to_phase": 22,
-          "carried_reason": "SPEC.md 2.3 enforces the 80 ms budget against Tier 0 hardware, and this is a Tier 2 dev machine; P8 already schedules the Tier 0 measurement for Phase 21."
+          "met": true,
+          "evidence": "MEASURED 2026-10-25, carried (ADR-0036): `cargo run --release -p eval -- search --report` -> hybrid p95 15.2 ms (p50 6.4, max 69.6) over the real catalogue including query embedding, BM25, vectors and fusion, at 814fc41, on Tier 2. The search screen's byline lookup adds p95 10.3 ms for 20 ids (docs/eval-results.md). Under 80 ms here; unmeasured on Tier 0. MET 2026-12-26 at Tier 0 (Phase 22; ADR-0061's constrained configuration: 4 GB, 2 CPUs, no hardware decode): `python tools/tier0/launch.py -- target/release/eval.exe search` over the full catalogue, the whole engine: exact titles p95 9.3-9.6 ms, meaning and filter queries (the query embedding included) p95 14.6-15.5 ms, max 19 ms (docs/eval-results.md, Phase 22, 22.3 and 22.5)."
         },
         {
           "id": "E2",
@@ -756,16 +758,16 @@
           "text": "nDCG@10 > 0.75 on the semantic query set.",
           "met": false,
           "evidence": "MEASURED 2026-12-24 in Phase 19 (19.1), the fourth distinct approach: a query's negated clause split off (query::negation), its push chosen on the tuning set at weight 0 (variants A and B, rules committed first in c22b701 and b5e6240). `eval search --report` on 87f2100 -> meaning nDCG@10 0.3276 over 8 queries (unchanged), filter 1.0000, known-item MRR 1.0000; E2 43/43; E1 p95 21.7 ms. Earlier: 0.0472 to 0.3276 with the popularity prior (Phase 18, 18.4). Still below 0.75; blocker B19 has the options. docs/eval-results.md (19.1).",
-          "carried_to_phase": 22,
-          "carried_reason": "Third carry, flagged to the author. Phase 18 took meaning search from 0.0472 to 0.3276 with a popularity prior (18.4); what is left is query understanding, not ranking: a query that says what it is NOT ('...that aren't depressing') is embedded as one meaning, so the negated idea pulls results toward it. The next approach, untried: split a negated clause, embed it apart, and push down results close to it, chosen on the tuning set first. It is Phase 19's first subtask: Search is one of the browsing surfaces that phase brings to standard. Carried again at Phase 19's close (2026-12-25): four distinct approaches tried (blocker B19). The author decided B19 on 2026-12-24 ('your call', the default): option (a), thematic documents from Wikidata's main subject (P921) and genre (P136) added to each title's document and re-embedded, runs in Phase 22, which also measures search on Tier 0 (P8). If E3 is still below 0.75 there it is recorded as not met, with its history, and not carried again."
+          "carried_to_phase": 28,
+          "carried_reason": "RECORDED NOT MET (B19's option (c), the author's 'your call' of 2026-12-24): meaning nDCG@10 0.3276 after five approaches; the fifth, thematic documents from Wikidata, probed in Phase 22 and failed (the meaning half 0.0570 to 0.0691, docs/eval-results.md 22.6 B19). Not carried again for work: Phase 28's case study reports it with its history; changing the 0.75 bar is the author's call."
         },
         {
           "id": "E4",
           "text": "\"films about grief that aren't depressing\" and \"like Wong Kar-wai but Korean\" both return defensible results — documented with screenshots in the case study.",
           "met": false,
           "evidence": "HALF MET. 'like Wong Kar-wai but Korean': Chungking Express, In the Mood for Love, Memories of Murder, 2046, Thirst, 3-Iron (Phase 18, 18.4; defensible, unchanged by 19.1). 'films about grief that aren't depressing' on 87f2100 (19.1, the split): Meet Joe Black, Hereafter, The Queen, Cries & Whispers, Take Shelter, 1984, Harold and Maude, The Crying Game, The Haunting, A Matter of Life and Death (nDCG 0.0000): Antichrist gone, two fair answers in, but 1984 and Cries & Whispers stay, so not defensible. docs/case-study/search.md; screenshots from Phase 5 and 18.4 (docs/case-study/shots/01-grief.png, 02-wong-kar-wai.png) not retaken (D94).",
-          "carried_to_phase": 22,
-          "carried_reason": "With E3, third carry, flagged to the author: 'like Wong Kar-wai but Korean' is defensible since 18.4; 'films about grief that aren't depressing' fails on the negation, which is E3's next approach. Phase 19's first subtask. Carried again at Phase 19's close (2026-12-25): the Wong Kar-wai half is defensible; the grief half fails on what the documents say (what a film is about, rarely how it feels), which is B19's option (a) in Phase 22 with E3. Recorded as not met there if (a) does not fix it."
+          "carried_to_phase": 28,
+          "carried_reason": "Its evidence is screenshots in the case study and a judgement of 'defensible', which are Phase 28's case study and the author's eyes; the engine is unchanged since Phase 19 apart from respelling (I36) and the meaning queries' latency, and B19's option (a) was measured not to improve the meaning half (docs/eval-results.md 22.6 B19)."
         },
         {
           "id": "E5",
@@ -1007,8 +1009,8 @@
           "text": "Binding to a specific network interface works, verified by disabling that adapter mid-download and confirming traffic stops rather than falling back.",
           "met": false,
           "evidence": "MEASURED 2026-11-05, carried (ADR-0036): crates/torrent/tests/binding.rs (a279415) — an unknown adapter stops the engine starting; bound to loopback, local traffic flows and an outside address is unreachable (seen to fail with IP_UNICAST_IF removed). Probe: bound to the VPN adapter a connection succeeds, bound to a disconnected adapter it fails WSAENETUNREACH instead of using Wi-Fi.",
-          "carried_to_phase": 22,
-          "carried_reason": "Needs the author to drop their VPN mid-download with the engine bound to it; built and tested as far as code allows (binding.rs). Re-asked in the batched author checks. Carried again 9 -> 13 on 2026-11-06: the author asked (mid Phase 9) to be involved only after Phases 9-13, so the batched author checks are asked at the end of Phase 13. Carried again at Phase 13's close (2026-11-07): it needs the author's hands, and the author asked to be involved after Phases 13-15; the check is in that batch, so Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): the author has not yet dropped their VPN mid-download, and Phase 19 ends with the next author batch (its screenshot sign-off), so Phase 19 receives it. Carried again at Phase 19's close (2026-12-25): the author has not yet dropped their VPN mid-download with the engine bound to it; the check is in docs/MANUAL_TESTS.md and is asked again, by name, in Phase 20's author batch. Carried again at Phase 20's close (2026-12-25): the VPN check is in Phase 20's batch, not yet done; Phase 21's author batch receives it. Still waiting at Phase 21's close (2026-12-25): asked again in its batch, carried to Phase 22's."
+          "carried_to_phase": 23,
+          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Needs the author to drop their VPN mid-download with the engine bound to it; built and tested as far as code allows (binding.rs). Re-asked in the batched author checks. Carried again 9 -> 13 on 2026-11-06: the author asked (mid Phase 9) to be involved only after Phases 9-13, so the batched author checks are asked at the end of Phase 13. Carried again at Phase 13's close (2026-11-07): it needs the "
         },
         {
           "id": "E8",
@@ -1705,8 +1707,8 @@
           "text": "Every onboarding screen is beautiful — this is the first impression.",
           "met": false,
           "evidence": "MEASURED: the three onboarding steps captured in the real window (docs/evidence/phase-14/onboarding-*.png) and by the pad flow (tools/uiaudit/out/controller/00a, 00b).",
-          "carried_to_phase": 22,
-          "carried_reason": "'Beautiful' is the author's sign-off on these screens, batched after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): 'beautiful' needs the author's judgement of the first run as it now is, which their 'everything else is good' (round 10, on an existing install) does not show they saw. Phase 19's first-run mockups and screenshot sign-off receive it. Carried again at Phase 19's close (2026-12-25): the review set the author signed off showed only the first run's first step (1 of 7), so it does not show every onboarding screen. tools/shots/shots.mjs now captures all seven at both sizes (9ffc981; docs/design/review/phase-19/, 'The first run'). Taking them found three steps opening part-way down, their heading out of view; fixed in b376590, the pad flow checking every step (seen to fail on three of five). The author is asked to look at those seven in Phase 20's author batch. Carried again at Phase 20's close (2026-12-25): the seven first-run shots are in the review set and asked in Phase 20's batch, not yet looked at; Phase 21's author batch receives it. Still waiting at Phase 21's close (2026-12-25): asked again in its batch, carried to Phase 22's."
+          "carried_to_phase": 23,
+          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: 'Beautiful' is the author's sign-off on these screens, batched after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): 'beautiful' needs the author's judgement of the first run as it now is, which their 'everything else is good' (round 10, on an existing install) does not show they saw. Phase 19's first-run mockups and screenshot sign-off receive it. Carried again at "
         }
       ],
       "subtasks": [
@@ -1989,10 +1991,8 @@
         {
           "id": "E5",
           "text": "Ranking 1,000 candidates completes in < 150 ms on Tier 0.",
-          "met": false,
-          "evidence": "MEASURED, Tier 2 only: 2026-11-18, on eca974f (calibrated, makers at 0.1; 5c70542 interleaves the order only), 15,640 test users: ranking one user's candidates (median 1,051, at most 1,144) p50 2.30 ms, p95 7.36 ms, max 13.75 ms with builds running beside it (budget 150 ms on Tier 0). The Tier 0 run needs the author's hardware: carried to the Phase 19 author batch.",
-          "carried_to_phase": 22,
-          "carried_reason": "The 150 ms budget is enforced on Tier 0 hardware (SPEC.md 2.3) and this is the Tier 2 development machine; the run is asked for in the Phase 19 author batch with Phase 7 E7, Phase 14 E4/E6, D89 and D91. Carried again at Phase 19's close (2026-12-25): no Tier 0 machine was available to the author's batch; Phase 22 (performance engineering) measures every budget on Tier 0 hardware (P8) and receives it."
+          "met": true,
+          "evidence": "MEASURED, Tier 2 only: 2026-11-18, on eca974f (calibrated, makers at 0.1; 5c70542 interleaves the order only), 15,640 test users: ranking one user's candidates (median 1,051, at most 1,144) p50 2.30 ms, p95 7.36 ms, max 13.75 ms with builds running beside it (budget 150 ms on Tier 0). The Tier 0 run needs the author's hardware: carried to the Phase 19 author batch. MET 2026-12-26 at Tier 0 (Phase 22; ADR-0061's constrained configuration): `python tools/tier0/launch.py -- target/release/eval.exe recommend --whole --limit 2000`: ranking one user's candidates (median 1,052, at most 1,137) p50 1.20 ms, p95 3.63 ms, max 4.85 ms against the 150 ms budget."
         },
         {
           "id": "E6",
@@ -2213,8 +2213,8 @@
           "text": "Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).",
           "met": false,
           "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md). GUARD 2026-12-26 (abd7c3a): the headless guard allows one shrink frame over 25 ms and none over 50 (CI run 51826101453 failed on one 33 ms frame of 19, a shared runner's stall); seen to fail with a 30 ms busy-wait on every shrink frame (10 of 15 over 25 ms); here 0 of 24, worst 17 ms. E11 itself stays the real window's measurement.",
-          "carried_to_phase": 22,
-          "carried_reason": "Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it joins Phase 20's author batch (Trakt's sign-in is the author's too). Carried again at Phase 20's close (2026-12-25): the author has not yet done the real-window leave; it is in Phase 20's batch, which Phase 21's author batch carries on. Still waiting at Phase 21's close (2026-12-25): asked again in its batch, carried to Phase 22's."
+          "carried_to_phase": 23,
+          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it jo"
         },
         {
           "id": "E12",
@@ -2306,8 +2306,8 @@
           "text": "Trakt scrobbling correctly marks items watched at the right threshold.",
           "met": false,
           "evidence": "MEASURED 2026-12-25 (cb082a4, c0bdfb5): `cargo test -p sinephile-sync --test rules a_stop_past_the_threshold_is_a_watch_and_one_before_it_is_a_place`, against a fake Trakt applying the 80% scrobble threshold: a stop at 95% counted by both is linked to the app's watch and never sent again; at 85% Trakt counts it, the app (credits or 90%) does not, it is said and does not become a watch here; at 50% Trakt keeps the place; seen to fail with the link not written. The app sends the exact progress and records Trakt's answer rather than assuming the threshold. NOT MET until checked on a real Trakt account (the author's own app): asked in Phase 20's author batch.",
-          "carried_to_phase": 22,
-          "carried_reason": "The app's half is built and tested against a fake Trakt applying the documented threshold; whether Trakt itself marks the 95% stop watched and keeps the 50% one's place needs a real account, which only the author has (their own Development app, ADR-0059). Asked in docs/MANUAL_TESTS.md's Phase 20 batch; the author asked to keep going, so Phase 21's author batch receives it. Still waiting at Phase 21's close (2026-12-25): asked again in its batch, carried to Phase 22's."
+          "carried_to_phase": 23,
+          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: The app's half is built and tested against a fake Trakt applying the documented threshold; whether Trakt itself marks the 95% stop watched and keeps the 50% one's place needs a real account, which only the author has (their own Development app, ADR-0059). Asked in docs/MANUAL_TESTS.md's Phase 20 batch; the author asked to keep going, so Phase 21's author batch receives it. Still waiting at Phase 2"
         },
         {
           "id": "E2",
@@ -2326,8 +2326,8 @@
           "text": "Smart views return sensible results on a real watchlist.",
           "met": false,
           "evidence": "MEASURED 2026-12-25 (a7b01e0, b41dc24): `SINEPHILE_DATA_DIR=<copy> target/release/eval.exe views --ask --from 1150` (docs/specs/smart-views.md section 3; a real 50-film watchlist from MovieLens' most-rated, judged once): Available now (4), Hard to find (46), Short enough for tonight (32 at 21:30) and Newly available (0 on a first answer) each hold exactly what their definition says, checked both ways against facts read straight from the database; Leaving soon not offered (no source says it, D97). Matches your mood, by meaning at the nearest tenth with genre gates: 13 shown in the moods' first fives, 3 off; 4 of 6 moods within 'at most one in five off', Strange and dreamlike (1 of 2) and Quietly devastating (1 of 3) not. NOT MET for the mood view: plot-first documents sit at much the same distance from every mood (B19's cause). Tuning runs and the 2% cut tried first are in docs/eval-results.md, Phase 20.",
-          "carried_to_phase": 22,
-          "carried_reason": "Four views meet their definitions both ways on a real watchlist; Matches your mood is right for 10 of 13 on the judged list, 4 of 6 moods within the bar. The cause is the one B19 found for search: plot-first documents say what a film is about, rarely how it feels. B19's option (a), thematic documents from Wikidata re-embedded, is Phase 22's (decided by the author), so Phase 22 receives this with Phase 5 E3 and E4; the author's own-watchlist look is asked in Phase 20's batch too."
+          "carried_to_phase": 28,
+          "carried_reason": "Four views meet their definitions both ways (met); Matches your mood RECORDED NOT MET with Phase 5 E3 by B19's option (c): its cause is the same (plot-first documents), and the remedy, thematic documents, was probed in Phase 22 and failed (docs/eval-results.md 22.6 B19). Phase 28's case study reports it; the author's own-watchlist look stays in the manual batch."
         },
         {
           "id": "E5",
@@ -2408,16 +2408,16 @@
           "text": "Media keys control playback with correct metadata in the Windows volume flyout.",
           "met": false,
           "evidence": "Measured, not yet met: the media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); in the real window (debug build, scratch data, 2026-12-25) `crates/desktop/examples/sessions.rs` read Windows' media session as the flyout does: dev.sinephile.app, title \"Silent Test Pattern (2026)\", Playing; `--toggle` (play/pause through the session, as a media key) paused and resumed the film: status 4, then 5, then 4. Not yet: a library film's year and poster in the flyout, and the media keys pressed, which are the author's (Phase 21's batch).",
-          "carried_to_phase": 22,
-          "carried_reason": "The app's half is built and measured: SMTC's session read back by crates/desktop/examples/sessions.rs (playing, paused, playing again by its own toggle). The volume flyout showing a library film's title and poster, and a real keyboard's media keys, need the author's eyes and hands in the real window (synthetic input on their desktop is ruled out). Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
+          "carried_to_phase": 23,
+          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: The app's half is built and measured: SMTC's session read back by crates/desktop/examples/sessions.rs (playing, paused, playing again by its own toggle). The volume flyout showing a library film's title and poster, and a real keyboard's media keys, need the author's eyes and hands in the real window (synthetic input on their desktop is ruled out). Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
         },
         {
           "id": "E3",
           "text": "Clicking a magnet link in a browser opens sin-e-phile and starts resolving.",
           "met": false,
           "evidence": "BUILT AND TESTED 2026-12-25: `magnet:` registered per user from the manifest when chosen in Settings, Windows (crates/shell/tests/registry.rs registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, with the protocol among what is written and removed); a link reaches the running app through single instance and is accepted only if it starts `magnet:?` (crates/shell/src/args.rs each_verb_and_link_is_understood, anything_else_is_an_ordinary_start); src-tauri/src/commands/shell.rs open_link resolves it through the torrent engine's play path. NOT MET until a link is clicked in a real browser: on the author's PC another app holds magnet: (Windows' Default apps decides, and only the author may choose); asked in docs/MANUAL_TESTS.md's Phase 21 batch.",
-          "carried_to_phase": 22,
-          "carried_reason": "Built and tested to the click: registration, argument forwarding and the link's acceptance are tested; clicking a link in a real browser needs the author, whose PC gives magnet: to another app until they choose sin-e-phile in Windows' Default apps. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
+          "carried_to_phase": 23,
+          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Built and tested to the click: registration, argument forwarding and the link's acceptance are tested; clicking a link in a real browser needs the author, whose PC gives magnet: to another app until they choose sin-e-phile in Windows' Default apps. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
         },
         {
           "id": "E4",
@@ -2430,8 +2430,8 @@
           "text": "Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.",
           "met": false,
           "evidence": "Measured, not yet met: the process is per-monitor DPI aware (v2, set by tao at start); the video window's placement rounds each edge (crates/player host::tests::at_every_scale_edges_meet_with_no_seam at 100, 125, 150, 175 and 200 %, the old rounding seen to fail; 9bd4c2f); the page places it again when the scale changes with no resize (src/lib/scale.test.ts, onScaleChange); the main surfaces laid out as Windows does a 1920x1080 screen at 100, 150 and 200 % (`node tools/shots/shots.mjs --dpi`: 33 screenshots in docs/design/review/phase-21/dpi, nothing off the side, every masthead button on the screen; seen to fail at 640x360; adbcde5). Not yet: the real window at each scale and across two monitors of different scale, which needs the author's displays (Phase 21's batch).",
-          "carried_to_phase": 22,
-          "carried_reason": "Measured headless and in code: per-monitor v2 awareness, the player window's edges rounded at 100 to 200% (crates/player host tests), the page's scale watcher, 33 screenshots at three sizes and three scales (docs/design/review/phase-21/dpi). Windows' own display scale changed on the author's screens, and a window dragged between two monitors of different scales, need the author's hardware and hands. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
+          "carried_to_phase": 23,
+          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Measured headless and in code: per-monitor v2 awareness, the player window's edges rounded at 100 to 200% (crates/player host tests), the page's scale watcher, 33 screenshots at three sizes and three scales (docs/design/review/phase-21/dpi). Windows' own display scale changed on the author's screens, and a window dragged between two monitors of different scales, need the author's hardware and hand"
         }
       ],
       "subtasks": [
@@ -2499,7 +2499,9 @@
           "id": "E1",
           "text": "Every budget in Section 2.3 met on the constrained test configuration.",
           "met": false,
-          "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch. AMENDED 2026-12-26 by the author's answers (ADR-0062, ADR-0063; SPEC 4.11.0, A48 and A49): installed size now under 200 MB with the player, 186 MB as Windows counts with fat LTO (the installer now carries libmpv, checked at bundling by tools/bundle/check_size.py); the local first frame measured with the sound device awake (363-373 ms at Tier 0, met), the sleeping device's 2.1 s recorded beside it. Left for E1: a real swarm's first frame and the real window's scroll, by hand."
+          "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch. AMENDED 2026-12-26 by the author's answers (ADR-0062, ADR-0063; SPEC 4.11.0, A48 and A49): installed size now under 200 MB with the player, 186 MB as Windows counts with fat LTO (the installer now carries libmpv, checked at bundling by tools/bundle/check_size.py); the local first frame measured with the sound device awake (363-373 ms at Tier 0, met), the sleeping device's 2.1 s recorded beside it. Left for E1: a real swarm's first frame and the real window's scroll, by hand.",
+          "carried_to_phase": 23,
+          "carried_reason": "Every row measured in the constrained configuration and met but two that need the author: a real healthy swarm's first frame (the app's own path on loopback 24-33 ms; peers found on the internet in 2-55 s here, D61) and Home's scroll in the real window (met headless). docs/MANUAL_TESTS.md, the Phase 22 batch."
         },
         {
           "id": "E2",
@@ -2523,7 +2525,9 @@
           "id": "E5",
           "text": "The Tier 0 experience is genuinely good, not merely functional — verified by the manual test plan.",
           "met": false,
-          "evidence": "NOT MET YET: needs the author's eyes on a weak machine (or this one inside tools/tier0/launch.py): the plan is docs/MANUAL_TESTS.md, the Phase 22 batch (2026-12-26)."
+          "evidence": "NOT MET YET: needs the author's eyes on a weak machine (or this one inside tools/tier0/launch.py): the plan is docs/MANUAL_TESTS.md, the Phase 22 batch (2026-12-26).",
+          "carried_to_phase": 23,
+          "carried_reason": "A judgement of the Tier 0 experience on real use, which is the author's (docs/MANUAL_TESTS.md, the Phase 22 batch: a weak PC, or this one inside tools/tier0/launch.py). Everything measurable at Tier 0 is measured and met (E1, E2, E3)."
         }
       ],
       "subtasks": [
@@ -2565,9 +2569,9 @@
         },
         {
           "id": "22.6",
-          "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak), I36 misspelt titles respelt from the index's words (4800e27: typo set 24/26 first from 13, p95 39.6 ms from 690; D31 resolved, D30 narrowed; docs/specs/spelling.md). I84 two episodes of one pack at once (77536ca; D87 resolved), I20 a busy sound device no longer delays the picture (1cc63b2; measured live: 319 to 333 ms with the device held; a sleeping free device costs about 1 s, P16). I51 connection health in Downloads (9700c1d). I52 DHT saved every 10 s and abandoned swarms paused (6c80b28; D69 resolved, D61/D63 narrowed). I19 HDR passed through or tone-mapped, display and GPU decoders probed (1bccc0b; D67 narrowed to throughput). Appendix F items for 22 all built. D92 resolved (sqlx 0.9.1, libsqlite3-sys 0.40). D96 resolved (hover previews for films on this PC). Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92.",
-          "status": "in_progress",
-          "commit": null
+          "text": "Appendix F for Phase 22 (I19 HDR, I20 a busy sound device, I36 typo tolerance, I37 exact titles skip the embedding, I51 connection health, I52 faster torrent starts, I65 database care, I82 TMDB posters cached, I83 HEIC and AVIF pictures, I84 two episodes of a pack at once, I85 logs and downloads follow the data folder), and what was carried here: Phase 5 E3 with B19 (thematic documents, option a), Phase 20 E4's mood half, D96 hover previews, D92. PROGRESS 2026-12-26: I65 (640c595), I37 exact titles skip meaning and indexes warmed (08ec9ac), I82 TMDB addresses kept (0a34542, migration 0046), I83 HEIC/AVIF via WIC (0c9f78e), I85 logs follow the data folder (b97b94d, to verify in the app after the soak), I36 misspelt titles respelt from the index's words (4800e27: typo set 24/26 first from 13, p95 39.6 ms from 690; D31 resolved, D30 narrowed; docs/specs/spelling.md). I84 two episodes of one pack at once (77536ca; D87 resolved), I20 a busy sound device no longer delays the picture (1cc63b2; measured live: 319 to 333 ms with the device held; a sleeping free device costs about 1 s, P16). I51 connection health in Downloads (9700c1d). I52 DHT saved every 10 s and abandoned swarms paused (6c80b28; D69 resolved, D61/D63 narrowed). I19 HDR passed through or tone-mapped, display and GPU decoders probed (1bccc0b; D67 narrowed to throughput). Appendix F items for 22 all built. D92 resolved (sqlx 0.9.1, libsqlite3-sys 0.40). D96 resolved (hover previews for films on this PC). Phase 5 E3 (B19), Phase 20 E4's mood half, D96, D92. DONE 2026-12-26: every Appendix F item for 22 built (I19, I20, I36, I37, I51, I52, I65, I82, I83, I84, I85); D92 and D96 resolved; B19's option (a) probed and failed, so Phase 5 E3, E4 and Phase 20 E4's mood half carried to Phase 28's case study (D105).",
+          "status": "complete",
+          "commit": "8017439"
         },
         {
           "id": "22.7",
@@ -2843,15 +2847,8 @@
       ]
     }
   ],
-  "next_action": "Phase 22: Phase 20 E4's mood half (read Phase 20's E4 evidence in PROJECT_STATE.json, then crates/recommend and docs/specs/smart-views.md for what the mood views must return), then Phase 5 E3 with blocker B19 (its options are in PROJECT_STATE.json blockers), then 22.7's close per docs/phases/phase-22-performance-engineering.md.",
-  "blockers": [
-    {
-      "id": "B19",
-      "raised": "2026-12-24",
-      "needs_user": false,
-      "description": "Phase 5 E3 (meaning nDCG@10 > 0.75) has had four distinct approaches and sits at 0.3276: the model (bge-small, P13), plot-first documents (v3), a popularity prior (18.4), negation (19.1). By section 10.9 it stops here. Options: (a) thematic documents: Wikidata's main subject (P921) and genre (P136), asked beside P495/P135 in the hourly pass (ADR-0055), added to each title's document, then a re-embed and index rebuild (hours of Tier 2 machine time, and the installer's meaning files re-hashed, ADR-0053); it attacks the cause seen in 19.1: documents say what a film is about, rarely how it feels. (b) a cross-encoder re-ranking the top 50 meaning results: the largest known lever, but a second model (~90 MB) and ~40-120 ms a meaning query on CPU, over E1's 80 ms p95 unless Tier 2 only. (c) E3 recorded as not met at Phase 19's close with its full history, for Phase 28's case study; changing the 0.75 bar is the author's call, never mine. Taken: (a), carried at Phase 19's close to Phase 22 (which also measures search on Tier 0, P8); if (a) fails there, (c). DECIDED 2026-12-24 by the author ('your call'): the default. Option (a) in Phase 22; if E3 is still below 0.75 there, it is recorded as not met (c) and not carried again."
-    }
-  ],
+  "next_action": "Phase 22, 22.7: finish the regression check (scratchpad/reg22, every harness against Phase 21's table in docs/eval-results.md), record it, then close per docs/phases/phase-22-performance-engineering.md: carry E1's two manual rows and E5 to Phase 28 with the author batch, write the session log retrospective, merge to main and tag phase-22.",
+  "blockers": [],
   "decisions_pending": [
     {
       "id": "P1",
@@ -3726,6 +3723,11 @@
       "id": "D104",
       "phase_raised": 22,
       "text": "A HANG SEEN ONCE, NOT REPRODUCED: crates/playback/tests/end_to_end.rs (search_to_first_frame_over_a_swarm, headless mpv over a loopback swarm) hung for over 30 minutes inside the gate run of 2026-12-26 03:50 (stopped by PID; the gate failed on it). Alone it passed 9 runs of 9 in about 0.6 s, and the rerun gate passed. Suspects if it recurs: libmpv's shutdown with the event thread waiting, or the swarm stalling with no timeout in the test. If it recurs: run the binary with RUST_LOG and SINEPHILE_MPV_LOG=v, and give the test its own deadline so a hang fails instead of stalling CI."
+    },
+    {
+      "id": "D105",
+      "phase_raised": 22,
+      "text": "B19 RESOLVED 2026-12-26 by its own decided path: option (a), thematic documents from Wikidata (P921, P136), probed in Phase 22 (tools/eval/src/themes.rs, `eval themes`): the meaning half's nDCG@10 0.0570 to 0.0691 on each query's 200 nearest, the grief query worse (docs/eval-results.md 22.6 B19), so option (c): Phase 5 E3 recorded as not met with its full history for Phase 28's case study, not carried again; Phase 20 E4's mood half the same. The 0.75 bar is the author's call. Was blocker B19: Phase 5 E3 (meaning nDCG@10 > 0.75) has had four distinct approaches and sits at 0.3276: the model (bge-small, P13), plot-first documents (v3), a popularity prior (18.4), negation (19.1). By section 10.9 it stops here. Options: (a) thematic documents: Wikidata's main subject (P921) and genre (P136), asked beside P495/P135 in the hourly pass (ADR-0055), added to each title's document, then a re-embed and index rebuild (hours of Tier 2 machine time, and the installer's meaning files re-hashed, ADR-0053); it attacks the cause seen in 19.1: documents say what a film is about, rarely how it feels. (b) a cross-encoder re-ranking the top 50 meaning results: the largest known lever, but a second model (~90 MB) and ~40-120 ms a meaning query on CPU, over E1's 80 ms p95 unless Tier 2 only. (c) E3 recorded as not met at Phase 19's close with its full history, for Phase 28's case study; changing the 0.75 bar is the author's call, never mine. Taken: (a), carried at Phase 19's close to Phase 22 (which also measures search on Tier 0, P8); if (a) fails there, (c). DECIDED 2026-12-24 by the author ('your call'): the default. Option (a) in Phase 22; if E3 is still below 0.75 there, it is recorded as not met (c) and not carried again."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."
