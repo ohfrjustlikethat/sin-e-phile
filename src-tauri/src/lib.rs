@@ -198,6 +198,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::home::continue_watching,
             commands::artwork::artwork_settings,
             commands::artwork::set_show_posters,
+            commands::artwork::set_show_previews,
+            commands::artwork::preview_frame,
             commands::artwork::poster,
             commands::artwork::backdrop,
             commands::artwork::pick_picture,

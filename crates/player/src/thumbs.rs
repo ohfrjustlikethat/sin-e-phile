@@ -38,10 +38,12 @@ pub const BUDGET_BYTES: u64 = 200 * 1024 * 1024;
 
 /// Mark a film's sheets as used now, for [`trim`]'s "least recently played".
 pub fn touch(dir: &Path) {
-    if let Ok(f) = std::fs::File::options()
-        .write(true)
-        .open(dir.join("sheets.json"))
-    {
+    touch_file(&dir.join("sheets.json"));
+}
+
+/// A file's time set to now, for [`trim`]'s "least recently used" (sheets, and hover previews' frames).
+pub fn touch_file(path: &Path) {
+    if let Ok(f) = std::fs::File::options().write(true).open(path) {
         let _ = f.set_modified(std::time::SystemTime::now());
     }
 }
@@ -59,9 +61,11 @@ pub fn trim(root: &Path, budget: u64, keep: &Path) -> std::io::Result<u64> {
         for file in std::fs::read_dir(&dir)?.flatten() {
             bytes += file.metadata().map(|m| m.len()).unwrap_or(0);
         }
-        let used = std::fs::metadata(dir.join("sheets.json"))
-            .or_else(|_| std::fs::metadata(&dir))
-            .and_then(|m| m.modified())
+        // When the set was last used: its newest file (sheets.json for sheets, the latest frame for a preview).
+        let used = std::fs::read_dir(&dir)?
+            .flatten()
+            .filter_map(|f| f.metadata().ok()?.modified().ok())
+            .max()
             .unwrap_or(std::time::UNIX_EPOCH);
         sets.push((used, bytes, dir));
     }
@@ -169,13 +173,16 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("sheet-001.jpg"), vec![0u8; bytes]).unwrap();
         std::fs::write(dir.join("sheets.json"), "{}").unwrap();
+        // Every file of the set made `days` ago, as a set's files are made together.
         let when = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86_400);
-        std::fs::File::options()
-            .write(true)
-            .open(dir.join("sheets.json"))
-            .unwrap()
-            .set_modified(when)
-            .unwrap();
+        for file in ["sheet-001.jpg", "sheets.json"] {
+            std::fs::File::options()
+                .write(true)
+                .open(dir.join(file))
+                .unwrap()
+                .set_modified(when)
+                .unwrap();
+        }
         dir
     }
 

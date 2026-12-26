@@ -567,6 +567,14 @@ export const commands = {
 	artworkSettings: () => typedError<ArtworkView, string>(__TAURI_INVOKE("artwork_settings")),
 	/**  Switch the keyless posters on or off for this profile (onboarding, Settings → Library). */
 	setShowPosters: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_show_posters", { on })),
+	/**  Switch hover previews on or off for this profile (Settings → Library; Phase 22, D96). */
+	setShowPreviews: (on: boolean) => typedError<null, string>(__TAURI_INVOKE("set_show_previews", { on })),
+	/**
+	 *  Phase 22, D96: frame `index` of a hover preview for a title on this PC, as a `data:` URL; `None` when previews are
+	 *  off for this profile, the title has no file here, or its length is not known. The frame is cut the first time
+	 *  (`sinephile_player::preview`) and kept; after the last frame, every preview is kept within its budget.
+	 */
+	previewFrame: (id: number, index: number) => typedError<string | null, string>(__TAURI_INVOKE("preview_frame", { id, index })),
 	/**  A title's poster as a `data:` URL, or `None`: no source chosen, no IMDb id, or no poster. */
 	poster: (id: number) => typedError<string | null, string>(__TAURI_INVOKE("poster", { id })),
 	/**
@@ -803,6 +811,8 @@ export type ArtworkView = {
 	posters: boolean,
 	/**  This profile has a TMDB key, so TMDB's posters are used. */
 	tmdb: boolean,
+	/**  Hover previews for films on this PC (D96): on unless switched off. */
+	previews: boolean,
 };
 
 /**

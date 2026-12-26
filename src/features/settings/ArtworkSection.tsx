@@ -32,6 +32,18 @@ export function ArtworkSection() {
     },
     onError: (e) => toast(`Not changed: ${e.message}`, "danger"),
   });
+  // Phase 22, D96: a few frames of a film on this PC, after a rest on its card.
+  const previews = useMutation({
+    mutationFn: async (on: boolean) => {
+      const r = await commands.setShowPreviews(on);
+      if (r.status === "error") throw new Error(r.error);
+    },
+    onSuccess: (_, on) => {
+      void client.invalidateQueries({ queryKey: ARTWORK });
+      toast(on ? "Previews on: rest on a film from this PC to see it." : "Previews off.");
+    },
+    onError: (e) => toast(`Not changed: ${e.message}`, "danger"),
+  });
   return (
     <section aria-label="Posters" className="mb-12">
       <h2 className={SETTINGS_HEADING}>Posters</h2>
@@ -46,6 +58,18 @@ export function ArtworkSection() {
           (s.data?.tmdb ? " Your TMDB key's posters come first." : "")
         }
       />
+      <div className="mt-6">
+        <Toggle
+          checked={s.data?.previews ?? true}
+          disabled={!s.data || previews.isPending}
+          onChange={(on) => previews.mutate(on)}
+          label="Previews of your films"
+          description={
+            "Rest on a film from this PC for a moment and its card shows a few of its own frames. Made on this PC " +
+            "from the file the first time, a few seconds' work, and kept (up to 100 MB in all). Nothing is asked of anyone."
+          }
+        />
+      </div>
     </section>
   );
 }

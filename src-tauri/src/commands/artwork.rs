@@ -18,6 +18,8 @@ use crate::state::AppState;
 
 /// The profile's switch for the keyless posters ("on" or absent).
 const SHOW_POSTERS: &str = "artwork.posters";
+/// Phase 22, D96: hover previews for films on this PC, per profile; on unless switched off.
+const SHOW_PREVIEWS: &str = "artwork.previews";
 
 /// One fetcher for the app's life: its session memory of misses and its limit of four at
 /// once are shared by every card.
@@ -36,6 +38,8 @@ pub struct ArtworkView {
     pub posters: bool,
     /// This profile has a TMDB key, so TMDB's posters are used.
     pub tmdb: bool,
+    /// Hover previews for films on this PC (D96): on unless switched off.
+    pub previews: bool,
 }
 
 /// Whether this profile chose artwork at all (posters without a key, or its own TMDB key): until it does, the app
@@ -82,7 +86,82 @@ pub async fn artwork_settings(state: State<'_, AppState>) -> Result<ArtworkView,
     Ok(ArtworkView {
         posters: keyless_on(&db, me).await,
         tmdb,
+        previews: previews_on(&db, me).await,
     })
+}
+
+async fn previews_on(db: &sinephile_persistence::Db, me: i64) -> bool {
+    CredentialRepository::new(db)
+        .get(me, SHOW_PREVIEWS)
+        .await
+        .ok()
+        .flatten()
+        .as_deref()
+        != Some("off")
+}
+
+/// Switch hover previews on or off for this profile (Settings → Library; Phase 22, D96).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_show_previews(state: State<'_, AppState>, on: bool) -> Result<(), String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    CredentialRepository::new(&db)
+        .set(me, SHOW_PREVIEWS, if on { "on" } else { "off" })
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Phase 22, D96: frame `index` of a hover preview for a title on this PC, as a `data:` URL; `None` when previews are
+/// off for this profile, the title has no file here, or its length is not known. The frame is cut the first time
+/// (`sinephile_player::preview`) and kept; after the last frame, every preview is kept within its budget.
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_frame(
+    state: State<'_, AppState>,
+    id: i32,
+    index: u32,
+) -> Result<Option<String>, String> {
+    use sinephile_player::preview;
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    if !previews_on(&db, me).await {
+        return Ok(None);
+    }
+    let files = sinephile_persistence::repositories::LibraryRepository::new(&db)
+        .files_for_item(i64::from(id))
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some((film, duration, key)) = files.into_iter().find_map(|f| {
+        let duration = f.duration_seconds.filter(|d| *d > 0)?;
+        let key = f
+            .content_hash
+            .clone()
+            .unwrap_or_else(|| format!("file-{}", f.id));
+        Some((std::path::PathBuf::from(f.path), duration as f64, key))
+    }) else {
+        return Ok(None);
+    };
+    let root = crate::logging::data_dir().join("cache").join("previews");
+    let made = tauri::async_runtime::spawn_blocking(move || {
+        let dir = root.join(&key);
+        let path = preview::frame(&film, &dir, duration, index)?;
+        if index + 1 >= preview::FRAMES {
+            if let Err(error) = sinephile_player::thumbs::trim(&root, preview::BUDGET_BYTES, &dir) {
+                tracing::warn!(%error, "hover previews not trimmed");
+            }
+        }
+        std::fs::read(path)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    match made {
+        Ok(jpeg) => Ok(Some(sinephile_artwork::posters::jpeg_data_url(&jpeg))),
+        Err(error) => {
+            tracing::warn!(%error, id, index, "no preview frame");
+            Ok(None)
+        }
+    }
 }
 
 /// Switch the keyless posters on or off for this profile (onboarding, Settings → Library).

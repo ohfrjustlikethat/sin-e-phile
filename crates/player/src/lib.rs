@@ -9,6 +9,7 @@ mod ffi;
 #[cfg(windows)]
 pub mod host;
 pub mod player;
+pub mod preview;
 pub mod screenshot;
 pub mod still;
 pub mod thumbs;

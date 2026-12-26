@@ -244,6 +244,39 @@ fn thumbnail_sheets_are_made_from_a_file() {
 }
 
 #[test]
+fn a_preview_frame_is_cut_once_kept_and_never_left_half_made() {
+    // Phase 22, D96: hover previews for films on this PC.
+    use sinephile_player::preview;
+    let dir = tempfile::tempdir().unwrap();
+    let film = clip(dir.path());
+    let cache = dir.path().join("previews").join("film");
+    let first = preview::frame(&film, &cache, 6.0, 0).expect("a frame");
+    let bytes = std::fs::read(&first).unwrap();
+    assert_eq!(&bytes[..2], &[0xFF, 0xD8], "a JPEG");
+    let made = std::fs::metadata(&first).unwrap().len();
+    let again = Instant::now();
+    assert_eq!(preview::frame(&film, &cache, 6.0, 0).unwrap(), first);
+    assert!(
+        again.elapsed() < Duration::from_millis(50),
+        "kept, not cut again"
+    );
+    assert_eq!(std::fs::metadata(&first).unwrap().len(), made);
+    for i in 1..preview::FRAMES {
+        assert!(preview::frame(&film, &cache, 6.0, i).unwrap().is_file());
+    }
+    // Not a film: an error, and nothing half made left behind.
+    let junk = dir.path().join("notes.mkv");
+    std::fs::write(&junk, b"not a film").unwrap();
+    let elsewhere = dir.path().join("previews").join("junk");
+    assert!(preview::frame(&junk, &elsewhere, 6.0, 0).is_err());
+    let left: Vec<_> = std::fs::read_dir(&elsewhere)
+        .map(|d| d.flatten().count())
+        .into_iter()
+        .collect();
+    assert!(left.iter().all(|n| *n == 0), "{left:?}");
+}
+
+#[test]
 fn hdr_is_passed_through_on_an_hdr_display_and_tone_mapped_on_sdr() {
     // Appendix F, I19: the choice, and this libmpv taking both (an unknown option fails Player::new).
     use sinephile_player::hdr_options;

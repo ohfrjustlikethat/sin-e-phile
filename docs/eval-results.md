@@ -4453,3 +4453,16 @@ transform on every resting tile (a compositor layer each, 400 on Home) was tried
 per-frame read, about 2 ms a frame here, is how it follows the tile's grow, scrolling and layout; changing it risks the
 focus feel signed off in Phase 19. R1 stays as a regression guard at the measured level: 9 frames over 25 ms allowed,
 none over 50 (seen to fail with a 30 ms stall on each key press: 14 over 25, worst 67).
+
+### 22.6: D96, hover previews for films on this PC, 2026-12-26
+
+Measured first, inside the constrained test configuration (`python tools/tier0/launch.py -- ffmpeg -ss <t> -skip_frame
+nokey -i <film> -frames:v 1 -vf scale=480:-2 -q:v 4 <frame>`, a 720p H.264 film of 4 h 10 min): a still in **171 to
+206 ms**, process start included; six frames spread from 10% to 85% of the way in, **949 ms** in all; **75 KB a film**.
+Cheap enough at Tier 0, so built (`sinephile_player::preview`, `preview_frame`, `src/features/home/preview.ts`): after
+a 400 ms rest on a library title's card, its first frame in place of the poster, the rest one after another every
+900 ms, gone on leaving; with reduced motion, the still alone; off per profile in Settings, Posters. Frames are cut the
+first time and kept, under a 100 MB budget (about 1,400 films), least recently previewed out first. Tested: the frame
+times; a real clip cut once and kept, a non-film failing with nothing half made; the card's dwell, cycle and leave, a
+short pass asking nothing, off and not-on-this-PC asking nothing, the Settings switch (seen to fail with previews off in
+the card). A stream gets none: it would mean fetching the film.
