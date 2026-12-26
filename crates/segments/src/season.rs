@@ -107,6 +107,7 @@ pub fn matches(a: &Prints, b: &Prints) -> Vec<Match> {
         })
         .collect();
     all.sort_by(|x, y| x.at.from.total_cmp(&y.at.from));
+    let pictures: Vec<Match> = all.iter().filter(|m| m.seen >= CORE).copied().collect();
     let mut out: Vec<Match> = Vec::new();
     for m in all {
         // Sound and picture can be a second apart in a badly made file.
@@ -135,7 +136,20 @@ pub fn matches(a: &Prints, b: &Prints) -> Vec<Match> {
             None => out.push(m),
         }
     }
+    looking_alike_again(&mut out, &pictures);
     out
+}
+
+/// Pictures that come back while the sound has never stopped agreeing are still the titles: what parts them is each
+/// episode's own scenes, shown under the theme.
+fn looking_alike_again(matches: &mut [Match], pictures: &[Match]) {
+    for m in matches {
+        let under_it = |p: &&Match| {
+            (p.later - m.later).abs() <= 1.0 && p.at.from >= m.at.from && p.look_to <= m.sound_to
+        };
+        let back = pictures.iter().filter(under_it).map(|p| p.look_to);
+        m.look_to = back.fold(m.look_to, f32::max);
+    }
 }
 
 /// Whether what starts at `next` belongs to the same titles as the stretch before it.
@@ -440,8 +454,8 @@ fn end_of(pairs: &[&[Match]], s: &Stretch) -> Option<f32> {
         };
         ends.iter().map(of).sum()
     };
-    // Of two places with as many, the later: the last card is part of the titles.
-    let best = all().max_by(|a, b| votes(*a).total_cmp(&votes(*b)).then(a.total_cmp(b)))?;
+    // Of two places with as many, the earlier: a theme can play on, the same in every episode, over the story's first shot.
+    let best = all().max_by(|a, b| votes(*a).total_cmp(&votes(*b)).then(b.total_cmp(a)))?;
     if votes(best) > 1.0 {
         return Some(best);
     }
@@ -700,6 +714,33 @@ mod tests {
     }
 
     #[test]
+    fn a_theme_that_plays_on_the_same_in_every_episode_ends_with_the_pictures() {
+        // Eleven seconds more of it, over whatever the story opens on. As many say 23 as say 35.
+        let pairs = [
+            pair(0.0, 35.4, 23.2),
+            pair(0.0, 35.5, 23.2),
+            pair(0.0, 35.6, 23.5),
+        ];
+        let found = from(&pairs, &[]);
+        assert!(near(found[0].to, 23.5), "{found:?}");
+    }
+
+    #[test]
+    fn a_card_after_the_episodes_own_scenes_is_still_the_titles() {
+        // The titles, this episode's scenes, then the maker's card, under one theme that ends after them.
+        let card = pair(42.0, 0.0, 52.2);
+        let mut titles = pair(0.0, 58.7, 20.5);
+        looking_alike_again(&mut titles, &card);
+        assert_eq!(titles[0].look_to, 52.2);
+        // Once the theme is over, or somewhere else in the other episode, it says nothing about these titles.
+        for (theme_to, later) in [(45.0, 0.0), (58.7, 9.0)] {
+            let mut titles = pair(0.0, theme_to, 20.5);
+            looking_alike_again(&mut titles, &card.clone().map_later(later));
+            assert_eq!(titles[0].look_to, 20.5);
+        }
+    }
+
+    #[test]
     fn a_last_card_of_its_own_ends_with_the_sound() {
         // The pictures differ from 20 on, where the episode's own scenes are shown; the theme ends at 41 in all of them.
         let pairs = [
@@ -743,7 +784,11 @@ mod tests {
         let still = [vec![card; 64], vec![story; 40]].concat();
         assert_eq!(from(&pairs, &still)[0].to, 12.0);
         // And so is one where the others' pictures had gone their own way well before.
-        let under = [pair(0.0, 12.0, 9.0), pair(0.0, 12.0, 9.0)];
+        let under = [
+            pair(0.0, 12.0, 9.0),
+            pair(0.0, 12.0, 9.0),
+            pair(0.0, 12.0, 0.0),
+        ];
         assert_eq!(from(&under, &own)[0].to, 12.0);
     }
 

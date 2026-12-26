@@ -39,7 +39,8 @@ aside, because one fixed camera matches itself anywhere.
    be playing under someone who talks.
 4. **Where it ends** is where most of the others stop agreeing, in picture or in sound. A theme that plays on under the
    story stops somewhere else in every episode, while the pictures all stop at the cut; where the last card is the
-   episode's own, it is the sound that agrees to the end.
+   episode's own, it is the sound that agrees to the end. If as many say one as the other, the earlier. Pictures that
+   come back while the theme has never stopped agreeing count too: clips of the episode are shown between them.
 5. A last card held up to 2.25 seconds longer in this episode than in the others moves the end to the cut. A picture
    that stands for longer is the story's first shot.
 6. A copy too worn to say where its opening ends borrows the end from the others, if two of them agree.
