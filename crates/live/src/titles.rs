@@ -220,6 +220,19 @@ mod tests {
             choose(&named("film", Some(1972)), Sort::Film, &[film(9, 1972, 40)]),
             Some(9)
         );
+        // One whose year nobody knows is not the better for the guide giving none.
+        let unknown = Candidate {
+            year: None,
+            ..film(8, 0, 40)
+        };
+        let one = [unknown, film(2, 1972, 100_000)];
+        assert_eq!(choose(&named("film", None), Sort::Film, &one), Some(2));
+        // The year of a show may be its episode's: a new show of that year is no likelier for it.
+        let shows = [show(5, 2024, 1_500), show(6, 1989, 400_000)];
+        assert_eq!(
+            choose(&named("series", Some(2024)), Sort::Show, &shows),
+            Some(6)
+        );
     }
 
     #[test]

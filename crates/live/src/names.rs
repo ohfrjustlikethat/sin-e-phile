@@ -255,7 +255,17 @@ mod tests {
         for name in ["##### UK #####", "━━━ SPORT ━━━", "-----", "** FILMS **"] {
             assert!(is_heading(name), "{name}");
         }
-        for name in ["", "Channel (HD)", "#1 Hits", "E!", "24/7"] {
+        for name in [
+            "",
+            "Channel (HD)",
+            "#1 Hits",
+            "E!",
+            "24/7",
+            // The same letter twice is no sign, nor is a sign once, nor signs on one side only.
+            "ZZ Top ZZ",
+            "-Sport-",
+            "** Films",
+        ] {
             assert!(!is_heading(name), "{name}");
         }
     }
