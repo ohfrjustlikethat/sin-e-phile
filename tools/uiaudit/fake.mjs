@@ -52,6 +52,16 @@ export const FAKE = `(() => {
     now_playing: () => null,
     start_in_tv: () => false,
     audio_settings: () => ({ outputs: [{ id: "{0.0.0.00000000}.{speakers}", name: "Speakers" }], device: null, passthrough: false }),
+    // Phase 23: a PC that names who is on screen, unless the page says it is a slower one.
+    faces_status: () => ({ allowed: !window.__slowPc, ready: !window.__slowPc, bytes: 38928942 }),
+    faces_on_screen: () => [3, 1].map((person_id) => ({ person_id, face: "data:image/svg+xml," + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#4a4640"/></svg>') })),
+    subtitles_made_status: () => ({ allowed: !window.__slowPc, ready: !!window.__speechModel, bytes: 251590062, spoken: "en",
+      making: window.__making ?? null }),
+    subtitles_get_model: () => { window.__speechModel = true; return null; },
+    subtitles_remove_model: () => { window.__speechModel = false; return null; },
+    subtitles_make: (a) => { window.__making = { title: a.title, playing: true, done: 0.34 }; return null; },
+    subtitles_make_stop: () => { window.__making = null; return null; },
     voice_status: () => ({ available: false, engine: null, whisper: { allowed: false, ready: false, bytes: 78638715 } }),
     shell_status: () => ({ choices: { menu: false, open_with: false, links: false, start_with_windows: false, thumbnails: false }, other_copy: null, links_held_elsewhere: false }),
     // Appendix F, I58: one daily copy, the database sound.
@@ -71,9 +81,12 @@ export const FAKE = `(() => {
       { card: { id: 8, title: "City Girl", year: 1930, made_by: "F. W. Murnau", runtime_minutes: 89, note: null, progress: null,
         is_show: false, kind: "film" }, part: "directed" }], seen: [7] }),
     // The paused film's details, long enough to scroll (Phase 16's right stick).
+    filmography: () => [1922, 1924, 1926, 1927].map((year, i) => ({ id: 900 + i, title: "Film of " + year, year, kind: "film", part: "Part " + (i + 1) })),
     pause_details: () => ({ cast: Array.from({ length: 40 }, (_, i) => ({ person_id: i + 1, name: "Player " + (i + 1),
       part: "Part " + (i + 1) })), crew: [], ratings: [], more_like_this: [] }),
-    prepare_play: () => ({ title: "Sunrise", open: "https://films.example/sunrise.mp4", start: null,
+    // Asking the sources takes a real app a moment, and Play is disabled until they answer: with an instant answer the
+    // flow missed focus going to the stars after the player, except when CI's runner was slow (2026-12-26).
+    prepare_play: () => new Promise((r) => setTimeout(r, 400)).then(() => ({ title: "Sunrise", open: "https://films.example/sunrise.mp4", start: null,
       from: "Internet Archive", offered: 2, languages: ["en", "de"], original_language: null,
       qualities: ["full_hd", "hd"], unmet: null, why: "1080p · served directly",
       // Phase 16: the streams panel lists these; Play, the round Download and each row use them.
@@ -81,7 +94,7 @@ export const FAKE = `(() => {
         from: "Internet Archive", transport: "http", quality: index ? "720p" : "1080p", codec: "h264", total: 5 - index,
         sunk: null, unmet: null, local: false, chosen: index === 0, terms: [], index, hdr: false,
         size_bytes: 4.2 * 1024 ** 3, seeders: null, direct: true, audio: ["en"], subtitles: [], weak: null,
-        downloadable: true })) }),
+        downloadable: true })) })),
     play_candidate: (a) => "https://films.example/sunrise-" + a.index + ".mp4",
     player_pause_still: () => "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
     dev_autoplay: () => null,

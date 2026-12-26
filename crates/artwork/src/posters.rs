@@ -151,31 +151,42 @@ impl Posters {
         if !url.starts_with("https://") && !url.starts_with("http://") {
             return None;
         }
-        let mut response = self.client.get(url).send().await.ok()?;
-        if !response.status().is_success() {
-            return None;
-        }
-        let is_image = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|t| t.starts_with("image/"));
-        if !is_image
-            || response
-                .content_length()
-                .is_some_and(|n| n as usize > MAX_IMAGE_BYTES)
-        {
-            return None;
-        }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.ok()? {
-            bytes.extend_from_slice(&chunk);
-            if bytes.len() > MAX_IMAGE_BYTES {
-                return None;
-            }
-        }
-        Some(bytes)
+        image_in(self.client.get(url).send().await.ok()?).await
     }
+}
+
+/// The image in an answer, or `None`: an error, not an image, larger than [`MAX_IMAGE_BYTES`], or cut off.
+pub(crate) async fn image_in(response: reqwest::Response) -> Option<Vec<u8>> {
+    read_image(response).await.ok().flatten()
+}
+
+/// The same, with a connection lost part way told apart (`Err`) from an answer that is no image (`Ok(None)`).
+pub(crate) async fn read_image(
+    mut response: reqwest::Response,
+) -> Result<Option<Vec<u8>>, reqwest::Error> {
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let is_image = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|t| t.starts_with("image/"));
+    if !is_image
+        || response
+            .content_length()
+            .is_some_and(|n| n as usize > MAX_IMAGE_BYTES)
+    {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        bytes.extend_from_slice(&chunk);
+        if bytes.len() > MAX_IMAGE_BYTES {
+            return Ok(None);
+        }
+    }
+    Ok(Some(bytes))
 }
 
 #[cfg(test)]

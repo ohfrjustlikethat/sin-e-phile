@@ -913,13 +913,49 @@ try {
   await waitFor(async () => (await calls("set_subtitle_settings")).length > 0, "the style saved", 25);
   const styled = (await calls("set_subtitle_settings")).at(-1);
   check(styled.settings.size === 50, `A on 'Larger subtitles' sets the style for this profile (size 46 -> ${styled.settings.size})`);
+  // D100: subtitles made here. One row: A fetches the model and makes them, and A again, on the same row, stops.
+  let onMake = false;
+  for (let i = 0; i < 20 && !onMake; i++) {
+    await press(B.UP);
+    onMake = ((await active())?.text ?? "").startsWith("Make them on this PC");
+  }
+  check(onMake, "the D-pad reaches 'Make them on this PC' in the panel");
+  await press(B.A);
+  await waitFor(() => evalJs(`document.body.textContent.includes("Making subtitles")`), "subtitles being made", 25);
+  const fetched = (await calls("subtitles_get_model")).length;
+  const making = (await calls("subtitles_make"))[0];
+  const onRow = ((await active())?.text ?? "").startsWith("Making subtitles");
+  check(fetched === 1 && !!making?.title && onRow,
+    `A on 'Make them on this PC' fetches its model, makes them for "${making?.title}", and stays on the row`);
+  await press(B.A);
+  await waitFor(async () => (await calls("subtitles_make_stop")).length === 1, "the making stopped", 25);
+  check(true, "and A on it again stops");
   await press(B.B);
   await waitFor(() => evalJs(`!document.querySelector('[aria-label="Player menu"]')`), "the panel to close", 25);
 
   await press(B.A);
   await waitFor(() => evalJs(`document.body.textContent.includes("Paused")`), "the pause overlay", 25);
   check((await calls("player_pause_still")).length === 1, "A pauses, into a still frame");
+  // Phase 23: who is in the frame comes first, in the frame's order, and the D-pad reaches them from Resume.
+  await waitFor(() => evalJs(`!!document.querySelector('section[aria-label="On screen"]')`), "who is on screen", 25);
+  await sleep(300);
   await shoot("06-paused");
+  const named = await evalJs(`[...document.querySelectorAll('section[aria-label="On screen"] li')].map((e) => e.textContent.trim())`);
+  check(named.length === 2 && named[0].startsWith("Player 3") && named[1].startsWith("Player 1"),
+    `the pause screen names who is on screen, left to right (${named.join(", ")})`);
+  const seeksPaused = (await actions("seek_by")).length;
+  await press(B.RIGHT);
+  check(((await active())?.text ?? "").startsWith("Player"), `Right from Resume reaches the panel (${(await active())?.text})`);
+  check((await actions("seek_by")).length === seeksPaused && (await evalJs(`document.body.textContent.includes("Paused")`)),
+    "and it neither seeks nor resumes");
+  await press(B.A);
+  await waitFor(async () => (await active())?.text === "← Cast", "someone's films", 25);
+  await shoot("06-paused-films");
+  await press(B.B);
+  await waitFor(async () => ((await active())?.text ?? "").startsWith("Player"), "B to step back to the cast", 25);
+  check((await calls("player_close")).length === 0, "A opens an actor's films, and B goes back to that actor, not out of the film");
+  await press(B.LEFT);
+  check((await active())?.text === "Resume", `Left comes back to Resume (${(await active())?.text})`);
   // Phase 16: the right stick reads the paused film's details, focus staying on Resume.
   const about = () => evalJs(`document.querySelector('[aria-label="About this film"]')?.scrollTop ?? -1`);
   await waitFor(async () => (await about()) >= 0, "the film's details", 25);
@@ -939,9 +975,11 @@ try {
   // closing and the title page's first render come in the same second and are not the shrink (a single heavy frame
   // of theirs failed this on CI's shared runner twice, 33 and 50 ms, while every shrink frame was in time). One frame
   // over 25 ms is allowed, none over 50: the shared runner stalls once now and then (one 33 ms frame of 19, run
-  // 51826101453; 17 ms worst here), where a shrink that is really slow is slow in every frame. E11 itself is measured
-  // in the real window, by the author (docs/MANUAL_TESTS.md); this guards against a regression.
-  await evalJs(`(() => {
+  // 51826101453; 17 ms worst here), where a shrink that is really slow is slow in every frame. It stalls twice in one
+  // shrink too (two 33 ms frames of 23, run 51909202880), so one that was not in time is done again, up to three times:
+  // a slow shrink is slow each time. E11 itself is measured in the real window, by the author (docs/MANUAL_TESTS.md);
+  // this guards against a regression.
+  const watchShrink = () => evalJs(`(() => {
     window.__frames = [];
     window.__shrinkSeen = false;
     let last = performance.now();
@@ -956,15 +994,32 @@ try {
     };
     requestAnimationFrame(tick);
   })()`);
+  await watchShrink();
   await press(B.B);
   await waitFor(async () => (await calls("player_close")).length > 0, "the player to close", 25);
   check(await evalJs(`document.body.textContent.includes("Sunrise")`), "B leaves the player, back to the film");
-  await sleep(700);
-  const shrink = await evalJs(`({ seen: window.__shrinkSeen, gone: !document.querySelector("img[data-shrink]"),
-    frames: window.__frames.length, worst: Math.round(Math.max(...window.__frames.slice(1))),
-    slow: window.__frames.slice(1).filter((f) => f > 25).length })`);
+  const measured = async () => {
+    await sleep(700);
+    return evalJs(`({ seen: window.__shrinkSeen, gone: !document.querySelector("img[data-shrink]"),
+      frames: window.__frames.length, worst: Math.round(Math.max(...window.__frames.slice(1))),
+      slow: window.__frames.slice(1).filter((f) => f > 25).length })`);
+  };
+  const inTime = (s) => s.frames >= 10 && s.slow <= 1 && s.worst <= 50;
+  let shrink = await measured();
   check(shrink.seen && shrink.gone, "leaving shrinks the picture into its tile, and it is gone after (E11)");
-  check(shrink.frames >= 10 && shrink.slow <= 1 && shrink.worst <= 50,
+  for (let again = 1; again < 3 && !inTime(shrink); again++) {
+    console.log(`  (${shrink.slow} of ${shrink.frames} frames over 25 ms, worst ${shrink.worst} ms: once more)`);
+    const closed = (await calls("player_close")).length;
+    await waitFor(async () => (await active())?.text === "Play", "Play after the player", 25);
+    await press(B.A);
+    await waitFor(async () => (await calls("player_open")).length > closed, "the player again", 25);
+    await sleep(500);
+    await watchShrink();
+    await press(B.B);
+    await waitFor(async () => (await calls("player_close")).length > closed, "the player to close again", 25);
+    shrink = await measured();
+  }
+  check(inTime(shrink),
     `the shrink runs at 60 fps: ${shrink.slow} of its ${shrink.frames} frames over 25 ms (one allowed), worst ${shrink.worst} ms (50 allowed)`);
   await shoot("07-left");
 

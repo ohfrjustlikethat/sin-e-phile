@@ -14,7 +14,8 @@ const commands = {
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => undefined)) }));
-const { VoiceSearch, megabytes } = await import("./VoiceSearch");
+const { megabytes } = await import("@/lib/size");
+const { VoiceSearch } = await import("./VoiceSearch");
 
 function renderIt() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

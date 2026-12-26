@@ -15,6 +15,8 @@ mod browse;
 mod discovery;
 mod embed;
 mod error;
+mod faces;
+mod film_speech;
 mod identify;
 mod imports;
 mod modes;
@@ -91,6 +93,7 @@ async fn main() {
             embed::compare(Path::new(&data_dir), &query, &ids).await
         }
         "embed" => embed::run(Path::new(&data_dir), report).await,
+        "film-speech" => film_speech::run(&args),
         "subs" if args.iter().any(|a| a == "--trace") => {
             let i = args.iter().position(|a| a == "--trace").expect("present");
             match (args.get(i + 1), args.get(i + 2)) {
@@ -146,6 +149,19 @@ async fn main() {
             voice::run(Path::new(&data_dir), n, whisper.as_deref()).await
         }
         "browse" => browse::run(Path::new(&data_dir)).await,
+        // Phase 23: who is on screen. `--tune` sweeps the rules; `--models <dir>` when they are not in the data folder.
+        "faces" => {
+            let models = args
+                .iter()
+                .position(|a| a == "--models")
+                .and_then(|i| args.get(i + 1))
+                .map(std::path::PathBuf::from);
+            let set = ["tune", "wide"]
+                .into_iter()
+                .find(|s| args.iter().any(|a| a == &format!("--{s}")))
+                .unwrap_or("test");
+            faces::run(Path::new(&data_dir), set, report, models.as_deref()).await
+        }
         // B19's option (a), probed (Phase 22): `--pool <file>` writes the pools' IMDb ids; `--score <file>` scores.
         "themes" => {
             let arg = |flag: &str| {
@@ -322,6 +338,8 @@ async fn main() {
                  \n       --trace <wav> <out> the speech trace of a 16-bit mono WAV\
                  \n  eval identify [--report] what each name in fixtures/filenames is (Phase 12)\
                  \n  eval scan [--files N]    scan N distinct catalogue films (Phase 12 E3)\
+                 \n  eval faces [--report]    who is on screen, over captioned stills (Phase 23)\
+                 \n       [--tune]            the rules swept over the tuning set\
                  \n  eval all [--report]      every harness that exists\
                  \n\
                  \nReads the catalogue from $SINEPHILE_DATA_DIR, default ./data.\n"

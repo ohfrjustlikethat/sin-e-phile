@@ -10,7 +10,9 @@
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use sinephile_persistence::repositories::media::Credit;
 use sinephile_persistence::repositories::{EpisodeRepository, MediaRepository};
+use sinephile_persistence::Db;
 
 use crate::state::AppState;
 
@@ -78,25 +80,49 @@ const CREW: [&str; 6] = [
     "editor",
 ];
 
+/// The cast members the pause screen lists, and Phase 23 compares a frame with.
+const BILLED: usize = 24;
+
+/// Whose cast the pause screen shows for this title, and all their credits: an episode's show's, as the author asked
+/// (an episode's own credits are often a handful of guests), unless the show has none.
+async fn credits_of(db: &Db, id: i64) -> Result<(i64, Vec<Credit>), String> {
+    let media = MediaRepository::new(db);
+    if let Some((series, ..)) = EpisodeRepository::new(db)
+        .placement(id)
+        .await
+        .map_err(err)?
+    {
+        let of_show = media.credits(series, 60).await.map_err(err)?;
+        if !of_show.is_empty() {
+            return Ok((series, of_show));
+        }
+    }
+    Ok((id, media.credits(id, 60).await.map_err(err)?))
+}
+
+/// The billed cast, for `commands::faces`, and the title they are listed under.
+pub async fn billed(db: &Db, id: i64) -> Result<(i64, Vec<Credit>), String> {
+    let (title, credits) = credits_of(db, id).await?;
+    let cast = credits
+        .into_iter()
+        .filter(|c| c.role == "actor")
+        .take(BILLED);
+    Ok((title, cast.collect()))
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn pause_details(state: State<'_, AppState>, id: i32) -> Result<PauseDetails, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let media = MediaRepository::new(&db);
     let mut item_id = i64::from(id);
-    let mut credits = media.credits(item_id, 60).await.map_err(err)?;
+    let (_, credits) = credits_of(&db, item_id).await?;
     let mut show = None;
     if let Some((series, season, episode)) = EpisodeRepository::new(&db)
         .placement(item_id)
         .await
         .map_err(err)?
     {
-        // The show's cast, as the author asked (an episode's own credits are often a
-        // handful of guests), unless the show has none.
-        let of_show = media.credits(series, 60).await.map_err(err)?;
-        if !of_show.is_empty() {
-            credits = of_show;
-        }
         let episode_title = media.by_id(item_id).await.map_err(err)?.and_then(|m| {
             sinephile_taste::continuing::episode_name(&m.primary_title).map(str::to_string)
         });
@@ -114,7 +140,7 @@ pub async fn pause_details(state: State<'_, AppState>, id: i32) -> Result<PauseD
     let cast = credits
         .iter()
         .filter(|c| c.role == "actor")
-        .take(24)
+        .take(BILLED)
         .map(|c| PersonView {
             person_id: c.person_id as i32,
             name: c.name.clone(),

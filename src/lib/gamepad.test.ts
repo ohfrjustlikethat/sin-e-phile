@@ -147,8 +147,15 @@ describe("startGamepad, with a simulated pad", () => {
     };
     press(BUTTON.A);
     frames.shift()?.(16);
-    expect(player).toHaveBeenCalledWith({ kind: "toggle_pause" });
+    // A says it is A, and the D-pad that it is the D-pad: paused, they are the pause screen's (ADR-0043).
+    expect(player).toHaveBeenCalledWith({ kind: "toggle_pause" }, "a");
     expect(document.documentElement.dataset.input).toBe("pad");
+    press(BUTTON.RIGHT);
+    frames.shift()?.(24);
+    expect(player).toHaveBeenCalledWith({ kind: "seek", seconds: 10 }, "dpad");
+    press(BUTTON.RT);
+    frames.shift()?.(28);
+    expect(player).toHaveBeenCalledWith({ kind: "seek", seconds: 30 }, undefined);
 
     player.mockReturnValue(false); // the player is not on screen
     press(BUTTON.RB);
@@ -207,7 +214,7 @@ describe("startGamepad, with a simulated pad", () => {
       frames.shift()?.(at + 16);
     };
     tap(16);
-    expect(player).toHaveBeenCalledWith({ kind: "fullscreen" });
+    expect(player).toHaveBeenCalledWith({ kind: "fullscreen" }, undefined);
     expect(view).not.toHaveBeenCalled();
 
     player.mockReturnValue(false); // the player is not on screen
@@ -474,6 +481,27 @@ describe("focus and the right stick, on a page (Phase 16)", () => {
         '<div id="downloads"><button id="pause">Pause</button><select id="at-once"></select></div>';
       place(byId("pause"), 100, 200, 100, 40);
       place(byId("at-once"), 100, 800, 200, 40);
+      rescueFocus(performance.now());
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      delete document.documentElement.dataset.input;
+    }
+  });
+
+  it("leaving the player leaves focus for the page it returns to, however long that page takes", () => {
+    // As App lays it out: the player sits beside the page under #root, not inside main.
+    document.body.innerHTML = '<div id="root"><div id="player"><button id="pause">Pause</button></div></div>';
+    place(byId("pause"), 100, 700, 40, 40);
+    document.documentElement.dataset.input = "pad";
+    try {
+      byId("pause").focus();
+      noteFocus();
+      byId("player").remove();
+      // The film's page is back; its Play is disabled until its sources answer.
+      byId("root").innerHTML =
+        '<div><main><input id="stars" type="range"><button id="play" disabled>Play</button></main></div>';
+      place(byId("stars"), 100, 300, 200, 30);
+      place(byId("play"), 100, 400, 600, 60);
       rescueFocus(performance.now());
       expect(document.activeElement).toBe(document.body);
     } finally {

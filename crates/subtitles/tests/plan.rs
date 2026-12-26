@@ -279,3 +279,62 @@ fn ffmpeg_hears_a_real_file() {
     );
     assert!(sinephile_subtitles::plan::ffmpeg_speech("nonexistent.mkv", 10).is_none());
 }
+
+/// A film alone in its folder, and subtitles made on this PC for it.
+fn alone_with_made() -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let (dir, path) = folder(&srt(0, 1.0));
+    for f in std::fs::read_dir(dir.path()).unwrap() {
+        let f = f.unwrap().path();
+        if f.extension().is_some_and(|e| e == "srt") {
+            std::fs::remove_file(f).unwrap();
+        }
+    }
+    let key = sinephile_subtitles::hash::of_file(&path)
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| path.to_str().unwrap().to_string());
+    sinephile_subtitles::made::write_draft(dir.path(), &key, "en", &srt(0, 1.0)).unwrap();
+    let made = sinephile_subtitles::made::finish(dir.path(), &key, "en").unwrap();
+    (dir, path, made)
+}
+
+#[tokio::test]
+async fn ones_made_here_are_shown_as_they_are_when_nothing_else_is_found() {
+    let (dir, path, made) = alone_with_made();
+    let db = Db::in_memory().await.unwrap();
+    let f = film(&path, Some("ja"), vec![]);
+    let p = run(&f, &wants(), Alignment::Speech(&trace()), dir.path(), &db).await;
+    let Show::File {
+        path: shown, note, ..
+    } = &p.show
+    else {
+        panic!("{:?}", p.show)
+    };
+    assert_eq!(
+        shown, &made,
+        "not aligned: they were timed from this film's sound"
+    );
+    assert!(note.contains("made on this PC"), "{note}");
+    assert_eq!(p.subtitle_key.as_deref(), Some("made"));
+}
+
+#[tokio::test]
+async fn a_persons_subtitles_come_before_ones_made_here_and_a_forced_track_does_not() {
+    let (dir, path, made) = alone_with_made();
+    let db = Db::in_memory().await.unwrap();
+    let track = |forced| Track {
+        id: 4,
+        language: Some("eng".into()),
+        forced,
+    };
+    let f = film(&path, Some("ja"), vec![track(false)]);
+    let p = run(&f, &wants(), Alignment::Duration(None), dir.path(), &db).await;
+    assert_eq!(p.show, Show::Embedded { track_id: 4 });
+    let f = film(&path, Some("ja"), vec![track(true)]);
+    let p = run(&f, &wants(), Alignment::Duration(None), dir.path(), &db).await;
+    assert!(
+        matches!(&p.show, Show::File { path, .. } if *path == made),
+        "{:?}",
+        p.show
+    );
+}

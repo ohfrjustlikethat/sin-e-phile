@@ -435,6 +435,25 @@ impl Player {
         self.cmd(&["sub-add", path, "select", title, lang.unwrap_or("")])
     }
 
+    /// Read subtitle track `old`'s file again (one still being made has grown), showing it if it was showing. mpv's own
+    /// `sub-reload` loses the track's title, so it is taken out and added afresh.
+    pub fn renew_subtitle(
+        &self,
+        old: &Track,
+        path: &str,
+        title: &str,
+        lang: Option<&str>,
+    ) -> Result<(), PlayerError> {
+        self.cmd(&["sub-remove", &old.id.to_string()])?;
+        let how = if old.selected { "select" } else { "auto" };
+        self.cmd(&["sub-add", path, how, title, lang.unwrap_or("")])
+    }
+
+    /// Which of the file's streams is the sound playing, as FFmpeg counts them.
+    pub fn sound_stream(&self) -> Option<u32> {
+        self.get("current-tracks/audio/ff-index")?.parse().ok()
+    }
+
     /// Shift the subtitles: positive shows them later. The viewer's nudge.
     pub fn set_subtitle_delay(&self, seconds: f64) -> Result<(), PlayerError> {
         self.prop("sub-delay", &format!("{seconds:.3}"))

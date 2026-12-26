@@ -472,6 +472,14 @@ need, it does not hold: the language model and the Films and TV index load when 
 whole app idles at about 170 MB. The database's hot reads were checked statement by statement (`tools/perf/query_plans.py`),
 CI counts the allocations of the hot paths and fails a 10% rise, and every cache has a budget (docs/PERFORMANCE.md).
 
+### The vision layer ✅ `Phase 23`
+
+On a fast PC, pausing a film names the actors in the frame: two small models find the faces and turn each into numbers,
+which are compared with the published photos of that film's own cast and nobody else (`crates/faces`,
+`docs/specs/who-is-on-screen.md`, ADR-0064). When it is not sure it says nothing. The same phase makes subtitles for a
+film that has none: Whisper listens on the PC and writes them while the film plays (`crates/whisper/src/film.rs`,
+`docs/specs/made-subtitles.md`). Both are fetched by choice, and a slower PC shows no sign that they exist.
+
 ### Windows itself ✅ `Phase 21`
 
 Where the app meets Windows: Explorer's right-click entries, file and `magnet:` associations and start with Windows,

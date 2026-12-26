@@ -588,6 +588,7 @@ pub async fn player_resume_video(state: State<'_, AppState>) -> Result<(), Strin
 #[specta::specta]
 pub async fn player_close(state: State<'_, AppState>) -> Result<(), String> {
     OPENS.fetch_add(1, Ordering::SeqCst);
+    super::faces::let_go();
     if let Some(rt) = state.player() {
         rt.host.lock().expect("host").hide();
         rt.player.stop().map_err(err)?;

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/design-system";
 import { onEvent } from "@/lib/events";
 import { commands, type VoiceModelProgress } from "@/lib/ipc";
+import { megabytes } from "@/lib/size";
 import { toast } from "@/lib/toast";
 
 async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "error"; error: string }>) {
@@ -12,11 +13,6 @@ async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "error"; e
 }
 
 const KEY = ["voice-status"];
-
-/** "79 MB". */
-export function megabytes(bytes: number): string {
-  return `${Math.round(bytes / 1_000_000)} MB`;
-}
 
 /**
  * D100, in Settings, Controller: what hears the TV keyboard's voice key. Windows' own speech everywhere; on a Tier 2

@@ -11,6 +11,8 @@ const SOURCES = {
   ...import.meta.glob("./Remap.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("./VoiceSearch.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("./SoundOutput.tsx", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob("./WhoIsOnScreen.tsx", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob("./MadeSubtitles.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../downloads/DownloadsScreen.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../search/MeaningDownload.tsx", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../home/RailArrange.tsx", { query: "?raw", import: "default", eager: true }),

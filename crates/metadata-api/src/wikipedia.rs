@@ -307,7 +307,11 @@ impl<'a> Wikipedia<'a> {
     /// The same shape as the AniList client's, for the same reasons — a 429 penalises
     /// the limiter from the server's own `Retry-After` rather than from our model of
     /// its limits, because the server's number outranks ours.
-    async fn execute(&self, host: &str, request: Request) -> Result<Response, WikiError> {
+    pub(crate) async fn execute(
+        &self,
+        host: &str,
+        request: Request,
+    ) -> Result<Response, WikiError> {
         let mut attempt = 0;
         loop {
             attempt += 1;
@@ -363,7 +367,7 @@ impl<'a> Wikipedia<'a> {
 /// Written out rather than taking a dependency: SPARQL is full of `{}`, `<>`, `"` and
 /// `#`, and a URL crate would be a whole dependency for one function. `#` in particular
 /// would silently truncate the query at the fragment.
-fn encode(value: &str) -> String {
+pub(crate) fn encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len() * 2);
     for byte in value.as_bytes() {
         match byte {
@@ -383,7 +387,7 @@ fn article_from_url(url: &str) -> Option<String> {
     Some(decoded.replace('_', " "))
 }
 
-fn percent_decode(value: &str) -> String {
+pub(crate) fn percent_decode(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut i = 0;

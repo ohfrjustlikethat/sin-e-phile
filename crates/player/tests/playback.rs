@@ -188,6 +188,46 @@ Un sous-titre.
 }
 
 #[test]
+fn a_subtitle_still_being_made_is_read_again_as_one_track_under_its_own_name() {
+    // D100: `sub-reload` would lose the title, and the next draft would then be added beside it.
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    let draft = dir.path().join("made.srt");
+    let path = draft.to_str().unwrap();
+    let line = |text: &str| format!("1\n00:00:00,000 --> 00:01:00,000\n{text}\n");
+    let made = || {
+        let all: Vec<_> = p
+            .tracks()
+            .into_iter()
+            .filter(|t| t.external && t.title.as_deref() == Some("Made here"))
+            .collect();
+        assert!(all.len() < 2, "one track, however often it is read again");
+        all.into_iter().next()
+    };
+    std::fs::write(&draft, line("First.")).unwrap();
+    p.add_subtitle(path, "Made here", Some("en")).unwrap();
+    wait_until("the draft to show", || made().is_some_and(|t| t.selected));
+
+    std::fs::write(&draft, line("First, and more.")).unwrap();
+    p.renew_subtitle(&made().unwrap(), path, "Made here", Some("en"))
+        .unwrap();
+    wait_until("what was added to it to show", || {
+        p.property("sub-text").as_deref() == Some("First, and more.")
+    });
+    assert!(made().is_some_and(|t| t.selected));
+
+    // The viewer has turned them off: it is read again and stays off.
+    p.set_subtitles(None).unwrap();
+    wait_until("subtitles off", || made().is_some_and(|t| !t.selected));
+    p.renew_subtitle(&made().unwrap(), path, "Made here", Some("en"))
+        .unwrap();
+    wait_until("the track to be back", || made().is_some());
+    assert!(!made().unwrap().selected);
+}
+
+#[test]
 fn chapters_are_listed_and_the_current_one_is_known() {
     let dir = tempfile::tempdir().unwrap();
     let meta = dir.path().join("chapters.txt");

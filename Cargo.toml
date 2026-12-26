@@ -8,7 +8,7 @@
 [workspace]
 resolver = "2"
 members = ["src-tauri", "crates/tiers", "crates/artwork", "crates/embedding", "crates/embedder",
-    "crates/persistence", "crates/catalogue", "crates/vector-index", "crates/search-engine", "crates/metadata-api", "crates/source-protocol", "crates/sources", "crates/torrent", "crates/player", "crates/playback", "crates/selection", "crates/subtitle-align", "crates/subtitles", "crates/filename-parser", "crates/library", "crates/downloads", "crates/imports", "crates/sync", "crates/shell", "crates/desktop", "crates/voice", "crates/whisper", "crates/shell-ext", "crates/taste", "crates/recommend", "tools/ingest", "tools/eval", "tools/bench"]
+    "crates/persistence", "crates/catalogue", "crates/vector-index", "crates/search-engine", "crates/metadata-api", "crates/source-protocol", "crates/sources", "crates/torrent", "crates/player", "crates/playback", "crates/selection", "crates/subtitle-align", "crates/subtitles", "crates/filename-parser", "crates/library", "crates/downloads", "crates/imports", "crates/sync", "crates/shell", "crates/desktop", "crates/voice", "crates/whisper", "crates/faces", "crates/shell-ext", "crates/taste", "crates/recommend", "tools/ingest", "tools/eval", "tools/bench"]
 
 # Vendored upstream code, built as a dependency rather than held to this workspace's
 # lints. Each has a README saying what was changed and why.
@@ -33,6 +33,21 @@ librqbit-dualstack-sockets = { path = "crates/vendor/librqbit-dualstack-sockets"
 opt-level = 3
 
 [profile.dev.package.rustfft]
+opt-level = 3
+
+# Phase 23: the face pass turns and averages pixels by the hundred thousand, and is held to 400 ms; unoptimised, a
+# debug build spends that on one frame's decoding.
+[profile.dev.package.sinephile-faces]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+# And a film heard for its subtitles weighs fifty thousand scores for every word.
+[profile.dev.package.sinephile-whisper]
 opt-level = 3
 
 # Disk (the author, 2026-11-21: target/ had grown to 295 GB). Most of it was full debug

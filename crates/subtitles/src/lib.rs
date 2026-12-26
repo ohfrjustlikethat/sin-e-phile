@@ -10,12 +10,15 @@
 //!    ([`fetch`]).
 //! 4. Other providers, behind [`fetch::Provider`]. None ships: each needs its own look at
 //!    whether it is legal to use (§2.1).
+//! 5. **Made on this PC** ([`made`], Tier 2): written down by `crates/whisper` when the viewer asks, kept, and used
+//!    from then on when 1 to 4 find nothing.
 //!
 //! Whatever is not embedded may then be aligned (`subtitle-align`, Tier 1+).
 
 pub mod fetch;
 pub mod files;
 pub mod hash;
+pub mod made;
 pub mod opensubtitles;
 pub mod plan;
 
@@ -34,6 +37,8 @@ pub enum Origin {
         file_id: String,
         relative_path: String,
     },
+    /// Made on this PC from the film's own sound, and kept under the data folder.
+    Made { relative_path: String },
 }
 
 impl Origin {
@@ -44,6 +49,7 @@ impl Origin {
             Self::Sidecar { .. } => 1,
             Self::Torrent { .. } => 2,
             Self::Downloaded { .. } => 3,
+            Self::Made { .. } => 4,
         }
     }
 
@@ -59,12 +65,14 @@ impl Origin {
             Self::Downloaded {
                 provider, file_id, ..
             } => format!("{provider}:{file_id}"),
+            Self::Made { .. } => "made".to_string(),
         }
     }
 
-    /// Embedded tracks are in step by construction; anything else may need aligning.
+    /// Embedded tracks are in step by construction, and ones made here from the film's own sound; anything else may
+    /// need aligning.
     pub fn needs_alignment(&self) -> bool {
-        !matches!(self, Self::Embedded { .. })
+        !matches!(self, Self::Embedded { .. } | Self::Made { .. })
     }
 }
 

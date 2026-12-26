@@ -141,33 +141,41 @@ export function DetailScreen() {
     setStreams(false);
   }, [id]);
 
-  // Once there is something to play, Play takes focus unless something else has it —
-  // so a controller or keyboard user can press it at once (ADR-0041).
+  // Play takes focus as the page opens unless something else has it, so a controller or keyboard user can press it at
+  // once (ADR-0041): also while the sources are still being asked, or for those seconds nothing on the page had focus
+  // and the D-pad went to the masthead.
   useEffect(() => {
-    if (plan.phase !== "ready") return;
+    if (plan.phase === "none") return;
     const active = document.activeElement;
     if (!active || active === document.body) document.getElementById("detail-play")?.focus();
   }, [plan.phase, item.data]);
 
-  // Play pressed on Home's feature band (19.3): once there is something to play it plays, from where it was left,
-  // once. With nothing to play the page stays, saying why, as if it had been opened.
+  // Play pressed before the sources have answered: remembered for this page, and played when one has.
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => setPressed(false), [id]);
+
+  // That, or Play pressed on Home's feature band (19.3): once there is something to play it plays, from where it was
+  // left, once. With nothing to play the page stays, saying why, as if it had been opened.
   const playOnOpen = useUi((s) => s.playOnOpen);
   const playFromStart = useUi((s) => s.playFromStart);
   const clearPlayOnOpen = useUi((s) => s.clearPlayOnOpen);
   useEffect(() => {
-    if (playOnOpen === null || playOnOpen !== id) return;
+    if (id === null || (playOnOpen !== id && !pressed)) return;
+    const fromHome = playOnOpen === id;
     if (plan.phase === "ready") {
-      clearPlayOnOpen();
+      setPressed(false);
+      if (fromHome) clearPlayOnOpen();
       play({
         target: plan.plan.open,
         title: item.data?.title ?? "",
         mediaItemId: id,
-        start: playFromStart ? null : plan.plan.start,
+        start: fromHome && playFromStart ? null : plan.plan.start,
       });
     } else if (plan.phase === "none" || isSeries) {
-      clearPlayOnOpen();
+      setPressed(false);
+      if (fromHome) clearPlayOnOpen();
     }
-  }, [playOnOpen, playFromStart, id, plan, isSeries, item.data, play, clearPlayOnOpen]);
+  }, [playOnOpen, playFromStart, pressed, id, plan, isSeries, item.data, play, clearPlayOnOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -273,15 +281,16 @@ export function DetailScreen() {
           variant="primary"
           size="lg"
           className="h-16 w-full text-[17px]"
-          onClick={() => start()}
-          disabled={plan.phase !== "ready"}
+          onClick={() => (plan.phase === "finding" ? setPressed(true) : start())}
+          disabled={plan.phase === "none"}
           aria-describedby="play-status"
         >
           {plan.phase === "ready" && plan.plan.start ? `Resume from ${clock(plan.plan.start)}` : "Play"}
         </Button>
         <div className="mt-3 flex items-baseline gap-5">
           <p id="play-status" className="flex-1 text-sm text-ink-muted" role="status">
-            {plan.phase === "finding" && "Asking your sources…"}
+            {plan.phase === "finding" &&
+              (pressed ? "Asking your sources… It plays as soon as one answers." : "Asking your sources…")}
             {plan.phase === "ready" && (unmetText(plan.plan, audio, quality) ?? `From ${plan.plan.from}`)}
             {plan.phase === "none" && plan.reason}
           </p>
@@ -314,6 +323,7 @@ export function DetailScreen() {
       <TitleActions
         id={d.id}
         plan={plan.phase === "ready" ? plan.plan : null}
+        streams={listed.length}
         onStreams={() => setStreams(true)}
         streamsButton={streamsButton}
         onWatchedChange={() =>
@@ -498,12 +508,16 @@ function MoreLikeThis({ id }: { id: number }) {
 function TitleActions({
   id,
   plan,
+  streams,
   onStreams,
   streamsButton,
   onWatchedChange,
 }: {
   id: number;
   plan: PlayPlanView | null;
+  /** How many streams the panel lists. It keeps its list while a new choice is planned, and its button stays usable
+   *  as long: disabled for that moment, it could not take focus back when B closed the panel. */
+  streams: number;
   onStreams: () => void;
   streamsButton: React.RefObject<HTMLButtonElement | null>;
   onWatchedChange: () => void;
@@ -554,9 +568,9 @@ function TitleActions({
       />
       <RoundAction
         ref={streamsButton}
-        label={plan ? `Streams · ${plan.candidates.length}` : "Streams"}
+        label={streams > 0 ? `Streams · ${streams}` : "Streams"}
         icon={ICONS.streams}
-        disabled={plan === null || plan.candidates.length === 0}
+        disabled={streams === 0}
         aria-haspopup="dialog"
         onClick={onStreams}
       />

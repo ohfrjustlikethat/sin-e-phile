@@ -2,17 +2,19 @@ import { listen } from "@tauri-apps/api/event";
 import { shrinkInto } from "@/design-system/focus/leave";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { commands, type ChapterView, type PlayerStateView, type TrackView } from "@/lib/ipc";
+import { commands, type ChapterView, type OnScreenView, type PlayerStateView, type TrackView } from "@/lib/ipc";
+import { useFaces } from "@/lib/onScreen";
 import { useUi } from "@/lib/store";
 import { chapterTarget, clock, glide, keyIntent, nextSpeed, type Intent } from "./intents";
 import { usePadMode } from "@/design-system/focus/FocusLayer";
-import { onPlayerIntent } from "./intentBus";
+import { onPlayerIntent, type Hand } from "./intentBus";
 import { PauseOverlay } from "./PauseOverlay";
 import { episodeLine, nextLine, shortPlace, named } from "./place";
 import { PICTURE_DEFAULT, PlayerMenu, ShortcutsPanel, StatsPanel, type Picture } from "./PlayerPanels";
 import { EndCard, NextEpisodeCard } from "./WhatNext";
 import { moment } from "./endCard";
 import { previewLeft, tileAt } from "./scrubPreview";
+import { useMadeNotice } from "@/lib/madeSubtitles";
 import { usePlaybackChoice } from "@/lib/playbackChoice";
 import { setWindowFullscreen } from "@/lib/fullscreen";
 import { onScaleChange } from "@/lib/scale";
@@ -215,9 +217,22 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       toast(back ? "Sound is back." : "The sound device is still in use by another app.", "neutral");
     });
   const [still, setStill] = useState<string | null>(null);
+  // Phase 23 (Tier 2, once fetched): the cast is learnt as the film plays, and a paused frame is compared with it.
+  // Which pause asked, so an answer for one already left is dropped.
+  const names = useFaces().data;
+  const namesFaces = !!names?.allowed && !!names.ready;
+  const [onScreen, setOnScreen] = useState<OnScreenView[]>([]);
+  const pauses = useRef(0);
+  const filmId = playing?.mediaItemId ?? null;
+  const started = !!state?.started;
+  useEffect(() => {
+    if (namesFaces && started && filmId !== null) void commands.facesWatch(filmId);
+  }, [namesFaces, started, filmId]);
   // Paused, as the page shows it: true the moment pause is pressed, before the still
   // frame arrives (Phase 11: the overlay in < 200 ms).
   const [paused, setPaused] = useState(false);
+  /** Set by the pause screen: one step back inside it, if there is one. */
+  const stepBack = useRef<(() => boolean) | null>(null);
   const [chrome, setChrome] = useState(true);
   const [menu, setMenu] = useState<"audio" | "sub" | null>(null);
   // A quick menu takes focus when it opens, on its first choice, so the pad is in it.
@@ -230,6 +245,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   }, [menu]);
   // The last nudge, shown for a moment in the controls (G/H, LB/RB).
   const [nudge, setNudge] = useState<string | null>(null);
+  useMadeNotice(setNudge);
   useEffect(() => {
     if (!nudge) return;
     const t = window.setTimeout(() => setNudge(null), 2500);
@@ -377,12 +393,21 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const pause = useCallback(async () => {
     (window as { __pausedAt?: number }).__pausedAt = performance.now();
     setPaused(true);
+    const asked = ++pauses.current;
+    setOnScreen([]);
     const r = await commands.playerPauseStill();
-    if (r.status === "ok") setStill(r.data);
-    else act({ kind: "pause", paused: true });
-  }, [act]);
+    if (r.status !== "ok") {
+      act({ kind: "pause", paused: true });
+      return;
+    }
+    setStill(r.data);
+    if (!namesFaces || filmId === null) return;
+    const seen = await commands.facesOnScreen(filmId, r.data);
+    if (seen.status === "ok" && pauses.current === asked) setOnScreen(seen.data);
+  }, [act, namesFaces, filmId]);
 
   const resume = useCallback(async () => {
+    pauses.current++;
     setStill(null);
     setPaused(false);
     await commands.playerResumeVideo();
@@ -452,7 +477,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
    * toggle (Ctrl+M back to full) so the app can be browsed; with a panel open, the D-pad
    * and A move focus within it. */
   const run = useCallback(
-    (intent: Intent): boolean => {
+    (intent: Intent, hand?: Hand): boolean => {
       if (mini) {
         if (intent.kind !== "mini") return false;
         setMini(false);
@@ -470,10 +495,14 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       if (menu && (intent.kind === "seek" || intent.kind === "volume" || intent.kind === "toggle_pause")) {
         return false;
       }
+      // Paused, the D-pad walks the pause screen and A presses what it is on (ADR-0043: "the D-pad moves into the
+      // panel"). The triggers still move through the film.
+      if (paused && !menu && hand) return false;
       wake();
       const s = state;
       switch (intent.kind) {
         case "player_menu":
+          setMenu(null);
           setPanel("menu");
           break;
         case "shortcuts":
@@ -577,6 +606,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
         case "back":
           if (showNextCard) setDismissed(true);
           else if (menu) setMenu(null);
+          // Someone's films, opened in the pause panel, go back to the cast first.
+          else if (paused && stepBack.current?.()) break;
           else if (fullscreen) {
             setFs(false);
             void setFullscreen(false);
@@ -724,6 +755,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           duration={duration}
           chapter={chapterTitle}
           details={details.data}
+          onScreen={onScreen}
+          stepBack={stepBack}
           onResume={() => void resume()}
           onPicture={clickPicture}
           onOpen={(id) => {
@@ -736,6 +769,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       {panel === "menu" && (
         <PlayerMenu
           ref={menuPanel}
+          title={heading}
           tracks={tracks}
           picture={picture}
           audioDelayMs={audioDelayMs}
@@ -911,11 +945,15 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
                 onPick={(id) => { act({ kind: "audio", id: id ?? 1 }); setMenu(null); }} />
               <TrackMenu label="Subtitles" kind="sub" open={menu === "sub"} tracks={tracks}
                 onToggle={() => run({ kind: "subtitles_menu" })}
-                onPick={(id) => { act({ kind: "subtitles", id }); setMenu(null); }} />
+                onPick={(id) => { act({ kind: "subtitles", id }); setMenu(null); }}
+                onMore={() => run({ kind: "player_menu" })} />
               <button type="button" onClick={() => run({ kind: "mute" })} className="px-2 py-1 text-ink-muted hover:text-ink">
                 {/* What the button does. The level is said once, beside it, when it changes
                     (Phase 16: two volume readouts side by side). */}
                 {state?.muted ? "Unmute" : "Mute"}
+              </button>
+              <button type="button" onClick={() => run({ kind: "player_menu" })} className="px-2 py-1 text-ink-muted hover:text-ink">
+                More
               </button>
               <button type="button" onClick={() => run({ kind: "fullscreen" })} className="px-2 py-1 text-ink-muted hover:text-ink">
                 {fullscreen ? "Exit full screen" : "Full screen"}
@@ -923,7 +961,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
               </>
               )}
             </div>
-            {pad && <PadHints />}
+            {pad && <PadHints paused={paused} />}
           </div>
         </>
       )}
@@ -981,7 +1019,7 @@ function Scrub({
 }
 
 function TrackMenu({
-  label, kind, open, tracks, onToggle, onPick,
+  label, kind, open, tracks, onToggle, onPick, onMore,
 }: {
   label: string;
   kind: "audio" | "sub";
@@ -989,6 +1027,8 @@ function TrackMenu({
   tracks: TrackView[];
   onToggle: () => void;
   onPick: (id: number | null) => void;
+  /** Where the rest is, when what the film brought is not enough. */
+  onMore?: () => void;
 }) {
   const list = tracks.filter((t) => t.kind === kind);
   if (kind === "audio" && list.length < 2) return null;
@@ -1023,6 +1063,13 @@ function TrackMenu({
             </li>
           ))}
           {list.length === 0 && <li className="px-3 py-1.5 text-ink-faint">None in this file</li>}
+          {onMore && (
+            <li className="mt-1 border-t border-line pt-1">
+              <button type="button" role="menuitem" onClick={onMore} className="w-full px-3 py-1.5 text-left text-ink-muted hover:bg-surface hover:text-ink">
+                Find more…
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>
@@ -1042,10 +1089,18 @@ const PAD_HINTS: [string, string][] = [
   ["B", "Back"],
 ];
 
-function PadHints() {
+/** Paused, the D-pad and A are the pause screen's. */
+const PAUSED_HINTS: [string, string][] = [
+  ["A", "Choose"],
+  ["✥", "Move"],
+  ["LT RT", "Seek"],
+  ...PAD_HINTS.slice(3),
+];
+
+function PadHints({ paused }: { paused: boolean }) {
   return (
     <div aria-label="Controller buttons" role="note" className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-ink-muted">
-      {PAD_HINTS.map(([b, what]) => (
+      {(paused ? PAUSED_HINTS : PAD_HINTS).map(([b, what]) => (
         <span key={what} className="flex items-center gap-1.5">
           <span className="hint-glyph" aria-hidden>
             {b}

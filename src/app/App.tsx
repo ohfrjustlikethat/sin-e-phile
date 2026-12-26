@@ -30,6 +30,7 @@ import { AmbientScreen } from "./AmbientScreen";
 import { ResumeOffer } from "./ResumeOffer";
 import { recordPlaying, startSession, watchForClose } from "@/lib/continuity";
 import { toast } from "@/lib/toast";
+import { useMadeNotice } from "@/lib/madeSubtitles";
 import { RailGrid } from "@/features/home/RailGrid";
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { WatchlistScreen } from "@/features/watchlist/WatchlistScreen";
@@ -434,6 +435,7 @@ export function App() {
         </div>
       )}
       <DownloadNotices />
+      <MadeNotices />
       <Toaster />
       {onboarding && !full && <Onboarding onDone={() => setOnboarding(false)} />}
       {again.open && !onboarding && !full && <Onboarding onDone={() => again.set(false)} onLeave={() => again.set(false)} />}
@@ -455,6 +457,13 @@ export function App() {
       )}
     </>
   );
+}
+
+/** Subtitles made on this PC go on being made after the player closes; then this says how it ended. */
+function MadeNotices() {
+  const playing = useUi((s) => s.playing);
+  useMadeNotice((line, bad) => !playing && toast(line, bad ? "danger" : "success"));
+  return null;
 }
 
 /** Every add, save and connect, said where focus went (src/lib/toast.ts). */

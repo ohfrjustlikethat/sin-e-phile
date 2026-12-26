@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useUi } from "@/lib/store";
@@ -183,7 +183,32 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Sunrise" })).toBeInTheDocument();
     expect(commands.preparePlay).toHaveBeenCalledWith(7, null, null, null);
     expect(screen.getByText("Asking your sources…")).toBeInTheDocument();
+    // Focus is on Play from the start, or a pad's first press would go to the masthead.
+    expect(screen.getByRole("button", { name: "Play" })).toHaveFocus();
+  });
+
+  it("Play pressed while the sources are asked plays once, as soon as one answers", async () => {
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(screen.getByText("Asking your sources… It plays as soon as one answers.")).toBeInTheDocument();
+    expect(useUi.getState().playing).toBeNull();
+    resolvePlan({ status: "ok", data: { title: "Sunrise", open: "https://films.example/s.mp4", start: 1200, from: "Internet Archive", offered: 3, ...NO_OFFERS } });
+    await waitFor(() =>
+      expect(useUi.getState().playing).toEqual({ target: "https://films.example/s.mp4", title: "Sunrise", mediaItemId: 7, start: 1200 }),
+    );
+    act(() => useUi.setState({ playing: null }));
+    expect(useUi.getState().playing).toBeNull();
+  });
+
+  it("Play pressed while the sources are asked, and none has it, says so and plays nothing", async () => {
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    resolvePlan({ status: "error", error: "none of your sources has this" });
+    expect(await screen.findByText("none of your sources has this")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Play" })).toBeDisabled();
+    expect(useUi.getState().playing).toBeNull();
   });
 
   it("offers to resume, says where from, and starts the player", async () => {
@@ -274,6 +299,10 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     // While it re-plans, the panel stays, with the list it had: it does not vanish under the D-pad.
     expect(screen.getByRole("dialog", { name: "Streams" })).toBeInTheDocument();
     expect(screen.getByRole("radiogroup", { name: "Audio" })).toBeInTheDocument();
+    // Closed before the new plan comes, focus goes back to its button, which can still take it.
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Streams" })).getByRole("button", { name: "Back to Sunrise" }));
+    expect(screen.queryByRole("dialog", { name: "Streams" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Streams · 3" })).toHaveFocus();
   });
 
   it("says plainly when no copy has the chosen language", async () => {

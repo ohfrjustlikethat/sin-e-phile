@@ -56,6 +56,7 @@ zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate
 # keeps only the producer around it.
 sinephile-embedder = { path = "../embedder" }
 sinephile-whisper = { path = "../whisper" }
+sinephile-faces = { path = "../faces" }
 # The HNSW index is DERIVED from the artefact this tool produces, on this machine —
 # ADR-0014 publishes vectors, not graphs. See crates/vector-index.
 sinephile-vector-index = { path = "../vector-index" }

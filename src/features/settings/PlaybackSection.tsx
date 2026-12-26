@@ -3,6 +3,7 @@ import { qualityLabel, usePlaybackChoice } from "@/lib/playbackChoice";
 import { ChoiceRow } from "@/features/detail/ChoiceRow";
 import { SETTINGS_HEADING } from "./heading";
 import { SoundOutput } from "./SoundOutput";
+import { WhoIsOnScreen } from "./WhoIsOnScreen";
 
 /**
  * Settings → Playback (SPEC.md Phase 9): the expert panel's switch. Ctrl+Shift+S on a
@@ -47,6 +48,8 @@ export function PlaybackSection() {
       />
       {/* Appendix F, I17: the sound output and passthrough. */}
       <SoundOutput />
+      {/* Phase 23, on a PC that runs it. */}
+      <WhoIsOnScreen />
     </section>
   );
 }

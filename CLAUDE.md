@@ -53,6 +53,7 @@ could hurt the whole app.* So:
   `npm run audit:ui` (CI runs it in a plain browser in dev mode, where anything that calls the
   Tauri API without `src/lib/events.ts`'s guard throws) ·
   `python tools/state/build_state.py --check` (CI runs it; the state's criteria must match §15) ·
+  `python tools/statecheck/check.py` (the push hook asks it too) ·
   `python tools/guard/guard.py --staged` (the hook) · `python tools/guard/secretscan.py --tree` ·
   **gitleaks over full history** (CI runs it; the regex scanner does not catch what it
   catches): `gitleaks detect --source . --redact --no-banner --exit-code 1`, using the
@@ -334,7 +335,7 @@ their films, best known first.
 
 **Who is on screen** (ADR-0064, Tier 2): YuNet and SFace (openly licensed) behind a button with their size; cast photos by
 IMDb id from Wikidata and Commons with no key, and TMDB with one. Only the film's listed cast is ever compared, the frame
-is never written down or sent, only the numbers of published photos are kept, and it never runs on a person's own pictures.
+is never kept or sent, only the numbers of published photos are kept, and it never runs on a person's own pictures.
 
 **TMDB is optional, and no key ever ships** (ADR-0013, ADR-0027). The app is fully
 functional on the offline IMDb + MovieLens catalogue with no key. Each user supplies

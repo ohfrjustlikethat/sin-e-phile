@@ -3051,5 +3051,36 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   `git cat-file --batch` now answers for all of them (20 s); a leak committed and then removed in a scratch clone is
   still reported.
 - CI's pad flow failed on `515b1ef`, a commit that changed only state files ("timed out waiting for Play after the
-  player"); it had failed the same way once on 2026-12-25. It is a fault in the app or the check, not in the commit, and
-  is being reproduced under CPU throttling.
+  player"); it had failed the same way once on 2026-12-25. It was a fault in
+  the app: on a slow machine the stars, and not Play, had focus after the player. Reproduced at 4x to 20x CPU
+  throttle and fixed in `4299af3`; the audit's fake source now takes 400 ms to answer, which shows it every time, and
+  showed two more like it (B closing Streams while they were asked again; no focus at all while they were first asked).
+
+## 2026-12-26 (later still) — Phase 23: the Vision Layer, closed
+
+- **The author**: "continue, do everything properly, finish and involve me after phase 26". Phases 23 to 26 are built
+  without them; the manual batch and the decisions wait for one report after Phase 26.
+- **Built**: who is on screen (`crates/faces`, ADR-0064, SPEC A50): YuNet and SFace, both openly licensed, compare the
+  faces in a paused frame with the published photos of that film's own cast, with no key from Wikidata and Commons;
+  chosen in Settings, on Tier 2 only, silent when unsure, the frame never kept or sent. Subtitles made on this PC
+  (D100): Whisper over a whole film while it plays, timed, in English whatever is spoken. The pause panel by D-pad;
+  More (`O`) in the player.
+- **Fixed on the way**: after the player, or while the sources were still asked, a slow PC left focus on the stars or
+  on nothing (`4299af3`, `b81efb9`); found by CI's pad flow, reproduced by throttling the CPU.
+- **Numbers**: 1 wrong of 94 names said (1.1%), 13 of 13 right on the hand-checked fifty, slowest pass 237 ms. It names
+  about one person in three (D106). Regression check: none (docs/eval-results.md).
+- **Tools**: the pre-push checks run side by side (7.5 minutes), and include statecheck, whose refusal used to come only
+  from the hook after they had all passed; the guard reads the history through one git process.
+- **Decisions**: ADR-0064; the `wikimedia.org` line in the guard's allowlist (it covers photos, not films); the pause
+  panel walks by D-pad; made subtitles are listed last and never chosen by themselves. **Spec amendments**: A50 (4.12.0).
+  **Raised**: D106 (low recall and how to lift it), D107 (a sentence searched without the meaning files is slow).
+
+### Phase 23 retrospective
+
+- **What worked**: choosing the rules on one set of captioned stills and judging on another. The threshold that looked
+  best on the first set would have named strangers on the second.
+- **What did not**: recall. One published portrait, often from another decade, is a poor likeness of someone in a film,
+  and no threshold fixes that; the lever is the film's own faces (D106).
+- **What was learned**: a check must compare like with like. A regression appeared to come from the branch and came
+  from the evaluation data having refreshed itself; a copy made for measuring should not be opened by the app.
+- **Next time**: keep a frozen copy of the data for harnesses, and another for running the app.

@@ -1,0 +1,21 @@
+[package]
+name = "sinephile-faces"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Who is on screen: faces found in a paused frame and matched to the film's own cast (SPEC.md Phase 23)."
+
+# No network and no Tauri here: the caller fetches the cast's photos and the frame, and this answers who is in it.
+# ONNX Runtime is already required on every tier (ADR-0015); the two models are an optional download (ADR-0064).
+
+[dependencies]
+ort = { version = "2.0.0-rc.13", features = ["download-binaries"] }
+# Decoding the still and the cast's photos: the version the workspace already pins.
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

@@ -530,13 +530,15 @@ export function noteFocus(): void {
 
 /**
  * Whether what held focus went with its whole screen: nothing it sat in is left on the page
- * below the main area or the masthead. A button that disabled itself, a form replaced by
+ * below the main area, the masthead or the app's root (the player sits beside the page, not
+ * inside it: with the root missing here, leaving it put focus on the title page's stars
+ * whenever its sources took longer to answer than a frame). A button that disabled itself, a form replaced by
  * what it saved, a card a rail dropped: each leaves its section behind. Opening another
  * screen does not, and that screen decides where focus starts.
  */
 function wentWithItsScreen(): boolean {
   const left = lastFocusChain.find((el) => el.isConnected);
-  return !left || left.matches("main, header, body, html");
+  return !left || left.matches("main, header, #root, body, html");
 }
 /** When the stick last moved something (ms, `performance.now`). */
 let lastScrollAt = -Infinity;
@@ -616,8 +618,9 @@ export function setPadMode(on: boolean): void {
 }
 
 export interface GamepadHandlers {
-  /** Returns true if the player took the intent (it is on screen). */
-  player: (intent: Intent) => boolean;
+  /** Returns true if the player took the intent (it is on screen). The D-pad and A say so: paused, they are the
+   * pause screen's (ADR-0043), where the triggers, the keys and the media keys still work the film. */
+  player: (intent: Intent, hand?: "dpad" | "a") => boolean;
   nav: (action: NavAction) => void;
   /** A resting thumb's tilt for the focused tile, in degrees (ADR-0042). */
   tilt?: (rx: number, ry: number) => void;
@@ -668,7 +671,7 @@ export function startGamepad(handlers: GamepadHandlers): () => void {
   const fireDirection = (d: Direction) => {
     const asButton = { up: BUTTON.UP, down: BUTTON.DOWN, left: BUTTON.LEFT, right: BUTTON.RIGHT }[d];
     const intent = playerIntent(asButton);
-    if (!(intent && handlers.player(intent))) handlers.nav({ kind: "move", direction: d });
+    if (!(intent && handlers.player(intent, "dpad"))) handlers.nav({ kind: "move", direction: d });
   };
 
   const tick = (now: number) => {
@@ -709,7 +712,7 @@ export function startGamepad(handlers: GamepadHandlers): () => void {
         // triggers, bumpers and Menu (ADR-0043).
         if (claim?.(b)) continue;
         const intent = playerIntent(b);
-        if (intent && handlers.player(intent)) continue;
+        if (intent && handlers.player(intent, b === BUTTON.A ? "a" : undefined)) continue;
         // View: the player's own full screen while it plays (so it knows, and says "Exit
         // full screen"), the window's everywhere else. Never both.
         if (b === BUTTON.VIEW) {

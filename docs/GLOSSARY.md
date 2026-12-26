@@ -342,3 +342,11 @@ nothing more; its search plugins, feeds and tracker lists are never read.
 **Log-mel spectrogram** *(D100)* — Sound as loudness by pitch band over time, on the scale hearing uses: what Whisper reads.
 
 **Split season** *(Appendix F, I30)* — A season IMDb files as a series of its own while TMDB and file names keep it in the show.
+
+**Face embedding** *(Phase 23)* — A face as 128 numbers that land near each other for one person and apart for two; compared by the angle between them.
+
+**Landmarks** *(Phase 23)* — Five points on a face (eyes, nose, corners of the mouth), used to turn it upright before it is recognised.
+
+**Portrait (P18)** *(Phase 23)* — Wikidata's one picture of a person, on Wikimedia Commons; what a film's cast is compared with when there is no TMDB key.
+
+**Timestamp token** *(D100)* — One of Whisper's words that is not a word but a time, in steps of 0.02 s, which is how a line of speech says when it starts and ends.

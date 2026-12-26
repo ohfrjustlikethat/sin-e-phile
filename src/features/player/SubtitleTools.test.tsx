@@ -25,7 +25,7 @@ function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <SubtitleTools />
+      <SubtitleTools title="Sunrise" />
     </QueryClientProvider>,
   );
 }
