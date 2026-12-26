@@ -805,7 +805,7 @@ pub async fn state_loop(app: AppHandle) {
                 // Phase 21: the display kept awake while playing (I18), the media flyout's play state.
                 let s = rt.player.state();
                 crate::commands::desktop::player_tick(&app, !s.idle, s.paused);
-                crate::commands::binge::tick(&s);
+                crate::commands::binge::tick(&rt.player, &s);
                 let _ = app.emit("player-state", view(&app.state::<AppState>(), &rt));
             }
             None => crate::commands::desktop::player_tick(&app, false, false),

@@ -728,3 +728,42 @@ fn night_mode_brings_talk_and_explosions_together() {
     p.set_night_mode(false).unwrap();
     assert_eq!(p.property("af").as_deref().unwrap_or(""), "");
 }
+
+#[test]
+fn what_comes_of_a_stream_is_written_while_it_plays_and_its_end_on_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_loaded(Duration::from_secs(10)).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    // From its start, as it comes: finished when asked, whole, and nobody's any more.
+    let start = dir.path().join("start.mkv");
+    p.write_coming(&start, 0.0).unwrap();
+    wait_until("it to be here", || {
+        p.state().buffered_until.unwrap_or(0.0) > 5.5
+    });
+    p.stop_writing().unwrap();
+    let long = |path: &Path| {
+        let out = Command::new("ffprobe")
+            .args(["-v", "error", "-show_entries", "format=duration"])
+            .args(["-of", "csv=p=0"])
+            .arg(path)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        said.trim().parse::<f64>().expect(&said)
+    };
+    assert!((long(&start) - 6.0).abs() < 0.3, "{}", long(&start));
+    std::fs::remove_file(&start).unwrap();
+    // The end alone, from the first whole picture after the place asked for.
+    let end = dir.path().join("end.mkv");
+    p.write_coming(&end, 3.0).unwrap();
+    p.stop_writing().unwrap();
+    let end = long(&end);
+    assert!((0.5..4.0).contains(&end), "{end}");
+    // Playing went on.
+    let at = p.state().position.unwrap();
+    wait_until("it to go on", || {
+        p.state().position.unwrap_or(0.0) > at + 0.2
+    });
+}

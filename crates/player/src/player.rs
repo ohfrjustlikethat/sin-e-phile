@@ -394,6 +394,21 @@ impl Player {
         self.prop("pause", if paused { "yes" } else { "no" })
     }
 
+    /// Write what comes of a stream to `path`, from `from` seconds on: what is here already, and the rest as it comes
+    /// (Phase 24). Nothing is fetched for it, and what is written can be read while it grows. Its own clock starts at
+    /// zero. One place at a time; it goes on until [`Player::stop_writing`], or another film.
+    pub fn write_coming(&self, path: &Path, from: f64) -> Result<(), PlayerError> {
+        let (from, path) = (format!("{from:.3}"), path.to_string_lossy());
+        self.mpv
+            .command_async(&["dump-cache", &from, "no", &path])
+            .map_err(PlayerError::Mpv)
+    }
+
+    /// Finish what [`Player::write_coming`] writes: when this returns, the file is whole and nobody has it open.
+    pub fn stop_writing(&self) -> Result<(), PlayerError> {
+        self.cmd(&["dump-cache", "0", "no", ""])
+    }
+
     /// Seek to an absolute time, exactly.
     pub fn seek_to(&self, seconds: f64) -> Result<(), PlayerError> {
         self.cmd(&["seek", &format!("{seconds:.3}"), "absolute+exact"])
@@ -820,7 +835,12 @@ fn pump(mpv: &Mpv, seen: &(Mutex<Seen>, Condvar), pointer: &Mutex<Option<Pointer
             continue;
         }
         if let Some(t) = text {
-            tracing::warn!(target: "mpv", "{t}");
+            // Writing what comes of a stream always says that it is experimental, and where it begins.
+            if t.starts_with("[recorder]") {
+                tracing::debug!(target: "mpv", "{t}");
+            } else {
+                tracing::warn!(target: "mpv", "{t}");
+            }
         }
         let mut s = seen.0.lock().expect("seen");
         match id {

@@ -3,6 +3,7 @@
 //! One thread reads, behind everything else on the PC. It is told what plays, reads that season first, and reads
 //! nothing else while a film is on. What it finds is kept in the library, and the player is told to look again.
 
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
@@ -10,12 +11,12 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use sinephile_binge::evidence::Ffmpeg;
 use sinephile_binge::habit::{self, Skip};
-use sinephile_binge::live::{Due, Live, Stream};
+use sinephile_binge::live::{Due, Live, Stream, Write};
 use sinephile_binge::next::{next, source, Want};
 use sinephile_binge::parts::{parts, replaced};
 use sinephile_binge::read::{Reader, Stopped};
 use sinephile_binge::shelf::{Shelf, BUDGET_BYTES};
-use sinephile_binge::{torrent_source, RULES};
+use sinephile_binge::{torrent_source, web_source, RULES};
 use sinephile_persistence::repositories::{SegmentRead, SegmentRepository, SegmentRow};
 use sinephile_persistence::Db;
 use sinephile_segments::named::Chapter;
@@ -32,24 +33,59 @@ const LOOK_AGAIN: Duration = Duration::from_secs(300);
 /// What is playing, as the reading sees it.
 struct Now {
     item: i64,
-    /// This copy's name, when it is one that is read: a file of the library, or of a torrent.
+    /// This copy's name, when it is one that is read: a file of the library or of a torrent, or a web stream.
     source: Option<String>,
     target: String,
-    /// A torrent's, followed as it comes. Its season is filled in when it opens.
+    /// A stream's, followed as it comes, with its season's episodes.
     live: Option<(Live, Vec<i64>)>,
+    /// Where the player writes a web stream's parts, and the one there now.
+    coming: Option<(PathBuf, Option<PathBuf>)>,
 }
 
 static NOW: Mutex<Option<Now>> = Mutex::new(None);
-/// What the reading thread is asked for: something changed, and a part of a stream that is here.
-static ASKED: Mutex<Option<(Stream, Due)>> = Mutex::new(None);
+/// Parts of a stream that are here and not read yet: of its start the longest, and its end.
+static ASKED: Mutex<Asked> = Mutex::new(Asked {
+    start: None,
+    end: None,
+});
 static BELL: Condvar = Condvar::new();
-/// Counts up when what plays changes, and when a stream has something to read: reading under way stops for it.
+/// Counts up when what plays changes, and when more of a stream's start is here: reading under way stops for it.
 static TURN: AtomicU64 = AtomicU64::new(0);
 
-fn ring() {
+/// Each written part has a name of its own: the last one may still be being read.
+static WRITTEN: AtomicU64 = AtomicU64::new(0);
+
+/// Less free than this, and no web stream is written.
+const ROOM: u64 = 5_000_000_000;
+
+struct Asked {
+    start: Option<(Stream, Due)>,
+    end: Option<(Stream, Due)>,
+}
+
+/// Something else plays, or nothing: what was asked for of the last one is not wanted.
+fn turn_to(now: Option<Now>) {
+    *NOW.lock().expect("now") = now;
     // Under the lock the reading thread waits with, so that it is never missed between its look and its wait.
-    let _asked = ASKED.lock().expect("asked");
+    let mut asked = ASKED.lock().expect("asked");
+    *asked = Asked {
+        start: None,
+        end: None,
+    };
     TURN.fetch_add(1, Ordering::SeqCst);
+    BELL.notify_all();
+}
+
+fn ask_for(stream: Stream, due: Due) {
+    let mut asked = ASKED.lock().expect("asked");
+    match due {
+        Due::Head { .. } => {
+            asked.start = Some((stream, due));
+            TURN.fetch_add(1, Ordering::SeqCst);
+        }
+        // An end that is here soon after the start waits for it to be read.
+        Due::End { .. } => asked.end = Some((stream, due)),
+    }
     BELL.notify_all();
 }
 
@@ -62,37 +98,79 @@ pub(crate) async fn opened(state: &AppState, item: Option<i64>, target: &str) {
     let route = state
         .torrent_if_started()
         .and_then(|t| t.server.route_of(target));
+    let season = repo.season_of(item).await.unwrap_or_default();
+    let mut coming = None;
     let (source, live) = match route {
-        Some(route) => {
-            let season = repo.season_of(item).await.unwrap_or_default();
-            (
-                Some(torrent_source(&route)),
-                Some((Live::default(), season)),
-            )
+        Some(route) => (
+            Some(torrent_source(&route)),
+            Some((Live::default(), season)),
+        ),
+        None if target.starts_with("http://") || target.starts_with("https://") => {
+            let read = state
+                .effective_tier()
+                .allows(Capability::BingeDetection)
+                .then(|| state.data_dir().zip(state.player()))
+                .flatten()
+                .filter(|_| super::downloads::free_disk() > ROOM);
+            match read {
+                Some((dir, rt)) => {
+                    let duration = rt.player.state().duration.unwrap_or(0.0);
+                    let bytes = rt.player.property("file-size").and_then(|b| b.parse().ok());
+                    let each_second = bytes
+                        .filter(|_| duration > 0.0)
+                        .map(|b: u64| b as f64 / duration);
+                    coming = Some((written_in(&dir), None));
+                    (
+                        Some(web_source(item, bytes, duration)),
+                        Some((Live::web(season.len() > 1, each_second), season)),
+                    )
+                }
+                None => (None, None),
+            }
         }
         None => {
             let here = repo.local_titles().await.unwrap_or_default();
             (here.iter().find(|t| t.path == target).map(source), None)
         }
     };
-    *NOW.lock().expect("now") = Some(Now {
+    turn_to(Some(Now {
         item,
         source,
         target: target.into(),
         live,
-    });
-    ring();
+        coming,
+    }));
 }
 
 /// Nothing plays any more.
 pub(crate) fn closed() {
-    if NOW.lock().expect("now").take().is_some() {
-        ring();
+    if NOW.lock().expect("now").is_some() {
+        turn_to(None);
     }
 }
 
-/// The player's place, four times a second: a stream's part that is here is asked for.
-pub(crate) fn tick(s: &sinephile_player::State) {
+/// The folder a web stream's parts are written to while they are read.
+fn written_in(data: &Path) -> PathBuf {
+    data.join("cache").join("coming")
+}
+
+/// Written parts nobody needs any more. One still open is taken the next time.
+fn sweep(data: &Path) {
+    let now = NOW.lock().expect("now");
+    let kept = now.as_ref().and_then(|n| n.coming.as_ref()?.1.as_ref());
+    for file in std::fs::read_dir(written_in(data))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        if Some(&file.path()) != kept {
+            let _ = std::fs::remove_file(file.path());
+        }
+    }
+}
+
+/// The player's place, four times a second: a stream's part that is here is asked for, and a web stream's written.
+pub(crate) fn tick(player: &sinephile_player::Player, s: &sinephile_player::State) {
     let (Some(at), Some(duration), false) = (s.position, s.duration, s.seeking) else {
         return;
     };
@@ -103,18 +181,61 @@ pub(crate) fn tick(s: &sinephile_player::State) {
     let (Some((live, season)), Some(source)) = (now.live.as_mut(), now.source.as_ref()) else {
         return;
     };
-    let Some(due) = live.see(at, s.buffered_until.unwrap_or(at), duration) else {
+    let due = live.see(at, s.buffered_until.unwrap_or(at), duration);
+    if let Some((dir, written)) = &mut now.coming {
+        match live.write(duration) {
+            Some(Write::From(from)) => {
+                let n = WRITTEN.fetch_add(1, Ordering::SeqCst);
+                let path = dir.join(format!("{}-{n}.mkv", std::process::id()));
+                let begun = std::fs::create_dir_all(&*dir)
+                    .map_err(|e| e.to_string())
+                    .and_then(|()| player.write_coming(&path, from).map_err(|e| e.to_string()));
+                match begun {
+                    Ok(()) => *written = Some(path),
+                    Err(error) => tracing::warn!(%error, "a stream's parts are not written"),
+                }
+            }
+            Some(Write::Stop) => {
+                let _ = player.stop_writing();
+                if let Some(path) = written.take() {
+                    let _ = std::fs::remove_file(path);
+                }
+            }
+            None => {}
+        }
+    }
+    let Some(due) = due else {
         return;
+    };
+    let target = match &now.coming {
+        // Its end is all here: the file is finished, so that it says how long it is.
+        Some((_, Some(path))) => {
+            if matches!(due, Due::End { .. }) {
+                let _ = player.stop_writing();
+            }
+            path.to_string_lossy().into_owned()
+        }
+        Some((_, None)) => return,
+        None => now.target.clone(),
     };
     let stream = Stream {
         item: now.item,
         source: source.clone(),
-        target: now.target.clone(),
+        target,
         duration,
         season: season.clone(),
+        written: now.coming.is_some(),
     };
-    *ASKED.lock().expect("asked") = Some((stream, due));
-    ring();
+    ask_for(stream, due);
+}
+
+/// A part was read: what was written of it can go.
+fn read_of(source: &str, due: Due) {
+    if let Some(now) = NOW.lock().expect("now").as_mut() {
+        if let (true, Some((live, _))) = (now.source.as_deref() == Some(source), &mut now.live) {
+            live.done(due);
+        }
+    }
 }
 
 /// The reading thread, for as long as the app runs.
@@ -126,16 +247,19 @@ pub fn start(app: AppHandle) {
         loop {
             let asked = {
                 let asked = ASKED.lock().expect("asked");
-                let quiet = |_: &mut Option<_>| TURN.load(Ordering::SeqCst) == turn;
+                let quiet = |a: &mut Asked| {
+                    a.start.is_none() && a.end.is_none() && TURN.load(Ordering::SeqCst) == turn
+                };
                 let (mut asked, _) = BELL.wait_timeout_while(asked, wait, quiet).expect("bell");
                 turn = TURN.load(Ordering::SeqCst);
-                asked.take()
+                asked.start.take().or_else(|| asked.end.take())
             };
             let state = app.state::<AppState>();
             let (Some(db), Some(dir)) = (state.db(), state.data_dir()) else {
                 continue;
             };
             wait = LOOK_AGAIN;
+            sweep(&dir);
             if !state.effective_tier().allows(Capability::BingeDetection) {
                 continue;
             }
@@ -260,6 +384,7 @@ fn read_stream(
     due: Due,
 ) -> Result<usize, Stopped> {
     let found = reader.stream(stream, due)?;
+    read_of(&stream.source, due);
     let kinds: &[&str] = match due {
         Due::Head { .. } => &["opening", "recap"],
         Due::End { .. } => &["credits"],

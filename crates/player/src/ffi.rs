@@ -79,6 +79,7 @@ type FnSetPropertyString =
     unsafe extern "C" fn(*mut mpv_handle, *const c_char, *const c_char) -> c_int;
 type FnGetPropertyString = unsafe extern "C" fn(*mut mpv_handle, *const c_char) -> *mut c_char;
 type FnCommand = unsafe extern "C" fn(*mut mpv_handle, *mut *const c_char) -> c_int;
+type FnCommandAsync = unsafe extern "C" fn(*mut mpv_handle, u64, *mut *const c_char) -> c_int;
 type FnWaitEvent = unsafe extern "C" fn(*mut mpv_handle, f64) -> *mut mpv_event;
 type FnErrorString = unsafe extern "C" fn(c_int) -> *const c_char;
 type FnRequestLogMessages = unsafe extern "C" fn(*mut mpv_handle, *const c_char) -> c_int;
@@ -95,6 +96,7 @@ pub struct Mpv {
     set_property_string: RawFn<FnSetPropertyString>,
     get_property_string: RawFn<FnGetPropertyString>,
     command: RawFn<FnCommand>,
+    command_async: RawFn<FnCommandAsync>,
     wait_event: RawFn<FnWaitEvent>,
     error_string: RawFn<FnErrorString>,
     request_log_messages: RawFn<FnRequestLogMessages>,
@@ -123,6 +125,14 @@ unsafe fn resolve<T: Copy>(lib: &Library, name: &[u8]) -> Result<RawFn<T>, Strin
 unsafe impl Send for Mpv {}
 unsafe impl Sync for Mpv {}
 
+/// The arguments as mpv takes them: C strings, and a null after the last.
+fn with_args<T>(args: &[&str], call: impl FnOnce(*mut *const c_char) -> T) -> T {
+    let owned: Vec<CString> = args.iter().map(|a| CString::new(*a).unwrap()).collect();
+    let mut ptrs: Vec<*const c_char> = owned.iter().map(|c| c.as_ptr()).collect();
+    ptrs.push(std::ptr::null());
+    call(ptrs.as_mut_ptr())
+}
+
 impl Mpv {
     pub fn load(dll: &Path) -> Result<Self, String> {
         unsafe {
@@ -135,6 +145,7 @@ impl Mpv {
             let set_property_string = resolve(&lib, b"mpv_set_property_string\0")?;
             let get_property_string = resolve(&lib, b"mpv_get_property_string\0")?;
             let command = resolve(&lib, b"mpv_command\0")?;
+            let command_async = resolve(&lib, b"mpv_command_async\0")?;
             let wait_event = resolve(&lib, b"mpv_wait_event\0")?;
             let error_string = resolve(&lib, b"mpv_error_string\0")?;
             let request_log_messages = resolve(&lib, b"mpv_request_log_messages\0")?;
@@ -154,6 +165,7 @@ impl Mpv {
                 set_property_string,
                 get_property_string,
                 command,
+                command_async,
                 wait_event,
                 error_string,
                 request_log_messages,
@@ -209,11 +221,19 @@ impl Mpv {
     }
 
     pub fn command(&self, args: &[&str]) -> Result<(), String> {
-        let owned: Vec<CString> = args.iter().map(|a| CString::new(*a).unwrap()).collect();
-        let mut ptrs: Vec<*const c_char> = owned.iter().map(|c| c.as_ptr()).collect();
-        ptrs.push(std::ptr::null()); // mpv_command takes a NULL-terminated array
-        let rc = unsafe { (self.command.0)(self.handle, ptrs.as_mut_ptr()) };
-        self.check(rc, &format!("command {args:?}"))
+        with_args(args, |ptrs| {
+            let rc = unsafe { (self.command.0)(self.handle, ptrs) };
+            self.check(rc, &format!("command {args:?}"))
+        })
+    }
+
+    /// A command that lasts, such as writing what comes of a stream: asked for, and not waited for. mpv copies the
+    /// arguments before it returns.
+    pub fn command_async(&self, args: &[&str]) -> Result<(), String> {
+        with_args(args, |ptrs| {
+            let rc = unsafe { (self.command_async.0)(self.handle, 0, ptrs) };
+            self.check(rc, &format!("command {args:?}"))
+        })
     }
 
     /// Block up to `timeout` seconds for the next event.
