@@ -60,6 +60,16 @@ impl Player {
         self.load_with(channel.address, &options(&with))
     }
 
+    /// Open something a channel has already shown, which is played as a film is. `start` resumes.
+    pub fn load_kept(&self, channel: &Channel<'_>, start: Option<f64>) -> Result<(), PlayerError> {
+        let start = start.filter(|s| *s > 0.0).map(|s| format!("{s:.3}"));
+        let mut with = asked(channel);
+        if let Some(start) = &start {
+            with.push(("start", start));
+        }
+        self.load_with(channel.address, &options(&with))
+    }
+
     /// The part of the channel that is here. None until there is some.
     pub fn window(&self) -> Option<Window> {
         let state = self.cached();

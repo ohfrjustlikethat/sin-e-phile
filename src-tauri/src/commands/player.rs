@@ -102,7 +102,11 @@ pub async fn player_open(
     start: Option<f64>,
     media_item_id: Option<i32>,
 ) -> Result<(), String> {
-    tracing::info!(%target, ?start, "player open");
+    tracing::info!(target = %sinephile_player::quiet(&target), ?start, "player open");
+    // What a channel has already shown is asked for by its place in the guide, and comes from an address that is as
+    // secret as a password (Phase 25).
+    let kept = super::live::archived(&state, &target).await?;
+    let target = kept.as_ref().map_or(target, |p| p.address.clone());
     let t0 = std::time::Instant::now();
     let rt = runtime(&app, &state)
         .inspect_err(|e| tracing::error!(error = %e, "player could not start"))?;
@@ -126,6 +130,7 @@ pub async fn player_open(
         rt: rt.clone(),
         generation,
         memory,
+        kept,
     });
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
@@ -199,6 +204,40 @@ pub async fn player_open(
     Ok(())
 }
 
+/// The player for a television channel (Phase 25), in place of whatever it was playing: which opening it is.
+pub(crate) async fn begin_channel(
+    app: &AppHandle,
+    state: &AppState,
+) -> Result<(Arc<PlayerRuntime>, u64), String> {
+    let rt = runtime(app, state)?;
+    let sound_busy = apply_audio(state, &rt).await;
+    let _ = app.emit("player-sound-busy", sound_busy);
+    let generation = OPENS.fetch_add(1, Ordering::SeqCst) + 1;
+    super::faces::let_go();
+    super::binge::closed();
+    rt.host.lock().expect("host").hide();
+    // What was set for a film is not the channel's: its shape, its shift, its subtitles.
+    let p = &rt.player;
+    p.set_repeat(None, None).map_err(err)?;
+    p.set_subtitles(None).map_err(err)?;
+    p.set_second_subtitles(None).map_err(err)?;
+    p.set_audio_delay(0.0).map_err(err)?;
+    p.set_framing("auto", 100).map_err(err)?;
+    p.set_paused(false).map_err(err)?;
+    super::playback::drop_next(state).await;
+    Ok((rt, generation))
+}
+
+/// Whether this opening is still what the player is for.
+pub(crate) fn is_current(generation: u64) -> bool {
+    OPENS.load(Ordering::SeqCst) == generation
+}
+
+/// The player has this opening now.
+pub(crate) fn loaded(generation: u64) {
+    LOADED.store(generation, Ordering::SeqCst);
+}
+
 /// Every `player_open` and `player_close` counts up; a fallback loop from an older one
 /// sees the count move and stops, so it never opens a copy over the next film.
 static OPENS: AtomicU64 = AtomicU64::new(0);
@@ -211,11 +250,19 @@ struct AppScreen {
     rt: Arc<PlayerRuntime>,
     generation: u64,
     memory: super::subtitles::Memory,
+    /// What a channel has shown, and how its service is asked for it.
+    kept: Option<sinephile_live::plays::Play>,
 }
 
 impl Screen for AppScreen {
     fn open(&self, target: &str, start: Option<f64>) -> Result<(), String> {
-        self.rt.player.load(target, start).map_err(err)?;
+        match &self.kept {
+            Some(play) => {
+                let channel = super::live::channel(play, target);
+                self.rt.player.load_kept(&channel, start).map_err(err)?;
+            }
+            None => self.rt.player.load(target, start).map_err(err)?,
+        }
         LOADED.store(self.generation, Ordering::SeqCst);
         Ok(())
     }

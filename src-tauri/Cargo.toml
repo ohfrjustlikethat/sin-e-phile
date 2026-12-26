@@ -88,6 +88,8 @@ sinephile-whisper = { path = "../crates/whisper" }
 sinephile-faces = { path = "../crates/faces" }
 sinephile-segments = { path = "../crates/segments" }
 sinephile-binge = { path = "../crates/binge" }
+sinephile-live = { path = "../crates/live" }
+reqwest = { version = "=0.12.24", default-features = false }
 sinephile-taste = { path = "../crates/taste" }
 notify = { version = "=8.2.0", default-features = false }
 

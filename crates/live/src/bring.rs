@@ -6,11 +6,12 @@ use std::path::{Path, PathBuf};
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use sinephile_persistence::repositories::episodes::EpisodeRepository;
 use sinephile_persistence::repositories::live::{
     ListedChannel, LiveProgramme, LiveRepository, LiveSource, NewLiveSource,
 };
 use sinephile_persistence::repositories::{MediaRepository, SearchRepository};
-use sinephile_persistence::{secrets, Db, DbError};
+use sinephile_persistence::{secrets, Db, DbError, IdSource};
 use url::Url;
 
 use crate::fetch::{self, Trouble};
@@ -140,7 +141,7 @@ impl Where {
     }
 
     /// The address of a source's guide, when the person gave one.
-    fn guide(source: &LiveSource) -> Result<Option<String>, BringError> {
+    pub fn guide(source: &LiveSource) -> Result<Option<String>, BringError> {
         match &source.guide_secret {
             Some(secret) => secrets::unwrap(secret)
                 .map(Some)
@@ -527,6 +528,26 @@ pub async fn place(db: &Db, now: i64) -> Result<usize, DbError> {
     }
     repo.place(&found).await?;
     Ok(found.len())
+}
+
+/// The title a programme is: the film, or the episode of a show it says it is. None for a show that does not say which:
+/// a whole show is nothing to have watched.
+pub async fn title_of(db: &Db, p: &LiveProgramme) -> Result<Option<i64>, DbError> {
+    let Some(id) = p.media_item_id else {
+        return Ok(None);
+    };
+    let item = MediaRepository::new(db).by_id(id).await?;
+    if item.is_some_and(|m| m.kind.is_film()) {
+        return Ok(Some(id));
+    }
+    match (p.season, p.episode) {
+        (Some(season), Some(episode)) => {
+            let episodes = EpisodeRepository::new(db);
+            let found = episodes.resolve_seasonal(id, IdSource::Imdb, season, episode);
+            Ok(found.await?.map(|e| e.episode_id))
+        }
+        _ => Ok(None),
+    }
 }
 
 #[cfg(test)]

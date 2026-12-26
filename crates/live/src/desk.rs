@@ -208,7 +208,7 @@ impl Desk {
     }
 
     async fn begin(
-        &self,
+        &mut self,
         db: &Db,
         r: &Recording,
     ) -> Result<Result<(Box<dyn Tape>, PathBuf), String>, DbError> {

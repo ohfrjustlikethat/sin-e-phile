@@ -39,6 +39,11 @@ impl Answer {
         *self == Self::Plays
     }
 
+    /// It said that it sends as many streams as it will: nothing about whether the channel is there.
+    pub fn busy(&self) -> bool {
+        matches!(self, Self::Refused(429 | 509))
+    }
+
     /// In a person's words, after the channel's name. `None` for one that plays.
     pub fn why(&self) -> Option<String> {
         Some(match self {

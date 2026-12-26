@@ -383,6 +383,27 @@ pub(crate) async fn home_cards(
         .collect())
 }
 
+/// Of these titles, the ones this profile would like most, the best first (Phase 25: what is on television tonight).
+pub(crate) async fn liked_of(
+    state: &AppState,
+    ids: &[i64],
+    k: usize,
+) -> Result<Vec<HomeCard>, String> {
+    let db = state.db().ok_or("the library is still opening")?;
+    let me = state.profile().await?;
+    let kids = crate::commands::profiles::kids(state).await;
+    let today = sinephile_taste::model::day_of(&sinephile_downloads::now_iso()).unwrap_or(0.0);
+    let best = match state.engine() {
+        Some(engine) => {
+            let mut engine = engine.lock().await;
+            let semantic = engine.semantic_mut();
+            sinephile_taste::on_air::best(&db, semantic, me, kids, &MODELS, today, ids, k).await
+        }
+        None => sinephile_taste::on_air::best(&db, None, me, kids, &MODELS, today, ids, k).await,
+    };
+    home_cards(&db, &best.map_err(|e| e.to_string())?).await
+}
+
 /// The watchlist page (Appendix F, I39): what this profile saved, newest first.
 #[tauri::command]
 #[specta::specta]

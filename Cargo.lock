@@ -5609,6 +5609,7 @@ name = "sin-e-phile"
 version = "0.1.0"
 dependencies = [
  "notify",
+ "reqwest 0.12.24",
  "serde",
  "serde_json",
  "sinephile-artwork",
@@ -5621,6 +5622,7 @@ dependencies = [
  "sinephile-faces",
  "sinephile-imports",
  "sinephile-library",
+ "sinephile-live",
  "sinephile-metadata-api",
  "sinephile-persistence",
  "sinephile-playback",

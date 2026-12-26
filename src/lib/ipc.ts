@@ -7,6 +7,121 @@ import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
+	liveSources: () => typedError<LiveSourceView[], string>(__TAURI_INVOKE("live_sources")),
+	/**  Add a playlist: read it, keep it, and read its guide in the background. Its id. */
+	liveAdd: (place: LivePlace, name: string, guide: string | null) => typedError<number, string>(__TAURI_INVOKE("live_add", { place, name, guide })),
+	liveRename: (id: number, name: string) => typedError<null, string>(__TAURI_INVOKE("live_rename", { id, name })),
+	/**  The address of its guide, or none to go by the one its list names. */
+	liveSetGuide: (id: number, guide: string | null) => typedError<null, string>(__TAURI_INVOKE("live_set_guide", { id, guide })),
+	/**  The address or the sign-in, entered again. */
+	liveSignInAgain: (id: number, place: LivePlace) => typedError<null, string>(__TAURI_INVOKE("live_sign_in_again", { id, place })),
+	liveRemove: (id: number) => typedError<null, string>(__TAURI_INVOKE("live_remove", { id })),
+	/**  Read a list and its guide again now. */
+	liveRefresh: (id: number) => typedError<null, string>(__TAURI_INVOKE("live_refresh", { id })),
+	/**  Choose a playlist file. */
+	livePickFile: () => __TAURI_INVOKE<string | null>("live_pick_file"),
+	livePage: (ask: LiveAsk, from: number, count: number) => typedError<LivePage, string>(__TAURI_INVOKE("live_page", { ask, from, count })),
+	liveCounts: () => typedError<LiveCounts, string>(__TAURI_INVOKE("live_counts")),
+	/**  What some channels show between two moments (seconds since 1970). */
+	liveGuide: (channelIds: number[], from: number, until: number) => typedError<GuideRow[], string>(__TAURI_INVOKE("live_guide", { channelIds, from, until })),
+	liveChannel: (id: number) => typedError<{
+	id: number,
+	source_id: number,
+	number: number | null,
+	name: string,
+	/**  "4K" | "FHD" | "HD" | "SD" */
+	picture: string | null,
+	category: string | null,
+	country: string | null,
+	has_logo: boolean,
+	/**  Its list no longer has it. */
+	gone: boolean,
+	/**  Why it did not answer, the last time it was asked and lately. */
+	dead: string | null,
+	favourite: boolean,
+	kept_days: number,
+	now: ProgrammeView | null,
+	next: ProgrammeView | null,
+} | null, string>(__TAURI_INVOKE("live_channel", { id })),
+	/**
+	 *  The channel `step` places on from one, among those asked for, past any that do not answer; round to the start after
+	 *  the last.
+	 */
+	liveBeside: (ask: LiveAsk, id: number, step: number) => typedError<{
+	id: number,
+	source_id: number,
+	number: number | null,
+	name: string,
+	/**  "4K" | "FHD" | "HD" | "SD" */
+	picture: string | null,
+	category: string | null,
+	country: string | null,
+	has_logo: boolean,
+	/**  Its list no longer has it. */
+	gone: boolean,
+	/**  Why it did not answer, the last time it was asked and lately. */
+	dead: string | null,
+	favourite: boolean,
+	kept_days: number,
+	now: ProgrammeView | null,
+	next: ProgrammeView | null,
+} | null, string>(__TAURI_INVOKE("live_beside", { ask, id, step })),
+	/**  Where a channel is among those asked for, from the first: a list opens with it in view. */
+	livePlace: (ask: LiveAsk, id: number) => typedError<number | null, string>(__TAURI_INVOKE("live_place", { ask, id })),
+	/**  The channel a number typed on the remote names: its list's own number, or else its place in what is shown. */
+	liveNumber: (ask: LiveAsk, number: number) => typedError<{
+	id: number,
+	source_id: number,
+	number: number | null,
+	name: string,
+	/**  "4K" | "FHD" | "HD" | "SD" */
+	picture: string | null,
+	category: string | null,
+	country: string | null,
+	has_logo: boolean,
+	/**  Its list no longer has it. */
+	gone: boolean,
+	/**  Why it did not answer, the last time it was asked and lately. */
+	dead: string | null,
+	favourite: boolean,
+	kept_days: number,
+	now: ProgrammeView | null,
+	next: ProgrammeView | null,
+} | null, string>(__TAURI_INVOKE("live_number", { ask, number })),
+	liveFavourite: (id: number, on: boolean) => typedError<null, string>(__TAURI_INVOKE("live_favourite", { id, on })),
+	liveOrderFavourites: (ids: number[]) => typedError<null, string>(__TAURI_INVOKE("live_order_favourites", { ids })),
+	/**  A channel's logo, when this profile chose artwork: it comes from wherever its list says. */
+	liveLogo: (id: number) => typedError<string | null, string>(__TAURI_INVOKE("live_logo", { id })),
+	/**
+	 *  Watch a channel. A service that allows one stream at a time cannot also be recorded from, so a recording in the way
+	 *  is said first; `anyway` opens it all the same.
+	 */
+	liveOpen: (id: number, anyway: boolean) => typedError<LiveOpened, string>(__TAURI_INVOKE("live_open", { id, anyway })),
+	/**  Go to a moment of what is kept (the player's seconds), or to the present. */
+	liveSeek: (to: number | null) => typedError<null, string>(__TAURI_INVOKE("live_seek", { to })),
+	/**  Pause it, with its picture on the screen, or go on. */
+	livePause: (paused: boolean) => typedError<null, string>(__TAURI_INVOKE("live_pause", { paused })),
+	/**  The size to play channels in from now on; none leaves it to the app. */
+	liveQuality: (height: number | null) => typedError<null, string>(__TAURI_INVOKE("live_quality", { height })),
+	/**  Ask one channel whether it is there. Why it is not, when it is not. */
+	liveCheckOne: (id: number) => typedError<string | null, string>(__TAURI_INVOKE("live_check_one", { id })),
+	/**  Ask every channel there is of what is asked for, in the background: `live-checking` says how far it is. */
+	liveCheck: (ask: LiveAsk) => typedError<null, string>(__TAURI_INVOKE("live_check", { ask })),
+	liveCheckStop: () => __TAURI_INVOKE<void>("live_check_stop"),
+	/**
+	 *  A film on a channel was watched for a while: counted like one watched from anywhere else. `played` is seconds of it,
+	 *  by the programme's own start.
+	 */
+	liveWatched: (channelId: number, start: number, played: number | null) => typedError<null, string>(__TAURI_INVOKE("live_watched", { channelId, start, played })),
+	/**  Record a programme (by its start), or from now for an hour when the guide says nothing. */
+	liveRecord: (channelId: number, start: number | null) => typedError<RecordingAsked, string>(__TAURI_INVOKE("live_record", { channelId, start })),
+	liveRecordings: () => typedError<RecordingView[], string>(__TAURI_INVOKE("live_recordings")),
+	/**  Stop one that is running, keeping what there is of it; one that has not begun is taken off the list. */
+	liveStopRecording: (id: number) => typedError<null, string>(__TAURI_INVOKE("live_stop_recording", { id })),
+	/**  Take a recording off the list, and to the Recycle Bin with its files when asked. */
+	liveRemoveRecording: (id: number, deleteFiles: boolean) => typedError<null, string>(__TAURI_INVOKE("live_remove_recording", { id, deleteFiles })),
+	/**  What is on in the next hours that this person would like most. */
+	liveTonight: () => typedError<OnTonight[], string>(__TAURI_INVOKE("live_tonight")),
 	/**
 	 *  The detected hardware profile and the tier in force.
 	 * 
@@ -1277,6 +1392,11 @@ export type GapView = {
 	missing: number[],
 };
 
+export type GuideRow = {
+	channel_id: number,
+	programmes: ProgrammeView[],
+};
+
 /**
  *  What detection actually found. Shown verbatim in Settings (§8: "in plain
  *  language. This is a nice UI moment, not an apology").
@@ -1466,6 +1586,119 @@ export type ListViews = {
 	moods: MoodChoice[],
 };
 
+/**  Which channels, in the page's words. */
+export type LiveAsk = {
+	/**  "all" | "favourites" | "recent" */
+	of: string,
+	category: string | null,
+	country: string | null,
+	source_id: number | null,
+	/**  Part of a channel's name, or of what is on. */
+	text: string | null,
+	hide_dead: boolean,
+};
+
+export type LiveChannelView = {
+	id: number,
+	source_id: number,
+	number: number | null,
+	name: string,
+	/**  "4K" | "FHD" | "HD" | "SD" */
+	picture: string | null,
+	category: string | null,
+	country: string | null,
+	has_logo: boolean,
+	/**  Its list no longer has it. */
+	gone: boolean,
+	/**  Why it did not answer, the last time it was asked and lately. */
+	dead: string | null,
+	favourite: boolean,
+	kept_days: number,
+	now: ProgrammeView | null,
+	next: ProgrammeView | null,
+};
+
+/**  How far the asking of a list is. */
+export type LiveCheckView = {
+	done: number,
+	all: number,
+	dead: number,
+	/**  It has ended, or was stopped. */
+	over: boolean,
+};
+
+export type LiveCount = {
+	/**  What to ask for: a category as the list calls it, or a country by its two letters. */
+	of: string,
+	count: number,
+};
+
+export type LiveCounts = {
+	all: number,
+	favourites: number,
+	recent: number,
+	categories: LiveCount[],
+	countries: LiveCount[],
+	/**  How many days back some service keeps what its channels showed, and how far on the guide goes. */
+	kept_days: number,
+	guide_until: number | null,
+};
+
+/**  What came of asking for a channel. */
+export type LiveOpened = {
+	/**  The one recording that is in the way, by its title: this service allows one stream at a time. */
+	busy: string | null,
+};
+
+export type LivePage = {
+	total: number,
+	from: number,
+	channels: LiveChannelView[],
+};
+
+/**  Where a list is, as the person fills it in. */
+export type LivePlace = { kind: "address"; address: string } | { kind: "file"; path: string } | { kind: "account"; server: string; user: string; password: string };
+
+export type LiveSourceView = {
+	id: number,
+	/**  "address" | "file" | "account" */
+	kind: string,
+	name: string,
+	/**  The guide the person gave, as it may be shown: one with a sign-in in it only by who it is. */
+	guide: string | null,
+	channels: number,
+	/**  How many streams the service allows at once, and when the subscription ends (seconds since 1970). */
+	at_once: number | null,
+	ends: number | null,
+	read_at: number | null,
+	guide_read_at: number | null,
+	/**  Why the list, or its guide, could not be read the last time it was tried. */
+	trouble: string | null,
+	guide_trouble: string | null,
+	/**  It is being read now. */
+	reading: boolean,
+};
+
+/**  The channel being watched, twice a second. */
+export type LiveStateView = {
+	channel_id: number,
+	/**  It has shown a picture since it was opened. */
+	started: boolean,
+	paused: boolean,
+	/**  What can be watched, in the player's seconds, and where it is. `to` is the present. */
+	from: number | null,
+	to: number | null,
+	at: number | null,
+	/**  The heights it is sent in, the best first; the one playing; the one asked for, or none when the app chooses. */
+	heights: number[],
+	height: number | null,
+	wanted: number | null,
+	/**  It stopped, and is being opened again. */
+	again: boolean,
+	/**  It is not coming, and why. */
+	gave_up: string | null,
+};
+
 /**  Whether this PC can make subtitles, and which film it is making them for. */
 export type MadeView = {
 	/**  This PC's tier runs it (Tier 2, `Capability::LocalTranscription`). */
@@ -1510,6 +1743,15 @@ export type NewEpisodeView = {
 export type OnScreenView = {
 	person_id: number,
 	face: string,
+};
+
+/**  A film or a show of the catalogue's that is on one of the person's channels. */
+export type OnTonight = {
+	card: HomeCard,
+	channel_id: number,
+	channel: string,
+	start: number,
+	stop: number,
 };
 
 /**  A link resolved to something the player opens. */
@@ -1651,6 +1893,26 @@ export type ProfileView = {
 	active: boolean,
 };
 
+export type ProgrammeView = {
+	/**  Seconds since 1970. */
+	start: number,
+	stop: number,
+	title: string,
+	subtitle: string | null,
+	about: string | null,
+	category: string | null,
+	year: number | null,
+	season: number | null,
+	episode: number | null,
+	new: boolean,
+	/**  The catalogue's title it is. */
+	media_item_id: number | null,
+	/**  It is over, or begun, and the service still has it. */
+	kept: boolean,
+	/**  The recording asked for of it. */
+	recording: number | null,
+};
+
 export type RailView = {
 	key: string,
 	title: string,
@@ -1667,6 +1929,30 @@ export type RatingView = {
 	/**  Out of ten. */
 	score: number | null,
 	votes: number | null,
+};
+
+/**  A recording asked for, and what may go wrong with it. */
+export type RecordingAsked = {
+	id: number,
+	warning: string | null,
+};
+
+export type RecordingView = {
+	id: number,
+	channel_id: number | null,
+	channel: string,
+	title: string,
+	subtitle: string | null,
+	season: number | null,
+	episode: number | null,
+	start: number,
+	stop: number,
+	/**  "waiting" | "recording" | "done" | "short" | "missed" | "failed" */
+	state: string,
+	why: string | null,
+	files: string[],
+	bytes: number | null,
+	media_item_id: number | null,
 };
 
 export type RestoredView = {
@@ -1992,6 +2278,12 @@ export type StatsView = {
 	year: YearView,
 	/**  What is on this PC, by resolution and codec. */
 	shelves: ShelfView[],
+};
+
+/**  What the page asks about before the app closes. */
+export type StillRunning = {
+	downloads: number,
+	recordings: number,
 };
 
 export type StorageView = {

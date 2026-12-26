@@ -6,12 +6,14 @@
 //! - `archive` asks for what a channel has already shown; `record` says when to record and what to call it.
 //! - `fetch` asks a service for them, `bring` puts them in the database, `plays` keeps where a channel plays from, which
 //!   is as secret as a password, and `titles` finds the catalogue's films among what is on.
-//! - `answer` tells a channel that is there from one that is not, and `quality` which of its pictures to play.
+//! - `answer` tells a channel that is there from one that is not, `check` asks a whole list, and `quality` says which of
+//!   its pictures to play.
 //! - `watch` says what to do about the channel being watched, and `desk` makes the recordings.
 
 pub mod answer;
 pub mod archive;
 pub mod bring;
+pub mod check;
 pub mod desk;
 pub mod fetch;
 pub mod guide;

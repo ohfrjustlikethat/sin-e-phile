@@ -14,9 +14,11 @@ use windows::Storage::Streams::{
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Power::{
-    PowerClearRequest, PowerCreateRequest, PowerRequestDisplayRequired, PowerSetRequest,
+    PowerClearRequest, PowerCreateRequest, PowerRequestDisplayRequired, PowerRequestSystemRequired,
+    PowerSetRequest, POWER_REQUEST_TYPE,
 };
 use windows::Win32::System::Threading::{
+    CancelWaitableTimer, CreateWaitableTimerW, SetWaitableTimer,
     POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0,
 };
 use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
@@ -26,18 +28,29 @@ use crate::media::Display;
 /// winnt.h's POWER_REQUEST_CONTEXT_VERSION (the windows crate keeps it in SystemServices, not worth a feature).
 const POWER_REQUEST_CONTEXT_VERSION: u32 = 0;
 
-/// A power request that keeps the display on while set (what `powercfg /requests` lists under DISPLAY).
-pub struct DisplayRequest {
+/// A power request, set or not: what `powercfg /requests` lists, under DISPLAY or SYSTEM.
+pub struct KeepAwake {
     handle: HANDLE,
+    what: POWER_REQUEST_TYPE,
     set: bool,
 }
 
 // SAFETY: a power request handle may be set and cleared from any thread.
-unsafe impl Send for DisplayRequest {}
+unsafe impl Send for KeepAwake {}
 
-impl DisplayRequest {
-    pub fn new() -> Result<DisplayRequest> {
-        let mut reason: Vec<u16> = "Playing a film".encode_utf16().chain(Some(0)).collect();
+impl KeepAwake {
+    /// Keeps the display on while set.
+    pub fn display() -> Result<KeepAwake> {
+        Self::new("Playing a film", PowerRequestDisplayRequired)
+    }
+
+    /// Keeps the PC from going to sleep while set, with the display off if it is.
+    pub fn system() -> Result<KeepAwake> {
+        Self::new("Recording a channel", PowerRequestSystemRequired)
+    }
+
+    fn new(why: &str, what: POWER_REQUEST_TYPE) -> Result<KeepAwake> {
+        let mut reason: Vec<u16> = why.encode_utf16().chain(Some(0)).collect();
         let context = REASON_CONTEXT {
             Version: POWER_REQUEST_CONTEXT_VERSION,
             Flags: POWER_REQUEST_CONTEXT_SIMPLE_STRING,
@@ -47,10 +60,14 @@ impl DisplayRequest {
         };
         // SAFETY: `context` and the string it points at live through the call; Windows copies the reason.
         let handle = unsafe { PowerCreateRequest(&context) }?;
-        Ok(DisplayRequest { handle, set: false })
+        Ok(KeepAwake {
+            handle,
+            what,
+            set: false,
+        })
     }
 
-    /// Keeps the display on (`true`) or lets it follow Windows' own timeout (`false`); repeated calls are free.
+    /// Set (`true`), or left to Windows' own timeout (`false`); repeated calls are free.
     pub fn keep_awake(&mut self, awake: bool) -> Result<()> {
         if awake == self.set {
             return Ok(());
@@ -58,9 +75,9 @@ impl DisplayRequest {
         // SAFETY: the handle came from PowerCreateRequest and is still open.
         unsafe {
             if awake {
-                PowerSetRequest(self.handle, PowerRequestDisplayRequired)?;
+                PowerSetRequest(self.handle, self.what)?;
             } else {
-                PowerClearRequest(self.handle, PowerRequestDisplayRequired)?;
+                PowerClearRequest(self.handle, self.what)?;
             }
         }
         self.set = awake;
@@ -72,11 +89,44 @@ impl DisplayRequest {
     }
 }
 
-impl Drop for DisplayRequest {
+impl Drop for KeepAwake {
     fn drop(&mut self) {
         let _ = self.keep_awake(false);
         // SAFETY: closed once.
         let _ = unsafe { CloseHandle(self.handle) };
+    }
+}
+
+/// Wakes a sleeping PC at a moment (`powercfg /waketimers` lists it), where its power plan allows that.
+pub struct Alarm(HANDLE);
+
+// SAFETY: a timer's handle may be set and cancelled from any thread.
+unsafe impl Send for Alarm {}
+
+impl Alarm {
+    pub fn new() -> Result<Alarm> {
+        // SAFETY: no attributes and no name: the timer is this process's own.
+        Ok(Alarm(unsafe { CreateWaitableTimerW(None, false, None) }?))
+    }
+
+    /// At `at`, in seconds since 1970, in place of what was set before; none for no moment.
+    pub fn set(&self, at: Option<i64>) -> Result<()> {
+        // SAFETY: the handle came from CreateWaitableTimerW and is still open, and `due` lives through the call.
+        unsafe {
+            let Some(at) = at else {
+                return CancelWaitableTimer(self.0);
+            };
+            // Windows counts in tenths of a microsecond since 1601.
+            let due = (at + 11_644_473_600) * 10_000_000;
+            SetWaitableTimer(self.0, &due, 0, None, None, true)
+        }
+    }
+}
+
+impl Drop for Alarm {
+    fn drop(&mut self) {
+        // SAFETY: closed once.
+        let _ = unsafe { CloseHandle(self.0) };
     }
 }
 

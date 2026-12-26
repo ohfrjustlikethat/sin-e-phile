@@ -11,12 +11,12 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 const commands = { quitChoice: vi.fn(() => Promise.resolve({ status: "ok" as const, data: null })) };
 vi.mock("@/lib/ipc", () => ({ commands }));
-const { QuitAsk, closeQuitAsk } = await import("./QuitAsk");
+const { QuitAsk, closeQuitAsk, words } = await import("./QuitAsk");
 
-async function asked(n: number) {
+async function asked(downloads: number, recordings = 0) {
   render(<QuitAsk />);
   await waitFor(() => expect(handlers["quit-asked"]).toBeDefined());
-  act(() => handlers["quit-asked"]!({ payload: n }));
+  act(() => handlers["quit-asked"]!({ payload: { downloads, recordings } }));
 }
 
 describe("closing with downloads running (Appendix F, I50)", () => {
@@ -35,6 +35,17 @@ describe("closing with downloads running (Appendix F, I50)", () => {
     } finally {
       delete w.__TAURI_INTERNALS__;
     }
+  });
+
+  it("a recording asks in its own words, alone or beside downloads", () => {
+    const alone = words({ downloads: 0, recordings: 1 });
+    expect(alone.line).toBe("A recording is running or due within a day. In the tray, it goes on with the window closed.");
+    expect(alone.keep).toBe("Keep recording in the tray");
+    const both = words({ downloads: 2, recordings: 1 });
+    expect(both.line).toBe(
+      "2 downloads are still running, and a recording is running or due within a day. In the tray, they go on with the window closed.",
+    );
+    expect(both.one).toBe(false);
   });
 
   it("quits for good when told to every time", async () => {
