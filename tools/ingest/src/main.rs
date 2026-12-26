@@ -52,6 +52,9 @@ ingest — offline dataset ingestion (SPEC.md Phase 4)
                            up to 2,000 titles the catalogue gained since the published
                            meaning file get a synopsis and a vector in the companion
                            graph beside it.
+  ingest works [--limit N] what there is to read (ADR-0067): the week's list of manga,
+                           comics and books from Wikidata, their stories from
+                           Wikipedia, and a vector for each.
   ingest repair-variants   recompute titles.variant for rows the region-over-
                            language bug labelled english. Narrow and re-runnable.
   ingest keep              what the app does hourly: finish an interrupted refresh,
@@ -217,6 +220,28 @@ async fn main() -> Result<(), JobError> {
                 r.movements,
                 if r.finished { "" } else { " (Wikidata stopped answering)" }
             );
+            Ok(())
+        }
+        "works" => {
+            // What there is to read (Phase 26, ADR-0067): the launch's job, run to the end (`--limit N` for fewer).
+            let limit = args
+                .iter()
+                .position(|a| a == "--limit")
+                .and_then(|i| args.get(i + 1))
+                .and_then(|n| n.parse::<usize>().ok())
+                .unwrap_or(usize::MAX);
+            let transport = std::sync::Arc::new(sinephile_metadata_api::HttpTransport::new());
+            let today = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs()) / 86_400;
+            let started = std::time::Instant::now();
+            let r = sinephile_catalogue::works::at_launch(
+                &db,
+                &dir,
+                transport,
+                today as i64,
+                limit.min(1_000_000),
+            )
+            .await?;
+            println!("works: {r:?} in {:.0} s", started.elapsed().as_secs_f64());
             Ok(())
         }
         "meaning" => meaning(&db, &dir).await,

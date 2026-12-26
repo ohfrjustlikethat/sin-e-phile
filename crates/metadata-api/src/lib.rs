@@ -18,6 +18,7 @@ pub mod store;
 pub mod tmdb;
 pub mod transport;
 pub mod wikipedia;
+pub mod wikitext;
 pub mod works;
 
 pub use anilist::{AniList, AniListError, Media, Page, Titles};

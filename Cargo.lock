@@ -5837,6 +5837,7 @@ dependencies = [
  "sinephile-taste",
  "sinephile-vector-index",
  "sinephile-whisper",
+ "sinephile-works",
  "sqlx",
  "tempfile",
  "thiserror 2.0.20",
@@ -5890,6 +5891,7 @@ dependencies = [
 name = "sinephile-embedding"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.20",
@@ -5950,11 +5952,14 @@ dependencies = [
  "serde_json",
  "sinephile-artwork",
  "sinephile-persistence",
+ "sinephile-reading",
  "sinephile-shell",
+ "sinephile-works",
  "sqlx",
  "tempfile",
  "tokio",
  "walkdir",
+ "zip",
 ]
 
 [[package]]
@@ -6071,6 +6076,7 @@ version = "0.1.0"
 name = "sinephile-search-engine"
 version = "0.1.0"
 dependencies = [
+ "filename-parser",
  "sinephile-embedder",
  "sinephile-embedding",
  "sinephile-persistence",
@@ -6230,6 +6236,16 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.20",
  "tokenizers",
+]
+
+[[package]]
+name = "sinephile-works"
+version = "0.1.0"
+dependencies = [
+ "filename-parser",
+ "sinephile-persistence",
+ "sinephile-vector-index",
+ "unicode-normalization",
 ]
 
 [[package]]

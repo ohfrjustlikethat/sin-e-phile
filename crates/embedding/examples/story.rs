@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let text = std::fs::read_to_string(&args[0]).expect("the file");
-    let all: Vec<[String; 3]> = serde_json::from_str(&text).expect("a list of [form, title, opening]");
+    let all: Vec<[String; 3]> =
+        serde_json::from_str(&text).expect("a list of [form, title, opening]");
     let mut told: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     for [form, title, opening] in &all {
         let story = sinephile_embedding::story::story(opening);
@@ -14,7 +15,10 @@ fn main() {
         of.1 += 1;
         of.0 += usize::from(story.text.chars().count() >= 80);
         if args.get(1).is_none_or(|f| f == form) {
-            println!("[{form}] {title}\n   is: {:?}\n   {}\n", story.is, story.text);
+            println!(
+                "[{form}] {title}\n   is: {:?}\n   {}\n",
+                story.is, story.text
+            );
         }
     }
     for (form, (some, all)) in told {

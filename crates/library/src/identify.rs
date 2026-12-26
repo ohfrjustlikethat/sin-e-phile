@@ -236,9 +236,23 @@ pub fn confidence(best: f64, next: f64) -> f64 {
     lead * plausible
 }
 
-/// Candidate ids already searched for, by comparable title: a scan of a series' episodes
-/// searches the catalogue once, not once per episode.
-pub type Cache = std::sync::Mutex<std::collections::HashMap<String, Vec<i64>>>;
+/// What a batch of files is identified with, asked of the catalogue once.
+#[derive(Default)]
+pub struct Cache {
+    /// Candidate ids already searched for, by comparable title: a scan of a series' episodes
+    /// searches the catalogue once, not once per episode.
+    searched: std::sync::Mutex<std::collections::HashMap<String, Vec<i64>>>,
+    /// What books are matched against (Phase 26), read when the first one is met.
+    shelver: tokio::sync::OnceCell<crate::books::Shelver>,
+}
+
+impl Cache {
+    pub async fn shelver(&self, db: &Db) -> Result<&crate::books::Shelver, DbError> {
+        self.shelver
+            .get_or_try_init(|| crate::books::Shelver::now(db))
+            .await
+    }
+}
 
 /// What a file's name and folders say, before the catalogue is asked: what to search
 /// for, and the key a decision about it is remembered under.
@@ -362,14 +376,14 @@ pub async fn identify_with(
 
     let library = LibraryRepository::new(db);
     let cache_key = comparable(&title);
-    let cached = cache.and_then(|c| c.lock().ok()?.get(&cache_key).cloned());
+    let cached = cache.and_then(|c| c.searched.lock().ok()?.get(&cache_key).cloned());
     let mut ids = match cached {
         Some(ids) => ids,
         None if title.is_empty() => Vec::new(),
         None => {
             let ids = candidates_for(db, &title).await?;
             if let Some(c) = cache {
-                if let Ok(mut c) = c.lock() {
+                if let Ok(mut c) = c.searched.lock() {
                     c.insert(cache_key, ids.clone());
                 }
             }

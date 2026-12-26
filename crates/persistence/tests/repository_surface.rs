@@ -5585,12 +5585,16 @@ async fn work_repository_surface() {
         ],
         makers: vec![writer.clone(), artist.clone()],
         genres: vec!["Drama".into(), "Mystery".into()],
+        audience: Some("seinen".into()),
         year: Some(1998),
+        ended: Some(2004),
+        volumes: Some(18),
         language: Some("ja".into()),
         known: Some(40),
         anilist: Some(30_021),
         article: Some("Harbour Lights (manga)".into()),
         synopsis: None,
+        adult: false,
     };
     let novel = NewWork {
         form: Form::Book,
@@ -5602,17 +5606,21 @@ async fn work_repository_surface() {
             drew: false,
         }],
         genres: vec![],
+        audience: None,
         year: Some(1954),
+        ended: None,
+        volumes: None,
         language: None,
         known: None,
         // Somebody else has this one already.
         anilist: Some(30_021),
         article: None,
-        synopsis: Some("x".repeat(400)),
+        synopsis: Some("x".repeat(80)),
+        adult: false,
     };
 
     // add, by_article, is_work, set_known, set_length, works, work
-    let ids = repo.add(&[manga, novel.clone()]).await.unwrap();
+    let ids = repo.add(&[manga.clone(), novel.clone()]).await.unwrap();
     let (lights, back) = (ids[0], ids[1]);
     assert_eq!(
         repo.by_article().await.unwrap(),
@@ -5625,17 +5633,19 @@ async fn work_repository_surface() {
         .unwrap();
     let work = repo.work(lights).await.unwrap().unwrap();
     assert_eq!(work.form, Form::Manga);
-    assert_eq!(work.makers, [writer, artist]);
+    assert_eq!(work.makers, [writer.clone(), artist]);
     assert_eq!(work.genres, ["Drama", "Mystery"]);
     assert_eq!((work.known, work.anilist), (Some(41), Some(30_021)));
     assert_eq!(
         (work.chapters, work.status.as_deref()),
         (Some(120), Some("ended"))
     );
+    assert_eq!((work.ended, work.volumes), (Some(2004), Some(18)));
+    assert_eq!(work.audience.as_deref(), Some("seinen"));
     let other = repo.works(&[back, 9_999]).await.unwrap();
     assert_eq!((other.len(), other[0].anilist), (1, None));
     // One only a file names is the same person the next time a file names them.
-    let again = repo.add(&[novel]).await.unwrap()[0];
+    let again = repo.add(&[novel.clone()]).await.unwrap()[0];
     assert_eq!(
         repo.work(again).await.unwrap().unwrap().makers,
         other[0].makers
@@ -5646,6 +5656,7 @@ async fn work_repository_surface() {
     let names = repo.names().await.unwrap();
     let found = names.iter().find(|n| n.id == lights).unwrap();
     assert_eq!((found.names.len(), found.makers.len()), (4, 2));
+    assert_eq!(found.audience.as_deref(), Some("seinen"));
     assert_eq!(repo.counts().await.unwrap(), (3, 2, 0));
     assert_eq!(
         repo.unread_articles(9).await.unwrap(),
@@ -5661,6 +5672,47 @@ async fn work_repository_surface() {
     assert_eq!(repo.without_meaning(9).await.unwrap(), [again]);
     assert_eq!(repo.forget_meaning().await.unwrap(), 1);
     assert_eq!(meaning.counts().await.unwrap().embedded, 1, "the film's");
+
+    // describe: read, and read again after a while if there was no story in it.
+    repo.describe(&[(lights, None)]).await.unwrap();
+    assert!(repo.unread_articles(9).await.unwrap().is_empty());
+    sqlx::query("UPDATE wikipedia_article SET fetched_at = datetime('now', '-91 days')")
+        .execute(db.pool())
+        .await
+        .unwrap();
+    assert_eq!(repo.unread_articles(9).await.unwrap().len(), 1);
+    let story = "A keeper of the last lamp. ".repeat(4);
+    repo.describe(&[(lights, Some(story.clone()))])
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.without_meaning(9).await.unwrap(),
+        [lights, back, again]
+    );
+
+    // tell_again: what is told now is in the place of what was, and the story stays.
+    let longer = NewWork {
+        genres: vec!["Drama".into()],
+        ended: None,
+        volumes: Some(19),
+        makers: vec![writer.clone()],
+        audience: None,
+        ..manga.clone()
+    };
+    repo.tell_again(&[(lights, longer)]).await.unwrap();
+    let now = repo.work(lights).await.unwrap().unwrap();
+    assert_eq!((now.ended, now.volumes), (None, Some(19)));
+    assert_eq!((now.genres.len(), now.makers.len()), (1, 1));
+    assert_eq!((now.form, now.audience), (Form::Manga, None));
+    assert_eq!((now.synopsis, now.anilist), (Some(story), Some(30_021)));
+    let adult = NewWork {
+        adult: true,
+        ..manga.clone()
+    };
+    repo.tell_again(&[(lights, adult)]).await.unwrap();
+    assert_eq!(repo.names().await.unwrap().len(), 2, "not listed");
+    assert!(!repo.without_meaning(9).await.unwrap().contains(&lights));
+    repo.tell_again(&[(lights, manga)]).await.unwrap();
 
     // keep_on_screen, on_screen
     MediaRepository::new(&db)
@@ -5762,6 +5814,29 @@ async fn work_repository_surface() {
     let shelf = repo.shelf().await.unwrap();
     assert_eq!((shelf.len(), shelf[0].work, shelf[0].files), (1, lights, 1));
 
+    // untold: a file's own work, until somebody places it.
+    assert!(repo.untold().await.unwrap().is_empty());
+    let alone = repo
+        .part(again, Numbers::default(), "The Return")
+        .await
+        .unwrap();
+    library.set_match(file, &matched(alone)).await.unwrap();
+    assert_eq!(repo.untold().await.unwrap(), [again]);
+    let by_hand = sinephile_persistence::repositories::FileMatch {
+        confirmed: true,
+        ..matched(alone)
+    };
+    library.set_match(file, &by_hand).await.unwrap();
+    assert!(repo.untold().await.unwrap().is_empty());
+    library.clear_match(file).await.unwrap();
+    library.set_match(file, &matched(first)).await.unwrap();
+
+    // tidy: parts nobody has or read go, and works of files that have none left. `lights` is the catalogue's.
+    assert_eq!(repo.tidy().await.unwrap(), 4 + 2);
+    assert_eq!(repo.parts(me, lights).await.unwrap().len(), 1);
+    assert!(repo.work(again).await.unwrap().is_none());
+    let again = repo.add(&[novel.clone()]).await.unwrap()[0];
+
     // become_work: what a file told of becomes the work the catalogue knows, with its places and what was said of it.
     let theirs = repo
         .part(again, n(Some(1.0), None), "Volume 1")
@@ -5777,7 +5852,7 @@ async fn work_repository_surface() {
     repo.become_work(again, lights).await.unwrap();
     assert!(repo.work(again).await.unwrap().is_none());
     let parts = repo.parts(me, lights).await.unwrap();
-    assert_eq!(parts.len(), 5);
+    assert_eq!(parts.len(), 2);
     assert_eq!(parts[0].id, first);
     assert_eq!(parts[0].file.as_ref().map(|f| f.id), Some(file));
     assert_eq!((parts[1].id, parts[1].place.is_some()), (second, true));

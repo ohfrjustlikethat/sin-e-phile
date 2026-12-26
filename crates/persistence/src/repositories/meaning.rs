@@ -176,19 +176,23 @@ impl<'a> MeaningRepository<'a> {
     }
 
     /// The companion graph is gone (deleted, or a new model): every vector it held is to be
-    /// made again. Returns how many titles that is.
+    /// made again. Returns how many titles that is. What there is to read has its own (Phase 26).
     pub async fn forget_embedded(&self) -> Result<u64, DbError> {
-        Ok(
-            sqlx::query("UPDATE new_meaning SET embedded_at = NULL WHERE embedded_at IS NOT NULL")
-                .execute(self.db.pool())
-                .await?
-                .rows_affected(),
+        Ok(sqlx::query(
+            "UPDATE new_meaning SET embedded_at = NULL WHERE embedded_at IS NOT NULL
+               AND media_item_id NOT IN
+                   (SELECT id FROM media_items WHERE kind IN ('manga_chapter', 'comic_issue'))",
         )
+        .execute(self.db.pool())
+        .await?
+        .rows_affected())
     }
 
     pub async fn counts(&self) -> Result<MeaningCounts, DbError> {
         let (asked, described, embedded): (i64, i64, i64) = sqlx::query_as(
-            "SELECT COUNT(asked_at), COUNT(source), COUNT(embedded_at) FROM new_meaning",
+            "SELECT COUNT(asked_at), COUNT(source), COUNT(embedded_at) FROM new_meaning
+              WHERE media_item_id NOT IN
+                    (SELECT id FROM media_items WHERE kind IN ('manga_chapter', 'comic_issue'))",
         )
         .fetch_one(self.db.pool())
         .await?;

@@ -85,7 +85,12 @@ pub struct Work {
     pub also: Vec<String>,
     pub makers: Vec<Maker>,
     pub genres: Vec<String>,
+    /// Whom it was drawn for: "shōnen", "seinen".
+    pub audience: Option<String>,
     pub year: Option<i32>,
+    /// The year it ended.
+    pub ended: Option<i32>,
+    pub volumes: Option<i64>,
     /// ISO 639-1.
     pub language: Option<String>,
     pub anilist: Option<i64>,
@@ -154,7 +159,10 @@ fn about_query(items: &str) -> String {
          UNION {{ ?item wdt:P110 ?who . ?who rdfs:label ?value . FILTER(LANG(?value) = \"en\") \
            OPTIONAL {{ ?who wdt:P345 ?imdb }} BIND(\"drawn\" AS ?is) }} \
          UNION {{ ?item wdt:P136 ?g . ?g rdfs:label ?value . FILTER(LANG(?value) = \"en\") BIND(\"genre\" AS ?is) }} \
+         UNION {{ ?item wdt:P2360 ?a . ?a rdfs:label ?value . FILTER(LANG(?value) = \"en\") BIND(\"for\" AS ?is) }} \
          UNION {{ ?item wdt:P577|wdt:P580|wdt:P571 ?value . BIND(\"year\" AS ?is) }} \
+         UNION {{ ?item wdt:P582 ?value . BIND(\"ended\" AS ?is) }} \
+         UNION {{ ?item wdt:P2635 ?value . BIND(\"volumes\" AS ?is) }} \
          UNION {{ ?item wdt:P407 ?l . ?l wdt:P218 ?value . BIND(\"language\" AS ?is) }} \
          UNION {{ ?item wdt:P8731 ?value . BIND(\"anilist\" AS ?is) }} }}"
     )
@@ -248,6 +256,11 @@ fn listed(rows: &[serde_json::Value]) -> Vec<Listed> {
     found
 }
 
+/// Of "1998-01-01T00:00:00Z".
+fn year(date: &str) -> Option<i32> {
+    date.get(..4)?.parse().ok()
+}
+
 fn described(rows: &[serde_json::Value]) -> Vec<Work> {
     let mut order: Vec<String> = Vec::new();
     let mut works: HashMap<String, Work> = HashMap::new();
@@ -274,13 +287,18 @@ fn described(rows: &[serde_json::Value]) -> Vec<Work> {
             "native" => once(&mut work.native),
             "also" => once(&mut work.also),
             "genre" => once(&mut work.genres),
-            // The first of several: when it began, or first came out.
-            "year" => {
-                let year = value.get(..4).and_then(|y| y.parse::<i32>().ok());
-                work.year = match (work.year, year) {
-                    (Some(a), Some(b)) => Some(a.min(b)),
-                    (a, b) => a.or(b),
-                };
+            "for" => work.audience = work.audience.take().or_else(|| Some(value.to_owned())),
+            // The first of several: when it began, or first came out. The last, for when it ended.
+            "year" => work.year = year(value).into_iter().chain(work.year).min(),
+            "ended" => work.ended = year(value).max(work.ended),
+            // Parts of all kinds are counted there; the fewest are the volumes.
+            "volumes" => {
+                let count = value.parse::<f64>().ok().map(|n| n as i64);
+                work.volumes = count
+                    .filter(|n| *n > 0)
+                    .into_iter()
+                    .chain(work.volumes)
+                    .min();
             }
             "language" => work.language = work.language.take().or_else(|| Some(value.to_owned())),
             "anilist" => work.anilist = work.anilist.or_else(|| value.parse().ok()),
@@ -374,6 +392,10 @@ mod tests {
             of("also", "Minato no Akari"),
             of("year", "2003-12-01T00:00:00Z"),
             of("year", "1998-01-01T00:00:00Z"),
+            of("ended", "2004-03-01T00:00:00Z"),
+            of("volumes", "162"),
+            of("volumes", "18"),
+            of("for", "seinen"),
             of("language", "ja"),
             of("anilist", "30021"),
             of("genre", "mystery anime and manga"),
@@ -385,6 +407,8 @@ mod tests {
         assert_eq!(work.title.as_deref(), Some("Harbour Lights"));
         assert_eq!(work.native, ["港の灯"]);
         assert_eq!((work.year, work.anilist), (Some(1998), Some(30021)));
+        assert_eq!((work.ended, work.volumes), (Some(2004), Some(18)));
+        assert_eq!(work.audience.as_deref(), Some("seinen"));
         assert_eq!(work.language.as_deref(), Some("ja"));
         // The one who wrote and drew it wrote it; the other only drew.
         let makers: Vec<_> = work

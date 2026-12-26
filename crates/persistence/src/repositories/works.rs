@@ -23,8 +23,22 @@ use crate::repositories::search::normalise_query;
 /// Both kinds, for SQL.
 const READ: &str = "'manga_chapter', 'comic_issue'";
 
+/// The keyword of a work beginning with a word: its form, or whom it is for.
+fn keyword(word: &str) -> String {
+    format!(
+        "(SELECT k.name FROM media_keywords mk JOIN keywords k ON k.id = mk.keyword_id
+           WHERE mk.media_item_id = m.id AND k.name LIKE '{word}: %' LIMIT 1)"
+    )
+}
+
 /// Where the pairs of works and films are kept (settings).
 const ON_SCREEN: &str = "works.on_screen";
+
+/// Characters of story enough to be found by. A film's have to be more, because its first ones say who made it; what is
+/// kept of a work is only what happens in it.
+const STORY: usize = 80;
+/// Days before an article with no story in it is read again.
+const READ_AGAIN: i64 = 90;
 
 /// People with no IMDb name are numbered from here on: a person's id is their IMDb number, which has eight digits.
 pub const MAKERS_FROM: i64 = 1_900_000_000;
@@ -49,7 +63,12 @@ pub struct NewWork {
     pub names: Vec<(TitleVariant, String)>,
     pub makers: Vec<Maker>,
     pub genres: Vec<String>,
+    /// Whom it was drawn for: "shōnen", "seinen".
+    pub audience: Option<String>,
     pub year: Option<i32>,
+    /// The year it ended, for one that did.
+    pub ended: Option<i32>,
+    pub volumes: Option<i64>,
     pub language: Option<String>,
     /// How widely it is known: pages on it across Wikimedia's projects.
     pub known: Option<i64>,
@@ -57,6 +76,8 @@ pub struct NewWork {
     /// Its English Wikipedia article, by which the catalogue knows it again. `None` for one only a file told of.
     pub article: Option<String>,
     pub synopsis: Option<String>,
+    /// Pornography, which nothing here lists or suggests.
+    pub adult: bool,
 }
 
 /// A work as a card or its page shows it.
@@ -68,11 +89,14 @@ pub struct Work {
     pub year: Option<i64>,
     pub makers: Vec<Maker>,
     pub genres: Vec<String>,
+    pub audience: Option<String>,
     pub known: Option<i64>,
     pub synopsis: Option<String>,
     pub language: Option<String>,
     pub anilist: Option<i64>,
-    /// Chapters and volumes in all, when AniList has said.
+    pub ended: Option<i64>,
+    pub volumes: Option<i64>,
+    /// Chapters in all, when AniList has said.
     pub chapters: Option<i64>,
     /// 'continuing', 'ended', 'cancelled' or 'upcoming'.
     pub status: Option<String>,
@@ -90,6 +114,7 @@ pub struct WorkNames {
     pub names: Vec<String>,
     pub makers: Vec<String>,
     pub genres: Vec<String>,
+    pub audience: Option<String>,
 }
 
 /// Which part of a work something is. Neither for a book that is its own only part, or an extra beside the numbering.
@@ -218,6 +243,42 @@ impl<'a> WorkRepository<'a> {
         Ok(ids)
     }
 
+    /// What is told of these works now, in the place of what was: names, makers, genres and how long each is. Its story
+    /// stays.
+    pub async fn tell_again(&self, works: &[(i64, NewWork)]) -> Result<(), DbError> {
+        for some in works.chunks(100) {
+            let mut tx = self.db.write().await?;
+            for (id, work) in some {
+                sqlx::query(
+                    "UPDATE media_items SET primary_title = ?2, release_year = ?3, original_language = ?4, is_adult = ?5
+                      WHERE id = ?1",
+                )
+                .bind(id)
+                .bind(&work.title)
+                .bind(work.year)
+                .bind(&work.language)
+                .bind(work.adult)
+                .execute(&mut *tx)
+                .await?;
+                for of in [
+                    "titles WHERE media_item_id",
+                    "credits WHERE media_item_id",
+                    "media_genres WHERE media_item_id",
+                    "media_keywords WHERE media_item_id",
+                    "seasons WHERE series_id",
+                ] {
+                    sqlx::query(crate::fixed(format!("DELETE FROM {of} = ?")))
+                        .bind(id)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+                facts(&mut tx, *id, work).await?;
+            }
+            tx.commit().await?;
+        }
+        Ok(())
+    }
+
     /// How widely works are known, as of now.
     pub async fn set_known(&self, known: &[(i64, i64)]) -> Result<(), DbError> {
         for some in known.chunks(500) {
@@ -250,12 +311,14 @@ impl<'a> WorkRepository<'a> {
         Ok(())
     }
 
-    /// Works with an article nobody has read yet, the best known first.
+    /// Works with an article nobody has read, or none lately that had no story in it; the best known first.
     pub async fn unread_articles(&self, limit: i64) -> Result<Vec<(i64, String)>, DbError> {
         Ok(sqlx::query_as(crate::fixed(format!(
             "SELECT m.id, w.article FROM wikipedia_article w
                JOIN media_items m ON m.id = w.media_item_id
-              WHERE w.fetched_at IS NULL AND m.kind IN ({READ})
+              WHERE m.kind IN ({READ}) AND m.is_adult = 0
+                AND (w.fetched_at IS NULL
+                     OR (m.synopsis IS NULL AND w.fetched_at < datetime('now', '-{READ_AGAIN} days')))
               ORDER BY m.rating_votes DESC NULLS LAST, m.id LIMIT ?"
         )))
         .bind(limit)
@@ -263,16 +326,37 @@ impl<'a> WorkRepository<'a> {
         .await?)
     }
 
-    /// Works described and with no vector yet, the best known first.
+    /// These works' articles have been read now, and what each tells of its story.
+    pub async fn describe(&self, read: &[(i64, Option<String>)]) -> Result<(), DbError> {
+        for some in read.chunks(100) {
+            let mut tx = self.db.write().await?;
+            for (id, story) in some {
+                sqlx::query("UPDATE wikipedia_article SET fetched_at = datetime('now') WHERE media_item_id = ?")
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await?;
+                if let Some(story) = story {
+                    sqlx::query("UPDATE media_items SET synopsis = ? WHERE id = ?")
+                        .bind(story)
+                        .bind(id)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+            }
+            tx.commit().await?;
+        }
+        Ok(())
+    }
+
+    /// Works with a story and no vector yet, the best known first.
     pub async fn without_meaning(&self, limit: i64) -> Result<Vec<i64>, DbError> {
         Ok(sqlx::query_scalar(crate::fixed(format!(
             "SELECT m.id FROM media_items m
                JOIN series s ON s.media_item_id = m.id
                LEFT JOIN new_meaning n ON n.media_item_id = m.id
-              WHERE m.kind IN ({READ}) AND n.embedded_at IS NULL
-                AND length(trim(COALESCE(m.synopsis, ''))) >= {}
-              ORDER BY m.rating_votes DESC NULLS LAST, m.id LIMIT ?",
-            crate::repositories::catalogue::MIN_SYNOPSIS
+              WHERE m.kind IN ({READ}) AND n.embedded_at IS NULL AND m.is_adult = 0
+                AND length(trim(COALESCE(m.synopsis, ''))) >= {STORY}
+              ORDER BY m.rating_votes DESC NULLS LAST, m.id LIMIT ?"
         )))
         .bind(limit)
         .fetch_all(self.db.pool())
@@ -313,6 +397,7 @@ impl<'a> WorkRepository<'a> {
             Option<String>,
             Option<String>,
             Option<String>,
+            Option<String>,
         );
         let rows: Vec<Row> = sqlx::query_as(crate::fixed(format!(
             "SELECT m.id, m.primary_title, m.release_year, m.rating_votes,
@@ -321,10 +406,11 @@ impl<'a> WorkRepository<'a> {
                       WHERE c.media_item_id = m.id),
                     (SELECT group_concat(g.name, char(10)) FROM media_genres mg JOIN genres g ON g.id = mg.genre_id
                       WHERE mg.media_item_id = m.id),
-                    (SELECT k.name FROM media_keywords mk JOIN keywords k ON k.id = mk.keyword_id
-                      WHERE mk.media_item_id = m.id AND k.name LIKE 'form: %' LIMIT 1)
+                    {}, {}
                FROM media_items m JOIN series s ON s.media_item_id = m.id
-              WHERE m.kind IN ({READ}) AND m.is_adult = 0"
+              WHERE m.kind IN ({READ}) AND m.is_adult = 0",
+            keyword("form"),
+            keyword("for")
         )))
         .fetch_all(self.db.pool())
         .await?;
@@ -335,7 +421,7 @@ impl<'a> WorkRepository<'a> {
         Ok(rows
             .into_iter()
             .map(
-                |(id, title, year, known, names, makers, genres, form)| WorkNames {
+                |(id, title, year, known, names, makers, genres, form, audience)| WorkNames {
                     id,
                     form: form_of(form.as_deref()),
                     title,
@@ -344,6 +430,7 @@ impl<'a> WorkRepository<'a> {
                     names: lines(names),
                     makers: lines(makers),
                     genres: lines(genres),
+                    audience: audience.and_then(|a| said_for(&a)),
                 },
             )
             .collect())
@@ -356,13 +443,15 @@ impl<'a> WorkRepository<'a> {
             let marks = marks(some.len());
             let sql = format!(
                 "SELECT m.id, m.primary_title, m.release_year, m.rating_votes, m.synopsis, m.original_language,
-                        s.total_episodes, s.status, x.external_id AS anilist, w.article,
-                        (SELECT k.name FROM media_keywords mk JOIN keywords k ON k.id = mk.keyword_id
-                          WHERE mk.media_item_id = m.id AND k.name LIKE 'form: %' LIMIT 1) AS form
+                        s.total_episodes, s.status, s.end_year, x.external_id AS anilist, w.article,
+                        (SELECT MAX(season_number) FROM seasons WHERE series_id = m.id) AS volumes,
+                        {} AS form, {} AS audience
                    FROM media_items m JOIN series s ON s.media_item_id = m.id
                    LEFT JOIN external_ids x ON x.media_item_id = m.id AND x.source = 'anilist'
                    LEFT JOIN wikipedia_article w ON w.media_item_id = m.id
-                  WHERE m.kind IN ({READ}) AND m.id IN ({marks})"
+                  WHERE m.kind IN ({READ}) AND m.id IN ({marks})",
+                keyword("form"),
+                keyword("for")
             );
             let mut query = sqlx::query(crate::fixed(sql));
             for id in some {
@@ -655,6 +744,46 @@ impl<'a> WorkRepository<'a> {
             .collect())
     }
 
+    /// Works no catalogue told of, that have files here nobody has placed by hand.
+    pub async fn untold(&self) -> Result<Vec<i64>, DbError> {
+        Ok(sqlx::query_scalar(crate::fixed(format!(
+            "SELECT e.series_id FROM local_file_matches l
+               JOIN episodes e ON e.media_item_id = l.media_item_id
+               JOIN media_items m ON m.id = e.series_id
+              WHERE m.kind IN ({READ})
+                AND NOT EXISTS (SELECT 1 FROM wikipedia_article w WHERE w.media_item_id = e.series_id)
+              GROUP BY e.series_id HAVING MAX(l.is_confirmed) = 0 ORDER BY e.series_id"
+        )))
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
+    /// Forget parts and works that only a file told of, now that no file does and nobody has read, rated or saved them.
+    pub async fn tidy(&self) -> Result<u64, DbError> {
+        let kept =
+            "AND NOT EXISTS (SELECT 1 FROM local_file_matches x WHERE x.media_item_id = m.id)
+            AND NOT EXISTS (SELECT 1 FROM playback_positions x WHERE x.media_item_id = m.id)
+            AND NOT EXISTS (SELECT 1 FROM watch_events x WHERE x.media_item_id = m.id)
+            AND NOT EXISTS (SELECT 1 FROM ratings x WHERE x.media_item_id = m.id)
+            AND NOT EXISTS (SELECT 1 FROM watchlist_items x WHERE x.media_item_id = m.id)";
+        let mut gone = 0;
+        for of in [
+            "EXISTS (SELECT 1 FROM episodes e WHERE e.media_item_id = m.id)",
+            "EXISTS (SELECT 1 FROM series s WHERE s.media_item_id = m.id)
+             AND NOT EXISTS (SELECT 1 FROM wikipedia_article w WHERE w.media_item_id = m.id)
+             AND NOT EXISTS (SELECT 1 FROM episodes e WHERE e.series_id = m.id)",
+        ] {
+            gone += sqlx::query(crate::fixed(format!(
+                "DELETE FROM media_items WHERE id IN
+                    (SELECT m.id FROM media_items m WHERE m.kind IN ({READ}) AND {of} {kept})"
+            )))
+            .execute(self.db.pool())
+            .await?
+            .rows_affected();
+        }
+        Ok(gone)
+    }
+
     /// Give a work's parts to another work: a wrong match put right. Places and what was read go with them; a part the
     /// other work has already takes what this one had.
     pub async fn become_work(&self, from: i64, to: i64) -> Result<(), DbError> {
@@ -734,6 +863,10 @@ impl<'a> WorkRepository<'a> {
     }
 }
 
+fn said_for(keyword: &str) -> Option<String> {
+    keyword.strip_prefix("for: ").map(str::to_owned)
+}
+
 fn form_of(keyword: Option<&str>) -> Form {
     keyword.and_then(Form::of).unwrap_or(Form::Comic)
 }
@@ -746,6 +879,9 @@ fn work_of(r: &SqliteRow) -> Result<Work, sqlx::Error> {
         year: r.try_get("release_year")?,
         makers: Vec::new(),
         genres: Vec::new(),
+        audience: r
+            .try_get::<Option<String>, _>("audience")?
+            .and_then(|a| said_for(&a)),
         known: r.try_get("rating_votes")?,
         synopsis: r
             .try_get::<Option<String>, _>("synopsis")?
@@ -754,6 +890,8 @@ fn work_of(r: &SqliteRow) -> Result<Work, sqlx::Error> {
         anilist: r
             .try_get::<Option<String>, _>("anilist")?
             .and_then(|a| a.parse().ok()),
+        ended: r.try_get("end_year")?,
+        volumes: r.try_get("volumes")?,
         chapters: r.try_get("total_episodes")?,
         status: r.try_get("status")?,
         article: r.try_get("article")?,
@@ -764,8 +902,8 @@ type Tx = sqlx::Transaction<'static, sqlx::Sqlite>;
 
 async fn add_one(tx: &mut Tx, work: &NewWork) -> Result<i64, DbError> {
     let id: i64 = sqlx::query_scalar(
-        "INSERT INTO media_items (kind, primary_title, release_year, original_language, synopsis, rating_votes)
-         VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+        "INSERT INTO media_items (kind, primary_title, release_year, original_language, synopsis, rating_votes, is_adult)
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(work.form.kind().as_str())
     .bind(&work.title)
@@ -773,12 +911,39 @@ async fn add_one(tx: &mut Tx, work: &NewWork) -> Result<i64, DbError> {
     .bind(&work.language)
     .bind(&work.synopsis)
     .bind(work.known)
+    .bind(work.adult)
     .fetch_one(&mut **tx)
     .await?;
     sqlx::query("INSERT INTO series (media_item_id) VALUES (?)")
         .bind(id)
         .execute(&mut **tx)
         .await?;
+    facts(tx, id, work).await?;
+    if let Some(article) = &work.article {
+        sqlx::query("INSERT INTO wikipedia_article (media_item_id, article) VALUES (?, ?)")
+            .bind(id)
+            .bind(article)
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(id)
+}
+
+/// What is told of a work beside its own row, for one that has none of it.
+async fn facts(tx: &mut Tx, id: i64, work: &NewWork) -> Result<(), DbError> {
+    sqlx::query("UPDATE series SET end_year = ? WHERE media_item_id = ?")
+        .bind(work.ended)
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
+    if let Some(last) = work.volumes.filter(|v| *v > 0) {
+        // The last there is, which says how many: a volume is a season.
+        sqlx::query("INSERT INTO seasons (series_id, season_number) VALUES (?, ?)")
+            .bind(id)
+            .bind(last)
+            .execute(&mut **tx)
+            .await?;
+    }
 
     // Names of one kind are told apart by a number where a film's have the country they are used in.
     let mut names: QueryBuilder<sqlx::Sqlite> = QueryBuilder::new(
@@ -821,17 +986,20 @@ async fn add_one(tx: &mut Tx, work: &NewWork) -> Result<i64, DbError> {
         .execute(&mut **tx)
         .await?;
     }
-    sqlx::query("INSERT OR IGNORE INTO keywords (name) VALUES (?)")
-        .bind(work.form.keyword())
+    let audience = work.audience.as_ref().map(|a| format!("for: {a}"));
+    for keyword in std::iter::once(work.form.keyword()).chain(audience.as_deref()) {
+        sqlx::query("INSERT OR IGNORE INTO keywords (name) VALUES (?)")
+            .bind(keyword)
+            .execute(&mut **tx)
+            .await?;
+        sqlx::query(
+            "INSERT INTO media_keywords (media_item_id, keyword_id) SELECT ?, id FROM keywords WHERE name = ?",
+        )
+        .bind(id)
+        .bind(keyword)
         .execute(&mut **tx)
         .await?;
-    sqlx::query(
-        "INSERT INTO media_keywords (media_item_id, keyword_id) SELECT ?, id FROM keywords WHERE name = ?",
-    )
-    .bind(id)
-    .bind(work.form.keyword())
-    .execute(&mut **tx)
-    .await?;
+    }
     if let Some(anilist) = work.anilist {
         sqlx::query(
             "INSERT OR IGNORE INTO external_ids (media_item_id, source, external_id) VALUES (?, 'anilist', ?)",
@@ -841,14 +1009,7 @@ async fn add_one(tx: &mut Tx, work: &NewWork) -> Result<i64, DbError> {
         .execute(&mut **tx)
         .await?;
     }
-    if let Some(article) = &work.article {
-        sqlx::query("INSERT INTO wikipedia_article (media_item_id, article) VALUES (?, ?)")
-            .bind(id)
-            .bind(article)
-            .execute(&mut **tx)
-            .await?;
-    }
-    Ok(id)
+    Ok(())
 }
 
 /// The person's row. One known only by name is whoever of that name has made something to read, or a new person: a

@@ -66,6 +66,21 @@ const TRADE: &[&str] = &[
     "screenplay",
     "theatrical",
     "copyright",
+    "announced",
+    "credited",
+    "anthology",
+    "collected",
+    "collection",
+    "cancelled",
+    "hiatus",
+    "also known as",
+    "ran in",
+    "ran from",
+    "appeared in",
+    "continuation",
+    "publisher",
+    "free software",
+    "merger",
     "considered",
     "regarded",
     "ranked",
@@ -99,12 +114,69 @@ const THINGS: &[&str] = &[
     "biography",
     "tale",
     "fable",
-    "epic",
     "satire",
     "album",
     "yonkoma",
     "novelette",
     "trilogy",
+];
+
+/// Words that say nothing of what a story is like.
+const PLAIN: &[&str] = &[
+    "mini-series",
+    "miniseries",
+    "issue",
+    "and",
+    "completed",
+    "discontinued",
+    "controversial",
+    "long-running",
+    "best-selling",
+    "bestselling",
+    "language",
+    "crossover",
+    "adult",
+    "light",
+    "short",
+    "graphic",
+    "web",
+    "book",
+    "monthly",
+    "weekly",
+    "daily",
+    "limited",
+    "ongoing",
+    "one-shot",
+    "first",
+    "second",
+    "third",
+    "fourth",
+    "fifth",
+    "final",
+    "debut",
+    "original",
+    "syndicated",
+    "self-published",
+    "standalone",
+    "stand-alone",
+    "popular",
+    "famous",
+    "best-known",
+    "collected",
+    "digital",
+    "online",
+    "independent",
+    "published",
+    "book-length",
+    "full-length",
+    "single",
+    "four-panel",
+    "newspaper",
+    "unfinished",
+    "english-language",
+    "photo-based",
+    "serialized",
+    "new",
 ];
 
 /// Where a definition stops saying what its subject is.
@@ -165,6 +237,46 @@ pub struct Story {
     pub text: String,
 }
 
+impl Story {
+    /// All of it as prose: "A post-apocalyptic zombie novel. As the story opens, …"
+    pub fn told(&self) -> String {
+        let is = self.is.as_deref().map(|is| {
+            let vowel = is.starts_with(['a', 'e', 'i', 'o', 'A', 'E', 'I', 'O']);
+            format!("{} {is}.", if vowel { "An" } else { "A" })
+        });
+        let text = Some(self.text.trim())
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned);
+        let said: Vec<String> = is.into_iter().chain(text).collect();
+        said.join(" ")
+    }
+}
+
+/// The beginning of a text in whole sentences, at most `most` characters; its first cut short if even that is longer.
+pub fn beginning(text: &str, most: usize) -> String {
+    let mut kept = String::new();
+    for sentence in sentences(text) {
+        let long = kept.chars().count() + sentence.chars().count() + 1;
+        if long > most {
+            break;
+        }
+        if !kept.is_empty() {
+            kept.push(' ');
+        }
+        kept.push_str(sentence);
+    }
+    if kept.is_empty() {
+        let cut: String = text.chars().take(most).collect();
+        let whole = cut
+            .rsplit_once(' ')
+            .map_or(cut.as_str(), |(whole, _)| whole);
+        if !whole.is_empty() {
+            kept = format!("{}…", whole.trim_end_matches([',', ';', ':']));
+        }
+    }
+    kept
+}
+
 /// Read the opening of an article on a book, comic or manga.
 pub fn story(opening: &str) -> Story {
     let plain = without_other_scripts(opening);
@@ -209,30 +321,41 @@ fn definition(sentence: &str) -> Option<String> {
         .filter_map(|t| rest.find(t))
         .min()
         .unwrap_or(rest.trim_end_matches('.').len());
-    let phrase = rest[..end].trim().trim_end_matches('.');
-    let last = phrase.rsplit([' ', '-']).next()?.to_lowercase();
-    if !THINGS.contains(&last.as_str()) || phrase.split(' ').count() > 12 {
-        return None;
-    }
-    let words: Vec<&str> = phrase
+    let mut words: Vec<&str> = rest[..end]
+        .trim()
+        .trim_end_matches('.')
         .split(' ')
         .filter(|w| !w.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
         .collect();
+    let last = words.last()?.rsplit('-').next()?.to_lowercase();
+    if !THINGS.contains(&last.as_str()) || words.len() > 10 {
+        return None;
+    }
+    // "Title character of a strip", "sister title to a series".
+    if words.iter().any(|w| ["of", "to", "adapted"].contains(w)) {
+        return None;
+    }
+    while words.first().is_some_and(|w| is_plain(w)) {
+        words.remove(0);
+    }
     Some(words.join(" "))
+}
+
+/// A word that says nothing of what a story is like: how many parts it has, or how often they came.
+fn is_plain(word: &str) -> bool {
+    let word = word.to_lowercase();
+    let word = word.trim_end_matches(',');
+    PLAIN.contains(&word)
+        || THINGS.contains(&word)
+        || ["-volume", "-issue", "-part", "-weekly", "-lived", "0s"]
+            .iter()
+            .any(|e| word.ends_with(e))
 }
 
 /// More than a nationality and a form.
 fn says_something(is: &str) -> bool {
-    is.split(' ').any(|w| {
-        let plain = w.to_lowercase();
-        w.chars().next().is_some_and(char::is_lowercase)
-            && !THINGS.contains(&plain.as_str())
-            && ![
-                "light", "short", "graphic", "web", "book", "monthly", "weekly", "limited",
-                "ongoing", "one-shot",
-            ]
-            .contains(&plain.as_str())
-    })
+    is.split(' ')
+        .any(|w| w.chars().next().is_some_and(char::is_lowercase) && !is_plain(w))
 }
 
 /// What a definition goes on to say happens: "About a wild wolf dog's journey to domestication."
@@ -377,6 +500,28 @@ mod tests {
         assert_eq!(found, Story::default());
         assert_eq!(story(""), Story::default());
         assert_eq!(story("(((").text, "");
+        assert_eq!(story("").told(), "");
+    }
+
+    #[test]
+    fn a_story_is_told_with_what_it_is_and_cut_at_a_sentence() {
+        let both = Story {
+            is: Some("epic gothic novel".into()),
+            text: "A keeper goes home. She trusts nobody.".into(),
+        };
+        assert_eq!(
+            both.told(),
+            "An epic gothic novel. A keeper goes home. She trusts nobody."
+        );
+        assert_eq!(beginning(&both.text, 25), "A keeper goes home.");
+        assert_eq!(beginning(&both.text, 99), both.text);
+        assert_eq!(beginning("One long, unending sentence", 12), "One long…");
+        assert_eq!(beginning("", 12), "");
+        let second = story("The Lamp is the second novel by A. Writer. It is set on a cold coast.");
+        assert_eq!(
+            (second.is, second.text.as_str()),
+            (None, "It is set on a cold coast.")
+        );
     }
 
     #[test]

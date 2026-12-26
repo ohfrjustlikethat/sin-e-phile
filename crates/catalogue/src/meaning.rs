@@ -131,7 +131,7 @@ impl Texts {
 
 /// CPU work on the app's runtime: on a multi-threaded runtime the worker hands its other
 /// tasks to the rest before it blocks; anywhere else (a test's single thread) it just runs.
-fn heavy<T>(work: impl FnOnce() -> T) -> T {
+pub(crate) fn heavy<T>(work: impl FnOnce() -> T) -> T {
     match tokio::runtime::Handle::try_current().map(|h| h.runtime_flavor()) {
         Ok(tokio::runtime::RuntimeFlavor::MultiThread) => tokio::task::block_in_place(work),
         _ => work(),

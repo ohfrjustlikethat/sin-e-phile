@@ -302,6 +302,24 @@ impl<'a> Wikipedia<'a> {
         parse_extracts(&response.body)
     }
 
+    /// How the story of each of up to [`crate::wikitext::PLOTS_PER_REQUEST`] articles is told in it: its first section
+    /// after the lead, when that is its plot (Phase 26). An article whose first section is something else is absent.
+    pub async fn plots(&self, articles: &[String]) -> Result<Vec<Extract>, WikiError> {
+        if articles.is_empty() {
+            return Ok(Vec::new());
+        }
+        let url = format!(
+            "{WIKIPEDIA_ENDPOINT}?action=query&format=json&formatversion=2\
+             &prop=revisions&rvprop=content&rvslots=main&rvsection=1&redirects=1&titles={}",
+            encode(&articles[..articles.len().min(crate::wikitext::PLOTS_PER_REQUEST)].join("|"))
+        );
+        let request = Request::get(url)
+            .header("accept", "application/json")
+            .header("user-agent", USER_AGENT);
+        let response = self.execute(WIKIPEDIA_HOST, request).await?;
+        parse_plots(&response.body)
+    }
+
     /// Send, respecting the limiter, retrying what is worth retrying.
     ///
     /// The same shape as the AniList client's, for the same reasons — a 429 penalises
@@ -490,6 +508,23 @@ fn parse_regions(body: &str) -> Result<Vec<Placed>, WikiError> {
 /// `formatversion=2` makes `pages` an array rather than an object keyed by page id,
 /// which is both easier to read and stable — the page-id keys change between wikis.
 fn parse_extracts(body: &str) -> Result<Vec<Extract>, WikiError> {
+    parse_pages(body, |page| {
+        page["extract"].as_str().map(|text| text.trim().to_owned())
+    })
+}
+
+/// The answer to [`Wikipedia::plots`]: each article's first section, in its own markup.
+fn parse_plots(body: &str) -> Result<Vec<Extract>, WikiError> {
+    parse_pages(body, |page| {
+        let markup = page["revisions"][0]["slots"]["main"]["content"].as_str()?;
+        crate::wikitext::story_section(markup)
+    })
+}
+
+fn parse_pages(
+    body: &str,
+    text_of: impl Fn(&serde_json::Value) -> Option<String>,
+) -> Result<Vec<Extract>, WikiError> {
     let value: serde_json::Value = serde_json::from_str(body).map_err(|e| WikiError::Shape {
         host: WIKIPEDIA_HOST.into(),
         detail: e.to_string(),
@@ -524,17 +559,16 @@ fn parse_extracts(body: &str) -> Result<Vec<Extract>, WikiError> {
         if page["missing"].as_bool().unwrap_or(false) {
             continue;
         }
-        let (Some(title), Some(text)) = (page["title"].as_str(), page["extract"].as_str()) else {
+        let (Some(title), Some(text)) = (page["title"].as_str(), text_of(page)) else {
             continue;
         };
-        let text = text.trim();
         if text.is_empty() {
             continue;
         }
         out.push(Extract {
             article: title.to_string(),
             requested: asked_as.get(title).map(|s| s.to_string()),
-            text: text.to_string(),
+            text,
         });
     }
     Ok(out)
@@ -742,5 +776,18 @@ mod tests {
         assert!(!encoded.contains('#'), "{encoded}");
         assert!(!encoded.contains('{'), "{encoded}");
         assert!(encoded.contains("%23"), "the hash is encoded, not dropped");
+    }
+
+    #[test]
+    fn a_plot_is_read_from_its_section_and_paired_with_the_name_asked_for() {
+        let body = r#"{"query":{"redirects":[{"from":"Harbour Lights (manga)","to":"Harbour Lights"}],"pages":[
+            {"title":"Harbour Lights","revisions":[{"slots":{"main":{"content":"==Plot==\nHana keeps a [[lamp]]."}}}]},
+            {"title":"Other","revisions":[{"slots":{"main":{"content":"==Reception==\nIt sold."}}}]},
+            {"title":"Short","revisions":[{"slots":{"main":{"nosuchsection":true}}}]},
+            {"title":"Gone","missing":true}]}}"#;
+        let plots = parse_plots(body).expect("parse");
+        assert_eq!(plots.len(), 1);
+        assert_eq!(plots[0].answers(), "Harbour Lights (manga)");
+        assert_eq!(plots[0].text, "Hana keeps a lamp.");
     }
 }

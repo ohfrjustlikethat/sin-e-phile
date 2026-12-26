@@ -15,8 +15,11 @@ use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use sinephile_persistence::repositories::{LibraryRepository, Upserted};
 use sinephile_persistence::{Db, DbError};
 
+use crate::books::is_book;
 use crate::identify::Cache;
-use crate::scan::{identify_file, is_video, on_disk, record, Prober};
+use crate::scan::{
+    identify_file, is_video, measured, on_disk, picture_folder, record, OnDisk, Prober,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
@@ -131,6 +134,33 @@ fn under(path: &str, dir: &Path) -> bool {
     Path::new(path).starts_with(dir) && Path::new(path) != dir
 }
 
+/// The book a changed path is or belongs to: a file, or the folder of pictures it is a page of.
+async fn book_at(
+    db: &Db,
+    folder_id: i64,
+    root: &Path,
+    path: &Path,
+) -> Result<Option<OnDisk>, DbError> {
+    if is_book(path, false) {
+        return Ok(measured(path));
+    }
+    let reading = crate::books::reading_folders(db)
+        .await?
+        .contains(&folder_id);
+    if !reading {
+        return Ok(None);
+    }
+    if is_book(path, true) {
+        return Ok(measured(path));
+    }
+    let dir = if path.is_dir() {
+        Some(path)
+    } else {
+        path.parent()
+    };
+    Ok(dir.filter(|d| *d != root).and_then(picture_folder))
+}
+
 /// Apply one change to the library.
 pub async fn apply(
     db: &Db,
@@ -143,7 +173,11 @@ pub async fn apply(
     let repo = LibraryRepository::new(db);
     match change {
         Change::Upsert(path) => {
-            let Some(found) = on_disk(path) else {
+            let found = match on_disk(path) {
+                Some(video) => Some(video),
+                None => book_at(db, folder_id, root, path).await?,
+            };
+            let Some(found) = found else {
                 return Ok(Applied::Ignored);
             };
             let (up, moved) = record(db, folder_id, &found).await?;
@@ -158,6 +192,12 @@ pub async fn apply(
             let Some(file) = repo.file(id).await? else {
                 return Ok(Applied::Ignored);
             };
+            if !is_video(Path::new(&file.path)) {
+                let shelved = cache.shelver(db).await?.shelve(db, root, &file).await?;
+                return Ok(Applied::Added {
+                    accepted: shelved.is_some(),
+                });
+            }
             let (accepted, _) = identify_file(db, root, &file, probe, cache).await?;
             Ok(Applied::Added { accepted })
         }
@@ -189,7 +229,8 @@ pub async fn apply(
                     None
                 };
                 if let Some(new) = new {
-                    if is_video(&new) {
+                    let was_book = !is_video(old);
+                    if is_video(&new) || (was_book && (new.is_dir() || is_book(&new, true))) {
                         repo.move_file(f.id, &new.to_string_lossy(), folder_id)
                             .await?;
                     } else {
