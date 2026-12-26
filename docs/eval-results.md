@@ -4673,11 +4673,26 @@ right with both edges within 2 s of the label's. Openly licensed or public-domai
 |---|---|---|---|---|---|---|---|
 | C, sealed, one run | 10 | first version | 16 | | 13 | 1 | 4 |
 | D, sealed, one run | 21 | `d093d66` | 44 | 15 | 9 | 15 (worst end 77 s) | 8 |
-| A to D, all tuned on by now | 53 | `7454ae8` | 145 | 32 | 19 | 5 (1 late, 4 early) | 42 of those given a button have every one right |
+| A to D, all tuned on by then | 53 | `7454ae8` | 145 | 32 | 19 | 5 (1 late, 4 early) | 42 of those given a button have every one right |
+| E, sealed, one run | 14 | `7454ae8` | 28 | 6 | 8 | 13 (3 late, worst 7.3 s; 4 a second button; 2 early; 4 a wrong start) | 5 |
 
-**Both sealed runs miss E1.** The last row is not evidence for it: every series in it has been tuned on, and the labels of A
-to C were corrected after output was seen. A fourth sealed set is needed. Set D's faults: a theme under the story taken for
-titles, and titles longer in some episodes than in the rest cut at the shorter length.
+**All three sealed runs miss E1.** The third row is not evidence for it: every series in it had been tuned on, and the labels
+of A to C were corrected after output was seen. Set D's faults: a theme under the story taken for titles, and titles longer in
+some episodes than in the rest cut at the shorter length. Set E's (`eval intros <folder> e`, labels committed first,
+`d4e3676`): a frame drawn round the whole programme matches the story after the titles; two seated people look alike in grey;
+a still shot after the end taken for a title card held longer; a logo and the titles joined across a cold open.
+
+### 24.7 — the next episode's first picture (E2), 2026-12-26
+
+The real app (debug build, `3cb6b41`, a scratch copy of the data), from pressing the next-episode card to the first picture;
+the app's own `first_frame_ms` in brackets. Target: under 1,000 ms when made ready.
+
+| Where the next episode is | Made ready | Press to picture |
+|---|---|---|
+| A file on this PC | yes | 62, 74 ms (59, 55) |
+| A file on this PC | no | 174 ms (170) |
+| A web source answering in 80 ms at 4 MB/s | yes | 627, 636, 642 ms (624, 634, 639) |
+| The same, by the N key later in the run | yes | 400, 398 ms |
 
 ### 24.6 — a sentence searched without the meaning files (D107), 2026-12-26
 

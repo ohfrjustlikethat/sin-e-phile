@@ -12,11 +12,11 @@
 
 **Phase 24 — Binge Intelligence** (`in_progress`, branch `phase/24-binge-intelligence`)
 
-0 of 4 exit criteria met with evidence.
+1 of 4 exit criteria met with evidence.
 
 > The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch, now carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. Receives D106 (the film's own faces as references) and D107 (a sentence searched without the meaning files).
 
-### Subtasks — 6/9 complete
+### Subtasks — 7/9 complete
 
 - [x] **24.0** crates/segments: openings by sound shared between a season's episodes, their two edges by the pictures there; recaps by lines repeated from earlier episodes; credits by the picture; chapters where scenes change; named chapters first. Rules chosen on tuning sets, judged once on sealed ones. · `d093d66`
 - [x] **24.1** crates/binge and migration 0051: which copies to read and when, a stream read as it comes, prints kept, evidence by FFmpeg, habits; the reading thread behind everything else. · `afbb076`
@@ -24,14 +24,15 @@
 - [x] **24.3** Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71). · `5cdadf0`
 - [x] **24.4** Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10). · `5cdadf0`
 - [x] **24.5** Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13). · `5cdadf0`
-- [~] **24.6** D107 fixed and measured; D106 decided.
-- [~] **24.7** The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.
+- [x] **24.6** D107 fixed and measured; D106 decided. · `c64dd78`
+- [~] **24.7** The evaluation: sealed sets of series labelled by eye before the detector sees them, one run each of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness. On the way: an episode nothing can play is not offered (c5866f0), a small show's episodes are read when its page opens (c0480a9), web streams get Skip intro (3cb6b41).
 - [ ] **24.8** docs/specs/binge.md, the learning note, SETUP and the author's page, regression check, close.
 
 ### Exit criteria
 
 - [ ] **E1** Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures.
-- [ ] **E2** Next episode starts in < 1 s when prefetched.
+- [x] **E2** Next episode starts in < 1 s when prefetched.
+      - *Evidence:* docs/eval-results.md 24.7 (E2): in the real app (3cb6b41, debug build), press of the next-episode card to the first picture 62 and 74 ms for files on this PC, 627 to 642 ms from a web source answering in 80 ms at 4 MB/s, both made ready; target 1,000 ms.
 - [ ] **E3** Detection runs in the background without affecting playback.
 - [ ] **E4** Failures are silent — no intro detected means no button, never a wrong button.
 
@@ -39,7 +40,7 @@
 
 ## What's next
 
-Phase 24, 24.7, on branch phase/24-binge-intelligence (never pushed). (1) Run `cargo run --release -p eval -- intros <folder>` for the first time (tools/eval/src/intros.rs, labels in fixtures/intros/labels.tsv; it has compiled but never run) and check it gives 145 right, 1 late, 4 early on sets ab, c and d. (2) E1 is NOT met: both sealed runs failed (docs/eval-results.md Phase 24). Label a fourth set by eye before the detector sees it, then run the detector of 7454ae8 on it once and record the result as it is. (3) First find out why the first E2 try saw no next-episode card: in the real app (debug build, The Dick Van Dyke Show S2E1, moved to 25 s before its end) no button matching the script's words came within 30 s, three times; it may be the script's words or the card itself. Then measure E2 (press of the next episode to its first picture, prepared) and E3 in the real app with a scratch SINEPHILE_DATA_DIR. (4) Record D106 as decided: not built in Phase 24, because it would change what ADR-0064 promises about film frames; put it in the author's list. (5) Then 24.8: docs/specs/binge.md, the learning note, SETUP, Appendix F, the regression check, prepush, merge and tag.
+Phase 24, 24.7, on branch phase/24-binge-intelligence (never pushed). E1 missed on three sealed sets; the last (set E, d4e3676) got 28 of 41 buttons right. Its four causes are in docs/eval-results.md 24.7: fix them in crates/segments/src/{compare,season}.rs (pictures that match everywhere do not count; a grey likeness after the end; a still shot taken for a card; a logo joined to titles across a cold open), check sets ab, c, d and e with `cargo run --release -p eval -- intros <folder>`, then label a fifth set (f) before its one run. If f misses too, E1 is carried with its numbers (section 10.9). Then E3 in the real app, mutation checks, and 24.8: docs/specs/binge.md, the learning note, SETUP, Appendix F, the regression check, prepush, merge and tag.
 
 ---
 
@@ -79,7 +80,7 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 21 | Windows Platform Integration | C | 12, 19 | 2–3 | 2/5 |
 | [x] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 3/5 |
 | [x] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
-| [~] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 0/4 |
+| [~] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 1/4 |
 | [ ] | 25 | Live Channels | D | 19 | 2 | 0/5 |
 | [ ] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 0/8 |
 | [ ] | 27 | Connected Playback | D | 11 | 2 | 0/5 |
@@ -193,7 +194,7 @@ Legend: `[x]` complete · `[~]` in progress · `[!]` blocked · `[?]` awaiting r
 - **D103** (raised in Phase 21) Two front-end focus tests have each failed once under the full vitest run's load and passed alone every time: src/features/profiles/ProfilePicker.test.tsx (the PIN, during Phase 21) and src/features/detail/ListsAction.test.tsx (focus on opening, at Phase 21's close, dfb5803: 4 of 4 alone, 437 of 437 on the next full run). A test that fails by timing teaches people to re-run rather than read. Phase 22 profiles the suite: find what each waits on (a focus moved in an effect after a query resolves) and wait for that, not for time.
 - **D104** (raised in Phase 22) A HANG SEEN ONCE, NOT REPRODUCED: crates/playback/tests/end_to_end.rs (search_to_first_frame_over_a_swarm, headless mpv over a loopback swarm) hung for over 30 minutes inside the gate run of 2026-12-26 03:50 (stopped by PID; the gate failed on it). Alone it passed 9 runs of 9 in about 0.6 s, and the rerun gate passed. Suspects if it recurs: libmpv's shutdown with the event thread waiting, or the swarm stalling with no timeout in the test. If it recurs: run the binary with RUST_LOG and SINEPHILE_MPV_LOG=v, and give the test its own deadline so a hang fails instead of stalling CI.
 - **D105** (raised in Phase 22) B19 RESOLVED 2026-12-26 by its own decided path: option (a), thematic documents from Wikidata (P921, P136), probed in Phase 22 (tools/eval/src/themes.rs, `eval themes`): the meaning half's nDCG@10 0.0570 to 0.0691 on each query's 200 nearest, the grief query worse (docs/eval-results.md 22.6 B19), so option (c): Phase 5 E3 recorded as not met with its full history for Phase 28's case study, not carried again; Phase 20 E4's mood half the same. The 0.75 bar is the author's call. Was blocker B19: Phase 5 E3 (meaning nDCG@10 > 0.75) has had four distinct approaches and sits at 0.3276: the model (bge-small, P13), plot-first documents (v3), a popularity prior (18.4), negation (19.1). By section 10.9 it stops here. Options: (a) thematic documents: Wikidata's main subject (P921) and genre (P136), asked beside P495/P135 in the hourly pass (ADR-0055), added to each title's document, then a re-embed and index rebuild (hours of Tier 2 machine time, and the installer's meaning files re-hashed, ADR-0053); it attacks the cause seen in 19.1: documents say what a film is about, rarely how it feels. (b) a cross-encoder re-ranking the top 50 meaning results: the largest known lever, but a second model (~90 MB) and ~40-120 ms a meaning query on CPU, over E1's 80 ms p95 unless Tier 2 only. (c) E3 recorded as not met at Phase 19's close with its full history, for Phase 28's case study; changing the 0.75 bar is the author's call, never mine. Taken: (a), carried at Phase 19's close to Phase 22 (which also measures search on Tier 0, P8); if (a) fails there, (c). DECIDED 2026-12-24 by the author ('your call'): the default. Option (a) in Phase 22; if E3 is still below 0.75 there, it is recorded as not met (c) and not carried again.
-- **D106** (raised in Phase 23) WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there.
+- **D106** (raised in Phase 23) WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there. DECIDED in Phase 24 (2026-12-26): not built there, because keeping face numbers taken from the film's own frames, even in memory, changes what ADR-0064 promises the author; it is on the author's list, with the choice of keeping the promise and the low recall, or allowing it for one sitting.
 - **D107** (raised in Phase 23) SEARCH WITHOUT THE MEANING FILES IS SLOW FOR A SENTENCE (found by Phase 23's regression check; older than it). A copy with no meaning files (a plain build before ADR-0050's download) answers a descriptive query from the words alone: the keyword half wants every word, finds nothing, and the typo tier (crates/persistence/src/repositories/search.rs, `fuzzy`) ORs every trigram of the sentence over the whole catalogue: p50 872 ms, p95 1,283 ms against E1's 80 ms, and the answers are noise. Plan (Phase 24): the typo tier only for what could be a title (few words), and for a longer query the rarest words by themselves (FTS5 vocabulary counts), so it is fast and says something sensible; measured by `eval search` with the meaning files moved away.
 
 ---

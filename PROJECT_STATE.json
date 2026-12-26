@@ -51,12 +51,12 @@
       {
         "id": "24.6",
         "text": "D107 fixed and measured; D106 decided.",
-        "status": "in_progress",
-        "commit": null
+        "status": "complete",
+        "commit": "c64dd78"
       },
       {
         "id": "24.7",
-        "text": "The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.",
+        "text": "The evaluation: sealed sets of series labelled by eye before the detector sees them, one run each of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness. On the way: an episode nothing can play is not offered (c5866f0), a small show's episodes are read when its page opens (c0480a9), web streams get Skip intro (3cb6b41).",
         "status": "in_progress",
         "commit": null
       },
@@ -77,8 +77,8 @@
       {
         "id": "E2",
         "text": "Next episode starts in < 1 s when prefetched.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md 24.7 (E2): in the real app (3cb6b41, debug build), press of the next-episode card to the first picture 62 and 74 ms for files on this PC, 627 to 642 ms from a web source answering in 80 ms at 4 MB/s, both made ready; target 1,000 ms."
       },
       {
         "id": "E3",
@@ -2676,8 +2676,8 @@
         {
           "id": "E2",
           "text": "Next episode starts in < 1 s when prefetched.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md 24.7 (E2): in the real app (3cb6b41, debug build), press of the next-episode card to the first picture 62 and 74 ms for files on this PC, 627 to 642 ms from a web source answering in 80 ms at 4 MB/s, both made ready; target 1,000 ms."
         },
         {
           "id": "E3",
@@ -2732,12 +2732,12 @@
         {
           "id": "24.6",
           "text": "D107 fixed and measured; D106 decided.",
-          "status": "in_progress",
-          "commit": null
+          "status": "complete",
+          "commit": "c64dd78"
         },
         {
           "id": "24.7",
-          "text": "The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.",
+          "text": "The evaluation: sealed sets of series labelled by eye before the detector sees them, one run each of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness. On the way: an episode nothing can play is not offered (c5866f0), a small show's episodes are read when its page opens (c0480a9), web streams get Skip intro (3cb6b41).",
           "status": "in_progress",
           "commit": null
         },
@@ -2939,7 +2939,7 @@
       ]
     }
   ],
-  "next_action": "Phase 24, 24.7, on branch phase/24-binge-intelligence (never pushed). (1) Run `cargo run --release -p eval -- intros <folder>` for the first time (tools/eval/src/intros.rs, labels in fixtures/intros/labels.tsv; it has compiled but never run) and check it gives 145 right, 1 late, 4 early on sets ab, c and d. (2) E1 is NOT met: both sealed runs failed (docs/eval-results.md Phase 24). Label a fourth set by eye before the detector sees it, then run the detector of 7454ae8 on it once and record the result as it is. (3) First find out why the first E2 try saw no next-episode card: in the real app (debug build, The Dick Van Dyke Show S2E1, moved to 25 s before its end) no button matching the script's words came within 30 s, three times; it may be the script's words or the card itself. Then measure E2 (press of the next episode to its first picture, prepared) and E3 in the real app with a scratch SINEPHILE_DATA_DIR. (4) Record D106 as decided: not built in Phase 24, because it would change what ADR-0064 promises about film frames; put it in the author's list. (5) Then 24.8: docs/specs/binge.md, the learning note, SETUP, Appendix F, the regression check, prepush, merge and tag.",
+  "next_action": "Phase 24, 24.7, on branch phase/24-binge-intelligence (never pushed). E1 missed on three sealed sets; the last (set E, d4e3676) got 28 of 41 buttons right. Its four causes are in docs/eval-results.md 24.7: fix them in crates/segments/src/{compare,season}.rs (pictures that match everywhere do not count; a grey likeness after the end; a still shot taken for a card; a logo joined to titles across a cold open), check sets ab, c, d and e with `cargo run --release -p eval -- intros <folder>`, then label a fifth set (f) before its one run. If f misses too, E1 is carried with its numbers (section 10.9). Then E3 in the real app, mutation checks, and 24.8: docs/specs/binge.md, the learning note, SETUP, Appendix F, the regression check, prepush, merge and tag.",
   "blockers": [],
   "decisions_pending": [
     {
@@ -3829,7 +3829,7 @@
     {
       "id": "D106",
       "phase_raised": 23,
-      "text": "WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there."
+      "text": "WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there. DECIDED in Phase 24 (2026-12-26): not built there, because keeping face numbers taken from the film's own frames, even in memory, changes what ADR-0064 promises the author; it is on the author's list, with the choice of keeping the promise and the low recall, or allowing it for one sitting."
     },
     {
       "id": "D107",

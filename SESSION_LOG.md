@@ -3092,3 +3092,12 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
 - E1 is not met: a second sealed run got 8 of 21 series all right. The rules were then changed, so set D is tuning data now.
 - `eval intros` is written and compiles, and has never been run. E2 and E3 are not measured.
 - Next: `next_action` in `PROJECT_STATE.json`.
+
+### Taken up again the same day
+
+- `eval intros` runs and agrees with the numbers before it. E2 is met (62 to 642 ms, target 1,000).
+- Using the app found three faults the tests had not: the end card offered an episode nothing could play (`c5866f0`); a show
+  under 5,000 votes had no episodes at all, so its page led nowhere (`c0480a9`); an opening was never found in a web stream,
+  only in torrents and files (`3cb6b41`).
+- Set E, labelled and committed before its one run (`d4e3676`): 28 of 41 buttons right. E1 missed for the third time.
+- D106 decided: not built, because it would change what ADR-0064 promises.

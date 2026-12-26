@@ -16,7 +16,7 @@ Watching a series feels as smooth as it does on a commercial streamer.
 ## Exit criteria
 
 - [ ] **E1** Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures.
-- [ ] **E2** Next episode starts in < 1 s when prefetched.
+- [x] **E2** Next episode starts in < 1 s when prefetched.
 - [ ] **E3** Detection runs in the background without affecting playback.
 - [ ] **E4** Failures are silent — no intro detected means no button, never a wrong button.
 
@@ -28,8 +28,8 @@ Watching a series feels as smooth as it does on a commercial streamer.
 - [x] **24.3** Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71).
 - [x] **24.4** Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10).
 - [x] **24.5** Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13).
-- [ ] **24.6** D107 fixed and measured; D106 decided.
-- [ ] **24.7** The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.
+- [x] **24.6** D107 fixed and measured; D106 decided.
+- [ ] **24.7** The evaluation: sealed sets of series labelled by eye before the detector sees them, one run each of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness. On the way: an episode nothing can play is not offered (c5866f0), a small show's episodes are read when its page opens (c0480a9), web streams get Skip intro (3cb6b41).
 - [ ] **24.8** docs/specs/binge.md, the learning note, SETUP and the author's page, regression check, close.
 
 ## Improvements assigned (SPEC.md Appendix F)
@@ -65,3 +65,4 @@ Audio fingerprinting; finding a common subsequence across files; scene-change de
 - **24.3** Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a  · `5cdadf0`
 - **24.4** Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), autom · `5cdadf0`
 - **24.5** Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded ( · `5cdadf0`
+- **24.6** D107 fixed and measured; D106 decided. · `c64dd78`
