@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useUi } from "@/lib/store";
 import { usePlaybackChoice } from "@/lib/playbackChoice";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -39,6 +39,9 @@ const commands = {
   playerStats: vi.fn(() => ok([{ name: "Decoder", value: "d3d11va" }, { name: "Dropped frames", value: "0" }])),
   titleRating: vi.fn(() => ok(null)),
   playerSoundRetry: vi.fn(() => ok(true)),
+  facesStatus: vi.fn(() => Promise.resolve({ allowed: false, ready: false, bytes: 38_928_942 })),
+  facesWatch: vi.fn(() => ok(null)),
+  facesOnScreen: vi.fn(() => ok([] as { person_id: number; face: string }[])),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 // Inert unless a test marks the page as inside Tauri.
@@ -346,6 +349,120 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
     expect(panel).toHaveTextContent("Directed by F. W. Murnau");
     expect(panel).toHaveTextContent("IMDb 7.9");
     expect(panel).toHaveTextContent("Vampyr");
+  });
+
+  it("paused, the pad's D-pad and A are the pause screen's, and B steps back inside it first (ADR-0043)", async () => {
+    commands.playerAction.mockClear();
+    commands.playerClose.mockClear();
+    render(<PlayerScreen />);
+    await waitFor(() => expect(commands.pauseDetails).toHaveBeenCalledWith(1));
+    // Playing, the D-pad is the film's.
+    act(() => void expect(sendPlayerIntent({ kind: "seek", seconds: 10 }, "dpad")).toBe(true));
+    act(() => void sendPlayerIntent({ kind: "toggle_pause" }, "a"));
+    const cast = await screen.findByRole("region", { name: "Cast" });
+    commands.playerAction.mockClear();
+    // Paused, it is declined, so focus moves; A too, so it presses what has focus.
+    act(() => {
+      expect(sendPlayerIntent({ kind: "seek", seconds: 10 }, "dpad")).toBe(false);
+      expect(sendPlayerIntent({ kind: "volume", delta: -5 }, "dpad")).toBe(false);
+      expect(sendPlayerIntent({ kind: "toggle_pause" }, "a")).toBe(false);
+    });
+    expect(commands.playerAction).not.toHaveBeenCalled();
+    fireEvent.click(within(cast).getByRole("button", { name: /Max Schreck/ }));
+    const back = await screen.findByRole("button", { name: "← Cast" });
+    expect(back).toHaveFocus();
+    act(() => void sendPlayerIntent({ kind: "back" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Max Schreck/ })).toHaveFocus());
+    expect(commands.playerClose).not.toHaveBeenCalled();
+    // A media key still resumes, whatever has focus.
+    act(() => void expect(sendPlayerIntent({ kind: "toggle_pause" })).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Paused" })).toBeNull());
+  });
+
+  describe("who is on screen (Phase 23)", () => {
+    const FACE = "data:image/jpeg;base64,RkFDRQ==";
+    const here = (allowed: boolean, ready: boolean) =>
+      commands.facesStatus.mockImplementation(() => Promise.resolve({ allowed, ready, bytes: 38_928_942 }));
+    const w = window as unknown as Record<string, unknown>;
+    // The film open and running, as the backend says it.
+    const playing = async () => {
+      events.on = {};
+      w.__TAURI_INTERNALS__ = {};
+      render(<PlayerScreen />);
+      await waitFor(() => expect(events.on["player-state"]).toBeDefined());
+      await waitFor(() => expect(commands.pauseDetails).toHaveBeenCalledWith(1));
+      act(() =>
+        events.on["player-state"]?.({
+          payload: {
+            position: 600, duration: 5700, paused: false, buffered_until: null, volume: 100,
+            muted: false, speed: 1, hwdec: null, ended: false, started: true, tracks: [],
+          },
+        }),
+      );
+      await act(async () => {});
+    };
+    afterEach(() => {
+      delete w.__TAURI_INTERNALS__;
+      here(false, false);
+      commands.facesOnScreen.mockImplementation(() => ok([]));
+    });
+
+    it("names the actor in the paused frame above the whole cast, by the part they play", async () => {
+      here(true, true);
+      commands.facesOnScreen.mockImplementation(() => ok([{ person_id: 5, face: FACE }]));
+      await playing();
+      await waitFor(() => expect(commands.facesWatch).toHaveBeenCalledWith(1));
+      fireEvent.keyDown(window, { key: " " });
+      const seen = await screen.findByRole("region", { name: "On screen" });
+      expect(commands.facesOnScreen).toHaveBeenCalledWith(1, "data:image/jpeg;base64,AAAA");
+      expect(seen).toHaveTextContent("Max Schreck");
+      expect(seen).toHaveTextContent("Count Orlok");
+      expect(seen.querySelector("img")).toHaveAttribute("src", FACE);
+      // The cast is still there, whole.
+      expect(screen.getByRole("region", { name: "Cast" })).toHaveTextContent("Max Schreck");
+    });
+
+    it("says nothing of someone who is not in the film's cast", async () => {
+      here(true, true);
+      commands.facesOnScreen.mockImplementation(() => ok([{ person_id: 999, face: FACE }]));
+      await playing();
+      fireEvent.keyDown(window, { key: " " });
+      await waitFor(() => expect(commands.facesOnScreen).toHaveBeenCalled());
+      await act(async () => {});
+      expect(screen.queryByRole("region", { name: "On screen" })).toBeNull();
+    });
+
+    it("an answer that comes after the film plays on is dropped", async () => {
+      here(true, true);
+      let answer: (v: { status: "ok"; data: { person_id: number; face: string }[] }) => void = () => {};
+      commands.facesOnScreen.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+      await playing();
+      await waitFor(() => expect(commands.facesWatch).toHaveBeenCalled());
+      fireEvent.keyDown(window, { key: " " });
+      await waitFor(() => expect(commands.facesOnScreen).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      await act(async () => answer({ status: "ok", data: [{ person_id: 5, face: FACE }] }));
+      // Paused again on another frame, in which no one is known.
+      fireEvent.keyDown(window, { key: " " });
+      await waitFor(() => expect(commands.facesOnScreen).toHaveBeenCalledTimes(2));
+      await act(async () => {});
+      expect(screen.queryByRole("region", { name: "On screen" })).toBeNull();
+    });
+
+    it.each([
+      ["a slower PC", false, false],
+      ["a PC without the models", true, false],
+    ])("on %s nothing is asked, and the cast panel is the whole panel (E4, E5)", async (_what, allowed, ready) => {
+      here(allowed, ready);
+      await playing();
+      fireEvent.keyDown(window, { key: " " });
+      const panel = await screen.findByRole("complementary", { name: "About this film" });
+      await act(async () => {});
+      expect(panel).toHaveTextContent("Count Orlok");
+      expect(panel).not.toHaveTextContent(/on screen/i);
+      expect(commands.facesWatch).not.toHaveBeenCalled();
+      expect(commands.facesOnScreen).not.toHaveBeenCalled();
+    });
   });
 
   it("an episode pauses on its show's name, season, episode and what is next (Phase 16, round 8)", async () => {

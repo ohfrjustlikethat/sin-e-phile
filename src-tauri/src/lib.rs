@@ -268,6 +268,11 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::voice::voice_status,
             commands::voice::voice_listen,
             commands::voice::voice_cancel,
+            commands::faces::faces_status,
+            commands::faces::faces_get,
+            commands::faces::faces_remove,
+            commands::faces::faces_watch,
+            commands::faces::faces_on_screen,
         ])
         // `AssetProgress` travels as an EVENT payload, so no command signature mentions it
         // and specta would not export it. Registered explicitly rather than hand-written in
@@ -279,6 +284,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::library::LibraryScanEvent>()
         .typ::<commands::library_health::HealthProgress>()
         .typ::<commands::voice::VoiceModelProgress>()
+        .typ::<commands::faces::FacesModelProgress>()
 }
 
 pub fn run() {

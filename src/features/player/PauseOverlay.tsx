@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { commands, type PauseDetails, type PersonView, type TitleView } from "@/lib/ipc";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { commands, type OnScreenView, type PauseDetails, type PersonView, type TitleView } from "@/lib/ipc";
 import { clock } from "./intents";
 
 /**
@@ -8,7 +8,8 @@ import { clock } from "./intents";
  * cast, who made it, its rating and more like this. A cast member opens their filmography
  * in the panel; a title leaves the player for its page.
  *
- * Everything shown was fetched when playback started (`details`), so pausing only paints.
+ * Everything shown was fetched when playback started (`details`), so pausing only paints. The one thing that comes
+ * after is who is on screen (Phase 23, Tier 2), at the top of the panel; the whole cast is below it either way.
  */
 
 const CREW_LABEL: Record<string, string> = {
@@ -32,6 +33,10 @@ interface Props {
   duration: number | null;
   chapter: string | null;
   details: PauseDetails | undefined;
+  /** Phase 23: who is in this frame, left to right, once that is known; often no one. */
+  onScreen?: OnScreenView[];
+  /** Filled in while the panel can go one step back by itself (someone's films, back to the cast). */
+  stepBack?: RefObject<(() => boolean) | null>;
   onResume: () => void;
   /** A click on the still picture: as a click on the playing film, it plays (Phase 16). */
   onPicture?: () => void;
@@ -47,6 +52,8 @@ export function PauseOverlay({
   duration,
   chapter,
   details,
+  onScreen = [],
+  stepBack,
   onResume,
   onPicture,
   onOpen,
@@ -63,6 +70,39 @@ export function PauseOverlay({
     });
     if (document.documentElement.dataset["input"] === "pad") resume.current?.focus();
   }, []);
+
+  // Focus goes with the panel: to "← Cast" when someone's films open, and back to that person when they close. The
+  // button that was pressed is gone either way, and focus left on nothing starts again from the top.
+  const back = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const pressed = useRef<HTMLElement | null>(null);
+  const open = (who: PersonView, from: HTMLElement) => {
+    pressed.current = from;
+    setPerson(who);
+  };
+  const close = useCallback(() => {
+    if (!person) return false;
+    const inOnScreen = pressed.current?.dataset["seen"] !== undefined;
+    setPerson(null);
+    requestAnimationFrame(() => {
+      const row = `button[data-person="${person.person_id}"]`;
+      const to = panel.current?.querySelector<HTMLElement>(inOnScreen ? `${row}[data-seen]` : `${row}:not([data-seen])`);
+      (to ?? panel.current?.querySelector<HTMLElement>(row))?.focus();
+    });
+    return true;
+  }, [person]);
+  useEffect(() => {
+    if (!stepBack) return;
+    stepBack.current = close;
+    return () => {
+      stepBack.current = null;
+    };
+  }, [stepBack, close]);
+  useLayoutEffect(() => {
+    if (!person) return;
+    panel.current?.scrollTo?.(0, 0);
+    back.current?.focus();
+  }, [person]);
 
   useEffect(() => {
     if (!person) return;
@@ -82,6 +122,12 @@ export function PauseOverlay({
     (acc[role] ??= []).push(c.name);
     return acc;
   }, {});
+
+  // In the frame's order, each with the part the cast list gives them.
+  const seen = onScreen.flatMap((o) => {
+    const who = details?.cast.find((c) => c.person_id === o.person_id);
+    return who ? [{ who, face: o.face }] : [];
+  });
 
   return (
     <div className="absolute inset-0" role="dialog" aria-label="Paused">
@@ -113,15 +159,16 @@ export function PauseOverlay({
           catalogue knows: a bare file has nothing to say here, and an empty panel looks broken. */}
       {details && (
         <aside
+          ref={panel}
           aria-label={details.show ? "About this show" : "About this film"}
           className="absolute top-[68px] right-3 bottom-[96px] flex w-[min(440px,38%)] flex-col overflow-y-auto rounded-sm bg-surface px-7 py-6"
         >
           {person ? (
             <section aria-label={`${person.name}'s films`}>
-              <button type="button" onClick={() => setPerson(null)} className="label mb-5 hover:text-ink">
+              <button ref={back} type="button" onClick={close} className="label mb-5 hover:text-ink">
                 ← Cast
               </button>
-              <h2 className="font-display text-[24px] leading-tight font-semibold">{person.name}</h2>
+              <h2 className="font-serif text-[30px] leading-[1.05] tracking-[-0.01em]">{person.name}</h2>
               <ol className="mt-4 flex flex-col">
                 {(films ?? []).map((f) => (
                   <li key={f.id}>
@@ -141,6 +188,32 @@ export function PauseOverlay({
             </section>
           ) : (
             <>
+              {seen.length > 0 && (
+                <div className="make-room shrink-0">
+                  <section aria-label="On screen">
+                    <h2 className="label mb-4">On screen</h2>
+                    <ul className="flex flex-col gap-3 pb-7">
+                      {seen.map(({ who, face }) => (
+                        <li key={who.person_id}>
+                          <button
+                            type="button"
+                            data-person={who.person_id}
+                            data-seen
+                            onClick={(e) => open(who, e.currentTarget)}
+                            className="flex w-full items-center gap-4 rounded-sm text-left hover:bg-raised"
+                          >
+                            <img src={face} alt="" className="h-[76px] w-[76px] shrink-0 rounded-sm object-cover" />
+                            <span className="flex min-w-0 flex-col gap-1">
+                              <span className="font-serif text-[23px] leading-[1.1] text-ink">{who.name}</span>
+                              {who.part && <span className="truncate text-[14px] text-ink-muted">{who.part}</span>}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                </div>
+              )}
               {(details?.cast.length ?? 0) > 0 && (
                 <section aria-label="Cast">
                   <h2 className="label mb-3">Cast</h2>
@@ -149,7 +222,8 @@ export function PauseOverlay({
                       <li key={`${c.person_id}-${c.part ?? ""}`}>
                         <button
                           type="button"
-                          onClick={() => setPerson(c)}
+                          data-person={c.person_id}
+                          onClick={(e) => open(c, e.currentTarget)}
                           className="flex w-full items-baseline justify-between gap-4 py-1.5 text-left hover:text-ink"
                         >
                           <span className="text-[15px] text-ink">{c.name}</span>

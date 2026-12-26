@@ -12,6 +12,7 @@ pub mod catalogue;
 pub mod closing;
 pub mod desktop;
 pub mod downloads;
+pub mod faces;
 pub mod home;
 pub mod imports;
 pub mod library;

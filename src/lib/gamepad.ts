@@ -618,8 +618,9 @@ export function setPadMode(on: boolean): void {
 }
 
 export interface GamepadHandlers {
-  /** Returns true if the player took the intent (it is on screen). */
-  player: (intent: Intent) => boolean;
+  /** Returns true if the player took the intent (it is on screen). The D-pad and A say so: paused, they are the
+   * pause screen's (ADR-0043), where the triggers, the keys and the media keys still work the film. */
+  player: (intent: Intent, hand?: "dpad" | "a") => boolean;
   nav: (action: NavAction) => void;
   /** A resting thumb's tilt for the focused tile, in degrees (ADR-0042). */
   tilt?: (rx: number, ry: number) => void;
@@ -670,7 +671,7 @@ export function startGamepad(handlers: GamepadHandlers): () => void {
   const fireDirection = (d: Direction) => {
     const asButton = { up: BUTTON.UP, down: BUTTON.DOWN, left: BUTTON.LEFT, right: BUTTON.RIGHT }[d];
     const intent = playerIntent(asButton);
-    if (!(intent && handlers.player(intent))) handlers.nav({ kind: "move", direction: d });
+    if (!(intent && handlers.player(intent, "dpad"))) handlers.nav({ kind: "move", direction: d });
   };
 
   const tick = (now: number) => {
@@ -711,7 +712,7 @@ export function startGamepad(handlers: GamepadHandlers): () => void {
         // triggers, bumpers and Menu (ADR-0043).
         if (claim?.(b)) continue;
         const intent = playerIntent(b);
-        if (intent && handlers.player(intent)) continue;
+        if (intent && handlers.player(intent, b === BUTTON.A ? "a" : undefined)) continue;
         // View: the player's own full screen while it plays (so it knows, and says "Exit
         // full screen"), the window's everywhere else. Never both.
         if (b === BUTTON.VIEW) {

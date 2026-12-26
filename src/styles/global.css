@@ -44,6 +44,26 @@ body {
 .page-in {
   animation: feature-in var(--dur-standard) var(--ease-standard) both;
 }
+/* Who is on screen (Phase 23) arrives a moment after the pause: its place opens as it fades in, so the cast below
+ * slides down rather than jumping. */
+@keyframes make-room {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+.make-room {
+  display: grid;
+  animation: make-room var(--dur-standard) var(--ease-standard) both;
+}
+.make-room > * {
+  min-height: 0;
+  overflow: hidden;
+}
 /* The ambient screen's titles fade in slowly (ADR-0043): a room's light, not a page change. */
 .ambient-fade {
   animation: feature-in 1200ms var(--ease-standard) both;

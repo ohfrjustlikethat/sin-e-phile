@@ -764,6 +764,21 @@ export const commands = {
 	voiceListen: () => typedError<string | null, string>(__TAURI_INVOKE("voice_listen")),
 	/**  Stops a listen (B on the keyboard). */
 	voiceCancel: () => __TAURI_INVOKE<void>("voice_cancel"),
+	facesStatus: () => __TAURI_INVOKE<FacesView>("faces_status"),
+	/**  Fetch the models (Settings, Playback's button, which says their size first), each checked against its pinned hash. */
+	facesGet: () => typedError<null, string>(__TAURI_INVOKE("faces_get")),
+	/**  Forget the models and the cast's numbers (Settings): the feature is off again. */
+	facesRemove: () => typedError<null, string>(__TAURI_INVOKE("faces_remove")),
+	/**
+	 *  A film began: load the models and learn its cast in the background. Does nothing, and asks no one anything, unless
+	 *  this PC runs it and its models were fetched.
+	 */
+	facesWatch: (id: number) => typedError<null, string>(__TAURI_INVOKE("faces_watch", { id })),
+	/**
+	 *  Who is in the paused frame, left to right. Empty when no one can be named, when nothing is known of the cast yet,
+	 *  or when 400 ms were not enough: the cast list is below either way.
+	 */
+	facesOnScreen: (id: number, still: string) => typedError<OnScreenView[], string>(__TAURI_INVOKE("faces_on_screen", { id, still })),
 };
 
 /* Types */
@@ -1156,6 +1171,22 @@ export type ExtraView = {
 	path: string,
 };
 
+/**  Progress of fetching the models, as the `faces-model` event. */
+export type FacesModelProgress = {
+	done: number | null,
+	of: number | null,
+};
+
+/**  Whether the pause screen can say who is on screen. */
+export type FacesView = {
+	/**  This PC's tier runs it (Tier 2, `Capability::FaceRecognition`). */
+	allowed: boolean,
+	/**  Its models are here. */
+	ready: boolean,
+	/**  What fetching them takes, for the button. */
+	bytes: number | null,
+};
+
 export type Facet = {
 	name: string,
 	count: number,
@@ -1373,6 +1404,12 @@ export type NewEpisodeView = {
 	card: HomeCard,
 	/**  "S2 E5", or "New episode" when the catalogue does not number it. */
 	label: string,
+};
+
+/**  Someone on screen: whose name to say, and their face in this frame as a `data:` address. */
+export type OnScreenView = {
+	person_id: number,
+	face: string,
 };
 
 /**  A link resolved to something the player opens. */

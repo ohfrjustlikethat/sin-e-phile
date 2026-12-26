@@ -919,7 +919,26 @@ try {
   await press(B.A);
   await waitFor(() => evalJs(`document.body.textContent.includes("Paused")`), "the pause overlay", 25);
   check((await calls("player_pause_still")).length === 1, "A pauses, into a still frame");
+  // Phase 23: who is in the frame comes first, in the frame's order, and the D-pad reaches them from Resume.
+  await waitFor(() => evalJs(`!!document.querySelector('section[aria-label="On screen"]')`), "who is on screen", 25);
+  await sleep(300);
   await shoot("06-paused");
+  const named = await evalJs(`[...document.querySelectorAll('section[aria-label="On screen"] li')].map((e) => e.textContent.trim())`);
+  check(named.length === 2 && named[0].startsWith("Player 3") && named[1].startsWith("Player 1"),
+    `the pause screen names who is on screen, left to right (${named.join(", ")})`);
+  const seeksPaused = (await actions("seek_by")).length;
+  await press(B.RIGHT);
+  check(((await active())?.text ?? "").startsWith("Player"), `Right from Resume reaches the panel (${(await active())?.text})`);
+  check((await actions("seek_by")).length === seeksPaused && (await evalJs(`document.body.textContent.includes("Paused")`)),
+    "and it neither seeks nor resumes");
+  await press(B.A);
+  await waitFor(async () => (await active())?.text === "← Cast", "someone's films", 25);
+  await shoot("06-paused-films");
+  await press(B.B);
+  await waitFor(async () => ((await active())?.text ?? "").startsWith("Player"), "B to step back to the cast", 25);
+  check((await calls("player_close")).length === 0, "A opens an actor's films, and B goes back to that actor, not out of the film");
+  await press(B.LEFT);
+  check((await active())?.text === "Resume", `Left comes back to Resume (${(await active())?.text})`);
   // Phase 16: the right stick reads the paused film's details, focus staying on Resume.
   const about = () => evalJs(`document.querySelector('[aria-label="About this film"]')?.scrollTop ?? -1`);
   await waitFor(async () => (await about()) >= 0, "the film's details", 25);

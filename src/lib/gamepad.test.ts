@@ -147,8 +147,15 @@ describe("startGamepad, with a simulated pad", () => {
     };
     press(BUTTON.A);
     frames.shift()?.(16);
-    expect(player).toHaveBeenCalledWith({ kind: "toggle_pause" });
+    // A says it is A, and the D-pad that it is the D-pad: paused, they are the pause screen's (ADR-0043).
+    expect(player).toHaveBeenCalledWith({ kind: "toggle_pause" }, "a");
     expect(document.documentElement.dataset.input).toBe("pad");
+    press(BUTTON.RIGHT);
+    frames.shift()?.(24);
+    expect(player).toHaveBeenCalledWith({ kind: "seek", seconds: 10 }, "dpad");
+    press(BUTTON.RT);
+    frames.shift()?.(28);
+    expect(player).toHaveBeenCalledWith({ kind: "seek", seconds: 30 }, undefined);
 
     player.mockReturnValue(false); // the player is not on screen
     press(BUTTON.RB);
@@ -207,7 +214,7 @@ describe("startGamepad, with a simulated pad", () => {
       frames.shift()?.(at + 16);
     };
     tap(16);
-    expect(player).toHaveBeenCalledWith({ kind: "fullscreen" });
+    expect(player).toHaveBeenCalledWith({ kind: "fullscreen" }, undefined);
     expect(view).not.toHaveBeenCalled();
 
     player.mockReturnValue(false); // the player is not on screen
