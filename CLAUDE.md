@@ -4,7 +4,7 @@
 standing rules. `SPEC.md` is the constitution, but you do *not* re-read it end to
 end — see the session start ritual below.**
 
-*Synced against `SPEC.md` spec_version **4.11.0**. When `SPEC.md` is amended, resync
+*Synced against `SPEC.md` spec_version **4.12.0**. When `SPEC.md` is amended, resync
 this file in the same commit; a stale line here is worse than a stale line anywhere
 else, because this one loads into every session.*
 
@@ -331,6 +331,10 @@ keeps its place. Surprise me is a text button left of Search; I42's length choic
 20 GB (a setting), least recently watched out first, never a download. Build output stays small (Cargo profiles; doctor
 warns past 60 GB). Scratch copies of data are deleted when the work is done. A search that is a person's name shows
 their films, best known first.
+
+**Who is on screen** (ADR-0064, Tier 2): YuNet and SFace (openly licensed) behind a button with their size; cast photos by
+IMDb id from Wikidata and Commons with no key, and TMDB with one. Only the film's listed cast is ever compared, the frame
+is never written down or sent, only the numbers of published photos are kept, and it never runs on a person's own pictures.
 
 **TMDB is optional, and no key ever ships** (ADR-0013, ADR-0027). The app is fully
 functional on the offline IMDb + MovieLens catalogue with no key. Each user supplies

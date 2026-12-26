@@ -88,3 +88,10 @@ imdb.com
 # that creates if the UI ever displays an abstract.
 wikidata.org
 wikipedia.org
+
+# Wikimedia Commons — portraits of a film's cast, by file name, for "who is on screen"
+# (Phase 23, ADR-0064). A free-content image archive run by the same foundation as the
+# two above; asked for pictures of people, never for films, and only after the person has
+# chosen to fetch the recogniser's models. No key, no account. The portraits are read and
+# not shown, so there is no picture to credit.
+wikimedia.org

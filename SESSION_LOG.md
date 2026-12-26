@@ -3041,3 +3041,15 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   made every Tier 0 number reproducible on one machine.
 - **Next time**: run the full check list before a push, never after; keep a guard's margin honest by measuring on a slow
   day too.
+
+### Phase 22: merged, and two faults the merge found
+
+- Merged as `851b1c5`. Its Installer run failed ("Uninstalling leaves nothing"): since ADR-0062 the bundle carries
+  libmpv, and that workflow never fetched it. Fixed in `5c1cd84`; `phase-22` is tagged once CI and the Installer are
+  green on main.
+- The pre-push hook's history scan asked git twice for each of 11,000 objects and took over four minutes. One
+  `git cat-file --batch` now answers for all of them (20 s); a leak committed and then removed in a scratch clone is
+  still reported.
+- CI's pad flow failed on `515b1ef`, a commit that changed only state files ("timed out waiting for Play after the
+  player"); it had failed the same way once on 2026-12-25. It is a fault in the app or the check, not in the commit, and
+  is being reproduced under CPU throttling.
