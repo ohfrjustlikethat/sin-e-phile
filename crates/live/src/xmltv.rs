@@ -499,7 +499,15 @@ mod tests {
         assert_eq!(moment("196912312030 -0330"), Some(0));
         assert_eq!(moment("20261226"), Some(1_798_243_200));
         assert_eq!(moment("20261226180000 GMT"), Some(1_798_308_000));
-        for bad in ["", "2026", "20261326000000", "20261226250000", "tomorrow"] {
+        for bad in [
+            "",
+            "2026",
+            "20261326000000",
+            "20261226250000",
+            "20261226186000",
+            "2026122618300",
+            "tomorrow",
+        ] {
             assert_eq!(moment(bad), None, "{bad}");
         }
     }

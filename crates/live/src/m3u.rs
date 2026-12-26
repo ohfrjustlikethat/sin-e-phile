@@ -433,6 +433,13 @@ mod tests {
         assert_eq!(list.films, 2);
         assert_eq!(list.channels.len(), 1);
         assert_eq!(list.channels[0].name, "A channel");
+
+        // By where they are, whatever they end in.
+        let text = "#EXTM3U\n#EXTINF:-1,A film\nhttp://tv.example/movie/u/p/1.ts\n#EXTINF:-1,An episode\n\
+            http://tv.example/series/u/p/1.ts\n#EXTINF:-1 group-title=\"Undefined\",A channel\nhttp://tv.example/3.ts\n";
+        let list = read(text, None).unwrap();
+        assert_eq!((list.films, list.channels.len()), (2, 1));
+        assert_eq!(list.channels[0].group, None);
     }
 
     #[test]
