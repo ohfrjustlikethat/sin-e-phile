@@ -156,6 +156,42 @@ async fn streaming_fetches_only_the_file_watched() {
     );
 }
 
+/// Playing another file of a torrent that is still coming chooses its files again, and librqbit 9.0.1 could stop for
+/// good there: it took the torrent's state and then its peers, while a peer asking for its next piece takes the two the
+/// other way round. Nothing in the engine moves after that. Seen once, in the pre-push run; here it is asked for.
+///
+/// Its own runtime, because one with a stuck thread in it can only be left behind, not waited for.
+#[test]
+fn choosing_other_files_while_they_come_never_stops_the_engine() {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .build()
+        .unwrap();
+    let (tell, told) = std::sync::mpsc::channel();
+    rt.spawn(async move {
+        let s = swarm(LAYOUT, Some(4 * MIB as u32)).await;
+        let dir = temp();
+        let (leech, id) = s.leecher(dir.path(), SeedingPolicy::KeepSeeding).await;
+        let film = leech.main_file(&id, Wanted::default()).unwrap().index;
+        let all: Vec<usize> = (0..LAYOUT.len()).collect();
+        let mut chosen = 0;
+        while !leech.status(&id).unwrap().finished {
+            chosen += 1;
+            let files = if chosen % 2 == 0 { &[film][..] } else { &all };
+            leech.select_files(&id, files).await.unwrap();
+        }
+        tell.send(chosen).unwrap();
+    });
+    match told.recv_timeout(Duration::from_secs(30)) {
+        Ok(chosen) => assert!(chosen > 50, "too few to have met it: {chosen}"),
+        Err(e) => {
+            rt.shutdown_background();
+            panic!("the engine stopped: {e}");
+        }
+    }
+}
+
 /// Appendix F, I53 (D70): subtitles in the torrent of what is watched, fetched when they are the ones to show.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_subtitle_in_the_torrent_is_brought_here_and_nothing_else_is() {

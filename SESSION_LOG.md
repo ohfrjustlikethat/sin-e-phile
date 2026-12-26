@@ -3120,6 +3120,10 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
 - **Decisions**: when unsure, a button comes early or not at all, never late; a host who introduces every episode is the
   episode; a closing speech that is the same recording each week is the credits; D106 (faces learnt from the film itself)
   not built, as it would change what ADR-0064 promises. **Spec amendments**: none. **Raised**: D108.
+- **Caught by the last pre-push run**: the torrent engine could stop for good. Choosing other files of a torrent that is
+  still coming (another episode of a season, or a download joining it) and a peer asking for its next piece took the same
+  two locks in opposite orders, inside librqbit 9.0.1. A stuck test showed it; a new test asks for it (2 of 2 runs stopped)
+  and passes with librqbit 9.1.0 (5 of 5), whose authors had met it too. Upgraded for that reason alone (rule 15).
 
 ### Phase 24 retrospective
 
