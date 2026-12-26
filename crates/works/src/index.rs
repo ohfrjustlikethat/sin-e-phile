@@ -341,7 +341,7 @@ impl WorkIndex {
                 .iter()
                 .filter(|w| asked.forms.contains(&w.form) && !there.contains(&w.id))
                 .collect();
-            all.sort_by_key(|w| (std::cmp::Reverse(w.known), w.id));
+            all.sort_by_key(|w| (self.standing(w.id), w.form));
             found.extend(all.iter().take(limit).map(|w| Found {
                 id: w.id,
                 because: Because::Form,
@@ -349,6 +349,17 @@ impl WorkIndex {
         }
         found.truncate(limit);
         found
+    }
+
+    /// Whether what was typed is a work's name, whole.
+    pub fn is_called(&self, id: i64, query: &str) -> bool {
+        let whole = plain(query);
+        let name = core(&whole);
+        let Some(work) = self.get(id).filter(|_| !name.is_empty()) else {
+            return false;
+        };
+        let names = std::iter::once(&work.title).chain(&work.names);
+        names.into_iter().any(|n| core(&plain(n)) == name)
     }
 
     /// How well every name and maker answers a query, kept where it is better than what is there.
@@ -561,6 +572,18 @@ mod tests {
 
     fn find(query: &str) -> Vec<i64> {
         ids(&index().find(query, &[], 20))
+    }
+
+    #[test]
+    fn a_work_is_called_by_its_whole_name_and_no_less() {
+        let index = index();
+        for name in ["Harbour Lights", "the harbour LIGHTS", "minato no akari"] {
+            assert!(index.is_called(1, name), "{name}");
+        }
+        for name in ["harbour", "Lights Out", "", "the"] {
+            assert!(!index.is_called(1, name), "{name}");
+        }
+        assert!(!index.is_called(99, "Harbour Lights"));
     }
 
     #[test]

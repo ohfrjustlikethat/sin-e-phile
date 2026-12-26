@@ -7,8 +7,10 @@
 
 use sinephile_persistence::archive::Archiver;
 use sinephile_persistence::repositories::profiles::PlaybackPosition;
-use sinephile_persistence::repositories::{MediaRepository, ProfileRepository};
-use sinephile_persistence::{Db, IdSource, NewMediaItem};
+use sinephile_persistence::repositories::{
+    CredentialRepository, MediaRepository, NewWork, Numbers, ProfileRepository, WorkRepository,
+};
+use sinephile_persistence::{Db, Form, IdSource, NewMediaItem};
 
 /// Insert films in the given order, giving each a stable IMDb id.
 ///
@@ -331,4 +333,103 @@ async fn the_archive_round_trips_through_a_file() {
         .await
         .expect("import from file");
     assert_eq!(summary.watch_events, 1);
+}
+
+/// A shelf of two works, one the catalogue knows and one only its files do, in whichever order.
+async fn shelf(db: &Db, own_first: bool) -> (i64, i64) {
+    let works = WorkRepository::new(db);
+    let known = NewWork {
+        article: Some("Harbour Lights (manga)".into()),
+        ..NewWork::named(Form::Manga, "Harbour Lights")
+    };
+    let own = NewWork::named(Form::Comic, "Night Ferry");
+    let ids = works
+        .add(&if own_first {
+            [own, known]
+        } else {
+            [known, own]
+        })
+        .await
+        .expect("works");
+    if own_first {
+        (ids[1], ids[0])
+    } else {
+        (ids[0], ids[1])
+    }
+}
+
+#[tokio::test]
+async fn what_was_read_survives_a_different_installation() {
+    let volume = |n: f64| Numbers {
+        volume: Some(n),
+        chapter: None,
+    };
+    let old = Db::in_memory().await.expect("open");
+    let (known, own) = shelf(&old, false).await;
+    let (works, profiles) = (WorkRepository::new(&old), ProfileRepository::new(&old));
+    let me = profiles.create("Author", true).await.expect("profile");
+    let first = works.part(known, volume(1.0), "Volume 1").await.unwrap();
+    let second = works.part(known, volume(2.0), "Volume 2").await.unwrap();
+    let ferry = works.part(own, volume(1.0), "Volume 1").await.unwrap();
+    works.part(own, volume(2.0), "Volume 2").await.unwrap();
+    profiles.record_watch(me, first, 900, true).await.unwrap();
+    for (part, at) in [(second, 41), (ferry, 7)] {
+        let place = PlaybackPosition {
+            media_item_id: part,
+            position_seconds: at,
+            duration_seconds: Some(200),
+            audio_language: None,
+            subtitle_language: None,
+        };
+        profiles.save_position(me, &place).await.unwrap();
+    }
+    profiles.add_to_watchlist(me, own, None).await.unwrap();
+    profiles.rate(me, known, Some(9)).await.unwrap();
+    let own_settings = CredentialRepository::new(&old);
+    let look = format!("reading.look.{known}");
+    own_settings.set(me, &look, "strip").await.unwrap();
+    for (key, value) in [("works.on_screen", "1:2"), ("theme", "dark")] {
+        profiles.set_setting(key, value).await.unwrap();
+    }
+
+    let archive = Archiver::new(&old).export("Author").await.expect("export");
+    assert_eq!(archive.reading.len(), 2);
+    assert_eq!(archive.reading[1].parts.len(), 1, "only what was opened");
+    assert!(archive.unreferenceable_items.is_empty());
+    // What says how this copy's catalogue stands is not somebody's.
+    assert_eq!(archive.settings, [("theme".into(), "dark".into())]);
+    assert!(archive.profile_settings.is_empty());
+
+    // Another installation with the same works under other numbers; and one with none yet.
+    for with_works in [true, false] {
+        let new = Db::in_memory().await.expect("open");
+        catalogue(&new, &[SEVEN_SAMURAI, RASHOMON]).await;
+        if with_works {
+            shelf(&new, true).await;
+        }
+        let (works, profiles) = (WorkRepository::new(&new), ProfileRepository::new(&new));
+        let me = profiles.create("Author", true).await.expect("profile");
+        for _ in 0..2 {
+            let done = Archiver::new(&new).import(me, &archive).await.unwrap();
+            assert_eq!((done.reading, done.unmatched.len()), (2, 0));
+        }
+        let known = works.by_article().await.unwrap()["Harbour Lights (manga)"];
+        let own = profiles.to_read(me).await.unwrap()[0];
+        assert_ne!(known, own);
+        assert_eq!(works.names().await.unwrap().len(), 2, "no work made twice");
+        let parts = works.parts(me, known).await.unwrap();
+        assert!(parts[0].finished && !parts[1].finished);
+        assert_eq!(
+            parts[1].place.as_ref().map(|p| (p.at, p.of)),
+            Some((41, 200))
+        );
+        assert_eq!(works.parts(me, own).await.unwrap().len(), 1);
+        assert_eq!(profiles.readings(me).await.unwrap().len(), 1, "read once");
+        assert_eq!(profiles.ratings_stored(me).await.unwrap()[0].1, 9);
+        let look = CredentialRepository::new(&new)
+            .get(me, &format!("reading.look.{known}"))
+            .await;
+        assert_eq!(look.unwrap().as_deref(), Some("strip"));
+        assert_eq!(profiles.setting("works.on_screen").await.unwrap(), None);
+    }
 }

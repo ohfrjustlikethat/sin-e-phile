@@ -73,6 +73,7 @@ export function StatsScreen() {
             <h2 className="label mb-4">The decades you watch</h2>
             <Bars items={s.decades.map((d) => [`${d.decade}s`, d.titles] as [string, number])} />
           </section>
+          {s.read && <Read read={s.read} year={year} />}
           <section aria-label="On this PC" className="mt-14">
             <h2 className="label mb-4">On this PC</h2>
             {s.shelves.length === 0 ? (
@@ -114,6 +115,24 @@ export function StatsScreen() {
       )}
       {save.isError && <p role="alert" className="mt-6 text-[13px] text-danger">{save.error.message}</p>}
     </article>
+  );
+}
+
+/** What was read (Phase 26), for somebody who reads here. */
+function Read({ read, year }: { read: NonNullable<StatsView["read"]>; year: number }) {
+  return (
+    <section aria-label="Reading" className="mt-14">
+      <h2 className="font-serif text-[34px] text-ink">Reading</h2>
+      <dl className="mt-6 grid grid-cols-3 gap-8 border-y border-line-subtle py-8">
+        <Figure label="Hours read" value={Math.round(read.hours ?? 0).toLocaleString()} />
+        <Figure label="Manga, comics and books" value={read.works.toLocaleString()} />
+        <Figure label="Volumes and chapters" value={read.parts.toLocaleString()} />
+      </dl>
+      <p className="mt-4 text-[15px] text-ink-muted">
+        {read.year_parts > 0 ? `${read.year_parts.toLocaleString()} finished in ${year}. ` : ""}
+        {read.makers.length > 0 ? `Most of it by ${read.makers.map((m) => `${m.name} (${m.works})`).join(", ")}.` : ""}
+      </p>
+    </section>
   );
 }
 

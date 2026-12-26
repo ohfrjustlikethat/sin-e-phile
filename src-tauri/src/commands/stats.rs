@@ -60,6 +60,24 @@ pub struct StatsView {
     pub year: YearView,
     /// What is on this PC, by resolution and codec.
     pub shelves: Vec<ShelfView>,
+    /// What was read; `None` for somebody who reads nothing here.
+    pub read: Option<ReadView>,
+}
+
+/// What was read, and by whom most of it was (Phase 26).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct ReadView {
+    pub hours: f64,
+    pub works: i32,
+    pub parts: i32,
+    pub year_parts: i32,
+    pub makers: Vec<ReadMaker>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct ReadMaker {
+    pub name: String,
+    pub works: i32,
 }
 
 /// The profile watching's stats, its `year` in film.
@@ -69,6 +87,9 @@ pub async fn watch_stats(state: State<'_, AppState>, year: i32) -> Result<StatsV
     let db = state.db().ok_or("the library is still opening")?;
     let me = state.profile().await?;
     let (s, shelves) = sinephile_taste::stats::gather(&db, me, i64::from(year))
+        .await
+        .map_err(|e| e.to_string())?;
+    let read = sinephile_taste::stats::gather_read(&db, me, i64::from(year))
         .await
         .map_err(|e| e.to_string())?;
     let best_ids: Vec<i64> = s.year.best.iter().map(|b| b.0).collect();
@@ -121,6 +142,20 @@ pub async fn watch_stats(state: State<'_, AppState>, year: i32) -> Result<StatsV
             best,
             oldest,
         },
+        read: (read.hours > 0.0 || read.parts > 0).then(|| ReadView {
+            hours: read.hours,
+            works: read.works as i32,
+            parts: read.parts as i32,
+            year_parts: read.year_parts as i32,
+            makers: read
+                .makers
+                .into_iter()
+                .map(|(name, works)| ReadMaker {
+                    name,
+                    works: works as i32,
+                })
+                .collect(),
+        }),
         shelves: shelves
             .into_iter()
             .map(|x| ShelfView {

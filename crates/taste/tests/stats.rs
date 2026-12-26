@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use sinephile_persistence::repositories::Viewing;
-use sinephile_taste::stats::{compute, resolution, shelves, Known};
+use sinephile_taste::stats::{compute, read, resolution, shelves, Known};
 
 fn seen(id: i64, at: &str, secs: i64, completed: bool) -> Viewing {
     Viewing {
@@ -191,4 +191,31 @@ fn files_on_this_pc_by_resolution_and_codec() {
         (s[2].resolution.as_str(), s[2].codec.as_str()),
         ("Not read yet", "unknown")
     );
+}
+
+#[test]
+fn what_was_read_is_counted_by_works_and_by_their_parts() {
+    let sat = |part, at: &str, seconds, completed| Viewing {
+        media_item_id: part,
+        started_at: at.into(),
+        watched_seconds: seconds,
+        completed,
+        stopped_at_seconds: None,
+    };
+    // Works 1 and 2 are one person's, and 3 another's; parts are ten times a work's number and on.
+    let sittings = [
+        sat(11, "2025-12-30 10:00:00", 1_800, true),
+        sat(11, "2026-01-02 10:00:00", 1_800, true),
+        sat(12, "2026-01-03 10:00:00", 1_800, true),
+        sat(21, "2026-01-04 10:00:00", 900, true),
+        sat(31, "2026-01-05 10:00:00", 900, false),
+    ];
+    let of = [(11, 1), (12, 1), (21, 2), (31, 3)].into();
+    let by = |name: &str| vec![name.to_owned()];
+    let makers = [(1, by("Hana Mori")), (2, by("Hana Mori")), (3, by("Ada"))].into();
+    let r = read(&sittings, &of, &makers, 2026);
+    assert_eq!((r.works, r.parts, r.year_parts), (2, 3, 3));
+    assert!((r.hours - 2.0).abs() < 1e-9);
+    assert_eq!(r.makers, [("Hana Mori".to_owned(), 2)]);
+    assert_eq!(read(&sittings, &of, &makers, 2025).year_parts, 1);
 }

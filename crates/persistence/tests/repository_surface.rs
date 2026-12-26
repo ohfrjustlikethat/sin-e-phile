@@ -5654,7 +5654,7 @@ async fn work_repository_surface() {
     let other = repo.works(&[back, 9_999]).await.unwrap();
     assert_eq!((other.len(), other[0].anilist), (1, None));
     // One only a file names is the same person the next time a file names them.
-    let again = repo.add(&[novel.clone()]).await.unwrap()[0];
+    let again = repo.add(std::slice::from_ref(&novel)).await.unwrap()[0];
     assert_eq!(
         repo.work(again).await.unwrap().unwrap().makers,
         other[0].makers
@@ -5740,6 +5740,21 @@ async fn work_repository_surface() {
             work: lights,
             title: film
         }]
+    );
+    // The most seen of what was made of it first, whatever its number is.
+    let mut remade = NewMediaItem::film("Made Again", 2020);
+    remade.rating_votes = Some(9_000);
+    let media = MediaRepository::new(&db);
+    let remade = media.insert(&remade).await.unwrap();
+    media
+        .add_external_id(remade, IdSource::Imdb, "tt0000002", 1.0)
+        .await
+        .unwrap();
+    assert_eq!(repo.keep_on_screen(&pairs).await.unwrap(), 2);
+    let made = repo.on_screen().await.unwrap();
+    assert_eq!(
+        made.iter().map(|p| p.title).collect::<Vec<_>>(),
+        [remade, film]
     );
 
     // part, parts, work_of
@@ -5852,7 +5867,7 @@ async fn work_repository_surface() {
     assert_eq!(repo.tidy().await.unwrap(), 4 + 2);
     assert_eq!(repo.parts(me, lights).await.unwrap().len(), 1);
     assert!(repo.work(again).await.unwrap().is_none());
-    let again = repo.add(&[novel.clone()]).await.unwrap()[0];
+    let again = repo.add(std::slice::from_ref(&novel)).await.unwrap()[0];
 
     // by_hand_in: only what somebody placed, and only directly in the folder.
     let path = library.file(file).await.unwrap().unwrap().path;

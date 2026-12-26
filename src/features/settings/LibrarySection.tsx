@@ -131,6 +131,11 @@ export function LibrarySection() {
       void client.invalidateQueries({ queryKey: REVIEW });
     },
   });
+  const books = useMutation({
+    mutationFn: ({ id, on }: { id: number; on: boolean }) => ok(commands.setFolderOfBooks(id, on)),
+    onSuccess: () => void client.invalidateQueries({ queryKey: KEY }),
+    onError: (e) => toast(`Not changed: ${e.message}`, "danger"),
+  });
   const rescan = useMutation({ mutationFn: (id: number) => ok(commands.rescanLibraryFolder(id)) });
 
   async function choose() {
@@ -143,8 +148,8 @@ export function LibrarySection() {
     <section className="mb-9" aria-label="Library">
       <h2 className={SETTINGS_HEADING}>Library</h2>
       <p className="mb-4 text-sm text-ink-muted">
-        Folders of films and episodes on this PC. Each file is identified from its name, its folders and its
-        length; anything uncertain waits for you rather than being guessed.
+        Folders of films, episodes, manga, comics and books on this PC. Each film is identified from its name, its
+        folders and its length; anything uncertain waits for you rather than being guessed.
       </p>
 
       {list.length === 0 && !folders.isPending && (
@@ -157,6 +162,7 @@ export function LibrarySection() {
             folder={f}
             line={scanLine(progress[f.id])}
             added={added.has(f.id)}
+            onBooks={(on) => books.mutate({ id: f.id, on })}
             onRescan={() => rescan.mutate(f.id)}
             onRemove={() => remove.mutate(f.id)}
           />
@@ -209,6 +215,7 @@ function FolderRow(p: {
   folder: LibraryFolderView;
   line: string | null;
   added?: boolean;
+  onBooks: (on: boolean) => void;
   onRescan: () => void;
   onRemove: () => void;
 }) {
@@ -236,8 +243,20 @@ function FolderRow(p: {
         {!p.line && watchLine(folder, Date.now() / 1000) && (
           <p className="mt-0.5 text-xs text-ink-faint">{watchLine(folder, Date.now() / 1000)}</p>
         )}
+        {folder.reading && (
+          <p className="mt-0.5 text-xs text-ink-faint">A folder of books: PDFs and folders of pictures in it are read too.</p>
+        )}
       </div>
       <div className="flex shrink-0 gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={folder.reading}
+          onClick={() => p.onBooks(!folder.reading)}
+          aria-label={`${folder.path} is a folder of books`}
+        >
+          {folder.reading ? "Folder of books ✓" : "Folder of books"}
+        </Button>
         <Button variant="ghost" size="sm" onClick={p.onRescan} aria-label={`Rescan ${folder.path}`}>
           Rescan
         </Button>

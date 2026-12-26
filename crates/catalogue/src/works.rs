@@ -163,6 +163,12 @@ fn bracket(article: &str) -> (&str, Option<&str>) {
 
 fn work_of(form: Form, article: &str, known: i64, about: &Work) -> NewWork {
     let (title, inside) = bracket(article);
+    // An article begins with a capital whatever it is about: "Xkcd" calls itself xkcd.
+    let title = about
+        .title
+        .as_deref()
+        .filter(|own| own.to_lowercase() == title.to_lowercase())
+        .unwrap_or(title);
     let mut names: Vec<(TitleVariant, String)> = Vec::new();
     let mut name = |variant: TitleVariant, text: &str| {
         let text = text.trim();
@@ -451,6 +457,14 @@ mod tests {
         assert_eq!(
             work.makers[0].person_id, None,
             "too large a number for an id"
+        );
+        let small = Work {
+            title: Some("harbour".into()),
+            ..Work::default()
+        };
+        assert_eq!(
+            work_of(Form::Webtoon, "Harbour", 1, &small).title,
+            "harbour"
         );
         assert_eq!(bracket("(500) Days"), ("(500) Days", None));
         assert_eq!(bracket("X (a) (b)"), ("X (a)", Some("b")));

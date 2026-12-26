@@ -22,10 +22,10 @@ use crate::repositories::search::normalise_query;
 use crate::repositories::MediaRepository;
 
 /// Both kinds, for SQL.
-const READ: &str = "'manga_chapter', 'comic_issue'";
+pub(crate) const READ: &str = "'manga_chapter', 'comic_issue'";
 
 /// The keyword of a work beginning with a word: its form, or whom it is for.
-fn keyword(word: &str) -> String {
+pub(crate) fn keyword(word: &str) -> String {
     format!(
         "(SELECT k.name FROM media_keywords mk JOIN keywords k ON k.id = mk.keyword_id
            WHERE mk.media_item_id = m.id AND k.name LIKE '{word}: %' LIMIT 1)"
@@ -81,6 +81,29 @@ pub struct NewWork {
     pub adult: bool,
 }
 
+impl NewWork {
+    /// One of which nothing is known but what it is called.
+    pub fn named(form: Form, title: &str) -> Self {
+        Self {
+            form,
+            title: title.to_owned(),
+            names: Vec::new(),
+            makers: Vec::new(),
+            genres: Vec::new(),
+            audience: None,
+            year: None,
+            ended: None,
+            volumes: None,
+            language: None,
+            known: None,
+            anilist: None,
+            article: None,
+            synopsis: None,
+            adult: false,
+        }
+    }
+}
+
 /// A work as a card or its page shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Work {
@@ -130,7 +153,7 @@ pub struct Numbers {
 impl Numbers {
     /// In order as text, and read back exactly. A volume by itself comes before its chapters, and what has no number
     /// after everything that has.
-    fn key(self) -> String {
+    pub(crate) fn key(self) -> String {
         let one = |n: Option<f64>, none: &str| n.map_or(none.to_owned(), |n| format!("{n:08.2}"));
         let whole = if self.volume.is_some() {
             "--------"
@@ -144,7 +167,7 @@ impl Numbers {
         )
     }
 
-    fn of(key: &str) -> Self {
+    pub(crate) fn of(key: &str) -> Self {
         let (volume, chapter) = key.split_once(' ').unwrap_or((key, ""));
         Self {
             volume: volume.parse().ok(),
@@ -523,7 +546,7 @@ impl<'a> WorkRepository<'a> {
 
     // ---- the screen -------------------------------------------------------------
 
-    /// Every work with what the screen made of it.
+    /// Every work with what the screen made of it, the most seen of a work's first.
     pub async fn on_screen(&self) -> Result<Vec<Pair>, DbError> {
         let kept: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
             .bind(ON_SCREEN)
@@ -545,41 +568,40 @@ impl<'a> WorkRepository<'a> {
     /// Replace the pairs, from works by their ids and films by their IMDb ids. Those the catalogue does not have are
     /// left out. Returns how many were kept.
     pub async fn keep_on_screen(&self, pairs: &[(i64, String)]) -> Result<usize, DbError> {
-        let mut titles: HashMap<&str, i64> = HashMap::new();
+        let mut titles: HashMap<&str, (i64, i64)> = HashMap::new();
         let mut wanted: Vec<&str> = pairs.iter().map(|(_, imdb)| imdb.as_str()).collect();
         wanted.sort_unstable();
         wanted.dedup();
         for some in wanted.chunks(500) {
             // An episode made from a story is not what somebody looks for beside the book.
             let sql = format!(
-                "SELECT x.external_id, x.media_item_id FROM external_ids x JOIN media_items m ON m.id = x.media_item_id
+                "SELECT x.external_id, x.media_item_id, COALESCE(m.rating_votes, 0)
+                   FROM external_ids x JOIN media_items m ON m.id = x.media_item_id
                   WHERE x.source = 'imdb' AND m.kind <> 'episode' AND x.external_id IN ({})",
                 marks(some.len())
             );
-            let mut query = sqlx::query_as::<_, (String, i64)>(crate::fixed(sql));
+            let mut query = sqlx::query_as::<_, (String, i64, i64)>(crate::fixed(sql));
             for id in some {
                 query = query.bind(*id);
             }
-            for (imdb, id) in query.fetch_all(self.db.pool()).await? {
+            for (imdb, id, votes) in query.fetch_all(self.db.pool()).await? {
                 if let Some(name) = some.iter().find(|n| **n == imdb) {
-                    titles.insert(name, id);
+                    titles.insert(name, (id, votes));
                 }
             }
         }
-        let mut kept: Vec<Pair> = pairs
+        let mut kept: Vec<(i64, std::cmp::Reverse<i64>, i64)> = pairs
             .iter()
             .filter_map(|(work, imdb)| {
-                Some(Pair {
-                    work: *work,
-                    title: *titles.get(imdb.as_str())?,
-                })
+                let (title, votes) = titles.get(imdb.as_str())?;
+                Some((*work, std::cmp::Reverse(*votes), *title))
             })
             .collect();
         kept.sort_unstable();
         kept.dedup();
         let text: Vec<String> = kept
             .iter()
-            .map(|p| format!("{}:{}", p.work, p.title))
+            .map(|(work, _, title)| format!("{work}:{title}"))
             .collect();
         sqlx::query(
             "INSERT INTO settings (key, value) VALUES (?, ?)

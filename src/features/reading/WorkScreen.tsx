@@ -165,9 +165,18 @@ export function WorkScreen({ id }: { id: number }) {
 
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-/** "12 volumes on this PC", or that the one file is. */
+/** What its parts are, where they are all of one kind: "volume", "chapter", "issue", or else "part". */
+export function kindOf(parts: Pick<WorkPart, "name">[]): string {
+  const kinds = new Set(parts.map((p) => /^(volume|chapter|issue)\b/i.exec(p.name)?.[1]?.toLowerCase() ?? "part"));
+  return kinds.size === 1 ? [...kinds][0]! : "part";
+}
+
+/** "All 12 volumes on this PC", or that the one file is. */
 function whatIsHere(v: WorkView, here: number): string {
-  return v.parts.length <= 1 ? "On this PC" : `${here} of ${count(v.parts.length, "part")} on this PC`;
+  const all = v.parts.length;
+  if (all <= 1) return "On this PC";
+  if (here < all) return `${here} of ${count(all, kindOf(v.parts))} on this PC`;
+  return `${all === 2 ? "Both" : `All ${all.toLocaleString()}`} ${kindOf(v.parts)}s on this PC`;
 }
 
 function articleName(address: string): string {
@@ -236,7 +245,7 @@ function Facts({ v, here }: { v: WorkView; here: number }) {
   if (v.genres.length) rows.push(["Genres", v.genres.join(", ")]);
   if (v.volumes) rows.push(["Volumes", v.volumes.toLocaleString()]);
   if (v.chapters) rows.push(["Chapters", v.chapters.toLocaleString()]);
-  if (here > 0 && v.parts.length > 1) rows.push(["On this PC", `${here} of ${v.parts.length}`]);
+  if (here > 0 && here < v.parts.length) rows.push(["On this PC", `${here} of ${v.parts.length}`]);
   if (rows.length === 0) return null;
   return (
     <dl data-title-facts className="mt-6 grid grid-cols-[96px_1fr] gap-x-4 gap-y-2.5 text-[13px]">
@@ -273,7 +282,7 @@ function Parts({ parts, onOpen, onMark }: { parts: WorkPart[]; onOpen: (part: nu
   return (
     <section className="mt-14" aria-label="Parts">
       <div className="mb-5 flex items-baseline justify-between border-t border-line-strong pt-3">
-        <h2 className="label">{count(parts.length, "part")}</h2>
+        <h2 className="label">{count(parts.length, kindOf(parts))}</h2>
         <span className="text-[12px] text-ink-faint">Right click, or X on a controller, marks one read or not</span>
       </div>
       {covers ? (
@@ -354,7 +363,7 @@ function FixWork({ id, title, files }: { id: number; title: string; files: numbe
     let live = true;
     const t = window.setTimeout(() => {
       void commands.searchWorks(words).then((r) => {
-        if (live && r.status === "ok") setFound(r.data.filter((w) => w.id !== id).slice(0, 8));
+        if (live && r.status === "ok") setFound(r.data.works.filter((w) => w.id !== id).slice(0, 8));
       });
     }, 150);
     return () => {

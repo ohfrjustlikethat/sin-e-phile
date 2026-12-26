@@ -97,9 +97,9 @@ impl Flat {
             return None;
         }
         let mut flat = Self::new(dimensions);
-        let ids = bytes[HEAD..vectors_at].chunks_exact(8);
-        for (id, vector) in ids.zip(bytes[vectors_at..].chunks_exact(dimensions.max(1))) {
-            let id = i64::from_le_bytes(id.try_into().ok()?);
+        let vectors = bytes[vectors_at..].chunks_exact(dimensions.max(1));
+        for (at, vector) in (HEAD..vectors_at).step_by(8).zip(vectors) {
+            let id = i64::from_le_bytes(bytes[at..at + 8].try_into().ok()?);
             let vector: Vec<i8> = vector.iter().map(|b| i8::from_le_bytes([*b])).collect();
             flat.put(id, &vector);
         }

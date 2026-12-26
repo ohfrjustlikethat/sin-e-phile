@@ -55,10 +55,23 @@ export const Panels = forwardRef<Turner, Props>(function Panels(p, ref) {
   const here = panels ? Math.min(at ?? panels.length - 1, panels.length - 1) : 0;
   const panel = whole ? undefined : panels?.[here];
 
-  // The next page's, before it is turned to.
+  // The next two pages', before they are turned to: finding them can take a second on a slow PC.
+  const known = panels !== null;
   useEffect(() => {
-    if (page + 1 < pages) void client.prefetchQuery(panelsOf(p.book, page + 1, p.rightToLeft));
-  }, [client, p.book, page, pages, p.rightToLeft]);
+    if (!known) return;
+    let live = true;
+    void (async () => {
+      for (const next of [page + 1, page + 2]) {
+        if (live && next < pages) await client.prefetchQuery(panelsOf(p.book, next, p.rightToLeft));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [client, known, p.book, page, pages, p.rightToLeft]);
+  // Pressed on before the panels are known, which asks for the first of them: it is on its way. Pressed again, somebody
+  // is in a hurry, and the page is what there is to step by.
+  const pressed = useRef(-1);
 
   const { onSpot } = p;
   const last = panels ? here >= panels.length - 1 : false;
@@ -88,7 +101,10 @@ export const Panels = forwardRef<Turner, Props>(function Panels(p, ref) {
           return true;
         }
         const next = here + (on ? 1 : -1);
-        // Pressed before the panels are known: the page is what there is to step by.
+        if (!panels && on && pressed.current !== page) {
+          pressed.current = page;
+          return true;
+        }
         if (!panels || next < 0 || next >= panels.length) return turn(on, on ? 0 : null);
         setAt(next);
         return true;

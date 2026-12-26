@@ -50,6 +50,10 @@ opt-level = 3
 [profile.dev.package.zune-jpeg]
 opt-level = 3
 
+# Phase 26: a page's panels are found by looking at every pixel of it.
+[profile.dev.package.sinephile-reading]
+opt-level = 3
+
 # And a film heard for its subtitles weighs fifty thousand scores for every word.
 [profile.dev.package.sinephile-whisper]
 opt-level = 3

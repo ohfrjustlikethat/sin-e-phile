@@ -613,7 +613,7 @@ async fn shelve_all(
                     None => false,
                 };
                 let n = done.fetch_add(1, Ordering::Relaxed) + 1;
-                if n % 50 == 0 || n == books.len() {
+                if n.is_multiple_of(50) || n == books.len() {
                     progress(Progress::Identifying {
                         done: n,
                         total: books.len(),

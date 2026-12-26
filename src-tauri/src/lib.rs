@@ -38,7 +38,7 @@ use tauri_specta::{collect_commands, Builder};
 fn ipc_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
-            commands::reading::being_read,
+            commands::reading::reading_on_home,
             commands::reading::reading_home,
             commands::reading::browse_works,
             commands::reading::search_works,

@@ -274,7 +274,8 @@ const GOING_ON: &[&str] = &[
 /// What was before it is not there, so it would not be understood: "However, he took this back", or "Studios."
 fn goes_on(sentence: &str) -> bool {
     let first = sentence.split([' ', ',']).next().unwrap_or("");
-    sentence.split_whitespace().nth(2).is_none() || GOING_ON.contains(&first.to_lowercase().as_str())
+    sentence.split_whitespace().nth(2).is_none()
+        || GOING_ON.contains(&first.to_lowercase().as_str())
 }
 
 /// The beginning of a text in whole sentences, at most `most` characters; its first cut short if even that is longer.
@@ -545,7 +546,8 @@ mod tests {
         assert_eq!(beginning(&both.text, 99), both.text);
         assert_eq!(beginning("One long, unending sentence", 12), "One long…");
         assert_eq!(beginning("", 12), "");
-        let after = "However, he took this back. Studios. A lamp is lit on the hill. However, it goes out.";
+        let after =
+            "However, he took this back. Studios. A lamp is lit on the hill. However, it goes out.";
         assert_eq!(
             beginning(after, 99),
             "A lamp is lit on the hill. However, it goes out."

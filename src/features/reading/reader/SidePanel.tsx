@@ -23,9 +23,9 @@ export function SidePanel({ name, onClose, children }: { name: string; onClose: 
         role="dialog"
         aria-label={name}
         data-reader-chrome
-        className="absolute inset-y-0 right-0 flex w-[380px] max-w-[92%] flex-col overflow-y-auto border-l border-line bg-base px-7 pt-6 pb-10"
+        className="absolute inset-y-0 right-0 flex w-[380px] max-w-[92%] flex-col overflow-y-auto border-l border-line bg-base px-7 pb-10"
       >
-        <div className="mb-5 flex items-baseline justify-between">
+        <div className="sticky top-0 z-10 -mx-7 mb-1 flex items-baseline justify-between bg-base px-7 pt-6 pb-4">
           <h2 className="font-display text-[20px] font-extrabold tracking-[-0.03em] text-ink">{name}</h2>
           <button type="button" className="label hover:text-ink" onClick={onClose}>
             Close

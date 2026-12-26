@@ -214,7 +214,8 @@ export function TypographicCard({
       </span>
       {/* The kind in words too, never the tone alone (WCAG 1.4.1): a film needs no mark. */}
       {film.kind && film.kind !== "film" && (
-        <span className="absolute right-3.5 top-4 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-faint">
+        // "Light novel" takes two lines: on one it runs into the number.
+        <span className="absolute right-3.5 top-4 w-min text-right font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-faint">
           {film.form ?? film.kind}
         </span>
       )}

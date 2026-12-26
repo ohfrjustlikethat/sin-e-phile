@@ -38,7 +38,18 @@ export const useReadingHome = () =>
     refetchInterval: (q) => (q.state.data?.asking ? 15_000 : false),
   });
 
-export const useBeingRead = () => useQuery({ queryKey: [...READING, "going"], queryFn: () => ok(commands.beingRead()) });
+/** What Home shows of reading: nothing, for somebody who reads nothing. */
+export const useReadingOnHome = () =>
+  useQuery({ queryKey: [...READING, "on-home"], queryFn: () => ok(commands.readingOnHome()), retry: false });
+
+/** What a film's or a show's page says of reading. */
+export const useReadingFor = (id: number) =>
+  useQuery({
+    queryKey: [...READING, "for", id],
+    queryFn: () => ok(commands.readingFor(id)),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 
 /** How many works are on a page of the list (`A_PAGE` in commands/reading.rs). */
 export const A_PAGE = 60;

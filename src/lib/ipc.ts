@@ -7,12 +7,12 @@ import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
-	/**  Home's "Keep reading": nothing for somebody who reads nothing. */
-	beingRead: () => typedError<WorkCard[], string>(__TAURI_INVOKE("being_read")),
+	/**  Nothing, and at once, for somebody who reads nothing. */
+	readingOnHome: () => typedError<ReadingOnHome, string>(__TAURI_INVOKE("reading_on_home")),
 	readingHome: () => typedError<ReadingHome, string>(__TAURI_INVOKE("reading_home")),
 	browseWorks: (ask: WorkAsk) => typedError<WorkList, string>(__TAURI_INVOKE("browse_works", { ask })),
 	/**  Works for a search, by name, by maker and by what they are about. */
-	searchWorks: (query: string) => typedError<WorkCard[], string>(__TAURI_INVOKE("search_works", { query })),
+	searchWorks: (query: string) => typedError<WorksFound, string>(__TAURI_INVOKE("search_works", { query })),
 	/**  A work's page; `None` for a title that is not one. */
 	work: (id: number) => typedError<{
 	card: WorkCard,
@@ -2061,6 +2061,20 @@ export type RatingView = {
 	votes: number | null,
 };
 
+export type ReadMaker = {
+	name: string,
+	works: number,
+};
+
+/**  What was read, and by whom most of it was (Phase 26). */
+export type ReadView = {
+	hours: number | null,
+	works: number,
+	parts: number,
+	year_parts: number,
+	makers: ReadMaker[],
+};
+
 /**  How one work is shown, where somebody chose: the rest is as the book suggests. */
 export type ReaderLook = {
 	/**  "single", "double", "strip" or "panels". */
@@ -2101,6 +2115,13 @@ export type ReadingHome = {
 	/**  How many works the app knows of, and whether it is asking about more. */
 	known: number,
 	asking: boolean,
+};
+
+/**  What Home says of reading. */
+export type ReadingOnHome = {
+	going: WorkCard[],
+	/**  What the screen made of the works somebody read and liked. */
+	to_watch: HomeCard[],
 };
 
 /**  A recording asked for, and what may go wrong with it. */
@@ -2450,6 +2471,8 @@ export type StatsView = {
 	year: YearView,
 	/**  What is on this PC, by resolution and codec. */
 	shelves: ShelfView[],
+	/**  What was read; `None` for somebody who reads nothing here. */
+	read: ReadView | null,
 };
 
 /**  What the page asks about before the app closes. */
@@ -2900,6 +2923,12 @@ export type WorkView = {
 	on_screen: HomeCard[],
 	to_watch: HomeCard[],
 	to_read: WorkCard[],
+};
+
+export type WorksFound = {
+	works: WorkCard[],
+	/**  Something to read is what was asked for, "manga about" or "books by", or the first is called just what was typed. */
+	meant: boolean,
 };
 
 export type YearView = {

@@ -1,7 +1,7 @@
 import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SearchHit, SearchResponse } from "@/lib/ipc";
+import type { SearchHit, SearchResponse, WorkCard, WorksFound } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 
 /** ADR-0030 layer 3 on the search screen: a miss is put to the sources after it shows. */
@@ -22,6 +22,7 @@ const FOUND: SearchResponse = {
 const commands = {
   search: vi.fn(),
   searchBackfill: vi.fn(),
+  searchWorks: vi.fn((_: string) => ok({ works: [], meant: false } as WorksFound)),
   optionalAssets: vi.fn(() => Promise.resolve({ assets: [], outstanding_bytes: 0, complete: true, running: false })),
   // The result cards are Home's (round 9); no poster source here, so they are the lettered cards.
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
@@ -32,6 +33,7 @@ const commands = {
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 const { SearchScreen, filmsFirst, personNote } = await import("./SearchScreen");
+const { readingFirst } = await import("./ReadingResults");
 const { useScrollMemory } = await import("@/lib/scrollMemory");
 
 function render(ui: React.ReactElement) {
@@ -291,5 +293,88 @@ describe("SearchScreen's chips and examples (I34, I35)", () => {
     fireEvent.click(within(chips).getByRole("button", { name: "Playable now" }));
     expect(screen.queryByText("Twin Peaks")).toBeNull();
     expect(screen.getByText("Häxan")).toBeInTheDocument();
+  });
+});
+
+describe("what there is to read (Phase 26)", () => {
+  const work = (id: number, title: string, more: Partial<WorkCard> = {}): WorkCard => ({
+    id, title, year: 1990, form: "manga", made_by: "Hana Mori", genres: [], cover: null, here: 0, note: null, progress: null, ...more,
+  });
+  const type = async (text: string) => {
+    render(<SearchScreen />);
+    fireEvent.change(screen.getByLabelText("Search the catalogue"), { target: { value: text } });
+    await screen.findByRole("region", { name: "To read" });
+  };
+  const order = () => {
+    const read = screen.getByRole("region", { name: "To read" });
+    const watch = screen.getByRole("list", { name: "Results" });
+    return read.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING ? "read first" : "watch first";
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useUi.setState({ searchQuery: "", detail: null });
+    commands.search.mockReturnValue(ok({ ...FOUND, hits: [hit(9, "Lamps of the Harbour", "film", "keyword")] }));
+  });
+
+  it("goes under the films, unless something to read is what was meant", async () => {
+    commands.searchWorks.mockReturnValue(ok({ works: [work(1, "Harbour Lights")], meant: false }));
+    await type("harbour");
+    expect(order()).toBe("watch first");
+    expect(screen.getByText(/^2 results, 1 of them to read/)).toBeInTheDocument();
+    // Down from the field is the first film.
+    expect(document.getElementById("search-first-result")).toHaveAccessibleName(/^Lamps of the Harbour/);
+  });
+
+  it("goes first when a manga was asked for, and the field goes down to it", async () => {
+    commands.searchWorks.mockReturnValue(ok({ works: [work(1, "Harbour Lights")], meant: true }));
+    await type("manga about a harbour");
+    expect(order()).toBe("read first");
+    expect(document.getElementById("search-first-result")).toHaveAccessibleName(/^Harbour Lights/);
+    fireEvent.click(screen.getByRole("button", { name: /^Harbour Lights/ }));
+    expect(useUi.getState().detail).toBe(1);
+  });
+
+  it("is chosen by itself, and by its decade", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => work(i + 1, `Harbour ${i + 1}`, { year: i < 18 ? 1990 : 2004 }));
+    commands.searchWorks.mockReturnValue(ok({ works: many, meant: false }));
+    await type("harbour");
+    const cards = () => within(screen.getByRole("region", { name: "To read" })).getAllByRole("listitem").length;
+    expect(cards()).toBe(16);
+    fireEvent.click(screen.getByRole("button", { name: "To read" }));
+    expect(cards()).toBe(20);
+    expect(screen.queryByRole("list", { name: "Results" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Films" }));
+    expect(screen.queryByRole("region", { name: "To read" })).toBeNull();
+  });
+
+  it("comes after the likeliest films when both are called what was typed, and the rest of the films after it", async () => {
+    const films = Array.from({ length: 30 }, (_, i) => hit(100 + i, `Lamps ${i + 1}`, "film", i === 0 ? "exact_title" : "keyword"));
+    commands.search.mockReturnValue(ok({ ...FOUND, hits: films }));
+    const works = Array.from({ length: 12 }, (_, i) => work(i + 1, `Lamps, book ${i + 1}`));
+    commands.searchWorks.mockReturnValue(ok({ works, meant: true }));
+    await type("lamps");
+    const count = (el: HTMLElement) => within(el).getAllByRole("listitem").length;
+    const more = screen.getByRole("list", { name: "More results" });
+    expect([count(screen.getByRole("list", { name: "Results" })), count(more)]).toEqual([16, 14]);
+    const read = screen.getByRole("region", { name: "To read" });
+    expect(count(read)).toBe(8);
+    expect(order()).toBe("watch first");
+    expect(read.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is not in the way of the films when it cannot be asked", async () => {
+    commands.searchWorks.mockRejectedValue(new Error("no list of works yet"));
+    render(<SearchScreen />);
+    fireEvent.change(screen.getByLabelText("Search the catalogue"), { target: { value: "lamps" } });
+    expect(await screen.findByRole("button", { name: /^Lamps of the Harbour/ })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "To read" })).toBeNull();
+  });
+
+  it("does not come before a film of just that name", () => {
+    const found = { works: [work(1, "Heat")], meant: true };
+    expect(readingFirst(found, [hit(9, "Heat", "film", "exact_title")])).toBe(false);
+    expect(readingFirst(found, [hit(9, "Heat Wave", "film", "keyword")])).toBe(true);
+    expect(readingFirst({ ...found, meant: false }, [])).toBe(true);
+    expect(readingFirst(null, [])).toBe(false);
   });
 });

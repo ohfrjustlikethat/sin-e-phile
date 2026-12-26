@@ -23,12 +23,31 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 
+use crate::archive_reading::{self, ReadingRecord};
 use crate::db::{Db, DbError};
 use crate::model::IdSource;
 
 /// Bumped when the shape changes. An importer refusing an unknown version is
 /// better than one silently dropping fields it does not recognise.
 pub const ARCHIVE_VERSION: u32 = 2;
+
+/// Settings that say how this copy's catalogue stands, some of them by its own row numbers. In another installation
+/// they are not true: brought there, they had it believe its lists were fetched already.
+const OF_THIS_COPY: &[&str] = &[
+    "catalogue.",
+    "db.",
+    "library.reading_folders",
+    "meaning.",
+    "neighbours.",
+    "regions.",
+    "works.",
+];
+/// And of a profile's own: kept by a work's number, and carried with the work instead.
+const OF_ITS_WORKS: &str = "reading.look.";
+
+fn travels(key: &str) -> bool {
+    !OF_THIS_COPY.iter().any(|of| key.starts_with(of))
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum ArchiveError {
@@ -153,6 +172,9 @@ pub struct ProfileArchive {
     pub tags: Vec<TagRecord>,
     #[serde(default)]
     pub profile_settings: Vec<(String, String)>,
+    /// What was read, saved to read and rated of what there is to read (Phase 26).
+    #[serde(default)]
+    pub reading: Vec<ReadingRecord>,
     /// Items in the source installation that carried no external id at all, and so
     /// could not be referenced portably. Reported rather than dropped in silence —
     /// the user is entitled to know their archive is incomplete and by how much.
@@ -169,6 +191,8 @@ pub struct ImportSummary {
     pub ratings: usize,
     pub lists: usize,
     pub tags: usize,
+    /// Works to read.
+    pub reading: usize,
     /// Referenced items this installation's catalogue does not contain. Expected
     /// and harmless — a smaller catalogue, or one ingested at a different date.
     pub unmatched: Vec<ItemRef>,
@@ -291,7 +315,10 @@ impl<'a> Archiver<'a> {
         let settings: Vec<(String, String)> =
             sqlx::query_as("SELECT key, value FROM settings ORDER BY key")
                 .fetch_all(self.db.pool())
-                .await?;
+                .await?
+                .into_iter()
+                .filter(|(key, _): &(String, String)| travels(key))
+                .collect();
 
         let ratings = sqlx::query(crate::fixed(format!(
             "SELECT e.source, e.external_id, m.primary_title, r.halves, r.rated_at, r.learnt_at
@@ -393,7 +420,10 @@ impl<'a> Archiver<'a> {
         )
         .bind(profile_id)
         .fetch_all(self.db.pool())
-        .await?;
+        .await?
+        .into_iter()
+        .filter(|(key, _): &(String, String)| !key.starts_with(OF_ITS_WORKS))
+        .collect();
 
         // Anything the user cared about that cannot be carried. Honest reporting
         // rather than a silently short file.
@@ -401,6 +431,7 @@ impl<'a> Archiver<'a> {
             "SELECT DISTINCT m.primary_title
              FROM media_items m
              WHERE NOT EXISTS (SELECT 1 FROM external_ids e WHERE e.media_item_id = m.id)
+               AND m.kind NOT IN ('manga_chapter', 'comic_issue')
                AND (
                    EXISTS (SELECT 1 FROM watch_events w
                            WHERE w.media_item_id = m.id AND w.profile_id = ?1)
@@ -427,6 +458,7 @@ impl<'a> Archiver<'a> {
             lists,
             tags,
             profile_settings,
+            reading: archive_reading::export(self.db, profile_id).await?,
             unreferenceable_items,
         })
     }
@@ -543,7 +575,7 @@ impl<'a> Archiver<'a> {
             summary.watchlist += 1;
         }
 
-        for (key, value) in &archive.settings {
+        for (key, value) in archive.settings.iter().filter(|(key, _)| travels(key)) {
             sqlx::query(
                 "INSERT INTO settings (key, value) VALUES (?, ?)
                  ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -664,6 +696,10 @@ impl<'a> Archiver<'a> {
         }
 
         tx.commit().await?;
+        for record in &archive.reading {
+            archive_reading::import(self.db, profile_id, record).await?;
+            summary.reading += 1;
+        }
         Ok(summary)
     }
 

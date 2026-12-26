@@ -18,6 +18,7 @@ const commands = {
   ),
   subtitleSettings: vi.fn(() => ok({ has_key: false })),
   torrentSettings: vi.fn(() => ok({ bind_interface: null as string | null })),
+  readingOnHome: vi.fn(() => ok({ going: [] as unknown[], to_watch: [] as unknown[] })),
   // Phase 18: Surprise me.
   surpriseMe: vi.fn((_hour: number | null) =>
     ok({ id: 7, note: "Like Stalker, but from the 1920s", on_this_pc: false } as {
@@ -125,5 +126,42 @@ describe("Home, first version (Phase 14)", () => {
     await screen.findByRole("region", { name: "Widely loved" });
     const numbers = [...document.querySelectorAll("[data-rail-number]")].map((n) => n.textContent);
     expect(numbers).toEqual(["01", "02"]);
+  });
+});
+
+describe("what is read, on Home (Phase 26)", () => {
+  const card = (id: number, title: string) => ({ id, title, year: 1990, made_by: null, note: null, progress: null });
+
+  it("is after Continue watching, and the films of it after the first of what is recommended", async () => {
+    commands.readingOnHome.mockReturnValueOnce(
+      ok({
+        going: [{ ...card(20, "Harbour Lights"), form: "manga", genres: [], cover: null, here: 1, note: "Volume 3", progress: 0.4 }],
+        to_watch: [{ ...card(30, "The Harbour"), runtime_minutes: 90, is_show: false, kind: "film", note: "Made from Harbour Lights, which you read" }],
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <HomeScreen />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("region", { name: "Keep reading" });
+    const names = ["Continue watching", "Keep reading", "Widely loved", "From what you read"];
+    const rails = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+    expect(rails.filter((r) => names.includes(r ?? ""))).toEqual(names);
+    expect(screen.getByRole("button", { name: /^Harbour Lights.*Volume 3/ })).toBeInTheDocument();
+  });
+
+  it("is nothing for somebody who reads nothing, and no reason for Home to wait when it fails", async () => {
+    commands.readingOnHome.mockReturnValueOnce(Promise.resolve({ status: "error", error: "no" }) as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <HomeScreen />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("region", { name: "Widely loved" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Keep reading" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "From what you read" })).toBeNull();
   });
 });

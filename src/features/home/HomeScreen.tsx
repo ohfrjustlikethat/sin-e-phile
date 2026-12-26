@@ -9,6 +9,8 @@ import { RateCard } from "@/features/ratings/RateCard";
 import { TitleRail } from "./TitleRail";
 import { FeatureBand, type Featured } from "./FeatureBand";
 import type { RailView } from "@/lib/ipc";
+import { useReadingChanges, useReadingOnHome } from "@/features/reading/data";
+import { WorkRail } from "@/features/reading/WorkRail";
 
 /**
  * Home (Phases 14, 16, 18; brought to the Index form in Phase 19, ADR-0058). The feature band first, following focus;
@@ -82,6 +84,7 @@ const WHY: Record<string, string> = {
   canon: "Rated 7.8 or more by 50,000 people, close to your taste",
   deep_cut: "Rated 7.5 or more by at most 15,000 people",
   watchlist: "What you saved",
+  from_reading: "The films and shows made of it",
   loved: "The films most people have seen and rated",
 };
 
@@ -108,6 +111,16 @@ function FollowingBand({ rails, page }: { rails: RailView[]; page: RefObject<HTM
   }, [rails, page]);
   const band = featured ?? opening(rails);
   return band ? <FeatureBand featured={band} /> : null;
+}
+
+const MADE = "from_reading";
+
+/** Films of what somebody read are as sure as any reason there is: they go after the first of what is recommended. */
+export function withReading(rails: RailView[], made: RailView["items"]): RailView[] {
+  if (made.length === 0) return rails;
+  const at = rails.findIndex((r) => FIRST.includes(r.key));
+  const rail: RailView = { key: MADE, title: "From what you read", items: made };
+  return at < 0 ? [...rails, rail] : [...rails.slice(0, at + 1), rail, ...rails.slice(at + 1)];
 }
 
 export function HomeScreen() {
@@ -140,7 +153,10 @@ export function HomeScreen() {
   }, [ready]);
   // The setup card's facts too: it sits above the rails, and arriving late it pushed them down (I74).
   const setup = useSetupFacts();
-  if (home.isPending || !setupKnown(setup)) {
+  // And what is being read, for the same reason: it is one question of the database for somebody who reads nothing.
+  const reading = useReadingOnHome();
+  useReadingChanges();
+  if (home.isPending || !setupKnown(setup) || reading.isPending) {
     return (
       <div className="flex flex-col gap-10 px-16 pt-12">
         <Skeleton className="h-6 w-56" />
@@ -151,21 +167,30 @@ export function HomeScreen() {
   if (home.isError) {
     return <p className="px-16 pt-12 text-sm text-ink-muted">{home.error.message}</p>;
   }
+  const going = reading.data?.going ?? [];
+  const rails = withReading(home.data, reading.data?.to_watch ?? []);
+  // After Continue watching, where there is one: both are what somebody is in the middle of.
+  const after = rails[0]?.key === "continue" ? 1 : 0;
+  const numbered = (i: number) => i + 1 + (going.length > 0 && i >= after ? 1 : 0);
+  const rail = (r: RailView, i: number) => (
+    <TitleRail
+      key={r.key}
+      rail={r}
+      lead={i === 0}
+      number={numbered(i)}
+      why={WHY[r.key] ?? (r.key.startsWith("mood_") ? MOOD : "")}
+      arrangeable={r.key !== MADE}
+      whole={r.key === MADE}
+    />
+  );
   return (
     <div ref={page} className="flex flex-col gap-12 pt-2 pb-24">
-      <FollowingBand rails={home.data} page={page} />
+      <FollowingBand rails={rails} page={page} />
       <SetupCard facts={setup} />
       <RateCard />
-      {home.data.map((r, i) => (
-        <TitleRail
-          key={r.key}
-          rail={r}
-          lead={i === 0}
-          number={i + 1}
-          why={WHY[r.key] ?? (r.key.startsWith("mood_") ? MOOD : "")}
-          arrangeable
-        />
-      ))}
+      {rails.slice(0, after).map(rail)}
+      {going.length > 0 && <WorkRail name="Keep reading" number={after + 1} works={going} going />}
+      {rails.slice(after).map((r, i) => rail(r, i + after))}
     </div>
   );
 }

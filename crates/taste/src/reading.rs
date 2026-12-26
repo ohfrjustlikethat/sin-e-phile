@@ -416,22 +416,38 @@ pub fn named(mine: Mine<'_>) -> Vec<i64> {
     loved.map(|(id, _)| *id).chain(members.copied()).collect()
 }
 
-/// What the screen made of the works somebody read and liked, not met yet: (title, work), the best liked first.
+/// Of one work, no more than this many: Pride and Prejudice was filmed sixteen times.
+const OF_ONE: usize = 3;
+
+/// What the screen made of the works somebody read and liked, not met yet: (title, work). Each work in its turn, the
+/// best liked first, with the most seen of what was made of it.
 pub fn made_into(pairs: &[Pair], mine: Mine<'_>, k: usize) -> Vec<(i64, i64)> {
-    let mut out = Vec::new();
+    let liked: Vec<i64> = mine
+        .weighed
+        .iter()
+        .take_while(|(_, weight)| *weight >= LIKED)
+        .map(|(id, _)| *id)
+        .collect();
+    let made: Vec<Vec<i64>> = liked
+        .iter()
+        .map(|work| {
+            pairs
+                .iter()
+                .filter(|p| p.work == *work && !mine.met.contains(&p.title))
+                .map(|p| p.title)
+                .take(OF_ONE)
+                .collect()
+        })
+        .collect();
     let mut taken = HashSet::new();
-    for (work, weight) in mine.weighed {
-        if *weight < LIKED || out.len() >= k {
-            break;
-        }
-        for pair in pairs.iter().filter(|p| p.work == *work) {
-            if !mine.met.contains(&pair.title) && taken.insert(pair.title) {
-                out.push((pair.title, *work));
-            }
-        }
-    }
-    out.truncate(k);
-    out
+    (0..OF_ONE)
+        .flat_map(|turn| {
+            let of = liked.iter().zip(&made);
+            of.filter_map(move |(work, titles)| Some((*titles.get(turn)?, *work)))
+        })
+        .filter(|(title, _)| taken.insert(*title))
+        .take(k)
+        .collect()
 }
 
 #[cfg(test)]
@@ -630,5 +646,11 @@ mod tests {
         };
         assert_eq!(made_into(&pairs, mine, 9), [(103, 3), (101, 1)]);
         assert_eq!(made_into(&pairs, mine, 1), [(103, 3)]);
+        // A work filmed many times takes its turn, and no more than three of them.
+        let many: Vec<Pair> = [(3, 201), (3, 202), (3, 203), (3, 204), (1, 101), (1, 201)]
+            .map(|(work, title)| Pair { work, title })
+            .into();
+        let of_each = [(201, 3), (101, 1), (202, 3), (203, 3)];
+        assert_eq!(made_into(&many, mine, 9), of_each);
     }
 }

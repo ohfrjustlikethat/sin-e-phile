@@ -19,6 +19,7 @@ export function WorkTile({
   size = "md",
   number,
   going = false,
+  buttonId,
   onOpen,
 }: {
   work: WorkCard;
@@ -27,6 +28,8 @@ export function WorkTile({
   number?: number;
   /** In Keep reading: it can be removed from the row. */
   going?: boolean;
+  /** An id for the card's button, for a page that names it as a D-pad target. */
+  buttonId?: string | undefined;
   onOpen?: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -38,6 +41,7 @@ export function WorkTile({
     <div ref={box} data-focus-key={`title-${work.id}`} className="relative" {...holds}>
       <PosterCard
         size={size}
+        buttonId={buttonId}
         film={{
           id: String(work.id),
           title: work.title,

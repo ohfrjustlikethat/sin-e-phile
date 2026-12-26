@@ -17,7 +17,8 @@ use sinephile_library::covers::Covers;
 use sinephile_library::reading::{self as places, Standing};
 use sinephile_persistence::model::Form;
 use sinephile_persistence::repositories::{
-    CredentialRepository, Pair, Part, PartFile, Place, ProfileRepository, Work, WorkRepository,
+    CredentialRepository, Numbers, Pair, Part, PartFile, Place, ProfileRepository, Work,
+    WorkRepository,
 };
 use sinephile_persistence::Db;
 use sinephile_reading::desk::{self, Desk};
@@ -25,7 +26,7 @@ use sinephile_reading::info::Direction;
 use sinephile_reading::{cover, Book, Picture};
 use sinephile_taste::reading as suggest;
 use sinephile_works::browse::{browse, suits_children, Ask, Order};
-use sinephile_works::{Because, WorkIndex};
+use sinephile_works::WorkIndex;
 use tauri::http::{Request, Response};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -252,26 +253,38 @@ pub struct ReadingHome {
     pub asking: bool,
 }
 
-/// What this profile is reading, a card each.
-async fn going(state: &AppState, shelves: &Shelves, limit: usize) -> Result<Vec<WorkCard>, String> {
+/// What this profile is reading, a card each. Home shows it too, so it does not ask for the list of every work.
+async fn going(state: &AppState, me: i64, children: bool) -> Result<Vec<WorkCard>, String> {
     let db = state.db().ok_or("the library is still opening")?;
-    let me = state.profile().await?;
-    let children = crate::commands::profiles::kids(state).await;
-    let mut out = Vec::new();
-    for going in places::being_read(&db, me, limit).await.map_err(text)? {
-        if children && !shelves.suits(going.work) {
-            continue;
-        }
-        let Some(mut card) = shelves.card(going.work) else {
-            continue;
-        };
-        // The cover of what is being read, not of the first.
-        card.cover = going.part.file.as_ref().map(cover_at).or(card.cover);
-        card.progress = progress(&going.part);
-        card.note = Some(going.part.name).filter(|name| *name != card.title);
-        out.push(card);
-    }
-    Ok(out)
+    let going = places::being_read(&db, me, 20).await.map_err(text)?;
+    let ids: Vec<i64> = going.iter().map(|g| g.work).collect();
+    let works = WorkRepository::new(&db).works(&ids).await.map_err(text)?;
+    let of: HashMap<i64, &Work> = works.iter().map(|w| (w.id, w)).collect();
+    Ok(going
+        .into_iter()
+        .filter_map(|going| {
+            let work = *of.get(&going.work)?;
+            if children && !suits_children(&work.genres) {
+                return None;
+            }
+            let mut makers: Vec<String> = work.makers.iter().map(|m| m.name.clone()).collect();
+            makers.dedup();
+            Some(WorkCard {
+                id: work.id as i32,
+                title: work.title.clone(),
+                year: work.year.map(|y| y as i32),
+                form: work.form.into(),
+                made_by: made_by(&makers),
+                genres: work.genres.iter().take(3).cloned().collect(),
+                // The cover of what is being read, not of the first.
+                cover: going.part.file.as_ref().map(cover_at),
+                here: 1,
+                progress: progress(&going.part),
+                // A book of one part is called what it is called: its maker is said instead.
+                note: (going.part.numbers != Numbers::default()).then_some(going.part.name),
+            })
+        })
+        .collect())
 }
 
 fn progress(part: &Part) -> Option<f64> {
@@ -280,17 +293,61 @@ fn progress(part: &Part) -> Option<f64> {
         .then(|| (place.at as f64 / place.of as f64).clamp(0.0, 1.0))
 }
 
-/// Home's "Keep reading": nothing for somebody who reads nothing.
+/// What Home says of reading.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
+pub struct ReadingOnHome {
+    pub going: Vec<WorkCard>,
+    /// What the screen made of the works somebody read and liked.
+    pub to_watch: Vec<HomeCard>,
+}
+
+/// Nothing, and at once, for somebody who reads nothing.
 #[tauri::command]
 #[specta::specta]
-pub async fn being_read(state: State<'_, AppState>) -> Result<Vec<WorkCard>, String> {
+pub async fn reading_on_home(state: State<'_, AppState>) -> Result<ReadingOnHome, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let me = state.profile().await?;
-    let read = WorkRepository::new(&db).last_read(me, 1).await;
-    if read.map_err(text)?.is_empty() {
-        return Ok(Vec::new());
+    let (repo, profiles) = (WorkRepository::new(&db), ProfileRepository::new(&db));
+    let rated = profiles.ratings_stored(me).await.map_err(text)?;
+    let rated: Vec<i64> = rated.iter().map(|r| r.0).collect();
+    if repo.last_read(me, 1).await.map_err(text)?.is_empty()
+        && profiles.readings(me).await.map_err(text)?.is_empty()
+        && repo.works(&rated).await.map_err(text)?.is_empty()
+    {
+        return Ok(ReadingOnHome::default());
     }
-    going(&state, &*shelves(&db).await?, 20).await
+    let children = crate::commands::profiles::kids(&state).await;
+    let today = sinephile_taste::model::day_of(&sinephile_downloads::now_iso()).unwrap_or(0.0);
+    let signals = sinephile_taste::model::signals(&db, me, today)
+        .await
+        .map_err(text)?;
+    let mine = suggest::Mine {
+        modes: &[],
+        met: &signals.iter().map(|s| s.0).collect(),
+        weighed: &sinephile_taste::modes::weigh(&signals),
+        company: &suggest::Company::new(),
+        children,
+    };
+    let made = suggest::made_into(&repo.on_screen().await.map_err(text)?, mine, 20);
+    let from: HashMap<i64, i64> = made.iter().copied().collect();
+    let works: Vec<i64> = made.iter().map(|(_, work)| *work).collect();
+    let names: HashMap<i64, String> = repo
+        .works(&works)
+        .await
+        .map_err(text)?
+        .into_iter()
+        .map(|w| (w.id, w.title))
+        .collect();
+    let titles: Vec<i64> = made.iter().map(|(title, _)| *title).collect();
+    let mut to_watch = watchable(&db, &titles, children).await?;
+    for card in &mut to_watch {
+        let work = from.get(&i64::from(card.id)).and_then(|w| names.get(w));
+        card.note = work.map(|name| format!("Made from {name}, which you read"));
+    }
+    Ok(ReadingOnHome {
+        going: going(&state, me, children).await?,
+        to_watch,
+    })
 }
 
 #[tauri::command]
@@ -300,7 +357,7 @@ pub async fn reading_home(state: State<'_, AppState>) -> Result<ReadingHome, Str
     let me = state.profile().await?;
     let children = crate::commands::profiles::kids(&state).await;
     let shelves = shelves(&db).await?;
-    let going = going(&state, &shelves, 20).await?;
+    let going = going(&state, me, children).await?;
     let saved = ProfileRepository::new(&db)
         .to_read(me)
         .await
@@ -478,17 +535,22 @@ pub async fn browse_works(state: State<'_, AppState>, ask: WorkAsk) -> Result<Wo
     })
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct WorksFound {
+    pub works: Vec<WorkCard>,
+    /// Something to read is what was asked for, "manga about" or "books by", or the first is called just what was typed.
+    pub meant: bool,
+}
+
 /// Works for a search, by name, by maker and by what they are about.
 #[tauri::command]
 #[specta::specta]
-pub async fn search_works(
-    state: State<'_, AppState>,
-    query: String,
-) -> Result<Vec<WorkCard>, String> {
+pub async fn search_works(state: State<'_, AppState>, query: String) -> Result<WorksFound, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let shelves = shelves(&db).await?;
     let children = crate::commands::profiles::kids(&state).await;
-    let about = sinephile_works::index::asked(&query).rest;
+    let asked = sinephile_works::index::asked(&query);
+    let about = asked.rest;
     let mut near = Vec::new();
     if let Some(engine) = state.engine() {
         let mut engine = engine.lock().await;
@@ -502,18 +564,17 @@ pub async fn search_works(
             }
         }
     }
-    let found = shelves.index.find(&query, &near, 40);
-    Ok(found
+    let mut found = shelves.index.find(&query, &near, 40);
+    found.retain(|f| !children || shelves.suits(f.id));
+    let meant = !asked.forms.is_empty()
+        || found
+            .first()
+            .is_some_and(|f| shelves.index.is_called(f.id, &query));
+    let works = found
         .into_iter()
-        .filter(|f| !children || shelves.suits(f.id))
-        .filter_map(|f| {
-            let card = shelves.card(f.id)?;
-            Some(WorkCard {
-                note: matches!(f.because, Because::Meaning).then(|| "By what it is about".into()),
-                ..card
-            })
-        })
-        .collect())
+        .filter_map(|f| shelves.card(f.id))
+        .collect();
+    Ok(WorksFound { works, meant })
 }
 
 // ---- a work's page ---------------------------------------------------------------
