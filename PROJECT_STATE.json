@@ -4,75 +4,123 @@
   "last_updated": "2026-12-27",
   "sessions_completed": 23,
   "current_phase": {
-    "number": 25,
-    "slug": "live-channels",
-    "title": "Live Channels",
+    "number": 26,
+    "slug": "manga",
+    "title": "Manga and Comics",
     "status": "in_progress",
-    "branch": "phase/25-live-channels",
-    "started_at": "2026-12-26",
-    "note": "The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch is carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. The free live services SPEC named are not built in: their terms forbid it, and naming them breaks section 2.1 (SPEC A51, ADR-0065, on the phase's branch).",
+    "branch": "phase/26-manga",
+    "started_at": "2026-12-27",
+    "note": "The author's instruction (2026-12-26): finish this phase, then report. Built ahead on phase/26-manga in a worktree while Phase 25's checks ran. The one author batch is carried here: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7; asked for together when the phase closes.",
     "subtasks": [
       {
-        "id": "25.0",
-        "text": "crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the guide's films found in the catalogue, what to do about a channel that stops, recording. Migration 0052 and its repository. The player: a channel kept on the disk as it comes, a recording as a player of its own.",
-        "status": "complete",
-        "commit": "cebdb73"
+        "id": "26.0",
+        "text": "crates/reading: the book engine. CBZ, CBR, CB7, folders, PDF, EPUB, MOBI and AZW3, each opened, listed, drawn at a size and said why when it cannot be; a page's panels found.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "25.1",
-        "text": "The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing question, what is over played from the service.",
-        "status": "complete",
-        "commit": "e483e54"
+        "id": "26.1",
+        "text": "The catalogue of works: manga, webtoons, comics, light novels and the books the screen was made from, from Wikidata and Wikipedia, kept current; their meaning.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "25.2",
-        "text": "The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the player over a channel; all of it by mouse, keyboard and pad.",
-        "status": "complete",
-        "commit": "51743aa"
+        "id": "26.2",
+        "text": "The library: files of books found, named and shelved by work and part; covers from the files themselves.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "25.3",
-        "text": "Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run.",
-        "status": "complete",
-        "commit": "841d92e"
+        "id": "26.3",
+        "text": "The reader: one page, two, a strip, Guided View and set words; by mouse, keyboard and pad.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "25.4",
-        "text": "docs/specs/live.md, the learning note, SETUP and the documents, regression check, close.",
-        "status": "complete",
-        "commit": "841d92e"
+        "id": "26.4",
+        "text": "The Reading screen, a work's page, and reading in search, on Home, on a film's page, in the stats and in a profile's archive.",
+        "status": "not_started",
+        "commit": null
+      },
+      {
+        "id": "26.5",
+        "text": "What to read from what was watched, and what to watch from what was read, measured on what was really made of what.",
+        "status": "not_started",
+        "commit": null
+      },
+      {
+        "id": "26.6",
+        "text": "Reading progress to AniList and back, through the person's own access.",
+        "status": "not_started",
+        "commit": null
+      },
+      {
+        "id": "26.7",
+        "text": "Works from the person's own add-ons: a chapter asked for as an episode is.",
+        "status": "not_started",
+        "commit": null
+      },
+      {
+        "id": "26.8",
+        "text": "The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.",
+        "status": "not_started",
+        "commit": null
+      },
+      {
+        "id": "26.9",
+        "text": "docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close.",
+        "status": "not_started",
+        "commit": null
       }
     ],
     "exit_criteria": [
       {
         "id": "E1",
-        "text": "A user-supplied M3U with 5,000 channels imports and browses smoothly.",
-        "met": true,
-        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): on the screen 0.50 s after Add; 300 frames of scrolling, median 4.1 ms, 99th 7.2 ms, one over 25 ms; 32 lines in the page. Tests: `five_thousand` (crates/live), `tools/uiaudit/live.mjs` (0 of 149 frames over 25 ms by pad)."
+        "text": "All listed formats open correctly, including malformed archives, without crashing.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E2",
-        "text": "EPG parses and displays correctly with a usable timeline.",
-        "met": true,
-        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 502,247 programmes read in 21.5 s behind the list; the timeline drawn in 60 ms, scrolled both ways with no frame over 25 ms. Tests: `src/features/live/LiveScreen.test.tsx`, `tools/uiaudit/live.mjs`."
+        "text": "Webtoon continuous scroll is smooth at 60 fps on Tier 0.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E3",
-        "text": "Channel switching takes < 3 s.",
-        "met": true,
-        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 0.56 to 1.48 s from the key to the picture, 2.3 s for the first after launch, 2.85 s for a plain transport stream."
+        "text": "No database migration was required — proving the Phase 3 design was right.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E4",
-        "text": "Recording works and produces a file the local library correctly identifies.",
-        "met": true,
-        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): `Metropolis (1927).mkv` recorded while another channel was watched, attached to the 1927 film. Tests: crates/live/tests/desk.rs."
+        "text": "Cross-media recommendations work and are demonstrably sensible.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E5",
-        "text": "Dead channels are detected and marked rather than hanging.",
-        "met": true,
-        "evidence": "docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): a silent channel given up after 10.3 s, a refused one in 1.3 s, a web page in 0.56 s, each marked with its reason and passed over. Tests: `one_that_never_shows_a_picture_is_given_up_in_ten_seconds`, crates/live/src/zap.rs."
+        "text": "Reading progress syncs to AniList.",
+        "met": false,
+        "evidence": null
+      },
+      {
+        "id": "E6",
+        "text": "EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.",
+        "met": false,
+        "evidence": null
+      },
+      {
+        "id": "E7",
+        "text": "Guided View steps through panels on a fixture set with its detection accuracy measured and recorded, and falls back to page view where unsure.",
+        "met": false,
+        "evidence": null
+      },
+      {
+        "id": "E8",
+        "text": "Every reading surface and mode is usable with an Xbox controller alone.",
+        "met": false,
+        "evidence": null
       }
     ]
   },
@@ -2742,8 +2790,8 @@
       "title": "Live Channels",
       "depends_on": "19",
       "sessions": "2",
-      "status": "in_progress",
-      "completion_commit": null,
+      "status": "complete",
+      "completion_commit": "81408d7",
       "exit_criteria": [
         {
           "id": "E1",
@@ -2816,7 +2864,7 @@
       "title": "Manga and Comics",
       "depends_on": "3, 5, 17",
       "sessions": "2–3",
-      "status": "not_started",
+      "status": "in_progress",
       "completion_commit": null,
       "exit_criteria": [
         {
@@ -2867,7 +2915,70 @@
           "met": false,
           "evidence": null
         }
-      ]
+      ],
+      "subtasks": [
+        {
+          "id": "26.0",
+          "text": "crates/reading: the book engine. CBZ, CBR, CB7, folders, PDF, EPUB, MOBI and AZW3, each opened, listed, drawn at a size and said why when it cannot be; a page's panels found.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "26.1",
+          "text": "The catalogue of works: manga, webtoons, comics, light novels and the books the screen was made from, from Wikidata and Wikipedia, kept current; their meaning.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "26.2",
+          "text": "The library: files of books found, named and shelved by work and part; covers from the files themselves.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "26.3",
+          "text": "The reader: one page, two, a strip, Guided View and set words; by mouse, keyboard and pad.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "26.4",
+          "text": "The Reading screen, a work's page, and reading in search, on Home, on a film's page, in the stats and in a profile's archive.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "26.5",
+          "text": "What to read from what was watched, and what to watch from what was read, measured on what was really made of what.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "26.6",
+          "text": "Reading progress to AniList and back, through the person's own access.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "26.7",
+          "text": "Works from the person's own add-ons: a chapter asked for as an episode is.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "26.8",
+          "text": "The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "26.9",
+          "text": "docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close.",
+          "status": "not_started",
+          "commit": null
+        }
+      ],
+      "note": "The author's instruction (2026-12-26): finish this phase, then report. Built ahead on phase/26-manga in a worktree while Phase 25's checks ran. The one author batch is carried here: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7; asked for together when the phase closes."
     },
     {
       "number": 27,
@@ -2958,8 +3069,15 @@
       ]
     }
   ],
-  "next_action": "Phase 25 is checked and written up on branch phase/25-live-channels. Run `python tools/prepush/run.py --push phase/25-live-channels` on a quiet machine, merge to main, tag phase-25, and see CI on main turn green. Then bring phase/26-manga (worktree, reading already built there) up to main and open Phase 26.",
-  "blockers": [],
+  "next_action": "Phase 26 (Reading) is being built on phase/26-manga. Done there and seen in the real window: the engine, the catalogue of works, the library, the reader, the Reading screen, search, Home and a film's page. Next: AniList progress (26.6), add-on chapters (26.7), then the audits (26.8): a panel fixture set in fixtures/reading, a strip at 60 fps and a pad pass in tools/uiaudit/controller.mjs. ADR-0067 and the SPEC amendment (six surfaces) go in with them.",
+  "blockers": [
+    {
+      "id": "B21",
+      "raised": "2026-12-27",
+      "needs_user": false,
+      "description": "CI on main is red since Phase 24's merge for one player test, which asked for a passage to be kept before the next key frame of a slow stream had been read. Fixed by 912c731, which main gets with Phase 25's merge. Remove this when that run is green."
+    }
+  ],
   "decisions_pending": [
     {
       "id": "P1",

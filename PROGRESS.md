@@ -10,44 +10,47 @@
 
 ## Where we are right now
 
-**Phase 25 — Live Channels** (`in_progress`, branch `phase/25-live-channels`)
+**Phase 26 — Manga and Comics** (`in_progress`, branch `phase/26-manga`)
 
-5 of 5 exit criteria met with evidence.
+0 of 8 exit criteria met with evidence.
 
-> The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch is carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. The free live services SPEC named are not built in: their terms forbid it, and naming them breaks section 2.1 (SPEC A51, ADR-0065, on the phase's branch).
+> The author's instruction (2026-12-26): finish this phase, then report. Built ahead on phase/26-manga in a worktree while Phase 25's checks ran. The one author batch is carried here: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7; asked for together when the phase closes.
 
-### Subtasks — 5/5 complete
+### Subtasks — 0/10 complete
 
-- [x] **25.0** crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the guide's films found in the catalogue, what to do about a channel that stops, recording. Migration 0052 and its repository. The player: a channel kept on the disk as it comes, a recording as a player of its own. · `cebdb73`
-- [x] **25.1** The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing question, what is over played from the service. · `e483e54`
-- [x] **25.2** The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the player over a channel; all of it by mouse, keyboard and pad. · `51743aa`
-- [x] **25.3** Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run. · `841d92e`
-- [x] **25.4** docs/specs/live.md, the learning note, SETUP and the documents, regression check, close. · `841d92e`
+- [ ] **26.0** crates/reading: the book engine. CBZ, CBR, CB7, folders, PDF, EPUB, MOBI and AZW3, each opened, listed, drawn at a size and said why when it cannot be; a page's panels found.
+- [ ] **26.1** The catalogue of works: manga, webtoons, comics, light novels and the books the screen was made from, from Wikidata and Wikipedia, kept current; their meaning.
+- [ ] **26.2** The library: files of books found, named and shelved by work and part; covers from the files themselves.
+- [ ] **26.3** The reader: one page, two, a strip, Guided View and set words; by mouse, keyboard and pad.
+- [ ] **26.4** The Reading screen, a work's page, and reading in search, on Home, on a film's page, in the stats and in a profile's archive.
+- [ ] **26.5** What to read from what was watched, and what to watch from what was read, measured on what was really made of what.
+- [ ] **26.6** Reading progress to AniList and back, through the person's own access.
+- [ ] **26.7** Works from the person's own add-ons: a chapter asked for as an episode is.
+- [ ] **26.8** The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.
+- [ ] **26.9** docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close.
 
 ### Exit criteria
 
-- [x] **E1** A user-supplied M3U with 5,000 channels imports and browses smoothly.
-      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): on the screen 0.50 s after Add; 300 frames of scrolling, median 4.1 ms, 99th 7.2 ms, one over 25 ms; 32 lines in the page. Tests: `five_thousand` (crates/live), `tools/uiaudit/live.mjs` (0 of 149 frames over 25 ms by pad).
-- [x] **E2** EPG parses and displays correctly with a usable timeline.
-      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 502,247 programmes read in 21.5 s behind the list; the timeline drawn in 60 ms, scrolled both ways with no frame over 25 ms. Tests: `src/features/live/LiveScreen.test.tsx`, `tools/uiaudit/live.mjs`.
-- [x] **E3** Channel switching takes < 3 s.
-      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): 0.56 to 1.48 s from the key to the picture, 2.3 s for the first after launch, 2.85 s for a plain transport stream.
-- [x] **E4** Recording works and produces a file the local library correctly identifies.
-      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): `Metropolis (1927).mkv` recorded while another channel was watched, attached to the 1927 film. Tests: crates/live/tests/desk.rs.
-- [x] **E5** Dead channels are detected and marked rather than hanging.
-      - *Evidence:* docs/eval-results.md, Phase 25, 25.3 (2026-12-26, the app on 5,000 invented channels): a silent channel given up after 10.3 s, a refused one in 1.3 s, a web page in 0.56 s, each marked with its reason and passed over. Tests: `one_that_never_shows_a_picture_is_given_up_in_ten_seconds`, crates/live/src/zap.rs.
+- [ ] **E1** All listed formats open correctly, including malformed archives, without crashing.
+- [ ] **E2** Webtoon continuous scroll is smooth at 60 fps on Tier 0.
+- [ ] **E3** No database migration was required — proving the Phase 3 design was right.
+- [ ] **E4** Cross-media recommendations work and are demonstrably sensible.
+- [ ] **E5** Reading progress syncs to AniList.
+- [ ] **E6** EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.
+- [ ] **E7** Guided View steps through panels on a fixture set with its detection accuracy measured and recorded, and falls back to page view where unsure.
+- [ ] **E8** Every reading surface and mode is usable with an Xbox controller alone.
 
 ---
 
 ## What's next
 
-Phase 25 is checked and written up on branch phase/25-live-channels. Run `python tools/prepush/run.py --push phase/25-live-channels` on a quiet machine, merge to main, tag phase-25, and see CI on main turn green. Then bring phase/26-manga (worktree, reading already built there) up to main and open Phase 26.
+Phase 26 (Reading) is being built on phase/26-manga. Done there and seen in the real window: the engine, the catalogue of works, the library, the reader, the Reading screen, search, Home and a film's page. Next: AniList progress (26.6), add-on chapters (26.7), then the audits (26.8): a panel fixture set in fixtures/reading, a strip at 60 fps and a pad pass in tools/uiaudit/controller.mjs. ADR-0067 and the SPEC amendment (six surfaces) go in with them.
 
 ---
 
 ## Blockers
 
-None.
+- **B21** CI on main is red since Phase 24's merge for one player test, which asked for a passage to be kept before the next key frame of a slow stream had been read. Fixed by 912c731, which main gets with Phase 25's merge. Remove this when that run is green.
 
 ---
 
@@ -82,8 +85,8 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 3/5 |
 | [x] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
 | [x] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 2/4 |
-| [~] | 25 | Live Channels | D | 19 | 2 | 5/5 |
-| [ ] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 0/8 |
+| [x] | 25 | Live Channels | D | 19 | 2 | 5/5 |
+| [~] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 0/8 |
 | [ ] | 27 | Connected Playback | D | 11 | 2 | 0/5 |
 | [ ] | 28 | Hardening, Packaging, and Portfolio Finalisation | B | everything | 2–3 | 0/6 |
 
