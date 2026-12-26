@@ -342,6 +342,15 @@ pub(crate) mod tests {
     const PIECES: &str =
         "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\none.ts\n#EXTINF:4,\ntwo.ts\n";
 
+    #[test]
+    fn the_newest_piece_is_the_last_line_that_is_an_address() {
+        let own = Url::parse("https://tv.example/news/live.m3u8?t=1").expect("an address");
+        let of = |text| newest(text, &own).map(|u| u.to_string());
+        let text = "#EXTM3U\n#EXTINF:6,\n1.ts\n#EXTINF:6,\n2.ts\n#EXT-X-ENDLIST\n\n";
+        assert_eq!(of(text).as_deref(), Some("https://tv.example/news/2.ts"));
+        assert_eq!(of("#EXTM3U\n#EXT-X-TARGETDURATION:6\n"), None);
+    }
+
     #[tokio::test]
     async fn what_goes_wrong_is_said_without_the_address() {
         let s = service(vec![

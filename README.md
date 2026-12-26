@@ -4,8 +4,8 @@
 local film library behind one semantic search engine and a discovery-first
 recommender.**
 
-> **Status: Phases 0–20 of 29 closed — Tier A complete; of Tier B, Phases 22 and 28 remain; of Tier C, Phases 21
-> and 24.** The
+> **Status: Phases 0–25 of 29 closed: Tiers A and C complete, and all of Tier B but the last, Phase 28; of Tier D,
+> Phases 26 and 27 remain.** The
 > catalogue is real: 2.7 million titles ingested offline from public datasets, with no
 > API key of any kind, searchable by title, person, filter and meaning. And now it plays:
 > search, open a film, press Play, and it streams — from the Internet Archive's

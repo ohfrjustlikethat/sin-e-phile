@@ -4844,3 +4844,32 @@ but a guide then took 47 s to write instead of 21; asking each channel for its o
 read when it is first opened; the first script is 690 KB (652 at Phase 24). The tracked total goes up with it, and
 `tools/bench/baseline.json` was raised on purpose, with two new costs beside it: reading a list of 5,000 channels and a
 guide of 50,000 programmes.
+
+### Regression check before merging Phase 25 (rule 13), 2026-12-27
+
+Every harness, release build of the branch (`841d92e`), a fresh copy of the development data with this phase's migration
+applied, against Phase 24's:
+
+| Harness | Phase 24 | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 14.0 ms, 0.3276; meaning queries p95 16.0 ms | 43/43, 13.5 ms, 0.3276; 16.6 ms (25.5 and 29.4 ms the first time, its files not yet read) |
+| `search` typos | 24 of 26 | 24 of 26 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | the same |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` slowest question | 1.61 ms | 1.87 ms |
+| `switch` p95, empty / 650 films | 1.2 / 1.4 ms | 1.8 / 1.1 ms |
+| `surprise` slowest press | 2.2 ms | 2.7 ms |
+| `taste` as shipped | lift 98x, 1.17x over popularity | the same |
+| `update` slowest | 86.5 ms | 87.2 ms |
+| `import` 600 films | 598 right, 0 wrong | the same |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same |
+| `advise` | 10/10 | the same |
+| `modes` | E1 met, purity 96.6% | the same |
+| `recommend` Recall@20 | +74.1% over popularity | the same |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same |
+| `views --from 1150 --ask` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same |
+| `voice` | titles first 26/43, word accuracy 58.5% | the same |
+| `voice --whisper <folder>` | titles first 33/43, word accuracy 72.9% | the same |
+
+No regression.

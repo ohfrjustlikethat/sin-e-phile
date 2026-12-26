@@ -227,12 +227,9 @@ impl Desk {
             return Ok(Err("Its playlist no longer has this channel.".into()));
         };
         let mut play = play.clone();
-        // The best size there is: nobody waits for a recording, and it is watched later on a large screen.
         let sizes = fetch::sizes(&self.client, &play).await;
-        if let Some(size) = sizes.get(quality::first(&sizes, quality::Wish::default(), None)) {
-            if !size.apart {
-                play.address.clone_from(&size.address);
-            }
+        if let Some(size) = quality::to_record(&sizes) {
+            play.address.clone_from(&size.address);
         }
         let into = unused(&self.dir.join(place(r)));
         let (recorders, file) = (self.recorders.clone(), into.clone());

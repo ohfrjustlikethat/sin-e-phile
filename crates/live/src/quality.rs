@@ -121,6 +121,14 @@ pub fn first(sizes: &[Size], wish: Wish, line: Option<f64>) -> usize {
         .unwrap_or(sizes.len().saturating_sub(1))
 }
 
+/// The size to record: the best there is, since nobody waits for a recording and it is watched later on a large screen.
+/// `None` when its sound is a stream of its own: then the channel is recorded by the address it has, sound and all.
+pub fn to_record(sizes: &[Size]) -> Option<&Size> {
+    sizes
+        .get(first(sizes, Wish::default(), None))
+        .filter(|s| !s.apart)
+}
+
 /// How the channel is playing now.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Playing {
@@ -194,6 +202,29 @@ mod tests {
         assert!(
             super::sizes("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n", &own).is_empty()
         );
+    }
+
+    #[test]
+    fn two_of_one_height_are_two_and_a_picture_is_no_sound() {
+        let own = Url::parse("https://tv.example/a.m3u8").unwrap();
+        let sizes = super::sizes(
+            "#EXTM3U\n\
+             #EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=1920x1080\na.m3u8\n\
+             #EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080\nb.m3u8\n\
+             #EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360,CODECS=\"mp4a.40.2\"\nc.m3u8\n",
+            &own,
+        );
+        let bits: Vec<u64> = sizes.iter().map(|s| s.bits).collect();
+        assert_eq!(bits, [8_000_000, 5_000_000, 900_000]);
+    }
+
+    #[test]
+    fn a_recording_is_the_best_there_is_and_never_silent() {
+        let mut sizes = three();
+        assert_eq!(to_record(&sizes).and_then(|s| s.height), Some(1080));
+        sizes[0].apart = true;
+        assert_eq!(to_record(&sizes), None);
+        assert_eq!(to_record(&[]), None);
     }
 
     #[test]
