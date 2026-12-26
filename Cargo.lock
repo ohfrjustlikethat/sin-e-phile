@@ -1665,6 +1665,7 @@ dependencies = [
  "sinephile-recommend",
  "sinephile-search-engine",
  "sinephile-sources",
+ "sinephile-subtitles",
  "sinephile-taste",
  "sinephile-torrent",
  "sinephile-vector-index",

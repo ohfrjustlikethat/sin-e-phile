@@ -25,6 +25,7 @@ mod relevance;
 mod scan;
 mod search;
 mod subs;
+mod subs_films;
 mod surprise;
 mod switching;
 mod taste;
@@ -100,6 +101,21 @@ async fn main() {
                 (Some(wav), Some(out)) => subs::trace(Path::new(wav), Path::new(out)),
                 _ => Err(error::EvalError::Missing(
                     "eval subs --trace <wav> <out>".into(),
+                )),
+            }
+        }
+        "subs" if args.iter().any(|a| a == "--films") => {
+            let after = |flag: &str| {
+                let i = args.iter().position(|a| a == flag)?;
+                args.get(i + 1)
+            };
+            match after("--films") {
+                Some(folder) => subs_films::run(
+                    Path::new(folder),
+                    after("--seconds").and_then(|s| s.parse().ok()),
+                ),
+                None => Err(error::EvalError::Missing(
+                    "eval subs --films <folder>".into(),
                 )),
             }
         }
