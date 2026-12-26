@@ -2848,7 +2848,14 @@
     }
   ],
   "next_action": "Phase 22, 22.7: finish the regression check (scratchpad/reg22, every harness against Phase 21's table in docs/eval-results.md), record it, then close per docs/phases/phase-22-performance-engineering.md: carry E1's two manual rows and E5 to Phase 28 with the author batch, write the session log retrospective, merge to main and tag phase-22.",
-  "blockers": [],
+  "blockers": [
+    {
+      "id": "B21",
+      "raised": "2026-12-26",
+      "needs_user": false,
+      "description": "CI red on 2e3c474: the Rust job's clippy step ran before libmpv was fetched, and since ADR-0062 the installer carries libmpv-2.dll, so Tauri's build script refuses a missing bundle resource. Fixed by fetching libmpv before clippy (.github/workflows/ci.yml), which this push carries. Remove when the branch's CI is green."
+    }
+  ],
   "decisions_pending": [
     {
       "id": "P1",

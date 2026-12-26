@@ -126,9 +126,6 @@ jobs:
       - run: cargo fmt --all --check
         if: steps.detect.outputs.present == 'true'
 
-      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-        if: steps.detect.outputs.present == 'true'
-
       # The player's tests play a real clip headless (Phase 8): FFmpeg builds the clip,
       # and libmpv is the pinned, checksum-verified build developers fetch the same way.
       # Kept between runs, keyed by fetch.py (which pins its checksum): the release host answered 504 for an
@@ -141,11 +138,16 @@ jobs:
           path: lib/libmpv-2.dll
           key: libmpv-${{ hashFiles('tools/mpv/fetch.py') }}
 
-      - name: FFmpeg and libmpv for the player tests
+      - name: FFmpeg and libmpv for the player tests and the app's bundle
         if: steps.detect.outputs.present == 'true'
         run: |
           choco install ffmpeg --no-progress -y
           python tools/mpv/fetch.py
+
+      # After libmpv is here (ADR-0062): the installer carries it, so Tauri's build script, which every build of the
+      # app runs, checks the bundle resource exists.
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        if: steps.detect.outputs.present == 'true'
 
       - run: cargo test --workspace --all-features
         if: steps.detect.outputs.present == 'true'
