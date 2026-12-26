@@ -1651,10 +1651,12 @@ dependencies = [
  "librqbit",
  "serde",
  "serde_json",
+ "sinephile-artwork",
  "sinephile-catalogue",
  "sinephile-downloads",
  "sinephile-embedder",
  "sinephile-embedding",
+ "sinephile-faces",
  "sinephile-imports",
  "sinephile-library",
  "sinephile-metadata-api",
@@ -5603,6 +5605,7 @@ dependencies = [
  "sinephile-downloads",
  "sinephile-embedder",
  "sinephile-embedding",
+ "sinephile-faces",
  "sinephile-imports",
  "sinephile-library",
  "sinephile-metadata-api",
@@ -5665,6 +5668,7 @@ dependencies = [
  "sha2 0.10.9",
  "sinephile-embedder",
  "sinephile-embedding",
+ "sinephile-faces",
  "sinephile-metadata-api",
  "sinephile-persistence",
  "sinephile-recommend",
@@ -5729,6 +5733,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sinephile-faces"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "ort",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.20",
+]
+
+[[package]]
 name = "sinephile-imports"
 version = "0.1.0"
 dependencies = [
@@ -5782,6 +5798,7 @@ dependencies = [
 name = "sinephile-metadata-api"
 version = "0.1.0"
 dependencies = [
+ "md-5 0.10.6",
  "reqwest 0.12.24",
  "serde",
  "serde_json",
@@ -5991,6 +6008,7 @@ version = "0.1.0"
 dependencies = [
  "ort",
  "rustfft",
+ "serde_json",
  "sinephile-voice",
  "tempfile",
  "thiserror 2.0.20",

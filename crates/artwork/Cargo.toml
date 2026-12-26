@@ -22,7 +22,7 @@ thiserror = "2"
 # Fetching posters (Phase 16, ADR-0048): binary bodies, size-capped. The versions the
 # workspace already locks.
 reqwest = { version = "=0.12.24", default-features = false, features = ["rustls-tls"] }
-tokio = { version = "1", features = ["sync", "rt"] }
+tokio = { version = "1", features = ["sync", "rt", "time"] }
 base64 = "=0.22.1"
 
 [target.'cfg(windows)'.dependencies]
