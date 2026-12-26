@@ -260,8 +260,13 @@ fn bind(book: &Epub, package: &str, xml: &str) -> Bound {
                 );
             }
             "itemref" => order.push((of("idref"), of("linear") == "no")),
-            "spine" if of("page-progression-direction") == "rtl" => {
-                bound.info.direction = Some(Direction::RightToLeft)
+            "spine" => {
+                if of("page-progression-direction") == "rtl" {
+                    bound.info.direction = Some(Direction::RightToLeft);
+                }
+                // Which of the files is the older kind of contents, for those that call it something else above.
+                let toc = items.get(&of("toc")).map(|i| i.href.clone());
+                contents = contents.or(toc);
             }
             // The older way of saying things.
             "meta" => {

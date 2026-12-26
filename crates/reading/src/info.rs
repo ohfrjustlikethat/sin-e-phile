@@ -284,6 +284,11 @@ mod tests {
                 ..Info::default()
             }
         );
+        let crossed = comic_info(
+            b"<ComicInfo><Pages><Page></Pages><Series>Tidefall</Series></Other><Volume>3</Volume>",
+        );
+        assert_eq!(crossed.series.as_deref(), Some("Tidefall"));
+        assert_eq!(crossed.volume, Some(3.0));
         assert_eq!(comic_info(b""), Info::default());
         assert_eq!(comic_info(b"\xff\xfe<\0"), Info::default());
         assert_eq!(number("½"), Some(0.5));

@@ -294,6 +294,52 @@ fn a_comic_bound_as_a_book_is_a_comic() {
 }
 
 #[test]
+fn an_older_epub_says_its_contents_in_its_own_way() {
+    let package = OPF
+        .replace(r#"properties="nav""#, "")
+        .replace("nav.xhtml", "book.ncx")
+        .replace(r#"<itemref idref="nav" linear="no"/>"#, "")
+        .replace("<spine>", r#"<spine toc="nav">"#);
+    let ncx = r##"<ncx><head/><docTitle><text>The Long Way</text></docTitle>
+        <pageList><pageTarget><navLabel><text>1</text></navLabel><content src="text/one.xhtml"/></pageTarget></pageList>
+        <navMap><navPoint><navLabel><text>One</text></navLabel><content src="text/one.xhtml"/>
+        <navPoint><navLabel><text>Later &amp; later</text></navLabel><content src="text/one.xhtml#later"/></navPoint></navPoint>
+        <navPoint><navLabel><text>Two</text></navLabel><content src="text/two.xhtml"/></navPoint></navMap></ncx>"##;
+    let files = with(
+        with(epub(), "OEBPS/book.opf", &package),
+        "OEBPS/book.ncx",
+        ncx,
+    );
+    let book = read("a.epub", &zip(&files));
+    check_words(&book, "epub 2");
+    let chapters: Vec<_> = book
+        .chapters
+        .iter()
+        .map(|c| (c.title.as_str(), c.deep, c.part))
+        .collect();
+    assert_eq!(
+        chapters,
+        [("One", 0, 0), ("Later & later", 1, 0), ("Two", 0, 1)]
+    );
+}
+
+#[test]
+fn a_comics_own_bookmarks_are_its_chapters() {
+    let files = with(
+        comic(),
+        "ComicInfo.xml",
+        r#"<ComicInfo><Pages><Page Image="0" Bookmark="Low Water"/><Page Image="7" Bookmark="High Water"/><Page Image="12" Bookmark="A page that was cut"/></Pages></ComicInfo>"#,
+    );
+    let book = pictures("a.cbz", &zip(&files));
+    let marks: Vec<_> = book
+        .marks
+        .iter()
+        .map(|m| (m.title.as_str(), m.page))
+        .collect();
+    assert_eq!(marks, [("Low Water", 0), ("High Water", 7)]);
+}
+
+#[test]
 fn what_a_book_leaves_empty_is_not_said() {
     let bare = r#"<package><metadata><dc:title></dc:title><dc:language> </dc:language><dc:creator/><dc:date>unknown</dc:date></metadata><manifest><item id="a" href="text/one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>"#;
     let book = read("a.epub", &zip(&with(epub(), "OEBPS/book.opf", bare)));
@@ -376,6 +422,9 @@ fn what_cannot_be_opened_says_why() {
         ),
     ] {
         assert_eq!(refused(name, &bytes), Refusal::Empty, "{name}");
+    }
+    for part in rar_in_parts(&comic()) {
+        assert_eq!(refused("a.part1.cbr", &part), Refusal::InParts);
     }
     assert_eq!(refused("a.cbz", b""), Refusal::NotABook);
     assert_eq!(

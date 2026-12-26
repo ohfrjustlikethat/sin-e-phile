@@ -167,6 +167,8 @@ mod tests {
         assert_eq!(in_order("01.jpg", "1.jpg"), Ordering::Greater);
         assert_eq!(in_order("001.jpg", "01.jpg"), Ordering::Greater);
         assert_eq!(in_order("page 1.jpg", "page 1a.jpg"), Ordering::Less);
+        assert_eq!(in_order("page 1.jpg", "page 1 b.jpg"), Ordering::Less);
+        assert_eq!(in_order("page 1 b.jpg", "page 1.jpg"), Ordering::Greater);
     }
 
     #[test]

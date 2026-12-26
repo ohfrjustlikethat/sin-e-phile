@@ -87,6 +87,17 @@ pub fn rar(
     out
 }
 
+/// The first two parts of an archive cut into several.
+pub fn rar_in_parts(files: &Made) -> [Vec<u8>; 2] {
+    let mut made = rars::Builder::new(rars::ArchiveVersion::Rar50).volume_size(Some(1500));
+    for (name, bytes) in files {
+        made.add_bytes(name.clone().into_bytes(), bytes.clone(), None, None)
+            .unwrap();
+    }
+    let mut parts = made.build_volumes(None).unwrap().into_iter();
+    [parts.next().unwrap(), parts.next().unwrap()]
+}
+
 pub fn seven_zip(files: &Made, password: Option<&str>) -> Vec<u8> {
     let mut out = sevenz_rust2::ArchiveWriter::new(Cursor::new(Vec::new())).unwrap();
     if let Some(p) = password {
