@@ -10,45 +10,42 @@
 
 ## Where we are right now
 
-**Phase 23 — Vision Layer (Tier 2)** (`in_progress`, branch `phase/23-vision-layer-tier-2`)
+**Phase 24 — Binge Intelligence** (`in_progress`, branch `phase/24-binge-intelligence`)
 
-5 of 5 exit criteria met with evidence.
+0 of 4 exit criteria met with evidence.
 
-> The author's instruction (2026-12-26): go on through Phase 26 without them, then report. Receives, for the one author batch after Phase 26 (docs/MANUAL_TESTS.md): Phase 22 E1 (a real swarm's first frame, Home's scroll in the real window) and E5 (Tier 0 on real use), Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. Also D100's second half: subtitles made by Whisper on Tier 2.
+> The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch, now carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. Receives D106 (the film's own faces as references) and D107 (a sentence searched without the meaning files).
 
-### Subtasks — 5/6 complete
+### Subtasks — 3/9 complete
 
-- [x] **23.0** Plan and decisions: ADR-0064 (YuNet and SFace, openly licensed; the cast's photos from Wikidata and Commons with no key, and from TMDB with the profile's; the overlay shows the face from the frame itself; what the feature never does); SPEC.md section 15 amended to name both photo sources. · `91fa165`
-- [x] **23.1** crates/faces: finding faces (YuNet's grids read, repeats dropped), one face turned upright (five points, least squares), its 128 numbers (SFace), whose it is (likeness, lead, one face a person), and a title's cast kept as numbers; each rule seen to fail. · `ef90b1e`
-- [x] **23.2** The evaluation (E1, E2, E3): captioned stills from Commons as a tuning and a test set, `eval faces`: the rules chosen on the tuning set, 50 hand-checked test stills, thousands of comparisons with strangers, the pass timed. · `553069b`
-- [x] **23.3** In the app (E2, E4, E5): the cast's photos gathered in the background at the first play; the pass on pause, off the UI thread, abandoned at 400 ms; On screen at the top of the pause panel; the download in Settings, on Tier 2 only; nothing said of it on Tier 0 and 1. · `5292a4d`
-- [x] **23.4** Subtitles made on this PC (D100): Whisper over a whole film on Tier 2, in the background with progress, when no subtitles are found; timed cues, measured against published subtitles. · `793e580`
-- [~] **23.5** Close: learning note, HOW_IT_WORKS, README, the pause panel's screenshots looked at, regression check, merge and tag phase-23.
+- [x] **24.0** crates/segments: openings by sound shared between a season's episodes, their two edges by the pictures there; recaps by lines repeated from earlier episodes; credits by the picture; chapters where scenes change; named chapters first. Rules chosen on tuning sets, judged once on sealed ones. · `d093d66`
+- [x] **24.1** crates/binge and migration 0051: which copies to read and when, a stream read as it comes, prints kept, evidence by FFmpeg, habits; the reading thread behind everything else. · `afbb076`
+- [x] **24.2** The player: Skip intro, recap and credits (pad A, Enter), learnt from; the next episode made ready and played in the same player; the sleep timer (I02), Still watching? (I03), chapters listed (I08). · `c58d719`
+- [~] **24.3** Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71).
+- [ ] **24.4** Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10).
+- [ ] **24.5** Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13).
+- [ ] **24.6** D107 fixed and measured; D106 decided.
+- [ ] **24.7** The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.
+- [ ] **24.8** docs/specs/binge.md, the learning note, SETUP and the author's page, regression check, close.
 
 ### Exit criteria
 
-- [x] **E1** Correct identification on a hand-checked set of 50 paused frames across varied films, lighting, and eras.
-      - *Evidence:* `eval faces --report` (553069b, docs/eval-results.md Phase 23): 50 captioned stills, 1910 to 2025, labels from Commons' structured data and captions: 13 people named, all 13 correct, 0 wrong. RECALL IS LOW and said so: 58 of the 71 captioned people were not named (8 have no portrait); on the 193 wide stills 93 of 266 were (known debt D106). Real window: The Band Wagon's trailer frame paused at 8 s, all five named in the caption's order.
-- [x] **E2** The pass never blocks the UI and never exceeds 400 ms.
-      - *Evidence:* `eval faces`: median 22 to 27 ms, slowest 237 ms over 243 stills. The pass runs off the UI thread and is abandoned at 400 ms (crates/faces/src/on_screen.rs BUDGET; test time_that_has_run_out_abandons_the_pass).
-- [x] **E3** Wrong identifications are rarer than 2% — below-threshold matches show nothing rather than guessing.
-      - *Evidence:* `eval faces --wide`: 1 wrong of 94 names said (1.1%) on 193 stills of films and people not in the tuning set; test set 0 of 13. Strangers: 64 of 61,431 faces named against casts they cannot be in (0.10%).
-- [x] **E4** Tier 0 and Tier 1 users see a well-designed cast panel with no hint anything is missing.
-      - *Evidence:* PlayerScreen.test.tsx 'who is on screen (Phase 23)' (nothing asked and no heading on a slower PC), WhoIsOnScreen.test.tsx and MadeSubtitles.test.tsx (no setting, and Settings' search does not find it). Real window without the models: the pause screen is the cast list alone, looked at 2026-12-26.
-- [x] **E5** Models are optional and the app is fully functional without them.
-      - *Evidence:* Models fetched only by a button that states 39 MB (and 252 MB for made subtitles); without them the real app paused with the full cast list and asked Wikimedia for nothing (app.log, 2026-12-26). Controller flow: 165 checks by pad alone, 0 failed (793e580 and its test).
+- [ ] **E1** Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures.
+- [ ] **E2** Next episode starts in < 1 s when prefetched.
+- [ ] **E3** Detection runs in the background without affecting playback.
+- [ ] **E4** Failures are silent — no intro detected means no button, never a wrong button.
 
 ---
 
 ## What's next
 
-Phase 23, 23.5: push main and phase/23-vision-layer-tier-2 with `python tools/prepush/run.py --push main phase/23-vision-layer-tier-2`; CI green; merge --no-ff, tag phase-23, close the record, then open Phase 24 (branch phase/24-binge-intelligence already holds crates/segments).
+Phase 24, 24.3 (sound and subtitles): on branch phase/24-binge-intelligence finish `crates/subtitles/src/plan.rs` (Before, second, Stream) and its commands in `src-tauri/src/commands/subtitles.rs`, then night mode in `crates/player/src/player.rs`.
 
 ---
 
 ## Blockers
 
-None.
+- **B22** CI red on two flaky checks, both explained and fixed in 051e243, which this push carries: main's run 51909202760 lost a PIN digit pressed the moment a wrong PIN was answered (a real fault: the pad's busy flag was state; now a ref, with a test), and the Phase 23 branch's run 51909202880 had two stalled frames in the shrink (now done again up to three times; a shrink made slow on purpose still fails). Remove when main's CI is green.
 
 ---
 
@@ -81,8 +78,8 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 20 | Watchlist and External Sync | C | 19 | 1–2 | 3/5 |
 | [x] | 21 | Windows Platform Integration | C | 12, 19 | 2–3 | 2/5 |
 | [x] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 3/5 |
-| [~] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
-| [ ] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 0/4 |
+| [x] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
+| [~] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 0/4 |
 | [ ] | 25 | Live Channels | D | 19 | 2 | 0/5 |
 | [ ] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 0/8 |
 | [ ] | 27 | Connected Playback | D | 11 | 2 | 0/5 |
