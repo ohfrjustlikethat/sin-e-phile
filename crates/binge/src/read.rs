@@ -584,6 +584,15 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn credits_that_stop_just_short_of_the_end_run_to_it() {
+        // The chapters of a file are cut by hand: a second of black after the last of them is not something to watch.
+        let ends =
+            |to: f32| named_rows(&[(Kind::Credits, Stretch { from: 1200.0, to })], 1300.0)[0].to;
+        assert_eq!(ends(1297.0), None);
+        assert_eq!(ends(1270.0), Some(1270.0));
+    }
+
+    #[test]
     fn a_cartoons_ending_is_not_its_opening() {
         // Seven minutes, with the same card for ten seconds at the end of each and no titles in common.
         let dir = tempfile::tempdir().unwrap();

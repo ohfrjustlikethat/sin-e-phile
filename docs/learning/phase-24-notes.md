@@ -11,8 +11,8 @@
 - **Sound and subtitles** (24.3): night mode, a show that remembers its tracks, two languages at once, one press for the
   next subtitle.
 - **Stalls that say why, a part played over and over** (24.4); **a season in one press, a random episode** (24.5).
-- **An evaluation nobody could cheat** (24.7): 67 series labelled by eye, three of the four sets before the detector had
-  seen them. `docs/specs/binge.md` has the method.
+- **An evaluation nobody could cheat** (24.7): 98 series labelled by eye, five of the seven sets before the detector had
+  seen them. It failed all five, and the numbers say by how much. `docs/specs/binge.md` has the method.
 
 ## 2. Why
 
@@ -21,6 +21,8 @@
   round the whole programme, or two people seated alike, makes pictures agree when nothing does.
 - **A sealed test can be used once.** After looking at what it got wrong and changing the rules, that set is practice.
   The rules scored 97% on the shows they were tuned on and 68% on the next fourteen.
+- **Mutation: break a rule and see which test notices.** Twenty-nine of fifty-two rules could be broken without one
+  failing, all ten of the credits' among them; each now has a test made from the reason the rule exists.
 - **The player already has the web stream.** Asking the server for it again would double somebody's traffic, so the
   player writes down what it holds.
 - **Using the app found what tests had not**: a next episode nothing could play, a small show with no episodes at all,
@@ -44,6 +46,7 @@
 - **A cache with a budget, the least recently used out** — `crates/binge/src/shelf.rs:77`.
 - **A pure function that follows the film (state in, state and step out)** — `src/features/player/skips.ts:56`.
 - **A store that outlives a screen but not the app** — `src/features/player/evening.ts`.
+- **Waiting longer each time (backoff)** — `crates/player/src/patience.rs`.
 - **A sealed test set** — `fixtures/intros/labels.tsv`, `tools/eval/src/intros.rs`.
 
 ## 4. The five questions

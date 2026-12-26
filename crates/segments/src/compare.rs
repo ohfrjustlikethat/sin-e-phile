@@ -275,5 +275,10 @@ mod tests {
         assert!(seen_with_sound(&one, &two, 0..60, 10));
         assert!(!seen_with_sound(&one, &two, 30..100, 8));
         assert!(!seen_with_sound(&one, &[], 0..60, 8));
+        // Titles that move, three quarters of a second out of step with their sound, and a second and a half.
+        let moving = film(1, 6, false);
+        let two = [film(3, 2, false), moving.clone(), film(4, 20, false)].concat();
+        assert!(seen_with_sound(&moving, &two, 0..24, 11));
+        assert!(!seen_with_sound(&moving, &two, 0..24, 14));
     }
 }

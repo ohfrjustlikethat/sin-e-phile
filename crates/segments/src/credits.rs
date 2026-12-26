@@ -66,12 +66,15 @@ pub fn length(p: &Prints) -> f32 {
 /// leads into those.
 fn endings(all: Vec<Match>, own: f32, other: f32) -> Vec<Match> {
     let beside = |m: &Match| (m.later + own - other).abs() <= AFTER;
-    let reaches = |m: &Match| m.at.to >= own - NEAR_END || m.at.to + m.later >= other - NEAR_END;
+    let to_its_end = |m: &Match| m.at.to >= own - NEAR_END;
+    let reaches = |m: &Match| to_its_end(m) || m.at.to + m.later >= other - NEAR_END;
     let mut out: Vec<Match> = Vec::new();
     // The matches come in order, so what leads into a kept one is met after it, going backwards.
     for m in all.into_iter().rev().filter(|m| m.at.len() <= SAME_EPISODE) {
         let leads = |k: &Match| m.at.to >= k.at.from - GAP && m.at.from < k.at.from;
-        if beside(&m) && (reaches(&m) || out.iter().any(leads)) {
+        // A little sound under other pictures, before the end, is the last scene's.
+        let credits = m.looks_too || m.heard >= SURE || to_its_end(&m);
+        if credits && beside(&m) && (reaches(&m) || out.iter().any(leads)) {
             out.push(m);
         }
     }
@@ -113,7 +116,12 @@ fn credits_of(pairs: &[Vec<Match>], own: &Prints) -> Option<Credits> {
 /// The end the others share: from where half of them have joined in. One is enough if the two end alike for long.
 fn shared_end(pairs: &[Vec<Match>], length: f32) -> Option<Stretch> {
     let span = |p: &Vec<Match>| -> Option<Stretch> {
-        let from = p.iter().map(|m| m.at.from).reduce(f32::min)?;
+        // Where it can be heard, from there: a host who closes every episode in the same chair looks the same, and says
+        // something else.
+        let sounds = p.iter().filter(|m| m.heard > 0.0).map(|m| m.sound_from);
+        let from = sounds
+            .reduce(f32::min)
+            .or_else(|| p.iter().map(|m| m.at.from).reduce(f32::min))?;
         let to = p.iter().map(|m| m.at.to).reduce(f32::max)?;
         Some(Stretch { from, to })
     };
@@ -158,4 +166,169 @@ fn cards(looks: &[look::Look]) -> Option<Stretch> {
         from: from as f32 / per,
         to: to as f32 / per,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::look::Look;
+
+    const LETTERS: Look = Look {
+        bits: 0xF0F0,
+        told: 0xFF_FFFF,
+        plain: 93,
+    };
+    const SCENE_LOOK: Look = Look {
+        bits: 0b111,
+        told: u64::MAX,
+        plain: 10,
+    };
+    /// Two people in the dark: plain, but not as plain as a card.
+    const DARK: Look = Look {
+        bits: 0b111,
+        told: 0xFFFF,
+        plain: 76,
+    };
+    const BLACK: Look = Look {
+        bits: 0,
+        told: 0,
+        plain: 100,
+    };
+
+    /// The end of a film, as its pictures: what is shown, for how many seconds.
+    fn film(parts: &[(Look, f32)]) -> Prints {
+        let shown =
+            |&(look, secs): &(Look, f32)| vec![look; (secs * look::PER_SECOND as f32) as usize];
+        Prints {
+            sound: Vec::new(),
+            looks: parts.iter().flat_map(shown).collect(),
+        }
+    }
+
+    fn alone(parts: &[(Look, f32)]) -> Option<Credits> {
+        credits(&[film(parts)])[0]
+    }
+
+    fn shared(from: f32, to: f32, later: f32) -> Match {
+        Match {
+            at: Stretch { from, to },
+            later,
+            heard: to - from,
+            seen: 0.0,
+            sound_to: to,
+            look_to: 0.0,
+            sound_from: from,
+            look_from: 0.0,
+            rate: 20.0,
+            looks_too: false,
+        }
+    }
+
+    #[test]
+    fn letters_on_one_colour_are_a_films_credits() {
+        let found = alone(&[(SCENE_LOOK, 100.0), (LETTERS, 60.0)]).expect("credits");
+        assert_eq!((found.at.from, found.at.to), (100.0, 160.0));
+        assert!(!found.more_after);
+        // A caption is not, nor is a scene in the dark, nor a black screen, however long.
+        for (look, secs) in [(LETTERS, 12.0), (DARK, 60.0), (BLACK, 60.0)] {
+            let found = alone(&[(SCENE_LOOK, 100.0), (look, secs)]);
+            assert_eq!(found, None, "{look:?}");
+        }
+    }
+
+    #[test]
+    fn a_small_picture_among_the_names_does_not_end_them_and_a_scene_does() {
+        let names = |between: f32| {
+            alone(&[
+                (SCENE_LOOK, 60.0),
+                (LETTERS, 30.0),
+                (SCENE_LOOK, between),
+                (LETTERS, 40.0),
+            ])
+            .expect("credits")
+        };
+        assert_eq!(names(3.0).at.from, 60.0);
+        // The names over the titles of a film within the film, and then its own.
+        assert_eq!(names(20.0).at.from, 110.0);
+    }
+
+    #[test]
+    fn a_scene_after_them_is_worth_staying_for_and_a_logo_is_not() {
+        let then = |look: Look, secs: f32| {
+            let film = [(SCENE_LOOK, 60.0), (LETTERS, 60.0), (look, secs)];
+            alone(&film).expect("credits").more_after
+        };
+        assert!(then(SCENE_LOOK, 40.0));
+        assert!(!then(SCENE_LOOK, 9.0));
+        assert!(!then(BLACK, 40.0));
+    }
+
+    #[test]
+    fn what_two_episodes_share_is_their_credits_only_at_an_end() {
+        // Both parts are 480 seconds long. A street shown again in the middle; credits that stop short of the end, as
+        // a trailer for the next episode follows.
+        let kept = |m: Match| !endings(vec![m], 480.0, 480.0).is_empty();
+        assert!(!kept(shared(100.0, 140.0, 0.0)));
+        assert!(kept(shared(430.0, 470.0, 0.0)));
+        // At the end of the other one, and over a minute sooner in this one.
+        assert!(kept(shared(360.0, 400.0, 70.0)));
+        // Two minutes sooner is no end of this one: the same tune, played in a scene.
+        assert!(!kept(shared(310.0, 350.0, 120.0)));
+    }
+
+    #[test]
+    fn what_leads_into_the_end_belongs_to_it() {
+        let from = |first: Match| {
+            let first = Match {
+                looks_too: true,
+                ..first
+            };
+            let kept = endings(vec![first, shared(430.0, 478.0, 0.0)], 480.0, 480.0);
+            kept.iter().map(|m| m.at.from).fold(f32::MAX, f32::min)
+        };
+        assert_eq!(from(shared(400.0, 425.0, 0.0)), 400.0);
+        assert_eq!(from(shared(380.0, 405.0, 0.0)), 430.0);
+    }
+
+    #[test]
+    fn a_host_in_the_same_chair_every_week_is_not_the_credits() {
+        // He looks the same from 390 on, whatever he says; the closing music starts at 441.
+        let chair = Match {
+            seen: 80.0,
+            heard: 0.0,
+            looks_too: true,
+            ..shared(390.0, 470.0, 0.0)
+        };
+        let end = |p: Vec<Match>| shared_end(&[p.clone(), p], 480.0).map(|s| s.from);
+        assert_eq!(end(vec![shared(441.0, 477.0, 0.0), chair]), Some(441.0));
+        // With no sound in common at all, the pictures are all there is to go by.
+        assert_eq!(end(vec![chair]), Some(390.0));
+    }
+
+    #[test]
+    fn a_little_sound_under_the_last_scene_is_not_the_credits() {
+        // Six seconds of applause in this episode, and again over the other one's last card.
+        let end = shared(434.0, 479.0, 0.0);
+        let clap = Match {
+            later: 40.0,
+            ..shared(426.0, 432.0, 0.0)
+        };
+        assert_eq!(endings(vec![clap, end], 480.0, 480.0), vec![end]);
+        // The same applause at this episode's own end is its end.
+        assert_eq!(
+            endings(vec![shared(470.0, 479.0, 0.0)], 480.0, 480.0).len(),
+            1
+        );
+    }
+
+    #[test]
+    fn one_other_episode_is_enough_when_it_ends_alike_for_long() {
+        // Of three others, one has the same ending: a season whose credits changed.
+        let end = |from: f32| shared_end(&[vec![shared(from, 478.0, 0.0)], vec![], vec![]], 480.0);
+        assert_eq!(end(440.0).map(|s| s.from), Some(440.0));
+        assert_eq!(end(465.0), None);
+        // A company's card, at the end of them all, is not credits.
+        let card = vec![shared(473.0, 478.0, 0.0)];
+        assert_eq!(shared_end(&[card.clone(), card.clone(), card], 480.0), None);
+    }
 }

@@ -36,7 +36,8 @@ aside, because one fixed camera matches itself anywhere.
    episode's own name parts them. A gap longer than what came before it is not such a card, though: a maker's logo and
    then a scene are not the start of titles that come after the scene.
 3. **8 to 180 seconds**, and somewhere the pictures must agree too, or 25 seconds of sound must. A short tune alone may
-   be playing under someone who talks.
+   be playing under someone who talks. One that starts within five seconds of the file's start starts with it: the
+   first moments of an old copy are often too worn to match. Later than that, somebody is saying something.
 4. **Where it ends** is where most of the others stop agreeing, in picture or in sound. A theme that plays on under the
    story stops somewhere else in every episode, while the pictures all stop at the cut; where the last card is the
    episode's own, it is the sound that agrees to the end. If as many say one as the other, the earlier. Pictures that
@@ -60,8 +61,10 @@ host who introduces each episode is the episode.
   before. A tune used twice is one long stretch, and stock footage is far from the next of its kind. Subtitles that say
   "Previously on" count when titles after them say where the recap ends.
 - **Credits** (`credits.rs`): what a season's ends share, if it runs to the end of one of them; or, for a film too,
-  twenty seconds and more of letters on one flat colour. Something shown after them is noticed, so the last scene is
-  never cut off.
+  twenty seconds and more of letters on one flat colour. They start where the sound starts to agree, if any does: a host
+  who closes every episode in the same chair looks the same and says something else. A few seconds of sound under other
+  pictures, before the end, are the last scene's. Something shown after them is noticed, so the last scene is never cut
+  off.
 - **Chapters** (`chapters.rs`): for a file with none, a mark every ten minutes or so, each on a cut where the sound
   falls away. Only half a minute either side of a mark is read.
 - **A file's own chapters win** (`named.rs`): where its maker named the opening or the credits, nothing is looked for.
@@ -105,6 +108,9 @@ host who introduces each episode is the episode.
 - **A show remembers** its sound, its subtitles and their shift (I05); a second language above the first (I06); one press
   for the next subtitle when this one is wrong (I11).
 - **A stall says why** (I07): who is sharing it, how fast it comes and how fast it must, and offers to download instead.
+  A film that stops again within a minute gathers twice as much before it plays on, up to ten seconds
+  (`crates/player/src/patience.rs`): a few long stops are easier to live with than one every other second. From its
+  second stop the note is there at once, and stays eight seconds after the picture moves.
 - **A part played over and over** (I09, R or the menu), from its start as soon as its end is marked; interlaced film is put right by itself (I10).
 
 ## 7. On the show's page

@@ -214,6 +214,45 @@ mod tests {
     }
 
     #[test]
+    fn a_recap_is_short_clips_from_all_over_soon_after_the_start() {
+        let before = music(1, 400.0);
+        let found =
+            |parts: &[Vec<i16>]| recap(&print(&parts.concat()), &[], &print(&before).sound, &[]);
+        let four = |at: [f32; 4], secs: f32| at.map(|from| clip(&before, from, secs)).concat();
+        // Six minutes in, it is a memory and not a recap.
+        assert_eq!(
+            found(&[music(2, 320.0), four([300.0, 40.0, 200.0, 120.0], 5.0)]),
+            None
+        );
+        // Half a minute each is the scene again, not clips of it.
+        assert_eq!(
+            found(&[music(2, 10.0), four([300.0, 40.0, 200.0, 120.0], 30.0)]),
+            None
+        );
+        // Four pieces of one scene are that scene, cut shorter.
+        assert_eq!(
+            found(&[music(2, 20.0), four([100.0, 107.0, 114.0, 121.0], 4.0)]),
+            None
+        );
+    }
+
+    #[test]
+    fn clips_with_the_story_between_them_are_no_recap() {
+        // Someone remembers, four times, twelve seconds apart.
+        let before = music(1, 400.0);
+        let own: Vec<i16> = [300.0, 40.0, 200.0, 120.0]
+            .iter()
+            .enumerate()
+            .flat_map(|(i, &from)| {
+                let mut part = music(10 + i as u64, 12.0);
+                part.extend(clip(&before, from, 5.0));
+                part
+            })
+            .collect();
+        assert_eq!(recap(&print(&own), &[], &print(&before).sound, &[]), None);
+    }
+
+    #[test]
     fn a_recap_starts_after_the_black_before_it() {
         let black = look::Look {
             bits: 0,
@@ -236,6 +275,8 @@ mod tests {
         assert_eq!(black_before(&looks, 20.0), Some(12.0));
         assert_eq!(black_after(&looks, 26.0), Some(27.0));
         assert_eq!(black_before(&looks[..40], 9.0), None);
+        // Black a while after the last clip is another cut's.
+        assert_eq!(black_after(&looks, 20.0), None);
     }
 
     #[test]

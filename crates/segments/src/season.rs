@@ -21,7 +21,7 @@ const GAP: f32 = 8.0;
 /// titles that come after the scene.
 const SHORT_GAP: f32 = 2.0;
 /// A story does not start this soon after the file does: an opening that begins within it begins the file.
-const LEAD_IN: f32 = 8.0;
+const LEAD_IN: f32 = 5.0;
 /// What the others agree on must be at least this long by itself, before what leads into it is counted.
 const CORE: f32 = 5.0;
 /// Ends this close are the same end.
@@ -548,6 +548,30 @@ mod tests {
     }
 
     #[test]
+    fn titles_that_change_every_other_week_are_found_two_episodes_away() {
+        let season: Vec<Prints> = (0..5u64)
+            .map(|n| episode(&[(1 + n % 2, 30.0), (11 + n, 60.0)]))
+            .collect();
+        // The third has the first's and the fifth's, and neither the one before it nor the one after.
+        let found = &openings(&season)[2];
+        assert!(found.len() == 1 && near(found[0].to, 30.0), "{found:?}");
+    }
+
+    #[test]
+    fn a_door_that_slams_the_same_is_not_a_match_and_a_short_tune_is() {
+        let shared = |secs: f32| {
+            let of = |own: u64| episode(&[(own, 20.0), (1, secs), (own + 10, 20.0)]).sound;
+            let only = |sound| Prints {
+                sound,
+                looks: Vec::new(),
+            };
+            matches(&only(of(2)), &only(of(3))).len()
+        };
+        assert_eq!(shared(2.0), 0);
+        assert_eq!(shared(5.0), 1);
+    }
+
+    #[test]
     fn a_four_second_sting_is_left_alone() {
         let season = [
             episode(&[(1, 5.0), (11, 60.0)]),
@@ -591,6 +615,14 @@ mod tests {
         two.extend(pair(26.4, 43.5, 0.0).map_later(-1.3));
         let found = from(&[two, pair(0.0, 20.5, 0.0)], &[]);
         assert!(near(found[0].to, 43.5), "{found:?}");
+    }
+
+    #[test]
+    fn a_greeting_before_the_titles_is_not_theirs_and_a_worn_start_is() {
+        let starts = |at: f32| from(&[pair(at, 30.0, 30.0), pair(at, 30.0, 30.0)], &[])[0].from;
+        // Six seconds of someone saying what is in this week's.
+        assert!(near(starts(6.3), 6.3));
+        assert_eq!(starts(3.0), 0.0);
     }
 
     #[test]
@@ -711,6 +743,40 @@ mod tests {
         ];
         let found = from(&pairs, &[]);
         assert!(near(found[0].to, 53.2), "{found:?}");
+    }
+
+    #[test]
+    fn an_act_used_twice_and_an_episode_twice_are_no_opening() {
+        // Two hundred seconds of a flashback episode; the same recording under two names.
+        let act = [pair(0.0, 200.0, 200.0), pair(0.0, 200.0, 200.0)];
+        assert!(from(&act, &[]).is_empty(), "{:?}", from(&act, &[]));
+        // The same episode under another name is no witness: of the two others, only one shows this again.
+        let twice = [pair(0.0, 600.0, 600.0), pair(40.0, 70.0, 70.0), vec![]];
+        assert!(from(&twice, &[]).is_empty(), "{:?}", from(&twice, &[]));
+    }
+
+    #[test]
+    fn what_leads_into_nothing_much_is_no_opening() {
+        // The others agree on three seconds; one of them agrees on what comes before those too.
+        let mut long = pair(20.0, 33.0, 33.0);
+        long.extend(pair(33.0, 36.0, 36.0));
+        let sting = [long, pair(33.0, 36.0, 36.0), pair(33.0, 36.0, 36.0)];
+        assert!(from(&sting, &[]).is_empty(), "{:?}", from(&sting, &[]));
+    }
+
+    #[test]
+    fn ends_a_moment_apart_are_the_same_end() {
+        // Three say about 40, each a little differently; two say 31, where a picture comes back.
+        let pairs = [
+            pair(0.0, 40.1, 0.0),
+            pair(0.0, 40.8, 31.0),
+            pair(0.0, 41.3, 31.0),
+        ];
+        assert!(
+            near(from(&pairs, &[])[0].to, 41.0),
+            "{:?}",
+            from(&pairs, &[])
+        );
     }
 
     #[test]

@@ -4676,8 +4676,9 @@ right with both edges within 2 s of the label's. Openly licensed or public-domai
 | A to D, all tuned on by then | 53 | `7454ae8` | 145 | 32 | 19 | 5 (1 late, 4 early) | 42 of those given a button have every one right |
 | E, sealed, one run | 14 | `7454ae8` | 28 | 6 | 8 | 13 (3 late, worst 7.3 s; 4 a second button; 2 early; 4 a wrong start) | 5 |
 | F, sealed, one run | 19 | `94708d0` | 29 | 20 | 3 | 15 (8 late, worst 11.0 s; 6 early; 1 a late start); **8 of 44 buttons skip some of the programme** | 7 |
+| G, sealed, one run | 12 | `5a89cf2` | 17 | 20 | 3 | 6 (2 late, by 220 and 240 s; 3 start 6 s before the titles; 1 early); **3 of 23 buttons skip some of the programme**, a six-second greeting | 4 of the 7 given a button |
 
-**All four sealed runs miss E1.** The third row is not evidence for it: every series in it had been tuned on, and the labels
+**All five sealed runs miss E1.** The third row is not evidence for it: every series in it had been tuned on, and the labels
 of A to C were corrected after output was seen. Set D's faults: a theme under the story taken for titles, and titles longer in
 some episodes than in the rest cut at the shorter length. Set E's (`eval intros <folder> e`, labels committed first,
 `d4e3676`): a frame drawn round the whole programme matches the story after the titles; two seated people look alike in grey;
@@ -4685,6 +4686,25 @@ a still shot after the end taken for a title card held longer; a logo and the ti
 Set F's (`eval intros <folder> f`, labels committed first, `fc218d9`): in seven episodes of two series the theme plays on, the
 same in every one, over clips of the episode or its first shot; a station's advert in the middle; an archive's own card taken
 for the opening, and the titles after the teaser not found.
+Set G's (`eval intros <folder> g`, labels committed first, `0dbee91`, the run at 19:01): a host's greeting before the titles
+counted with them in three episodes; the titles of a compiled cartoon not found, and a button in two of its episodes four
+minutes on. Looked at afterwards, those two lie over one chapter's end card and the next one's titles, which the labels left
+out: they count as wrong, and skip no story (the command says 5 of 23, counting them).
+
+### 24.7 — credits and recaps on whole episodes, 2026-12-26
+
+23 series of the sets above with their whole length on disk, 88 episodes, the fifteen seconds round every start looked at by
+eye. Not sealed: the two rules below were made from what it showed.
+
+| What | Before | After |
+|---|---|---|
+| Credits found | 57 of 88 | 57 of 88 |
+| Their start over the episode | 6 (four 30 to 40 s early, under a host's closing words; two 8 s early) | 0 |
+| Recaps found | the one there is, 32.5 to 60.8 s | |
+| Recaps found where there is none | 0 of the other episodes, each against the rest of its season | |
+
+A closing speech that is the same recording in every episode counts as the credits (two episodes). Where none are found the
+next episode's card comes 30 seconds before the end and waits for it.
 
 ### 24.7 — the next episode's first picture (E2), 2026-12-26
 

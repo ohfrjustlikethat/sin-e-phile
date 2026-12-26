@@ -235,5 +235,10 @@ pub(crate) mod tests {
         let print = Printer::default().print(&sound);
         assert!(!print[5].heard && !print[15].heard);
         assert!(print[25].heard && print[35].heard);
+        // The hiss of an old print is silence too, and a whisper is not.
+        let quieter = |by: i16| -> Vec<i16> { music(3, 2.0).iter().map(|x| x / by).collect() };
+        let heard = |sound: &[i16]| Printer::default().print(sound)[10].heard;
+        assert!(!heard(&quieter(150)));
+        assert!(heard(&quieter(40)));
     }
 }

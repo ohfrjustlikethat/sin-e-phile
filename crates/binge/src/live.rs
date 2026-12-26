@@ -404,7 +404,7 @@ mod tests {
         assert_eq!(film.write(6000.0), None);
         assert_eq!(film.see(0.2, 700.0, 6000.0), None);
         // The largest are written less of: here two minutes and a half.
-        let mut large = Live::web(true, Some(MOST / 150.0));
+        let mut large = Live::web(true, Some(13_333_333.0));
         large.see(0.0, 80.0, 2700.0);
         large.write(2700.0);
         assert_eq!(
