@@ -4662,7 +4662,7 @@ Older than this phase; to be fixed in Phase 24.
 
 ## Phase 24 — Binge Intelligence
 
-In progress; E1 to E4 are not met yet.
+E2 and E3 met. E1 and E4 are carried to Phase 28 with what the sealed sets say of them (24.7).
 
 ### 24.7 — openings (E1), 2026-12-26
 
@@ -4706,6 +4706,15 @@ eye. Not sealed: the two rules below were made from what it showed.
 
 A closing speech that is the same recording in every episode counts as the credits (two episodes). Where none are found the
 next episode's card comes 30 seconds before the end and waits for it.
+
+Films have no season to compare, so theirs are names on one flat colour or nothing. Nine openly licensed films, whole, by
+eye: *Sintel* (744.1 s) and *Cosmos Laundromat* (604.4) on the first card; *Elephants Dream* had none though its names
+stand on black for 90 seconds, because the long lists after them are less plain than a card; four whose credits run over
+pictures have none, as meant. A run now counts from where twenty seconds of it are cards, and only within two minutes of the
+end. *Elephants Dream*'s are found (564.0), one start of the 88 episodes moved by 2 s on the same card, and a night scene
+three minutes before the end of an old episode, taken for credits before, no longer is. Two features (*Nasty Old People*,
+*Rip!*) have them found only at their last card, 22 and 20 s from the end: long lists are not plain, so a feature's button
+often comes late or not at all, and in none of the nine over the story.
 
 Chapter marks (`chapters.rs`), 17 episodes that had none: 35 marks of 37 asked for, all on a cut. 12 of them started a scene,
 the others fell inside a conversation; 15 do since a cut whose earlier shots come back loses to one where they do not. Most
@@ -4764,3 +4773,33 @@ subtitles run 1.001 times too long, so one number cannot say where they belong.
 
 FFmpeg's `ebur128` on the filter as shipped. *Tears of Steel*: loudness range 20.8 to 7.8 LU, the quiet end -28.2 to -21.4
 LUFS, the loud end -7.4 to -13.6, peak +1.2 to -5.0 dBTP. A 1950s western episode 10.1 to 8.2 LU; a talk show 6.0 to 4.4.
+
+### Regression check before merging Phase 24 (rule 13), 2026-12-26
+
+Every harness, release build of the branch (`86ae285`), a fresh copy of the development data with this phase's migration
+applied, against Phase 23's:
+
+| Harness | Phase 23 | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 10.9 ms, 0.3276; meaning queries p95 15.6 ms | 43/43, 14.0 ms, 0.3276; 16.0 ms |
+| `search` typos | 24 of 26 | 24 of 26 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | the same |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` slowest question | 1.61 ms | 1.61 ms |
+| `switch` p95, empty / 650 films | 1.0 / 1.1 ms | 1.2 / 1.4 ms |
+| `surprise` slowest press | 1.6 ms | 2.2 ms |
+| `taste` as shipped | lift 98x, 1.17x over popularity | the same |
+| `update` slowest | 86.7 ms | 86.5 ms |
+| `import` 600 films | 598 right, 0 wrong | the same |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same |
+| `advise` | 9/10 twice | 10/10 |
+| `modes` | E1 met, purity 96.6% | the same |
+| `recommend` Recall@20 | +74.1% over popularity | the same |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same |
+| `views --from 1150 --ask` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same |
+| `voice` | titles first 26/43, word accuracy 58.5% | the same |
+| `voice --whisper <folder>` | titles first 33/43, word accuracy 72.9% | the same, slowest 334 ms |
+
+No regression. The three that read a little slower (`search`, `switch`, `surprise`) are far inside their budgets and ran
+while films were being downloaded.

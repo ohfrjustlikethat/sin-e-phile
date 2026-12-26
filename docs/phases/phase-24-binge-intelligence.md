@@ -15,10 +15,10 @@ Watching a series feels as smooth as it does on a commercial streamer.
 
 ## Exit criteria
 
-- [ ] **E1** Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures.
+- [ ] **E1** Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures. — *carried to Phase 28*
 - [x] **E2** Next episode starts in < 1 s when prefetched.
-- [ ] **E3** Detection runs in the background without affecting playback.
-- [ ] **E4** Failures are silent — no intro detected means no button, never a wrong button.
+- [x] **E3** Detection runs in the background without affecting playback.
+- [ ] **E4** Failures are silent — no intro detected means no button, never a wrong button. — *carried to Phase 28*
 
 ## Subtasks
 
@@ -29,26 +29,26 @@ Watching a series feels as smooth as it does on a commercial streamer.
 - [x] **24.4** Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10).
 - [x] **24.5** Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13).
 - [x] **24.6** D107 fixed and measured; D106 decided.
-- [ ] **24.7** The evaluation: sealed sets of series labelled by eye before the detector sees them, one run each of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness. On the way: an episode nothing can play is not offered (c5866f0), a small show's episodes are read when its page opens (c0480a9), web streams get Skip intro (3cb6b41).
+- [x] **24.7** The evaluation: sealed sets of series labelled by eye before the detector sees them, one run each of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness. On the way: an episode nothing can play is not offered (c5866f0), a small show's episodes are read when its page opens (c0480a9), web streams get Skip intro (3cb6b41).
 - [ ] **24.8** docs/specs/binge.md, the learning note, SETUP and the author's page, regression check, close.
 
 ## Improvements assigned (SPEC.md Appendix F)
 
 Deliverables, not exit criteria: each is done or carried by name at close (ADR-0046).
 
-- [ ] **I02** (S) Sleep timer: stop in 30, 60 or 90 minutes, or at the end of this episode
-- [ ] **I03** (S) "Still watching?" after three episodes played with no input
-- [ ] **I04** (S) Night mode: the volume levelled so speech is audible and loud scenes are not, per profile
-- [ ] **I05** (S) Per-series memory of the audio track, the subtitle track and the subtitle delay
-- [ ] **I06** (M) Two subtitle languages at once
-- [ ] **I07** (M) What is buffered shown on the seek bar for streams and torrents; a stall says why (peers, speed against what is needed) and offers "Download instead"
-- [ ] **I08** (S) Chapter marks on the seek bar and a chapter list in the panel
-- [ ] **I09** (S) A–B repeat
-- [ ] **I10** (S) Automatic deinterlacing
-- [ ] **I11** (S) "Try the next subtitle": one press when the chosen one is wrong
-- [ ] **I12** (S) Play a random episode of a show
-- [ ] **I13** (M) A whole season downloaded in one press; optionally the next N unwatched episodes of a followed show kept downloaded, from the user's own sources
-- [ ] **I53** (M) Subtitle files inside a torrent used (D70); a stream hashed for subtitle lookup (D71)
+- [x] **I02** (S) Sleep timer: stop in 30, 60 or 90 minutes, or at the end of this episode · `c58d719`
+- [x] **I03** (S) "Still watching?" after three episodes played with no input · `c58d719`
+- [x] **I04** (S) Night mode: the volume levelled so speech is audible and loud scenes are not, per profile · `5cdadf0`
+- [x] **I05** (S) Per-series memory of the audio track, the subtitle track and the subtitle delay · `5cdadf0`
+- [x] **I06** (M) Two subtitle languages at once · `5cdadf0`
+- [x] **I07** (M) What is buffered shown on the seek bar for streams and torrents; a stall says why (peers, speed against what is needed) and offers "Download instead" · `5cdadf0`
+- [x] **I08** (S) Chapter marks on the seek bar and a chapter list in the panel · `c58d719`
+- [x] **I09** (S) A–B repeat · `5cdadf0`
+- [x] **I10** (S) Automatic deinterlacing · `5cdadf0`
+- [x] **I11** (S) "Try the next subtitle": one press when the chosen one is wrong · `5cdadf0`
+- [x] **I12** (S) Play a random episode of a show · `5cdadf0`
+- [x] **I13** (M) A whole season downloaded in one press; optionally the next N unwatched episodes of a followed show kept downloaded, from the user's own sources · `5cdadf0`
+- [x] **I53** (M) Subtitle files inside a torrent used (D70); a stream hashed for subtitle lookup (D71) · `5cdadf0`
 
 ## Learning note
 
@@ -66,3 +66,4 @@ Audio fingerprinting; finding a common subsequence across files; scene-change de
 - **24.4** Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), autom · `5cdadf0`
 - **24.5** Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded ( · `5cdadf0`
 - **24.6** D107 fixed and measured; D106 decided. · `c64dd78`
+- **24.7** The evaluation: sealed sets of series labelled by eye before the detector sees them, one run eac · `86ae285`

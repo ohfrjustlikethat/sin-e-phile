@@ -3101,3 +3101,32 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   only in torrents and files (`3cb6b41`).
 - Set E, labelled and committed before its one run (`d4e3676`): 28 of 41 buttons right. E1 missed for the third time.
 - D106 decided: not built, because it would change what ADR-0064 promises.
+
+## 2026-12-26 (night) — Phase 24: Binge Intelligence, finished
+
+- **Built**: Skip intro, Skip recap and Skip credits, found by comparing a season's episodes, on files, torrents and web
+  streams; the next episode made ready during the credits; a sleep timer; "Still watching?"; Night mode; a show that
+  remembers its tracks; two languages at once; a season in one press; the next few kept on this PC; a random episode;
+  chapters for files with none; stalls that say why and gather more each time.
+- **Numbers**: the next episode's first picture 62 to 74 ms from this PC, 627 to 642 ms from the web (target 1,000); no
+  frame dropped while a season is read. Openings: five sealed sets, 76 series, none passed; the last had 17 of 23 buttons
+  right, 20 of 20 episodes rightly silent, and 3 buttons that skipped a six-second greeting. Credits: 57 of 88 whole
+  episodes, every start on the first card since the last fix; recaps: the one there is, and none where there is none.
+- **E1 and E4 are carried to Phase 28** (section 10.9): "within 2 s on every series" and "never a wrong button" are not what
+  the sealed sets show. A wrong button costs one press of "Go back".
+- **Found by using it**: a film from a slow source stopped every other second and said nothing; a host's closing words were
+  taken for the credits; chapter marks fell inside conversations. All three fixed.
+- **Tests that were not there**: 29 of the 52 rules could be broken without a test failing. Every one that matters now has one.
+- **Decisions**: when unsure, a button comes early or not at all, never late; a host who introduces every episode is the
+  episode; a closing speech that is the same recording each week is the credits; D106 (faces learnt from the film itself)
+  not built, as it would change what ADR-0064 promises. **Spec amendments**: none. **Raised**: D108.
+
+### Phase 24 retrospective
+
+- **What worked**: labels committed before the detector ran. Each sealed set found a kind of show the ones before had not,
+  and without them this phase would have claimed 97%.
+- **What did not**: chasing the last tenth of a percentage by fixing the shows that failed. Each round fixed its own set and
+  met new faults in the next: old television is endlessly various.
+- **What was learned**: two series of measurements agree only if both are looked at. The credits had never been checked by
+  eye on whole episodes, and six of fifty-seven were wrong.
+- **Next time**: break every rule once as it is written, not at the end; 29 gaps are a day's work found late.
