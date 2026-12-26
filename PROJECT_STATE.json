@@ -2848,14 +2848,7 @@
     }
   ],
   "next_action": "Phase 22, 22.7: finish the regression check (scratchpad/reg22, every harness against Phase 21's table in docs/eval-results.md), record it, then close per docs/phases/phase-22-performance-engineering.md: carry E1's two manual rows and E5 to Phase 28 with the author batch, write the session log retrospective, merge to main and tag phase-22.",
-  "blockers": [
-    {
-      "id": "B21",
-      "raised": "2026-12-26",
-      "needs_user": false,
-      "description": "CI red: on 2e3c474 the Rust job's clippy ran before libmpv was fetched (fixed in 4f0cdf3: fetched first), then on 4f0cdf3 the tracked benchmarks' identify_bytes was +10.5% after the sqlx 0.9 upgrade (fewer, larger buffers: allocations -20.5%); the baseline is updated with the reason (docs/eval-results.md 22.6), which this push carries. Remove when the branch's CI is green."
-    }
-  ],
+  "blockers": [],
   "decisions_pending": [
     {
       "id": "P1",
