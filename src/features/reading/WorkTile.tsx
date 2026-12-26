@@ -46,7 +46,8 @@ export function WorkTile({
           director: work.note ?? work.made_by ?? "",
           kind: "work",
           form,
-          ...(number !== undefined ? { spine: number } : {}),
+          // Not over a cover: a book's own title is there.
+          ...(number !== undefined && !work.cover ? { spine: number } : {}),
           ...(work.cover ? { artwork: work.cover } : {}),
           ...(work.progress !== null ? { progress: work.progress } : {}),
           ...(work.here > 0 && !work.cover ? { availability: "local" as const } : {}),

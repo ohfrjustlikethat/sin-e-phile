@@ -4,6 +4,7 @@
 //! words of a query are first looked up among the words any name uses (exactly, as a beginning, or misspelt), and then
 //! each name is a short list of numbers to compare.
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
 use filename_parser::distance::distance;
@@ -110,6 +111,8 @@ struct Words {
 pub struct WorkIndex {
     works: Vec<WorkNames>,
     at: HashMap<i64, usize>,
+    /// Each work's place among those of its form.
+    standing: Vec<usize>,
     /// Each word used anywhere, once.
     words: Vec<Box<str>>,
     said: Vec<Words>,
@@ -203,10 +206,35 @@ fn known(work: &WorkNames) -> f32 {
     ((1 + work.known.max(0)) as f32).ln() / 160f32.ln()
 }
 
+/// Each work's place among those of its form, the best known first. Books are here because films were made of them, so
+/// they stand by how many saw the film: by the encyclopaedias that tell of them, the Bible is the first nine.
+fn standings(works: &[WorkNames]) -> Vec<usize> {
+    let mut all: Vec<usize> = (0..works.len()).collect();
+    all.sort_by_key(|i| {
+        let w = &works[*i];
+        let seen = if w.form == Form::Book { w.seen } else { 0 };
+        (Reverse(seen), Reverse(w.known), w.id)
+    });
+    let mut out = vec![0; works.len()];
+    let mut before: HashMap<Form, usize> = HashMap::new();
+    for i in all {
+        let place = before.entry(works[i].form).or_default();
+        out[i] = *place;
+        *place += 1;
+    }
+    out
+}
+
 impl WorkIndex {
+    /// How many of its form are better known than a work. In this order every kind takes its turn.
+    pub fn standing(&self, id: i64) -> usize {
+        self.at.get(&id).map_or(usize::MAX, |i| self.standing[*i])
+    }
+
     pub fn new(works: Vec<WorkNames>) -> Self {
         let mut index = Self {
             at: works.iter().enumerate().map(|(i, w)| (w.id, i)).collect(),
+            standing: standings(&works),
             works: Vec::new(),
             words: Vec::new(),
             said: Vec::new(),
@@ -499,6 +527,7 @@ mod tests {
             title: title.into(),
             year: Some(1990),
             known: 10,
+            seen: 0,
             names: names.iter().map(|n| (*n).to_owned()).collect(),
             makers: makers.iter().map(|n| (*n).to_owned()).collect(),
             genres: vec![],

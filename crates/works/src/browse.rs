@@ -19,7 +19,7 @@ pub fn suits_children(genres: &[String]) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Order {
-    /// The widely known first.
+    /// The best known of each form first, the forms in turn ([`WorkIndex::standing`]).
     #[default]
     Known,
     Newest,
@@ -107,11 +107,11 @@ pub fn browse(index: &WorkIndex, ask: &Ask, page: usize, take: usize) -> Page {
         None => ask.order,
     };
     match order {
-        Order::Known => all.sort_by_key(|w| (std::cmp::Reverse(w.known), w.id)),
-        Order::Newest => all.sort_by_key(|w| {
+        Order::Known => all.sort_by_cached_key(|w| (index.standing(w.id), w.form)),
+        Order::Newest => all.sort_by_cached_key(|w| {
             (
                 std::cmp::Reverse(w.year.unwrap_or(i64::MIN)),
-                std::cmp::Reverse(w.known),
+                index.standing(w.id),
                 w.id,
             )
         }),
@@ -193,6 +193,7 @@ mod tests {
                 title: title.into(),
                 year: Some(year),
                 known,
+                seen: 0,
                 names: vec![],
                 makers: vec![],
                 genres: genres.iter().map(|g| (*g).to_owned()).collect(),
@@ -226,7 +227,7 @@ mod tests {
     fn what_is_asked_for_is_found_and_the_other_choices_are_counted() {
         let index = index();
         let ids = |ask: &Ask| browse(&index, ask, 0, 9).ids;
-        assert_eq!(ids(&Ask::default()), [3, 1, 2, 4]);
+        assert_eq!(ids(&Ask::default()), [1, 4, 3, 2]);
         let ordered = |order| Ask {
             order,
             ..Ask::default()
@@ -248,6 +249,15 @@ mod tests {
             ..Ask::default()
         };
         assert_eq!(ids(&nineties), [1, 4]);
+        // A book by how many saw what was made of it, whatever is written about it.
+        let book = |id, known, seen| WorkNames {
+            id,
+            known,
+            seen,
+            ..index.get(3).unwrap().clone()
+        };
+        let books = WorkIndex::new(vec![book(7, 300, 90), book(8, 40, 9_000), book(9, 41, 90)]);
+        assert_eq!(browse(&books, &Ask::default(), 0, 9).ids, [8, 7, 9]);
         assert_eq!(browse(&index, &nineties, 1, 1).ids, [4]);
         let drama = Ask {
             genre: Some("Drama".into()),

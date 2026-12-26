@@ -387,7 +387,7 @@ pub fn rails(library: Library<'_>, mine: Mine<'_>, names: &HashMap<i64, String>)
             .iter()
             .filter(|w| forms.contains(&w.form) && wanted(w) && !shown.contains(&w.id))
             .collect();
-        known.sort_by_key(|w| (std::cmp::Reverse(w.known), w.id));
+        known.sort_by_cached_key(|w| (index.standing(w.id), w.form));
         let rail = Rail {
             key,
             title: (*title).into(),
@@ -445,6 +445,7 @@ mod tests {
             title: format!("Work {id}"),
             year: None,
             known,
+            seen: 0,
             names: vec![],
             makers: vec![],
             genres: genres.iter().map(|g| (*g).to_owned()).collect(),

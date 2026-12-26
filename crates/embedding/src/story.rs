@@ -252,10 +252,38 @@ impl Story {
     }
 }
 
+/// Words a sentence begins with when it goes on from one before it.
+const GOING_ON: &[&str] = &[
+    "however",
+    "which",
+    "but",
+    "and",
+    "also",
+    "additionally",
+    "furthermore",
+    "moreover",
+    "nevertheless",
+    "nonetheless",
+    "subsequently",
+    "therefore",
+    "thus",
+    "instead",
+    "similarly",
+];
+
+/// What was before it is not there, so it would not be understood: "However, he took this back", or "Studios."
+fn goes_on(sentence: &str) -> bool {
+    let first = sentence.split([' ', ',']).next().unwrap_or("");
+    sentence.split_whitespace().nth(2).is_none() || GOING_ON.contains(&first.to_lowercase().as_str())
+}
+
 /// The beginning of a text in whole sentences, at most `most` characters; its first cut short if even that is longer.
+/// A sentence that goes on from one that was left out is no beginning, unless there is no other.
 pub fn beginning(text: &str, most: usize) -> String {
     let mut kept = String::new();
-    for sentence in sentences(text) {
+    let all = sentences(text);
+    let first = all.iter().position(|s| !goes_on(s)).unwrap_or(0);
+    for sentence in all.into_iter().skip(first) {
         let long = kept.chars().count() + sentence.chars().count() + 1;
         if long > most {
             break;
@@ -517,6 +545,12 @@ mod tests {
         assert_eq!(beginning(&both.text, 99), both.text);
         assert_eq!(beginning("One long, unending sentence", 12), "One long…");
         assert_eq!(beginning("", 12), "");
+        let after = "However, he took this back. Studios. A lamp is lit on the hill. However, it goes out.";
+        assert_eq!(
+            beginning(after, 99),
+            "A lamp is lit on the hill. However, it goes out."
+        );
+        assert_eq!(beginning("But she stayed.", 99), "But she stayed.");
         let second = story("The Lamp is the second novel by A. Writer. It is set on a cold coast.");
         assert_eq!(
             (second.is, second.text.as_str()),

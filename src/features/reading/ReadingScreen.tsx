@@ -82,9 +82,11 @@ function ForYou({ home }: { home: ReadingHome }) {
           />
         )}
         {home.saved.length > 0 && <WorkRail within name="Saved to read" works={home.saved} />}
-        {home.rails.map((r) => (
-          <WorkRail key={r.key} within name={r.title} why={WHY[r.key] ?? ""} works={r.works} />
-        ))}
+        {home.rails.map((r) => {
+          const said = oneReason(r.works);
+          const works = said ? r.works.map((w) => ({ ...w, note: null })) : r.works;
+          return <WorkRail key={r.key} within name={r.title} why={said ?? WHY[r.key] ?? ""} works={works} />;
+        })}
       </div>
       {home.known === 0 && (
         <p className="mt-10 max-w-[60ch] text-sm text-ink-muted" role="status">
@@ -100,10 +102,16 @@ function ForYou({ home }: { home: ReadingHome }) {
 const WHY: Record<string, string> = {
   made_from: "Made into films and shows you rated highly",
   taste: "From what you watch",
-  manga: "Told of in the most languages",
-  comics: "Told of in the most languages",
-  books: "Told of in the most languages",
+  manga: "Known in the most languages",
+  comics: "Known in the most languages",
+  books: "By how many people saw the film",
 };
+
+/** The reason every one of them is here, when it is the same one: said once, over them all. */
+export function oneReason(works: Pick<WorkCard, "note">[]): string | null {
+  const first = works[0]?.note ?? null;
+  return works.every((w) => w.note === first) ? first : null;
+}
 
 /** What is being read, large, and one press from the page it was left at. */
 function Now({ work }: { work: WorkCard }) {

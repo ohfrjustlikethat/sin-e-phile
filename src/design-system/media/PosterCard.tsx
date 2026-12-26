@@ -61,9 +61,12 @@ const AVAILABILITY: Record<
   download: { label: "Download", tone: "neutral" },
 };
 
+/** Between two facts on a card. It keeps to both, so that no line begins or ends with it. */
+const DOT = "\u00a0·\u00a0";
+
 /** "Michael Mann · 1995", leaving out whichever the catalogue does not know. */
 export function byline(film: Pick<PosterFilm, "director" | "year">): string {
-  return [film.director || null, film.year || null].filter(Boolean).join(" · ");
+  return [film.director || null, film.year || null].filter(Boolean).join(DOT);
 }
 
 export function PosterCard({
@@ -126,7 +129,7 @@ export function PosterCard({
             bans shadows used for DEPTH; a scrim for legibility is what the hero
             already does, and it is the same fix. Artwork only: the typographic
             card controls its own background. */}
-        {film.artwork && (
+        {film.artwork && film.spine !== undefined && (
           <span
             aria-hidden
             // design-lint: gradient a legibility scrim over artwork, which §9.0 allows (not decoration)
@@ -161,7 +164,7 @@ export function PosterCard({
             <h3 className="font-serif text-[17px] leading-[1.12] text-ink">{film.title}</h3>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-[10px] uppercase tracking-[0.08em] text-ink-faint">
-                {[byline(film), film.form].filter(Boolean).join(" · ")}
+                {[byline(film), film.form].filter(Boolean).join(DOT)}
               </span>
             </div>
           </>

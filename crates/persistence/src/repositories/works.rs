@@ -19,6 +19,7 @@ use sqlx::{QueryBuilder, Row};
 use crate::db::{Db, DbError};
 use crate::model::{Form, TitleVariant};
 use crate::repositories::search::normalise_query;
+use crate::repositories::MediaRepository;
 
 /// Both kinds, for SQL.
 const READ: &str = "'manga_chapter', 'comic_issue'";
@@ -111,6 +112,8 @@ pub struct WorkNames {
     pub title: String,
     pub year: Option<i64>,
     pub known: i64,
+    /// Votes of the best known film or show made of it.
+    pub seen: i64,
     pub names: Vec<String>,
     pub makers: Vec<String>,
     pub genres: Vec<String>,
@@ -414,6 +417,14 @@ impl<'a> WorkRepository<'a> {
         )))
         .fetch_all(self.db.pool())
         .await?;
+        let pairs = self.on_screen().await?;
+        let titles: Vec<i64> = pairs.iter().map(|p| p.title).collect();
+        let votes = MediaRepository::new(self.db).votes_of(&titles).await?;
+        let mut seen: HashMap<i64, i64> = HashMap::new();
+        for pair in &pairs {
+            let most = seen.entry(pair.work).or_default();
+            *most = votes.get(&pair.title).copied().unwrap_or(0).max(*most);
+        }
         let lines = |text: Option<String>| -> Vec<String> {
             text.map(|t| t.split('\n').map(str::to_owned).collect())
                 .unwrap_or_default()
@@ -427,6 +438,7 @@ impl<'a> WorkRepository<'a> {
                     title,
                     year,
                     known: known.unwrap_or(0),
+                    seen: seen.get(&id).copied().unwrap_or(0),
                     names: lines(names),
                     makers: lines(makers),
                     genres: lines(genres),

@@ -107,6 +107,12 @@ fn number(n: f64) -> String {
     }
 }
 
+/// The year a file gives. What a file of words says is when that file was made: 1999, of Sherlock Holmes.
+fn year(about: &About) -> Option<i32> {
+    let of_file = about.info.year.filter(|_| !about.prose);
+    of_file.or(about.named.year)
+}
+
 fn place(about: &About) -> Placed {
     let About { named, info, prose } = about;
     let title = said(info.title.as_ref());
@@ -114,7 +120,7 @@ fn place(about: &About) -> Placed {
     let makers: Vec<String> = info.people.iter().map(|(_, name)| name.clone()).collect();
     let mut guess = Guess {
         makers,
-        year: info.year.or(named.year).map(i64::from),
+        year: year(about).map(i64::from),
         prose: *prose,
         ..Guess::default()
     };
@@ -257,7 +263,7 @@ fn own_work(about: &About, placed: &Placed) -> NewWork {
             .collect(),
         genres: kinds,
         audience: None,
-        year: info.year.or(about.named.year),
+        year: year(about),
         ended: None,
         volumes: None,
         language: info.language.clone(),
@@ -515,6 +521,21 @@ mod tests {
 
     fn at(volume: Option<f64>, chapter: Option<f64>) -> Numbers {
         Numbers { volume, chapter }
+    }
+
+    #[test]
+    fn an_ebooks_date_is_not_when_the_book_was_written() {
+        let of = |stem: &str, prose| {
+            let info = Info {
+                title: Some("The Lamp".into()),
+                year: Some(1999),
+                ..Info::default()
+            };
+            told(&[], stem, info, prose).guess.year
+        };
+        assert_eq!(of("The Lamp", true), None);
+        assert_eq!(of("The Lamp (1892)", true), Some(1892));
+        assert_eq!(of("The Lamp", false), Some(1999));
     }
 
     #[test]

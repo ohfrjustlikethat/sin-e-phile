@@ -146,21 +146,26 @@ fn screen_query(form: Form) -> String {
     )
 }
 
+/// Names in English. One that is the same in every language, as a person's mostly is, Wikidata now keeps once for all of
+/// them ("mul") and no longer in English beside it: asked for in English alone, Jane Austen had no name.
+const NAMED: &str = "FILTER(LANG(?value) IN (\"en\", \"mul\"))";
+
 /// One answer a fact, each saying what it is: asked for together, two authors and three genres would come as six.
 fn about_query(items: &str) -> String {
     format!(
         "SELECT ?item ?is ?value ?who ?imdb WHERE {{ VALUES ?item {{ {items} }} \
-         {{ ?item rdfs:label ?value . FILTER(LANG(?value) = \"en\") BIND(\"title\" AS ?is) }} \
+         {{ ?item rdfs:label ?value . {NAMED} BIND(\"title\" AS ?is) }} \
          UNION {{ ?item wdt:P1476 ?value . BIND(\"native\" AS ?is) }} \
          UNION {{ ?item rdfs:label ?value . FILTER(LANG(?value) IN (\"ja\", \"ko\")) BIND(\"native\" AS ?is) }} \
-         UNION {{ ?item skos:altLabel ?value . FILTER(LANG(?value) = \"en\") BIND(\"also\" AS ?is) }} \
-         UNION {{ ?item wdt:P50|wdt:P170 ?who . ?who rdfs:label ?value . FILTER(LANG(?value) = \"en\") \
+         UNION {{ ?item skos:altLabel ?value . {NAMED} BIND(\"also\" AS ?is) }} \
+         UNION {{ ?item wdt:P50|wdt:P170|wdt:P58 ?who . ?who rdfs:label ?value . {NAMED} \
            OPTIONAL {{ ?who wdt:P345 ?imdb }} BIND(\"by\" AS ?is) }} \
-         UNION {{ ?item wdt:P110 ?who . ?who rdfs:label ?value . FILTER(LANG(?value) = \"en\") \
+         UNION {{ ?item wdt:P110|wdt:P10837 ?who . ?who rdfs:label ?value . {NAMED} \
            OPTIONAL {{ ?who wdt:P345 ?imdb }} BIND(\"drawn\" AS ?is) }} \
-         UNION {{ ?item wdt:P136 ?g . ?g rdfs:label ?value . FILTER(LANG(?value) = \"en\") BIND(\"genre\" AS ?is) }} \
-         UNION {{ ?item wdt:P2360 ?a . ?a rdfs:label ?value . FILTER(LANG(?value) = \"en\") BIND(\"for\" AS ?is) }} \
-         UNION {{ ?item wdt:P577|wdt:P580|wdt:P571 ?value . BIND(\"year\" AS ?is) }} \
+         UNION {{ ?item wdt:P136 ?g . ?g rdfs:label ?value . {NAMED} BIND(\"genre\" AS ?is) }} \
+         UNION {{ ?item wdt:P2360 ?a . ?a rdfs:label ?value . {NAMED} BIND(\"for\" AS ?is) }} \
+         UNION {{ ?item wdt:P577|wdt:P580 ?value . BIND(\"year\" AS ?is) }} \
+         UNION {{ ?item wdt:P571 ?value . BIND(\"begun\" AS ?is) }} \
          UNION {{ ?item wdt:P582 ?value . BIND(\"ended\" AS ?is) }} \
          UNION {{ ?item wdt:P2635 ?value . BIND(\"volumes\" AS ?is) }} \
          UNION {{ ?item wdt:P407 ?l . ?l wdt:P218 ?value . BIND(\"language\" AS ?is) }} \
@@ -256,14 +261,17 @@ fn listed(rows: &[serde_json::Value]) -> Vec<Listed> {
     found
 }
 
-/// Of "1998-01-01T00:00:00Z".
+/// Of "1998-01-01T00:00:00Z". One before our era ("-2100-01-01…") is none a card could say.
 fn year(date: &str) -> Option<i32> {
-    date.get(..4)?.parse().ok()
+    let year = date.split('-').next()?;
+    (year.len() == 4).then(|| year.parse().ok())?
 }
 
 fn described(rows: &[serde_json::Value]) -> Vec<Work> {
     let mut order: Vec<String> = Vec::new();
     let mut works: HashMap<String, Work> = HashMap::new();
+    // When the making of it began, for one that was never published, or not that Wikidata knows.
+    let mut begun: HashMap<String, i32> = HashMap::new();
     for row in rows {
         let (Some(id), Some(is), Some(value)) =
             (item(row, "item"), said(row, "is"), said(row, "value"))
@@ -282,14 +290,22 @@ fn described(rows: &[serde_json::Value]) -> Vec<Work> {
                 list.push(value.to_owned());
             }
         };
+        // The English name, where there is one as well as the one for every language.
+        let english = row["value"]["xml:lang"].as_str() != Some("mul");
         match is {
-            "title" => work.title = Some(value.to_owned()),
+            "title" if english || work.title.is_none() => work.title = Some(value.to_owned()),
             "native" => once(&mut work.native),
             "also" => once(&mut work.also),
             "genre" => once(&mut work.genres),
             "for" => work.audience = work.audience.take().or_else(|| Some(value.to_owned())),
             // The first of several: when it began, or first came out. The last, for when it ended.
             "year" => work.year = year(value).into_iter().chain(work.year).min(),
+            "begun" => {
+                if let Some(year) = year(value) {
+                    let first = begun.entry(work.item.clone()).or_insert(year);
+                    *first = year.min(*first);
+                }
+            }
             "ended" => work.ended = year(value).max(work.ended),
             // Parts of all kinds are counted there; the fewest are the volumes.
             "volumes" => {
@@ -309,7 +325,12 @@ fn described(rows: &[serde_json::Value]) -> Vec<Work> {
                 let drew = is == "drawn";
                 match work.makers.iter_mut().find(|m| m.item == who) {
                     // Writer and artist in one is the writer.
-                    Some(known) => known.drew &= drew,
+                    Some(known) => {
+                        known.drew &= drew;
+                        if english {
+                            known.name = value.to_owned();
+                        }
+                    }
                     None => work.makers.push(Maker {
                         name: value.to_owned(),
                         item: who,
@@ -328,6 +349,7 @@ fn described(rows: &[serde_json::Value]) -> Vec<Work> {
         .into_iter()
         .filter_map(|id| works.remove(&id))
         .map(|mut w| {
+            w.year = w.year.or_else(|| begun.get(&w.item).copied());
             w.also.sort_unstable();
             w.genres.sort_unstable();
             w.makers
@@ -372,6 +394,48 @@ mod tests {
         let list = listed(&rows);
         let names: Vec<_> = list.iter().map(|l| l.article.as_str()).collect();
         assert_eq!(names, ["Well known", "Little known"]);
+    }
+
+    #[test]
+    fn a_name_for_every_language_is_a_name_in_english() {
+        let e = |q: &str| format!("http://www.wikidata.org/entity/{q}");
+        let fact = |lang: &str, is: &str, value: &str, who: &str| {
+            serde_json::json!({
+                "item": { "value": e("Q9") }, "is": { "value": is }, "who": { "value": e(who) },
+                "value": { "value": value, "xml:lang": lang },
+            })
+        };
+        let of = |rows: &[serde_json::Value]| described(rows).remove(0);
+        let work = of(&[
+            fact("mul", "title", "Harbour Lights", "Q9"),
+            fact("mul", "by", "A. Writer", "Q10"),
+            fact("mul", "by", "Zoë B.", "Q11"),
+            fact("en", "by", "Zoe Bright", "Q11"),
+        ]);
+        assert_eq!(work.title.as_deref(), Some("Harbour Lights"));
+        let makers: Vec<_> = work.makers.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(makers, ["A. Writer", "Zoe Bright"]);
+        let work = of(&[
+            fact("en", "title", "The Lamp", "Q9"),
+            fact("mul", "title", "Lampe", "Q9"),
+        ]);
+        assert_eq!(work.title.as_deref(), Some("The Lamp"));
+        assert!(about_query("wd:Q9").contains("IN (\"en\", \"mul\")"));
+    }
+
+    #[test]
+    fn the_year_is_when_it_came_out_and_not_when_it_was_begun() {
+        let of = |facts: &[(&str, &str)]| {
+            let rows: Vec<_> = facts
+                .iter()
+                .map(|(is, value)| row(&[("item", "Q9"), ("is", is), ("value", value)]))
+                .collect();
+            described(&rows).remove(0).year
+        };
+        let begun = ("begun", "1800-01-01T00:00:00Z");
+        assert_eq!(of(&[begun, ("year", "1813-01-28T00:00:00Z")]), Some(1813));
+        assert_eq!(of(&[begun, ("begun", "1796-01-01T00:00:00Z")]), Some(1796));
+        assert_eq!(of(&[("year", "-2100-01-01T00:00:00Z")]), None);
     }
 
     #[test]
