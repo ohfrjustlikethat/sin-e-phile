@@ -4,7 +4,7 @@
 > `python tools/state/validate_state.py --progress` (`SPEC.md` §10.1, so the two
 > can never disagree). Edit the state file, then regenerate.
 
-**Spec version 4.13.0** · 23 session(s) completed · last updated 2026-12-26
+**Spec version 4.13.0** · 23 session(s) completed · last updated 2026-12-27
 
 ---
 
@@ -16,13 +16,13 @@
 
 > The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch is carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. The free live services SPEC named are not built in: their terms forbid it, and naming them breaks section 2.1 (SPEC A51, ADR-0065, on the phase's branch).
 
-### Subtasks — 3/5 complete
+### Subtasks — 5/5 complete
 
 - [x] **25.0** crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the guide's films found in the catalogue, what to do about a channel that stops, recording. Migration 0052 and its repository. The player: a channel kept on the disk as it comes, a recording as a player of its own. · `cebdb73`
 - [x] **25.1** The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing question, what is over played from the service. · `e483e54`
 - [x] **25.2** The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the player over a channel; all of it by mouse, keyboard and pad. · `51743aa`
-- [~] **25.3** Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run.
-- [ ] **25.4** docs/specs/live.md, the learning note, SETUP and the documents, regression check, close.
+- [x] **25.3** Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run. · `841d92e`
+- [x] **25.4** docs/specs/live.md, the learning note, SETUP and the documents, regression check, close. · `841d92e`
 
 ### Exit criteria
 
@@ -41,7 +41,7 @@
 
 ## What's next
 
-Phase 25 on branch phase/25-live-channels, not pushed. 25.0 to 25.2 are committed and E1 to E5 are met with evidence. Left in 25.3: the regression check (every harness, release build, against Phase 24's table in docs/eval-results.md). Then 25.4: the retrospective in SESSION_LOG.md, `python tools/prepush/run.py --push`, merge, tag phase-25, and see CI on main turn green (its one failing player test is fixed by 912c731 on this branch). Then open Phase 26 (Reading).
+Phase 25 is checked and written up on branch phase/25-live-channels. Run `python tools/prepush/run.py --push phase/25-live-channels` on a quiet machine, merge to main, tag phase-25, and see CI on main turn green. Then bring phase/26-manga (worktree, reading already built there) up to main and open Phase 26.
 
 ---
 

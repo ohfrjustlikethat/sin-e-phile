@@ -26,8 +26,8 @@ M3U and M3U8 playlist import from a user-supplied URL or file; Xtream Codes cred
 - [x] **25.0** crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the guide's films found in the catalogue, what to do about a channel that stops, recording. Migration 0052 and its repository. The player: a channel kept on the disk as it comes, a recording as a player of its own.
 - [x] **25.1** The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing question, what is over played from the service.
 - [x] **25.2** The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the player over a channel; all of it by mouse, keyboard and pad.
-- [ ] **25.3** Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run.
-- [ ] **25.4** docs/specs/live.md, the learning note, SETUP and the documents, regression check, close.
+- [x] **25.3** Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run.
+- [x] **25.4** docs/specs/live.md, the learning note, SETUP and the documents, regression check, close.
 
 ## Learning note
 
@@ -41,3 +41,5 @@ HLS and adaptive bitrate; XMLTV; why live streams break differently from files.
 - **25.0** crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the  · `cebdb73`
 - **25.1** The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing  · `e483e54`
 - **25.2** The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the playe · `51743aa`
+- **25.3** Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library · `841d92e`
+- **25.4** docs/specs/live.md, the learning note, SETUP and the documents, regression check, close. · `841d92e`
