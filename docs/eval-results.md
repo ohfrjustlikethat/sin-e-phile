@@ -4677,8 +4677,9 @@ right with both edges within 2 s of the label's. Openly licensed or public-domai
 | E, sealed, one run | 14 | `7454ae8` | 28 | 6 | 8 | 13 (3 late, worst 7.3 s; 4 a second button; 2 early; 4 a wrong start) | 5 |
 | F, sealed, one run | 19 | `94708d0` | 29 | 20 | 3 | 15 (8 late, worst 11.0 s; 6 early; 1 a late start); **8 of 44 buttons skip some of the programme** | 7 |
 | G, sealed, one run | 12 | `5a89cf2` | 17 | 20 | 3 | 6 (2 late, by 220 and 240 s; 3 start 6 s before the titles; 1 early); **3 of 23 buttons skip some of the programme**, a six-second greeting | 4 of the 7 given a button |
+| A to G, all tuned on by then | 98 | `bfb3abb` | 228 | 80 | 33 | 28 (3 late, two of them over a chapter's end card; 3 a second button; 16 early; 6 a late start) | 59 |
 
-**All five sealed runs miss E1.** The third row is not evidence for it: every series in it had been tuned on, and the labels
+**All five sealed runs miss E1.** The third row and the last are not evidence for it: every series in it had been tuned on, and the labels
 of A to C were corrected after output was seen. Set D's faults: a theme under the story taken for titles, and titles longer in
 some episodes than in the rest cut at the shorter length. Set E's (`eval intros <folder> e`, labels committed first,
 `d4e3676`): a frame drawn round the whole programme matches the story after the titles; two seated people look alike in grey;
@@ -4705,6 +4706,10 @@ eye. Not sealed: the two rules below were made from what it showed.
 
 A closing speech that is the same recording in every episode counts as the credits (two episodes). Where none are found the
 next episode's card comes 30 seconds before the end and waits for it.
+
+Chapter marks (`chapters.rs`), 17 episodes that had none: 35 marks of 37 asked for, all on a cut. 12 of them started a scene,
+the others fell inside a conversation; 15 do since a cut whose earlier shots come back loses to one where they do not. Most
+of these shows change scene by a dissolve, which is no cut and is not looked for.
 
 ### 24.7 — the next episode's first picture (E2), 2026-12-26
 

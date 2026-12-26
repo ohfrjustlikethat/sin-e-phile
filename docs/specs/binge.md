@@ -66,7 +66,8 @@ host who introduces each episode is the episode.
   pictures, before the end, are the last scene's. Something shown after them is noticed, so the last scene is never cut
   off.
 - **Chapters** (`chapters.rs`): for a file with none, a mark every ten minutes or so, each on a cut where the sound
-  falls away. Only half a minute either side of a mark is read.
+  falls away. A cut after which an earlier shot comes back is two people talking, and not a new scene. Only half a
+  minute either side of a mark is read.
 - **A file's own chapters win** (`named.rs`): where its maker named the opening or the credits, nothing is looked for.
 
 ## 5. What is read, and when (`crates/binge`)

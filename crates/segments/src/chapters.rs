@@ -14,6 +14,12 @@ pub const EITHER_SIDE: f64 = 30.0;
 const SHORTEST: f64 = 1200.0;
 /// How unlike two pictures running are at a cut, of 64.
 const CUT: i32 = 18;
+/// Two pictures no further apart than this are one shot, a few seconds later.
+const SAME_SHOT: i32 = 10;
+/// How long a shot may be away before it comes back, in seconds: two people talking are shown in turn.
+const BACK: usize = 12;
+/// What a mark in the middle of a scene loses: as much as a wait of 18 decibels gains.
+const MID_SCENE: f32 = 18.0;
 
 /// Where to look for the marks, in a film `duration` seconds long: the middle of each part to read.
 pub fn targets(duration: f64) -> Vec<f64> {
@@ -50,12 +56,29 @@ pub fn best(looks: &[Look], samples: &[i16]) -> Option<f64> {
             .map(|l| usual - l)
             .fold(0.0f32, f32::max);
         let away = (i as f32 - middle).abs() / PER_SECOND as f32;
-        Some(quiet.min(30.0) + if from_black { 20.0 } else { 0.0 } - away / 3.0)
+        let scene = if from_black {
+            20.0
+        } else if comes_back(looks, i) {
+            -MID_SCENE
+        } else {
+            0.0
+        };
+        Some(quiet.min(30.0) + scene - away / 3.0)
     };
     (1..looks.len())
         .filter_map(|i| Some((i, score(i)?)))
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(i, _)| i as f64 / PER_SECOND as f64)
+}
+
+/// Whether a shot from before the cut at `i` is seen again soon after it: then it is still the same scene.
+fn comes_back(looks: &[Look], i: usize) -> bool {
+    let near = BACK * PER_SECOND;
+    let (before, after) = looks.split_at(i);
+    let before = &before[before.len().saturating_sub(near)..];
+    let same = |a: &Look, b: &Look| a.apart(b).is_some_and(|far| far <= SAME_SHOT);
+    let mut after = after.iter().take(near);
+    after.any(|a| before.iter().any(|b| same(a, b)))
 }
 
 fn decibels(samples: &[i16]) -> f32 {
@@ -129,6 +152,16 @@ mod tests {
             };
         }
         assert_eq!(best(&looks, &loud(|_| false)), Some(22.0));
+    }
+
+    #[test]
+    fn two_people_talking_are_one_scene() {
+        // One and then the other, five seconds each; from 40 on, two others somewhere else.
+        let mut looks = shots(5);
+        for l in &mut looks[40 * PER_SECOND..] {
+            l.bits ^= 0xFFFF_FFFF;
+        }
+        assert_eq!(best(&looks, &loud(|_| false)), Some(40.0));
     }
 
     #[test]
