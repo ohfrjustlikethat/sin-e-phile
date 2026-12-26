@@ -43,7 +43,7 @@
 
 ## What's next
 
-Phase 24, 24.8, on branch phase/24-binge-intelligence (never pushed). Built, measured, and compared with Phase 23 (docs/eval-results.md, no regression); E1 and E4 are carried to Phase 28 with their numbers. Left: `python tools/prepush/run.py --push phase/24-binge-intelligence` (all checks), merge to main, tag phase-24, `python tools/phasedoc/generate.py --close 24`, then open Phase 25 (Live Channels).
+Phase 24, 24.8, on branch phase/24-binge-intelligence (never pushed). Built, measured, and compared with Phase 23 (docs/eval-results.md, no regression); E1 and E4 are carried to Phase 28 with their numbers. The first pre-push run found the torrent engine could stop for good (librqbit 9.0.1; fixed by 9.1.0, tested in crates/torrent/tests/swarm.rs) and a test that raced. Left: `python tools/prepush/run.py --push phase/24-binge-intelligence` (all checks), merge to main, tag phase-24, `python tools/phasedoc/generate.py --close 24`, then open Phase 25 (Live Channels).
 
 ---
 
