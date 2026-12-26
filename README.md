@@ -408,6 +408,12 @@ Honestly:
   back in, drops to a smaller picture when the line is slow and comes back when it is not, and one that does not come is
   given up in ten seconds, marked, and says why. A recording goes on while you watch something else, wakes the PC for
   itself, and is in the library afterwards as the film it is. What is on tonight is picked by your taste.
+- ✅ **Manga, comics and books** (Phase 26): a shelf for what is on the PC (CBZ, CBR, CB7, PDF, EPUB, MOBI, AZW3, folders
+  of pictures), read one page or two, as a strip, panel by panel, or as set words, by mouse, keyboard or pad, with the
+  place kept; 18,000 works to find by name or by what they are about; what to read from what you watched and what to
+  watch from what you read (of 3,178 films made from a work, that work comes first of 14,891 for 44%); reading in step
+  with your AniList, and your MyAnimeList list read in. Chapters come from your files or an add-on you installed; none
+  is suggested. Needed no change to the database, which had room for it since Phase 3.
 - ⬜ Everything else described above this section
 
 ---

@@ -374,3 +374,25 @@ nothing more; its search plugins, feeds and tracker lists are never read.
 **Catch-up** *(Phase 25)* — A service keeping what a channel showed for some days, so that a programme can be played from its start afterwards.
 
 **Zapping** *(Phase 25)* — Going through channels with up and down; the app says each name at once and opens only the one stopped at.
+
+**CBZ, CBR, CB7** *(Phase 26)* — A comic as a zip, RAR or 7z archive of pictures, in the order of their names.
+
+**Solid archive** *(Phase 26)* — One whose files are packed as a single stream: smaller, and none can be read before those ahead of it.
+
+**EPUB, MOBI, AZW3** *(Phase 26)* — Books of words: a zipped web site; and Amazon's older and newer formats, databases with the text in pieces.
+
+**Reflowable, fixed layout** *(Phase 26)* — Words that are set again for every window and size of letters; and pages drawn once, as in print.
+
+**DRM** *(Phase 26)* — Encryption that ties a book to a shop's own apps. Such a file is refused with a plain message, never opened.
+
+**Webtoon** *(Phase 26)* — A comic drawn as one tall strip, to be scrolled.
+
+**Guided View** *(Phase 26)* — Reading panel by panel: the reader finds each panel and moves to it.
+
+**Gutter** *(Phase 26)* — The empty line between two panels, by which a page is divided.
+
+**Light novel** *(Phase 26)* — A short Japanese novel with a few drawings, usually one of a series.
+
+**Wikidata, SPARQL** *(Phase 26)* — An encyclopaedia's facts as data, free for any use, and the language they are asked for in.
+
+**MRR** *(Phase 26)* — Mean reciprocal rank: 1 when the right answer comes first, 1/2 when second, and so on, averaged.

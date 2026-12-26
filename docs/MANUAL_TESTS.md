@@ -213,3 +213,15 @@ behave better than a real service does.
 - [ ] **Record** something an hour ahead, put the PC to sleep, and see whether it wakes and the recording is in your
       library afterwards.
 - [ ] **By pad, on the television:** the list, the guide, channel up and down, Y and X.
+
+## Manga, comics and books (Phase 26, E5)
+
+- [ ] **AniList, with your account (E5):** Settings, Profiles, AniList: follow the steps, then "Sync now". Do the
+      works, chapters and stars on your list appear here (Reading, and each work's page)? Then finish a chapter or give
+      stars here, wait half a minute, and look at your list on AniList: is it there? Anything it says it could not find:
+- [ ] **Your own files:** add a folder of yours. Is each volume on the right shelf, under the right work? Say which file
+      names went wrong: names are where real folders differ most from invented ones.
+- [ ] **An evening with the pad, on the television:** read a chapter of a manga in Guided View (X). Does it ever cut a
+      panel or go to them in the wrong order? The page and the book, for each time it did.
+- [ ] **A webtoon and a novel**, if you have one: does the strip scroll without a jerk; are the letters right from the sofa?
+- [ ] **What it suggests:** Reading, "For your taste", and "Like it, to read" on three films you love: would you?

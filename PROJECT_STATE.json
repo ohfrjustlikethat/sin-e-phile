@@ -77,8 +77,8 @@
       {
         "id": "E1",
         "text": "All listed formats open correctly, including malformed archives, without crashing.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "cargo test -p sinephile-reading --test files (18 tests; f164989, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
       },
       {
         "id": "E2",
@@ -89,8 +89,8 @@
       {
         "id": "E3",
         "text": "No database migration was required — proving the Phase 3 design was right.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "git diff --stat phase-25..HEAD -- crates/persistence/migrations is empty (f164989, 2026-12-27): the last migration is still 0052_live, Phase 25's. A work is a media_items row of a kind migration 0001 allowed, a volume or chapter an episodes row, a page a playback_positions row, a finished part a watch_events row; crates/persistence/tests/repository_surface.rs runs every repository method for them on that schema."
       },
       {
         "id": "E4",
@@ -102,25 +102,27 @@
         "id": "E5",
         "text": "Reading progress syncs to AniList.",
         "met": false,
-        "evidence": null
+        "evidence": "Built and tested, not yet done with a real account. cargo test -p sinephile-sync --test anilist (14 tests: the_first_sync_adds_both_ways_and_the_second_changes_nothing, the_furthest_place_wins_on_either_side_and_what_ends_is_finished and others) runs it whole against a stand-in; the real server takes every question it asks as well formed (2026-12-27, without a sign-in: the reads answered, the writes refused only with 'Unauthorized.', where a deliberately broken one gets 'Unknown argument').",
+        "carried_to_phase": 28,
+        "carried_reason": "Only a sign-in is missing, and it is the author's to make (an AniList app of their own and its token). The step is in docs/MANUAL_TESTS.md, Manga, comics and books."
       },
       {
         "id": "E6",
         "text": "EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "cargo test -p sinephile-reading --test files (f164989, 2026-12-27): a_book_of_words_in_every_kind (EPUB, MOBI 6, AZW3), a_comic_bound_as_a_book_is_a_comic (fixed-layout EPUB), what_is_sold_with_drm_is_refused_and_named (Adobe, Readium, Apple and Kindle protection, before anything else is read; nothing in the crate decrypts). Twenty real files of five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 and MOBI 6, all open with the same chapters at the same places (docs/eval-results.md, Phase 26)."
       },
       {
         "id": "E7",
         "text": "Guided View steps through panels on a fixture set with its detection accuracy measured and recorded, and falls back to page view where unsure.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md, Phase 26, Guided View: of 60 pages labelled by hand, the 29 held out from tuning are right on 26 (135 of 144 panels), all 60 on 52 with 1 shown whole; of 60 pages drawn by code, 52 right and 2 whole. cargo test -p sinephile-reading --test panels holds the numbers on fixtures/reading/panels, and a_page_with_no_panels_is_shown_whole the fallback."
       },
       {
         "id": "E8",
         "text": "Every reading surface and mode is usable with an Xbox controller alone.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "node tools/uiaudit/controller.mjs (f164989, 2026-12-27): the whole flow works with only a pad, 51 checks of it in Reading: the shelves, the list of every work, a work's page, one page, two, Guided View, a strip, set words, the options, the contents, a chapter from an add-on. The same by a pad in the real window, in TV mode."
       }
     ]
   },
@@ -2870,8 +2872,8 @@
         {
           "id": "E1",
           "text": "All listed formats open correctly, including malformed archives, without crashing.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "cargo test -p sinephile-reading --test files (18 tests; f164989, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
         },
         {
           "id": "E2",
@@ -2882,8 +2884,8 @@
         {
           "id": "E3",
           "text": "No database migration was required — proving the Phase 3 design was right.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "git diff --stat phase-25..HEAD -- crates/persistence/migrations is empty (f164989, 2026-12-27): the last migration is still 0052_live, Phase 25's. A work is a media_items row of a kind migration 0001 allowed, a volume or chapter an episodes row, a page a playback_positions row, a finished part a watch_events row; crates/persistence/tests/repository_surface.rs runs every repository method for them on that schema."
         },
         {
           "id": "E4",
@@ -2895,25 +2897,27 @@
           "id": "E5",
           "text": "Reading progress syncs to AniList.",
           "met": false,
-          "evidence": null
+          "evidence": "Built and tested, not yet done with a real account. cargo test -p sinephile-sync --test anilist (14 tests: the_first_sync_adds_both_ways_and_the_second_changes_nothing, the_furthest_place_wins_on_either_side_and_what_ends_is_finished and others) runs it whole against a stand-in; the real server takes every question it asks as well formed (2026-12-27, without a sign-in: the reads answered, the writes refused only with 'Unauthorized.', where a deliberately broken one gets 'Unknown argument').",
+          "carried_to_phase": 28,
+          "carried_reason": "Only a sign-in is missing, and it is the author's to make (an AniList app of their own and its token). The step is in docs/MANUAL_TESTS.md, Manga, comics and books."
         },
         {
           "id": "E6",
           "text": "EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "cargo test -p sinephile-reading --test files (f164989, 2026-12-27): a_book_of_words_in_every_kind (EPUB, MOBI 6, AZW3), a_comic_bound_as_a_book_is_a_comic (fixed-layout EPUB), what_is_sold_with_drm_is_refused_and_named (Adobe, Readium, Apple and Kindle protection, before anything else is read; nothing in the crate decrypts). Twenty real files of five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 and MOBI 6, all open with the same chapters at the same places (docs/eval-results.md, Phase 26)."
         },
         {
           "id": "E7",
           "text": "Guided View steps through panels on a fixture set with its detection accuracy measured and recorded, and falls back to page view where unsure.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md, Phase 26, Guided View: of 60 pages labelled by hand, the 29 held out from tuning are right on 26 (135 of 144 panels), all 60 on 52 with 1 shown whole; of 60 pages drawn by code, 52 right and 2 whole. cargo test -p sinephile-reading --test panels holds the numbers on fixtures/reading/panels, and a_page_with_no_panels_is_shown_whole the fallback."
         },
         {
           "id": "E8",
           "text": "Every reading surface and mode is usable with an Xbox controller alone.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "node tools/uiaudit/controller.mjs (f164989, 2026-12-27): the whole flow works with only a pad, 51 checks of it in Reading: the shelves, the list of every work, a work's page, one page, two, Guided View, a strip, set words, the options, the contents, a chapter from an add-on. The same by a pad in the real window, in TV mode."
         }
       ],
       "subtasks": [
