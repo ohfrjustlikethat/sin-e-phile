@@ -1,14 +1,17 @@
 //! From what is watched to what is read, and back (Phase 26).
 //!
 //! A work is told in the same words as a film, by the same model, so the two lie in one space and what is near is near
-//! in both directions: the film with the preoccupations of a manga, the novel for somebody who loved a film. Beside
-//! that, some of it is simply known: which film was made from which book.
+//! in both directions: the film with the preoccupations of a manga, the novel for somebody who loved a film.
+//!
+//! Beside that, some of it is simply known: which film was made from which book. That is worth more than itself.
+//! Nobody has told this app what the readers of a manga love, but thousands have said what those who love its anime do,
+//! and what those were made from; so a work the screen has borrows the company its film keeps ([`near`]).
 
 use std::collections::{HashMap, HashSet};
 
 use sinephile_embedding::quantise::quantise;
 use sinephile_persistence::model::Form;
-use sinephile_persistence::repositories::{MediaRepository, Pair, WorkNames};
+use sinephile_persistence::repositories::{MediaRepository, NeighbourRepository, Pair, WorkNames};
 use sinephile_persistence::{Db, DbError};
 use sinephile_search_engine::{ranked, Semantic};
 use sinephile_vector_index::flat::Flat;
@@ -18,8 +21,8 @@ use sinephile_works::WorkIndex;
 use crate::modes::{interleave_by_weight, Mode};
 
 /// How much being widely known counts beside being near, among works and among films (`eval reading`).
-pub const KNOWN: f64 = 0.15;
-pub const SEEN: f64 = 0.15;
+pub const KNOWN: f64 = 0.05;
+pub const SEEN: f64 = 0.05;
 /// The nearest looked at before the widely known among them are put first.
 const POOL: usize = 200;
 
@@ -63,6 +66,116 @@ pub async fn seen_near(
     Ok(ranked(&near, &votes, prior, &HashMap::new(), k))
 }
 
+/// Ranks this far down are worth half the first when two lists are made one.
+const HALF: f64 = 20.0;
+
+/// Several rankings made one: what is high in any is high, what is in two is higher.
+fn together(lists: &[&[i64]], k: usize) -> Vec<i64> {
+    let mut worth: HashMap<i64, f64> = HashMap::new();
+    for list in lists {
+        for (rank, id) in list.iter().enumerate() {
+            *worth.entry(*id).or_default() += HALF / (HALF + rank as f64);
+        }
+    }
+    let mut out: Vec<(i64, f64)> = worth.into_iter().collect();
+    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    out.into_iter().take(k).map(|(id, _)| id).collect()
+}
+
+/// What those who love some titles love besides: each title's own neighbours.
+pub type Company = HashMap<i64, Vec<(i64, f32)>>;
+
+pub async fn company(db: &Db, titles: &[i64]) -> Result<Company, DbError> {
+    let mut out: Company = HashMap::new();
+    for (of, neighbour, score) in NeighbourRepository::new(db).of_many(titles).await? {
+        out.entry(of).or_default().push((neighbour, score));
+    }
+    Ok(out)
+}
+
+/// The company of several titles together, the most shared and the closest first.
+fn shared(company: &Company, titles: &[i64]) -> Vec<i64> {
+    let mut sum: HashMap<i64, f64> = HashMap::new();
+    for (neighbour, score) in titles.iter().filter_map(|t| company.get(t)).flatten() {
+        *sum.entry(*neighbour).or_default() += f64::from(*score);
+    }
+    let mut out: Vec<(i64, f64)> = sum.into_iter().collect();
+    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    out.into_iter().map(|(id, _)| id).collect()
+}
+
+/// What these titles were made from, in their order, each once.
+fn pages_of(pairs: &[Pair], titles: &[i64], wanted: impl Fn(i64) -> bool) -> Vec<i64> {
+    let mut from: HashMap<i64, Vec<i64>> = HashMap::new();
+    for pair in pairs {
+        from.entry(pair.title).or_default().push(pair.work);
+    }
+    let mut taken = HashSet::new();
+    titles
+        .iter()
+        .filter_map(|t| from.get(t))
+        .flatten()
+        .copied()
+        .filter(|w| wanted(*w) && taken.insert(*w))
+        .collect()
+}
+
+/// What to watch and what to read for somebody who loved one title.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Near {
+    pub seen: Vec<i64>,
+    pub works: Vec<i64>,
+}
+
+/// What is near a film, a show or a work: by what each is about, and by the company it keeps. Neither what was made of
+/// it nor what it was made from, which are known and are said by themselves.
+pub async fn near(
+    db: &Db,
+    semantic: &Semantic,
+    library: Library<'_>,
+    id: i64,
+    wanted: impl Fn(&WorkNames) -> bool,
+    k: usize,
+) -> Result<Near, DbError> {
+    let index = library.index;
+    let own: Vec<i64> = library
+        .pairs
+        .iter()
+        .filter(|p| p.work == id)
+        .map(|p| p.title)
+        .collect();
+    let kin: HashSet<i64> = library
+        .pairs
+        .iter()
+        .filter(|p| p.work == id || p.title == id || own.contains(&p.title))
+        .flat_map(|p| [p.work, p.title])
+        .chain([id])
+        .collect();
+    let screen = if index.get(id).is_some() {
+        own
+    } else {
+        vec![id]
+    };
+    let company = company(db, &screen).await?;
+    let mut loved = shared(&company, &screen);
+    loved.retain(|t| !kin.contains(t));
+    let read = pages_of(library.pairs, &loved, |w| {
+        !kin.contains(&w) && index.get(w).is_some_and(&wanted)
+    });
+    let (mut told, mut told_works) = (Vec::new(), Vec::new());
+    if let Some(vector) = semantic.vector(id) {
+        told = seen_near(db, semantic, &vector, SEEN, &kin, POOL).await?;
+        if let Some(reading) = library.reading {
+            let fits = |w: &WorkNames| !kin.contains(&w.id) && wanted(w);
+            told_works = works_near(reading, index, &vector, KNOWN, fits, POOL);
+        }
+    }
+    Ok(Near {
+        seen: together(&[&told, &loved], k),
+        works: together(&[&told_works, &read], k),
+    })
+}
+
 /// A rail holds this many.
 const PER_RAIL: usize = 20;
 /// And is not shown with fewer than this.
@@ -87,6 +200,8 @@ pub struct Mine<'a> {
     pub met: &'a HashSet<i64>,
     /// What it thinks of each title, the best loved first ([`crate::modes::weigh`]).
     pub weighed: &'a [(i64, f64)],
+    /// The company its tastes' titles keep ([`company`]).
+    pub company: &'a Company,
     /// Shown only what suits children.
     pub children: bool,
 }
@@ -98,6 +213,25 @@ pub struct Library<'a> {
     pub pairs: &'a [Pair],
     /// `None` without the meanings: then what is known of the pairs, and what is widely known, is all there is.
     pub reading: Option<&'a Flat>,
+}
+
+impl Library<'_> {
+    /// Works for one taste: near its direction, and what the company of its titles was made from.
+    fn for_taste(
+        &self,
+        mode: &Mode,
+        company: &Company,
+        wanted: impl Fn(&WorkNames) -> bool,
+    ) -> Vec<i64> {
+        let loved = shared(company, &mode.members);
+        let fits = |w: i64| self.index.get(w).is_some_and(&wanted);
+        let read = pages_of(self.pairs, &loved, fits);
+        let towards = quantise(&mode.direction).values;
+        let told = self.reading.map_or_else(Vec::new, |reading| {
+            works_near(reading, self.index, &towards, KNOWN, &wanted, POOL)
+        });
+        together(&[&told, &read], PER_RAIL)
+    }
 }
 
 /// What a profile might read, the surest reason first. `names` are the titles the reasons may name.
@@ -135,22 +269,14 @@ pub fn rails(library: Library<'_>, mine: Mine<'_>, names: &HashMap<i64, String>)
     };
     add(pages, &mut shown);
 
-    // By meaning, each taste in its share.
-    if let Some(reading) = library.reading {
+    // What is near each taste, in its share.
+    {
         let lists: Vec<(f64, Vec<i64>)> = mine
             .modes
             .iter()
             .map(|mode| {
-                let towards = quantise(&mode.direction).values;
-                let near = works_near(
-                    reading,
-                    index,
-                    &towards,
-                    KNOWN,
-                    |w| wanted(w) && !shown.contains(&w.id),
-                    PER_RAIL,
-                );
-                (mode.weight, near)
+                let fits = |w: &WorkNames| wanted(w) && !shown.contains(&w.id);
+                (mode.weight, library.for_taste(mode, mine.company, fits))
             })
             .collect();
         let picked = interleave_by_weight(&lists, PER_RAIL);
@@ -286,10 +412,12 @@ mod tests {
         ];
         let weighed = [(101, 1.6), (102, 1.0), (103, 0.9), (104, 0.5), (105, 0.2)];
         let met: HashSet<i64> = [101, 102, 103, 104, 105, 11].into();
+        let company = Company::new();
         let mine = Mine {
             modes: &modes,
             met: &met,
             weighed: &weighed,
+            company: &company,
             children: false,
         };
         assert_eq!(named(mine), [101, 102, 103, 104, 101, 105, 102]);
@@ -330,6 +458,7 @@ mod tests {
             modes: &[],
             met: &HashSet::new(),
             weighed: &[],
+            company: &company,
             children: false,
         };
         let bare = Library {
@@ -343,6 +472,42 @@ mod tests {
     }
 
     #[test]
+    fn what_a_works_film_is_loved_with_was_often_made_from_something_too() {
+        // Loved with 101: 104 most, then 103; with 102, 103 as well, which the two share.
+        let company: Company = [
+            (101, vec![(104, 0.5), (103, 0.4)]),
+            (102, vec![(103, 0.4), (900, 0.1)]),
+        ]
+        .into();
+        assert_eq!(shared(&company, &[101]), [104, 103]);
+        assert_eq!(shared(&company, &[101, 102]), [103, 104, 900]);
+        let (index, flat, pairs) = library();
+        assert_eq!(pages_of(&pairs, &[104, 900, 103, 104], |_| true), [4, 3]);
+        assert_eq!(pages_of(&pairs, &[104, 103], |w| w != 4), [3]);
+
+        // High in one, or in both.
+        assert_eq!(together(&[&[1, 2, 3], &[3, 4]], 9), [3, 1, 2, 4]);
+        assert_eq!(together(&[&[1, 2, 3], &[]], 2), [1, 2]);
+
+        // A taste that lies towards 1 to 6, whose title is loved with what 2 was made into.
+        let company: Company = [(101, vec![(102, 0.5)])].into();
+        let known = Library {
+            index: &index,
+            pairs: &pairs,
+            reading: Some(&flat),
+        };
+        let mode = Mode {
+            direction: vec![1.0, 0.0],
+            weight: 1.0,
+            members: vec![101],
+        };
+        let alone = known.for_taste(&mode, &Company::new(), |_| true);
+        let with = known.for_taste(&mode, &company, |_| true);
+        assert!(alone[0] != 2 && with[0] == 2, "{alone:?} {with:?}");
+        assert!(!known.for_taste(&mode, &company, |w| w.id != 2).contains(&2));
+    }
+
+    #[test]
     fn what_was_read_leads_to_the_screen() {
         let (_, _, pairs) = library();
         let met: HashSet<i64> = [1, 2, 3, 102].into();
@@ -350,6 +515,7 @@ mod tests {
             modes: &[],
             met: &met,
             weighed: &[(3, 1.0), (2, 0.8), (1, 0.6), (4, 0.4)],
+            company: &Company::new(),
             children: false,
         };
         assert_eq!(made_into(&pairs, mine, 9), [(103, 3), (101, 1)]);

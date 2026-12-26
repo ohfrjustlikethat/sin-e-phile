@@ -353,10 +353,13 @@ async fn rails(
         }
         None => Vec::new(),
     };
+    let members: Vec<i64> = modes.iter().flat_map(|m| m.members.clone()).collect();
+    let company = suggest::company(&db, &members).await.map_err(text)?;
     let mine = suggest::Mine {
         modes: &modes,
         met: &met,
         weighed: &weighed,
+        company: &company,
         children,
     };
     let names: HashMap<i64, String> =
@@ -510,7 +513,7 @@ pub enum PartStanding {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-pub struct PartView {
+pub struct WorkPart {
     pub id: i32,
     pub name: String,
     pub cover: Option<String>,
@@ -522,8 +525,8 @@ pub struct PartView {
     pub progress: Option<f64>,
 }
 
-fn part_view(part: Part) -> PartView {
-    PartView {
+fn part_view(part: Part) -> WorkPart {
+    WorkPart {
         standing: match places::standing(&part) {
             Standing::Unread => PartStanding::Unread,
             Standing::Begun => PartStanding::Begun,
@@ -566,7 +569,7 @@ pub struct WorkView {
     /// How it begins, and where that was told.
     pub about: Option<String>,
     pub article: Option<String>,
-    pub parts: Vec<PartView>,
+    pub parts: Vec<WorkPart>,
     pub next: Option<OpenNext>,
     pub saved: bool,
     pub on_screen: Vec<HomeCard>,
@@ -682,8 +685,7 @@ async fn watchable(db: &Db, ids: &[i64], children: bool) -> Result<Vec<HomeCard>
     Ok(cards)
 }
 
-/// What is near one title in meaning, watched or read: films and shows, and works. Neither what was made of it nor
-/// what it was made from, which its page shows by themselves.
+/// What is near one title, watched or read: films and shows, and works (`suggest::near`).
 async fn like(
     state: &AppState,
     shelves: &Shelves,
@@ -697,28 +699,17 @@ async fn like(
     let Some(semantic) = engine.semantic_mut() else {
         return Ok((Vec::new(), Vec::new()));
     };
-    let Some(vector) = semantic.vector(id) else {
-        return Ok((Vec::new(), Vec::new()));
+    let library = suggest::Library {
+        index: &shelves.index,
+        pairs: &shelves.pairs,
+        reading: Some(&semantic.reading),
     };
-    let kin: HashSet<i64> = shelves
-        .pairs
-        .iter()
-        .filter(|p| p.work == id || p.title == id)
-        .flat_map(|p| [p.work, p.title])
-        .chain([id])
-        .collect();
-    let films = suggest::seen_near(&db, semantic, &vector, suggest::SEEN, &kin, 20)
+    let fits =
+        |w: &sinephile_persistence::repositories::WorkNames| !children || suits_children(&w.genres);
+    let near = suggest::near(&db, semantic, library, id, fits, 20)
         .await
         .map_err(text)?;
-    let works = suggest::works_near(
-        &semantic.reading,
-        &shelves.index,
-        &vector,
-        suggest::KNOWN,
-        |w| !kin.contains(&w.id) && (!children || suits_children(&w.genres)),
-        20,
-    );
-    Ok((films, works))
+    Ok((near.seen, near.works))
 }
 
 /// What a film's or a show's page says of reading.
@@ -800,7 +791,7 @@ pub struct PageSize {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-pub struct MarkView {
+pub struct BookMark {
     pub title: String,
     /// The page it begins on, from 0; in a book of words, the character.
     pub at: u32,
@@ -841,7 +832,7 @@ pub struct BookView {
     /// What the book suggests, until somebody chooses.
     pub right_to_left: bool,
     pub strip: bool,
-    pub marks: Vec<MarkView>,
+    pub marks: Vec<BookMark>,
     /// The parts of a book of words, and its characters in all.
     pub words: Vec<WordPart>,
     pub chars: u32,
@@ -930,7 +921,7 @@ pub async fn open_book(state: State<'_, AppState>, part: i32) -> Result<BookView
     .map_err(text)?;
     let (pages, info, marks) = match &open.book {
         Book::Pictures(b) => {
-            let marks = b.marks.iter().map(|m| MarkView {
+            let marks = b.marks.iter().map(|m| BookMark {
                 title: m.title.clone(),
                 at: m.page as u32,
                 part: 0,
@@ -939,7 +930,7 @@ pub async fn open_book(state: State<'_, AppState>, part: i32) -> Result<BookView
             (b.len() as u32, &b.info, marks.collect::<Vec<_>>())
         }
         Book::Words(b) => {
-            let marks = b.chapters.iter().map(|c| MarkView {
+            let marks = b.chapters.iter().map(|c| BookMark {
                 title: c.title.clone(),
                 at: c.at as u32,
                 part: c.part as u32,
@@ -1038,7 +1029,7 @@ pub async fn book_part(book: u32, part: u32) -> Result<String, String> {
 
 /// A panel, as shares of its page.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
-pub struct PanelView {
+pub struct BookPanel {
     pub x: f32,
     pub y: f32,
     pub width: f32,
@@ -1052,7 +1043,7 @@ pub async fn book_panels(
     book: u32,
     page: u32,
     right_to_left: bool,
-) -> Result<Vec<PanelView>, String> {
+) -> Result<Vec<BookPanel>, String> {
     tokio::task::spawn_blocking(move || {
         let direction = if right_to_left {
             Direction::RightToLeft
@@ -1062,7 +1053,7 @@ pub async fn book_panels(
         let panels = open(book)?.panels(page as usize, direction);
         Ok(panels
             .iter()
-            .map(|p| PanelView {
+            .map(|p| BookPanel {
                 x: p.x,
                 y: p.y,
                 width: p.width,

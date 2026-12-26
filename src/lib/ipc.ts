@@ -7,6 +7,59 @@ import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
+	/**  Home's "Keep reading": nothing for somebody who reads nothing. */
+	beingRead: () => typedError<WorkCard[], string>(__TAURI_INVOKE("being_read")),
+	readingHome: () => typedError<ReadingHome, string>(__TAURI_INVOKE("reading_home")),
+	browseWorks: (ask: WorkAsk) => typedError<WorkList, string>(__TAURI_INVOKE("browse_works", { ask })),
+	/**  Works for a search, by name, by maker and by what they are about. */
+	searchWorks: (query: string) => typedError<WorkCard[], string>(__TAURI_INVOKE("search_works", { query })),
+	/**  A work's page; `None` for a title that is not one. */
+	work: (id: number) => typedError<{
+	card: WorkCard,
+	makers: MakerView[],
+	genres: string[],
+	/**  "seinen", "shōjo": whom a manga is for. */
+	audience: string | null,
+	ended: number | null,
+	volumes: number | null,
+	chapters: number | null,
+	/**  How it begins, and where that was told. */
+	about: string | null,
+	article: string | null,
+	parts: WorkPart[],
+	next: OpenNext | null,
+	saved: boolean,
+	on_screen: HomeCard[],
+	to_watch: HomeCard[],
+	to_read: WorkCard[],
+} | null, string>(__TAURI_INVOKE("work", { id })),
+	readingFor: (id: number) => typedError<TitleReading, string>(__TAURI_INVOKE("reading_for", { id })),
+	/**  Mark a part, or every part of a work, read or not. */
+	markRead: (id: number, whole: boolean, read: boolean) => typedError<null, string>(__TAURI_INVOKE("mark_read", { id, whole, read })),
+	/**
+	 *  "Wrong match?": these files are of another work, or of one of their own (`to` of nothing), and stay there.
+	 *  Returns the work they are of now.
+	 */
+	chooseWork: (from: number, to: number | null) => typedError<number, string>(__TAURI_INVOKE("choose_work", { from, to })),
+	/**  Open a part of a work. */
+	openBook: (part: number) => typedError<BookView, string>(__TAURI_INVOKE("open_book", { part })),
+	/**
+	 *  Every page's size, for laying out a strip and telling a double page from a single one. Pages still being unpacked
+	 *  have none yet.
+	 */
+	bookSizes: (book: number) => typedError<PageSize[], string>(__TAURI_INVOKE("book_sizes", { book })),
+	/**  One part of a book of words, cleaned (`sinephile_reading::clean`): nothing in it runs, and nothing in it is fetched. */
+	bookPart: (book: number, part: number) => typedError<string, string>(__TAURI_INVOKE("book_part", { book, part })),
+	/**  The panels of a page in reading order: the whole page alone where they are not certain. */
+	bookPanels: (book: number, page: number, rightToLeft: boolean) => typedError<BookPanel[], string>(__TAURI_INVOKE("book_panels", { book, page, rightToLeft })),
+	/**  Keep the place, as pages turn. */
+	keepBookPlace: (part: number, at: number, of: number) => typedError<null, string>(__TAURI_INVOKE("keep_book_place", { part, at, of })),
+	/**  The book is put down, or its last page was read. Whether it is finished. */
+	putBookDown: (part: number, at: number, of: number, seconds: number) => typedError<boolean, string>(__TAURI_INVOKE("put_book_down", { part, at, of, seconds })),
+	readerLook: (work: number) => typedError<ReaderLook, string>(__TAURI_INVOKE("reader_look", { work })),
+	setReaderLook: (work: number, look: ReaderLook) => typedError<null, string>(__TAURI_INVOKE("set_reader_look", { work, look })),
+	readerType: () => typedError<ReaderType, string>(__TAURI_INVOKE("reader_type")),
+	setReaderType: (set: ReaderType) => typedError<null, string>(__TAURI_INVOKE("set_reader_type", { set })),
 	liveSources: () => typedError<LiveSourceView[], string>(__TAURI_INVOKE("live_sources")),
 	/**  Add a playlist: read it, keep it, and read its guide in the background. Its id. */
 	liveAdd: (place: LivePlace, name: string, guide: string | null) => typedError<number, string>(__TAURI_INVOKE("live_add", { place, name, guide })),
@@ -515,6 +568,8 @@ export const commands = {
 	addLibraryFolder: (path: string) => typedError<number, string>(__TAURI_INVOKE("add_library_folder", { path })),
 	removeLibraryFolder: (id: number) => typedError<null, string>(__TAURI_INVOKE("remove_library_folder", { id })),
 	rescanLibraryFolder: (id: number) => typedError<null, string>(__TAURI_INVOKE("rescan_library_folder", { id })),
+	/**  Say that a folder is one of books, or that it is not, and look through it again. */
+	setFolderOfBooks: (id: number, reading: boolean) => typedError<null, string>(__TAURI_INVOKE("set_folder_of_books", { id, reading })),
 	/**  How many files are waiting for a human decision. */
 	libraryReviewCount: () => typedError<number, string>(__TAURI_INVOKE("library_review_count")),
 	libraryHealth: () => typedError<HealthView, string>(__TAURI_INVOKE("library_health")),
@@ -1085,6 +1140,58 @@ export type BackupsView = {
 	integrity: string[] | null,
 };
 
+/**  The part before or after. */
+export type Beside = {
+	part: number,
+	name: string,
+	cover: string | null,
+};
+
+export type BookMark = {
+	title: string,
+	/**  The page it begins on, from 0; in a book of words, the character. */
+	at: number,
+	/**  In a book of words, which part that is in. */
+	part: number,
+	deep: number,
+};
+
+/**  A panel, as shares of its page. */
+export type BookPanel = {
+	x: number | null,
+	y: number | null,
+	width: number | null,
+	height: number | null,
+};
+
+export type BookView = {
+	/**  What it is asked for by while it is open. */
+	book: number,
+	/**  Where its pages are: this and a page's number. */
+	address: string,
+	part: number,
+	work: number,
+	title: string,
+	name: string,
+	form: WorkForm,
+	/**  Pages of a book of pictures; 0 for one of words. */
+	pages: number,
+	/**  Drawn anew at whatever size is asked for (a PDF). */
+	drawn: boolean,
+	/**  What the book suggests, until somebody chooses. */
+	right_to_left: boolean,
+	strip: boolean,
+	marks: BookMark[],
+	/**  The parts of a book of words, and its characters in all. */
+	words: WordPart[],
+	chars: number,
+	language: string | null,
+	/**  Where it was left: a page from 1, or a character. 0 for the beginning. */
+	at: number,
+	before: Beside | null,
+	after: Beside | null,
+};
+
 /**  What the page asks the index. */
 export type BrowseAsk = {
 	shows: boolean,
@@ -1522,6 +1629,8 @@ export type LibraryFolderView = {
 	watch_error: string | null,
 	/**  When the watcher last brought a change in (seconds since 1970). */
 	last_change: number | null,
+	/**  Phase 26: a folder of books, where a PDF, a plain archive and a folder of pictures are ones too. */
+	reading: boolean,
 };
 
 /**  Sent as `library-scan` while a folder is scanned. */
@@ -1712,6 +1821,12 @@ export type MadeView = {
 	making: MakingView | null,
 };
 
+export type MakerView = {
+	name: string,
+	/**  "Story", "Art", or nothing when one did both or it is not known. */
+	did: string | null,
+};
+
 export type MakingView = {
 	title: string,
 	/**  It is the film that is playing. */
@@ -1754,6 +1869,13 @@ export type OnTonight = {
 	stop: number,
 };
 
+/**  The part to open next, and whether the work was begun. */
+export type OpenNext = {
+	part: number,
+	name: string,
+	begun: boolean,
+};
+
 /**  A link resolved to something the player opens. */
 export type OpenedLinkView = {
 	url: string,
@@ -1770,6 +1892,14 @@ export type OptionalAsset = {
 	state: string,
 	unusable_reason: string | null,
 };
+
+export type PageSize = {
+	/**  0 for a page that is not unpacked yet, or is damaged. */
+	width: number,
+	height: number,
+};
+
+export type PartStanding = "unread" | "begun" | "finished";
 
 /**  An opening, a recap or the credits of what plays. */
 export type PartView = {
@@ -1929,6 +2059,48 @@ export type RatingView = {
 	/**  Out of ten. */
 	score: number | null,
 	votes: number | null,
+};
+
+/**  How one work is shown, where somebody chose: the rest is as the book suggests. */
+export type ReaderLook = {
+	/**  "single", "double", "strip" or "panels". */
+	mode?: string | null,
+	right_to_left?: boolean | null,
+	/**  "page", "width" or "height". */
+	fit?: string | null,
+	/**  In double pages, the first stands alone. */
+	alone?: boolean | null,
+};
+
+/**  How a book of words is set, for every one of them. */
+export type ReaderType = {
+	/**  "serif", "sans", "readable" or "own". */
+	face?: string,
+	/**  Pixels. */
+	size?: number,
+	/**  Tenths of the size. */
+	leading?: number,
+	/**  Letters a line is about as wide as. */
+	measure?: number,
+	/**  "night", "dark", "sepia" or "paper". */
+	paper?: string,
+	/**  "auto", "one", "two" columns, or "scroll". */
+	pages?: string,
+	justified?: boolean,
+};
+
+export type ReadingHome = {
+	/**  Being read, the last read first. */
+	going: WorkCard[],
+	/**  Saved to read. */
+	saved: WorkCard[],
+	/**  With files here, the newest first, and how many there are in all. */
+	shelf: WorkCard[],
+	shelf_total: number,
+	rails: WorkRail[],
+	/**  How many works the app knows of, and whether it is asking about more. */
+	known: number,
+	asking: boolean,
 };
 
 /**  A recording asked for, and what may go wrong with it. */
@@ -2448,6 +2620,12 @@ export type TitleFile = {
 	name: string,
 };
 
+/**  What a film's or a show's page says of reading. */
+export type TitleReading = {
+	made_from: WorkCard[],
+	to_read: WorkCard[],
+};
+
 export type TitleView = {
 	id: number,
 	title: string,
@@ -2626,6 +2804,94 @@ export type Why =
 "directed" | 
 /**  The query named a person, who wrote it. */
 "written";
+
+export type WordPart = {
+	start: number,
+	chars: number,
+};
+
+/**  What is asked of the list of works. */
+export type WorkAsk = {
+	forms: WorkForm[],
+	genre: string | null,
+	audience: string | null,
+	decade: number | null,
+	/**  Only those with files here. */
+	here: boolean,
+	/**  "known", "newest" or "title". */
+	order: string,
+	skip: number,
+};
+
+/**  A work as a shelf shows it. */
+export type WorkCard = {
+	id: number,
+	title: string,
+	year: number | null,
+	form: WorkForm,
+	made_by: string | null,
+	genres: string[],
+	/**  Where its cover is, for a work with files here. */
+	cover: string | null,
+	/**  How many files of it are here. */
+	here: number,
+	note: string | null,
+	/**  How far into the part it opens at, 0 to 1. */
+	progress: number | null,
+};
+
+export type WorkChoice = {
+	name: string,
+	works: number,
+};
+
+export type WorkForm = "manga" | "webtoon" | "light_novel" | "comic" | "book";
+
+export type WorkList = {
+	works: WorkCard[],
+	total: number,
+	genres: WorkChoice[],
+	audiences: WorkChoice[],
+	decades: WorkChoice[],
+};
+
+export type WorkPart = {
+	id: number,
+	name: string,
+	cover: string | null,
+	/**  Its file is here, and can be opened. */
+	here: boolean,
+	/**  Where, for "Show in folder". */
+	path: string | null,
+	standing: PartStanding,
+	progress: number | null,
+};
+
+export type WorkRail = {
+	key: string,
+	title: string,
+	works: WorkCard[],
+};
+
+export type WorkView = {
+	card: WorkCard,
+	makers: MakerView[],
+	genres: string[],
+	/**  "seinen", "shōjo": whom a manga is for. */
+	audience: string | null,
+	ended: number | null,
+	volumes: number | null,
+	chapters: number | null,
+	/**  How it begins, and where that was told. */
+	about: string | null,
+	article: string | null,
+	parts: WorkPart[],
+	next: OpenNext | null,
+	saved: boolean,
+	on_screen: HomeCard[],
+	to_watch: HomeCard[],
+	to_read: WorkCard[],
+};
 
 export type YearView = {
 	year: number,

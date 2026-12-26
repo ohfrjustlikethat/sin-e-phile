@@ -16,7 +16,7 @@ use sinephile_persistence::repositories::{
 };
 use sinephile_persistence::Db;
 use sinephile_search_engine::Semantic;
-use sinephile_taste::reading::{seen_near, works_near, KNOWN, SEEN};
+use sinephile_taste::reading::{near, seen_near, works_near, Library, KNOWN, SEEN};
 use sinephile_works::index::plain;
 use sinephile_works::WorkIndex;
 
@@ -202,16 +202,12 @@ async fn print(
     id: i64,
     pairs: &[sinephile_persistence::repositories::Pair],
 ) -> Result<(), EvalError> {
-    let Some(vector) = semantic.vector(id) else {
-        println!("\n{id}: no meaning");
-        return Ok(());
+    let library = Library {
+        index,
+        pairs,
+        reading: Some(&semantic.reading),
     };
-    let own: HashSet<i64> = pairs
-        .iter()
-        .filter(|p| p.work == id || p.title == id)
-        .flat_map(|p| [p.work, p.title])
-        .chain([id])
-        .collect();
+    let found = near(db, semantic, library, id, |_| true, 12).await?;
     let of = |w: &sinephile_persistence::repositories::WorkNames| {
         format!(
             "{} ({}, {}; {})",
@@ -221,8 +217,7 @@ async fn print(
             w.genres.join(", ")
         )
     };
-    let films = seen_near(db, semantic, &vector, SEEN, &own, 12).await?;
-    let described = MediaRepository::new(db).facts(&films).await?;
+    let described = MediaRepository::new(db).facts(&found.seen).await?;
     let own_facts = MediaRepository::new(db).facts(&[id]).await?;
     match index.get(id) {
         Some(w) => println!("\n== {}", of(w)),
@@ -232,7 +227,7 @@ async fn print(
         ),
     }
     println!("  to watch:");
-    for id in &films {
+    for id in &found.seen {
         if let Some(f) = described.iter().find(|f| f.id == *id) {
             println!(
                 "    {} ({}; {})",
@@ -243,14 +238,7 @@ async fn print(
         }
     }
     println!("  to read:");
-    for id in works_near(
-        &semantic.reading,
-        index,
-        &vector,
-        KNOWN,
-        |w| !own.contains(&w.id),
-        12,
-    ) {
+    for id in found.works {
         if let Some(w) = index.get(id) {
             println!("    {}", of(w));
         }
