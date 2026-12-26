@@ -10,40 +10,33 @@
 
 ## Where we are right now
 
-**Phase 24 — Binge Intelligence** (`in_progress`, branch `phase/24-binge-intelligence`)
+**Phase 25 — Live Channels** (`in_progress`, branch `phase/25-live-channels`)
 
-2 of 4 exit criteria met with evidence.
+0 of 5 exit criteria met with evidence.
 
-> The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch, now carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. Receives D106 (the film's own faces as references) and D107 (a sentence searched without the meaning files).
+> The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch is carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. The free live services SPEC named are not built in: their terms forbid it, and naming them breaks section 2.1 (SPEC A51, ADR-0065, on the phase's branch).
 
-### Subtasks — 8/9 complete
+### Subtasks — 0/5 complete
 
-- [x] **24.0** crates/segments: openings by sound shared between a season's episodes, their two edges by the pictures there; recaps by lines repeated from earlier episodes; credits by the picture; chapters where scenes change; named chapters first. Rules chosen on tuning sets, judged once on sealed ones. · `d093d66`
-- [x] **24.1** crates/binge and migration 0051: which copies to read and when, a stream read as it comes, prints kept, evidence by FFmpeg, habits; the reading thread behind everything else. · `afbb076`
-- [x] **24.2** The player: Skip intro, recap and credits (pad A, Enter), learnt from; the next episode made ready and played in the same player; the sleep timer (I02), Still watching? (I03), chapters listed (I08). · `c58d719`
-- [x] **24.3** Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71). · `5cdadf0`
-- [x] **24.4** Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10). · `5cdadf0`
-- [x] **24.5** Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13). · `5cdadf0`
-- [x] **24.6** D107 fixed and measured; D106 decided. · `c64dd78`
-- [x] **24.7** The evaluation: sealed sets of series labelled by eye before the detector sees them, one run each of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness. On the way: an episode nothing can play is not offered (c5866f0), a small show's episodes are read when its page opens (c0480a9), web streams get Skip intro (3cb6b41). · `bb6d8b2`
-- [~] **24.8** docs/specs/binge.md, the learning note, SETUP and the author's page, regression check, close.
+- [~] **25.0** crates/live: playlists (M3U, a service's own list), guides (XMLTV), channels found in them, the guide's films found in the catalogue, what to do about a channel that stops, recording. Migration 0052 and its repository. The player: a channel kept on the disk as it comes, a recording as a player of its own.
+- [ ] **25.1** The app: commands, the recordings kept running, a PC kept awake and woken for them, the closing question, what is over played from the service.
+- [ ] **25.2** The Live screen: channels, the guide as a timeline, recordings, playlists, on tonight; the player over a channel; all of it by mouse, keyboard and pad.
+- [ ] **25.3** Checked: a 5,000-channel list and its guide (E1, E2), switching (E3), a recording in the library (E4), channels that are dead (E5); every rule seen to fail; the audits; a real run.
+- [ ] **25.4** docs/specs/live.md, the learning note, SETUP and the documents, regression check, close.
 
 ### Exit criteria
 
-- [ ] **E1** Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures.
-      - *Evidence:* MEASURED, NOT MET: `eval intros <folder> <set>` (fixtures/intros/labels.tsv, labels committed before each set's one run; docs/eval-results.md 24.7). Five sealed sets, 76 series: wrong buttons 1 of 17 (C), 15 of 59 (D), 13 of 41 (E), 15 of 44 (F), 6 of 23 (G, 5a89cf2: 17 right, 20 rightly silent, 3 missed). After each set's faults were fixed, all 98 series, tuned on: 228 right, 28 wrong of 256 (bfb3abb).
-- [x] **E2** Next episode starts in < 1 s when prefetched.
-      - *Evidence:* docs/eval-results.md 24.7 (E2): in the real app (3cb6b41, debug build), press of the next-episode card to the first picture 62 and 74 ms for files on this PC, 627 to 642 ms from a web source answering in 80 ms at 4 MB/s, both made ready; target 1,000 ms.
-- [x] **E3** Detection runs in the background without affecting playback.
-      - *Evidence:* docs/eval-results.md 24.7 (E3): in the real app (ab30b11, debug build) a 1080p24 episode dropped 0 frames in 75 s while six episodes of its season were read behind it for 72 of them, 0 in 70 s with the app and its readers held to four logical processors, and 0 in 75 s from a web stream whose start was written out and read; 0 in 31 s with nothing to read. mpv's frame-drop-count, asked every second.
-- [ ] **E4** Failures are silent — no intro detected means no button, never a wrong button.
-      - *Evidence:* HALF MET: silence holds: on sealed sets F and G, 40 of 40 episodes that owe no button got none; without FFmpeg, on Tier 0 or with a first episode alone there is no button and nothing is said (crates/binge tests). A WRONG BUTTON STILL HAPPENS: sealed set G 3 of 23 skipped a six-second greeting (fixed since, bfb3abb), sealed set F 8 of 44 skipped some of the programme, worst 11 s (fixed in 5a89cf2). A press is undone by 'Go back' on the same button (PlayerScreen.test.tsx).
+- [ ] **E1** A user-supplied M3U with 5,000 channels imports and browses smoothly.
+- [ ] **E2** EPG parses and displays correctly with a usable timeline.
+- [ ] **E3** Channel switching takes < 3 s.
+- [ ] **E4** Recording works and produces a file the local library correctly identifies.
+- [ ] **E5** Dead channels are detected and marked rather than hanging.
 
 ---
 
 ## What's next
 
-Phase 24, 24.8, on branch phase/24-binge-intelligence (never pushed). Built, measured, and compared with Phase 23 (docs/eval-results.md, no regression); E1 and E4 are carried to Phase 28 with their numbers. The first pre-push run found the torrent engine could stop for good (librqbit 9.0.1; fixed by 9.1.0, tested in crates/torrent/tests/swarm.rs) and a test that raced; the second, two faults in how a web stream's opening is written (fixed: Player::holds, write_coming in order). Left: `python tools/prepush/run.py --push phase/24-binge-intelligence` (all checks), merge to main, tag phase-24, `python tools/phasedoc/generate.py --close 24`, then open Phase 25 (Live Channels).
+Phase 25 on branch phase/25-live-channels. 25.0 is committed there (cebdb73: crates/live, migration 0052, crates/player/src/live.rs; cb71e29: SPEC 4.13.0, ADR-0065, ADR-0066). Next, 25.1: src-tauri/src/commands/live.rs over sinephile_live, with player::begin_channel, a recordings loop, sinephile_desktop::win::wake_at, and closing.rs counting recordings; then the screens in src/features/live/. After Phase 26, report to the author.
 
 ---
 
@@ -83,8 +76,8 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 21 | Windows Platform Integration | C | 12, 19 | 2–3 | 2/5 |
 | [x] | 22 | Performance Engineering and the Low-End Path | B | 19 (21 optional) | 2 | 3/5 |
 | [x] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
-| [~] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 2/4 |
-| [ ] | 25 | Live Channels | D | 19 | 2 | 0/5 |
+| [x] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 2/4 |
+| [~] | 25 | Live Channels | D | 19 | 2 | 0/5 |
 | [ ] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 0/8 |
 | [ ] | 27 | Connected Playback | D | 11 | 2 | 0/5 |
 | [ ] | 28 | Hardening, Packaging, and Portfolio Finalisation | B | everything | 2–3 | 0/6 |
