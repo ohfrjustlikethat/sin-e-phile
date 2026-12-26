@@ -8,6 +8,7 @@ pub mod audio_out;
 mod ffi;
 #[cfg(windows)]
 pub mod host;
+mod patience;
 pub mod player;
 pub mod preview;
 pub mod screenshot;

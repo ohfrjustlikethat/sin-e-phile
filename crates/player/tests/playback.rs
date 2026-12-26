@@ -768,3 +768,54 @@ fn what_comes_of_a_stream_is_written_while_it_plays_and_its_end_on_its_own() {
         p.state().position.unwrap_or(0.0) > at + 0.2
     });
 }
+
+/// The clip from a server at a share of the speed it plays at, on a port of its own.
+fn slowly(file: PathBuf, share: f64) -> String {
+    use std::io::{Read, Write};
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/clip.mkv", server.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for client in server.incoming() {
+            let (Ok(mut client), Ok(bytes)) = (client, std::fs::read(&file)) else {
+                return;
+            };
+            std::thread::spawn(move || {
+                let _ = client.read(&mut [0; 4096]);
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    bytes.len()
+                );
+                let step = (bytes.len() as f64 / 6.0 * share / 20.0) as usize;
+                let mut sent = client.write_all(head.as_bytes());
+                for part in bytes.chunks(step.max(1)) {
+                    if sent.is_err() {
+                        return;
+                    }
+                    sent = client.write_all(part);
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            });
+        }
+    });
+    address
+}
+
+#[test]
+fn a_film_that_keeps_stopping_gathers_more_before_it_plays_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(&slowly(clip(dir.path()), 0.4), None).unwrap();
+    p.wait_loaded(Duration::from_secs(10)).unwrap();
+    p.wait_first_frame(Duration::from_secs(20)).unwrap();
+    let gathers = || p.property("cache-pause-wait").and_then(|w| w.parse().ok());
+    assert_eq!(gathers(), Some(1.0));
+    // The first stops may be the opening's own; then it is known that this one keeps stopping.
+    wait_until("it to stop again", || {
+        p.state().stall.is_some_and(|s| s.again)
+    });
+    assert!(gathers() >= Some(2.0), "{:?}", gathers());
+    // The next one opened starts afresh.
+    p.load(clip(dir.path()).to_str().unwrap(), None).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    assert_eq!(gathers(), Some(1.0));
+}

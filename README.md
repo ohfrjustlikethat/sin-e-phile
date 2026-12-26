@@ -397,6 +397,11 @@ Honestly:
   the parts they play, worked out on the PC against the film's own cast (on 193 captioned stills it named about one
   person in three, 1 of 94 names wrong, and kept silent when unsure); and subtitles for a film that has none, written from its own sound while you watch, in
   English whatever is spoken.
+- ✅ **Binge intelligence** (Phase 24): Skip intro, recap and credits, worked out on the PC by comparing a season's
+  episodes, or from a stream as it plays; the next episode's picture 62 to 74 ms after the press for files on the PC and
+  about 0.6 s for a web source; a show that remembers its sound, subtitles and their shift; night mode, two subtitle
+  languages at once, a repeated part, a sleep timer, "Still watching?", and a stall that says why; a whole season in one
+  press, or the next few episodes kept on the PC.
 - ⬜ Everything else described above this section
 
 ---

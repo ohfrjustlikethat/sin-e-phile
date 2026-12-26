@@ -480,6 +480,16 @@ which are compared with the published photos of that film's own cast and nobody 
 film that has none: Whisper listens on the PC and writes them while the film plays (`crates/whisper/src/film.rs`,
 `docs/specs/made-subtitles.md`). Both are fetched by choice, and a slower PC shows no sign that they exist.
 
+### Binge intelligence ✅ `Phase 24`
+
+A show knows its own shape. Behind everything else, FFmpeg reads each episode down to small prints of its sound and
+pictures; the stretch near the start that comes back in the other episodes is the opening, one that shows pieces of
+earlier episodes is a recap, and the credits are found from the end (`crates/segments`, `crates/binge`,
+`docs/specs/binge.md`). The player then offers Skip, learns what a person always skips, makes the next episode ready while
+this one ends, and plays it in the same window. A show remembers its sound, subtitles and their shift; a season is
+downloaded in one press or the next few kept; and the player gained night mode, a second subtitle language, a repeated
+part, a sleep timer and a reason when a stream stalls. A PC too slow for the reading has everything but the Skip buttons.
+
 ### Windows itself ✅ `Phase 21`
 
 Where the app meets Windows: Explorer's right-click entries, file and `magnet:` associations and start with Windows,

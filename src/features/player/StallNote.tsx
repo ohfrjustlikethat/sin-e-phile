@@ -20,7 +20,7 @@ export function StallNote({
       aria-label="Waiting for the film"
       className="absolute bottom-[var(--above-bar,96px)] left-3 w-[min(420px,44%)] rounded-sm bg-surface px-5 py-4"
     >
-      <p className="text-[17px] text-ink">Waiting for more of the film</p>
+      <p className="text-[17px] text-ink">{stall.again ? "The film keeps stopping" : "Waiting for more of the film"}</p>
       <p className="mt-1 text-[13px] text-ink-muted tabular-nums">{asked ?? why(stall)}</p>
       {onDownload && !asked && (
         <button

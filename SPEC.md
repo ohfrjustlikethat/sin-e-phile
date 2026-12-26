@@ -1671,18 +1671,18 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | ID | Improvement | Phase | Size | Done |
 |---|---|---|---|---|
 | I01 | "Start over" beside "Resume from 42:10", on the film page and on episode rows | 16 | S | 7776473 |
-| I02 | Sleep timer: stop in 30, 60 or 90 minutes, or at the end of this episode | 24 | S | |
-| I03 | "Still watching?" after three episodes played with no input | 24 | S | |
-| I04 | Night mode: the volume levelled so speech is audible and loud scenes are not, per profile | 24 | S | |
-| I05 | Per-series memory of the audio track, the subtitle track and the subtitle delay | 24 | S | |
-| I06 | Two subtitle languages at once | 24 | M | |
-| I07 | What is buffered shown on the seek bar for streams and torrents; a stall says why (peers, speed against what is needed) and offers "Download instead" | 24 | M | |
-| I08 | Chapter marks on the seek bar and a chapter list in the panel | 24 | S | |
-| I09 | A–B repeat | 24 | S | |
-| I10 | Automatic deinterlacing | 24 | S | |
-| I11 | "Try the next subtitle": one press when the chosen one is wrong | 24 | S | |
-| I12 | Play a random episode of a show | 24 | S | |
-| I13 | A whole season downloaded in one press; optionally the next N unwatched episodes of a followed show kept downloaded, from the user's own sources | 24 | M | |
+| I02 | Sleep timer: stop in 30, 60 or 90 minutes, or at the end of this episode | 24 | S | c58d719 |
+| I03 | "Still watching?" after three episodes played with no input | 24 | S | c58d719 |
+| I04 | Night mode: the volume levelled so speech is audible and loud scenes are not, per profile | 24 | S | 5cdadf0 |
+| I05 | Per-series memory of the audio track, the subtitle track and the subtitle delay | 24 | S | 5cdadf0 |
+| I06 | Two subtitle languages at once | 24 | M | 5cdadf0 |
+| I07 | What is buffered shown on the seek bar for streams and torrents; a stall says why (peers, speed against what is needed) and offers "Download instead" | 24 | M | 5cdadf0 |
+| I08 | Chapter marks on the seek bar and a chapter list in the panel | 24 | S | c58d719 |
+| I09 | A–B repeat | 24 | S | 5cdadf0 |
+| I10 | Automatic deinterlacing | 24 | S | 5cdadf0 |
+| I11 | "Try the next subtitle": one press when the chosen one is wrong | 24 | S | 5cdadf0 |
+| I12 | Play a random episode of a show | 24 | S | 5cdadf0 |
+| I13 | A whole season downloaded in one press; optionally the next N unwatched episodes of a followed show kept downloaded, from the user's own sources | 24 | M | 5cdadf0 |
 | I14 | The mouse in the player, verified and completed: a click pauses, a double-click is full screen, the wheel is volume, the pointer hides when idle | 19 | S | 3dfc91e |
 | I15 | Extras (featurettes, deleted scenes) offered under "Extras" on the film or show's page instead of being left out | 19 | M | 80922aa |
 | I16 | A screenshot key, saved to Pictures, with or without subtitles | 21 | S | 4f674a3 |
@@ -1742,7 +1742,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I50 | Ask before quitting mid-download; optionally keep downloading in the tray | 21 | M | 2a89b1f |
 | I51 | Connection health in Downloads: port reachable, DHT nodes, the bound adapter | 22 | S | 9700c1d |
 | I52 | Faster torrent starts: DHT state saved sooner and the best copy pre-started (D61, D63); an abandoned swarm removed (D69) | 22 | M | 6c80b28 |
-| I53 | Subtitle files inside a torrent used (D70); a stream hashed for subtitle lookup (D71) | 24 | M | |
+| I53 | Subtitle files inside a torrent used (D70); a stream hashed for subtitle lookup (D71) | 24 | M | 5cdadf0 |
 
 **Settings and the system**
 

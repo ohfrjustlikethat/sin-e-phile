@@ -198,6 +198,16 @@ peak is the alignment. Phase 10 solves for **offset and framerate scale** togeth
 because a 23.976-versus-25 fps mismatch is a multiplication, not an addition, and
 no constant offset can fix it.
 
+**Print (of sound or pictures)** *(Phase 24)* — A few bits that say what a tenth of a second sounds like, or what a
+picture's light and dark look like, so that two episodes can be compared by counting the bits that differ. It cannot be
+turned back into the sound or the picture.
+
+**Interlaced video** *(Phase 24)* — Old television drew every other line of the picture, then the lines between. Shown
+as it is on a modern screen, movement has combs at its edges; **deinterlacing** makes whole pictures of it.
+
+**Night mode (dynamic range compression)** *(Phase 24)* — Quiet speech is made louder and loud scenes quieter, so that
+one volume does for a whole film late at night.
+
 ---
 
 ## Rust, and this stack

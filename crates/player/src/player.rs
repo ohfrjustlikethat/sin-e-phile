@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::ffi::{self, Mpv};
+use crate::patience::{Patience, FIRST};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayerError {
@@ -72,6 +73,8 @@ struct Seen {
     shutdown: bool,
     /// How many times playback has (re)started: once after load, once after each seek.
     restarts: u64,
+    /// The last stop for want of more was not the first.
+    stops_again: bool,
 }
 
 /// A track as the UI lists it.
@@ -176,6 +179,8 @@ pub struct State {
 pub struct Stall {
     pub coming: Option<f64>,
     pub needed: Option<f64>,
+    /// It is not the first: the film keeps stopping.
+    pub again: bool,
 }
 
 pub struct Player {
@@ -720,6 +725,11 @@ impl Player {
             .get("hwdec-current")
             .filter(|v| !v.is_empty() && v != "no");
         let buffered_until = self.num("demuxer-cache-time");
+        // Asked once: inside the struct below, a lock is held until the whole of it is made.
+        let (started, again) = {
+            let seen = self.seen.0.lock().expect("seen");
+            (seen.first_frame_at.is_some(), seen.stops_again)
+        };
         State {
             position: self.num("time-pos"),
             duration: self.num("duration"),
@@ -732,10 +742,11 @@ impl Player {
             idle: self.flag("idle-active"),
             ended: self.flag("eof-reached"),
             seeking: self.flag("seeking"),
-            started: self.seen.0.lock().expect("seen").first_frame_at.is_some(),
+            started,
             stall: self.flag("paused-for-cache").then(|| Stall {
                 coming: self.num("cache-speed"),
                 needed: self.needed(),
+                again,
             }),
             chapter: self.num("chapter").filter(|c| *c >= 0.0).map(|c| c as i64),
             dropped_frames: self.num("frame-drop-count").map(|n| n as i64),
@@ -817,8 +828,28 @@ impl Drop for Player {
 
 /// The one thread that calls `mpv_wait_event`. It records load, first frame and end of
 /// file, wakes anyone waiting, and passes mpv's warnings to the log.
+///
+/// It also asks, a few times a second, whether the film has stopped for want of more of itself, and has mpv gather more
+/// before it plays on if that keeps happening (`patience`).
 fn pump(mpv: &Mpv, seen: &(Mutex<Seen>, Condvar), pointer: &Mutex<Option<PointerHandler>>) {
+    const LOOK: Duration = Duration::from_millis(200);
+    let began = Instant::now();
+    let (mut patience, mut looked, mut waiting) = (Patience::default(), began, false);
+    let gather = |seconds: f64| {
+        if let Err(error) = mpv.set_property("cache-pause-wait", &seconds.to_string()) {
+            tracing::warn!(%error, "how much to gather could not be set");
+        }
+    };
     loop {
+        if looked.elapsed() >= LOOK {
+            looked = Instant::now();
+            let waits = mpv.get_property("paused-for-cache").as_deref() == Some("yes");
+            if waits && !waiting {
+                gather(patience.stopped(began.elapsed().as_secs_f64()));
+                seen.0.lock().expect("seen").stops_again = patience.again;
+            }
+            waiting = waits;
+        }
         let ffi::Event {
             id,
             log: text,
@@ -849,11 +880,17 @@ fn pump(mpv: &Mpv, seen: &(Mutex<Seen>, Condvar), pointer: &Mutex<Option<Pointer
         }
         let mut s = seen.0.lock().expect("seen");
         match id {
-            ffi::MPV_EVENT_FILE_LOADED => s.loaded_at = Some(Instant::now()),
+            ffi::MPV_EVENT_FILE_LOADED => {
+                s.loaded_at = Some(Instant::now());
+                patience = Patience::default();
+                patience.jumped(began.elapsed().as_secs_f64());
+                gather(FIRST);
+            }
             // The first "playback restart" after a load is the first frame on screen
             // (or decoded, headless): mpv sends it once playback actually begins.
             ffi::MPV_EVENT_PLAYBACK_RESTART => {
                 s.restarts += 1;
+                patience.jumped(began.elapsed().as_secs_f64());
                 if s.first_frame_at.is_none() && s.loaded_at.is_some() {
                     s.first_frame_at = Some(Instant::now());
                 }

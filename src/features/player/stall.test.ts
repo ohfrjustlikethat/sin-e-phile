@@ -2,9 +2,11 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StallView } from "@/lib/ipc";
 import { pressed, repeatWords } from "./repeat";
-import { STALL_MS, useStall, why } from "./stall";
+import { LINGER_MS, STALL_MS, useStall, why } from "./stall";
 
-const stall = (coming: number | null, needed: number | null, peers: number | null): StallView => ({ coming, needed, peers });
+const stall = (coming: number | null, needed: number | null, peers: number | null, again = false): StallView => ({
+  coming, needed, peers, again,
+});
 
 describe("why a film stopped (Appendix F, I07)", () => {
   it("names the reason in the numbers that matter", () => {
@@ -33,6 +35,36 @@ describe("why a film stopped (Appendix F, I07)", () => {
     rerender({ s: null });
     expect(result.current).toBeNull();
     rerender({ s: stall(1, 2, null) });
+    expect(result.current).toBeNull();
+  });
+
+  it("speaks at once of a film that keeps stopping, and stays while it plays in between", () => {
+    const { result, rerender } = renderHook(({ s }) => useStall(s), {
+      initialProps: { s: stall(1, 2, null) as StallView | null },
+    });
+    act(() => vi.advanceTimersByTime(1000));
+    rerender({ s: null });
+    act(() => vi.advanceTimersByTime(4000));
+    expect(result.current).toBeNull();
+    const second = stall(3, 4, null, true);
+    rerender({ s: second });
+    expect(result.current).toEqual(second);
+    rerender({ s: null });
+    act(() => vi.advanceTimersByTime(LINGER_MS - 100));
+    expect(result.current).toEqual(second);
+    // It plays on: nothing is wrong any more.
+    act(() => vi.advanceTimersByTime(200));
+    expect(result.current).toBeNull();
+  });
+
+  it("says nothing of the last film over the next", () => {
+    const { result, rerender } = renderHook(({ s, film }) => useStall(s, film), {
+      initialProps: { s: stall(1, 2, null, true) as StallView | null, film: "one" },
+    });
+    rerender({ s: stall(1, 2, null, true), film: "one" });
+    rerender({ s: null, film: "one" });
+    expect(result.current).not.toBeNull();
+    rerender({ s: null, film: "two" });
     expect(result.current).toBeNull();
   });
 });

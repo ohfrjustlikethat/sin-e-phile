@@ -399,7 +399,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   // Appendix F: a part played over and over (I09), night mode (I04), and a stop to wait for the film (I07).
   const [repeat, setRepeat] = useState<Repeat | null>(null);
   const night = useNightMode();
-  const stall = useStall(!paused && state?.started ? state.stall : null);
+  const stall = useStall(!paused && state?.started ? state.stall : null, playing?.target);
   const [instead, setInstead] = useState<string | null>(null);
   useEffect(() => {
     setRepeat(null);

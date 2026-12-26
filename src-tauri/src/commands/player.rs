@@ -737,6 +737,8 @@ pub struct StallView {
     pub needed: Option<f64>,
     /// How many are sending it, when it is a torrent.
     pub peers: Option<u32>,
+    /// It is not the first stop: the film keeps stopping.
+    pub again: bool,
 }
 
 /// The swarm the player streams from, if it does: the engine's own count of what comes, which mpv sees only once a
@@ -751,6 +753,7 @@ fn stall_of(state: &AppState, stall: sinephile_player::Stall) -> StallView {
         coming: swarm.as_ref().map(|s| s.download_bps).or(stall.coming),
         needed: stall.needed,
         peers: swarm.map(|s| s.live_peers),
+        again: stall.again,
     }
 }
 

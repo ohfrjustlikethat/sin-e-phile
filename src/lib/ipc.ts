@@ -1963,6 +1963,8 @@ export type StallView = {
 	needed: number | null,
 	/**  How many are sending it, when it is a torrent. */
 	peers: number | null,
+	/**  It is not the first stop: the film keeps stopping. */
+	again: boolean,
 };
 
 /**  One line of the stats overlay (Phase 11: "statistics for nerds"). */

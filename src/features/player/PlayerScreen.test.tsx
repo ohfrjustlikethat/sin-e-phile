@@ -857,7 +857,7 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
   });
 
   it("says why a stream stopped once it has lasted, and hands it to Downloads (I07)", async () => {
-    const stall = { coming: 4.2e5, needed: 1.1e6, peers: 3 };
+    const stall = { coming: 4.2e5, needed: 1.1e6, peers: 3, again: false };
     await inTauri(async () => {
       render(<PlayerScreen />);
       await waitFor(() => expect(events.on["player-state"]).toBeDefined());

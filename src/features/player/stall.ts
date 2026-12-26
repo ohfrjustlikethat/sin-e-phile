@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { StallView } from "@/lib/ipc";
 
 /** A stop shorter than this is not worth a word: the film was only catching its breath. */
 export const STALL_MS = 3000;
+/** After the film plays on, the note stays this long: a film that keeps stopping would show and hide it by turns. */
+export const LINGER_MS = 8000;
 
 const rate = (bytes: number) =>
   bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB/s` : `${Math.max(1, Math.round(bytes / 1e3))} KB/s`;
@@ -17,17 +19,29 @@ export function why({ coming, needed, peers }: StallView): string {
   return `${who} is coming at ${rate(coming)}, and needs ${rate(needed)}.`;
 }
 
-/** The stop to speak of: one that has lasted `STALL_MS`, with its latest numbers. */
-export function useStall(stall: StallView | null): StallView | null {
-  const [lasting, setLasting] = useState(false);
+/**
+ * The stop to speak of, with its latest numbers: one that has lasted `STALL_MS`, or one that comes soon after another,
+ * however short. A slow source stops a film for a second at a time, again and again, and no one of them is long.
+ * `film` is what plays: what was said of the last one is not said of the next.
+ */
+export function useStall(stall: StallView | null, film?: string): StallView | null {
+  const [shown, setShown] = useState(false);
+  const last = useRef<StallView | null>(null);
+  if (stall) last.current = stall;
   const stopped = stall !== null;
+  const again = last.current?.again ?? false;
   useEffect(() => {
-    if (!stopped) {
-      setLasting(false);
+    last.current = null;
+    setShown(false);
+  }, [film]);
+  useEffect(() => {
+    if (stopped === again) {
+      // It keeps stopping: at once. Or it plays on after its only stop: gone at once.
+      setShown(stopped);
       return;
     }
-    const t = window.setTimeout(() => setLasting(true), STALL_MS);
+    const t = window.setTimeout(() => setShown(stopped), stopped ? STALL_MS : LINGER_MS);
     return () => window.clearTimeout(t);
-  }, [stopped]);
-  return lasting ? stall : null;
+  }, [stopped, again]);
+  return shown ? (stall ?? (last.current?.again ? last.current : null)) : null;
 }
