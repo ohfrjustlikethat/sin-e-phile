@@ -19,6 +19,9 @@ const DOWN: usize = HEIGHT / SPOT;
 const TOLD: i32 = 2;
 /// The fewest spots two pictures must both tell before they can be compared.
 const ENOUGH: u32 = 12;
+/// Two pictures of which one tells less than this share of what the other does are different ones, however well the few
+/// spots they both tell agree: a scene, laid against one that is fading in.
+const LOPSIDED: f32 = 0.35;
 /// How far from the picture's commonest brightness still counts as the same flat colour.
 const FLAT: usize = 5;
 
@@ -73,7 +76,9 @@ impl Look {
     pub fn apart(&self, other: &Self) -> Option<i32> {
         let both = self.told & other.told;
         let n = both.count_ones();
-        (n >= ENOUGH).then(|| ((self.bits ^ other.bits) & both).count_ones() as i32 * 64 / n as i32)
+        let (x, y) = (self.told.count_ones(), other.told.count_ones());
+        (n >= ENOUGH && x.min(y) as f32 >= x.max(y) as f32 * LOPSIDED)
+            .then(|| ((self.bits ^ other.bits) & both).count_ones() as i32 * 64 / n as i32)
     }
 }
 
@@ -110,6 +115,16 @@ mod tests {
         let blank = Look::of(&[12; BYTES]);
         assert!(blank.blank());
         assert_eq!(blank.apart(&Look::of(&picture(|x, _| x as u8 * 5))), None);
+    }
+
+    #[test]
+    fn a_scene_is_not_the_one_still_fading_in() {
+        let shot = Look::of(&picture(|x, y| (x * 5 + y) as u8));
+        // The same slope in its top two rows only: what little can be told agrees, and most of it cannot be.
+        let dim = Look::of(&picture(|x, y| if y < 8 { (x * 5) as u8 } else { 90 }));
+        assert!(!dim.blank());
+        assert_eq!(shot.apart(&dim), None);
+        assert_eq!(shot.apart(&shot), Some(0));
     }
 
     #[test]
