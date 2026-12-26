@@ -74,6 +74,9 @@ index is not bundled** and does not go on the allowlist: it is a URL the user pa
 like any other, which is both cleaner and consistent with §2.1's rule that no
 default URL ships.
 
+> **Amended 2026-12-26 by ADR-0065:** none of the three was added. Their terms were read when the phase was built, and
+> "unambiguously legal" could not be written about any of them.
+
 ## Consequences
 
 **Easier.** The guard can be strict without being noisy, because permitted sources
