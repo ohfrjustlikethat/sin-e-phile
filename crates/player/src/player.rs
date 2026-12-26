@@ -399,14 +399,28 @@ impl Player {
         self.prop("pause", if paused { "yes" } else { "no" })
     }
 
-    /// Write what comes of a stream to `path`, from `from` seconds on: what is here already, and the rest as it comes
-    /// (Phase 24). Nothing is fetched for it, and what is written can be read while it grows. Its own clock starts at
-    /// zero. One place at a time; it goes on until [`Player::stop_writing`], or another film.
+    /// Whether the place `at` seconds in can be written from, or gone back to without asking for it again. mpv counts a
+    /// passage as here only once the key frame after it, or the end, was read, and leaves out what it does not count.
+    pub fn holds(&self, at: f64) -> bool {
+        let state = self.get("demuxer-cache-state").unwrap_or_default();
+        let state: serde_json::Value = serde_json::from_str(&state).unwrap_or_default();
+        let place = |range: &serde_json::Value, side: &str| range.get(side)?.as_f64();
+        let ranges = state["seekable-ranges"].as_array().into_iter().flatten();
+        // The first picture of a film is often a little after its zero.
+        ranges
+            .filter_map(|r| place(r, "start").zip(place(r, "end")))
+            .any(|(from, to)| from <= at + 1.0 && to > at)
+    }
+
+    /// Write what comes of a stream to `path`, from `from` seconds on, once the player [`Player::holds`] it: what is
+    /// here already, and the rest as it comes (Phase 24). Nothing is fetched for it, and what is written can be read
+    /// while it grows. Its own clock starts at zero. One place at a time; it goes on until [`Player::stop_writing`], or
+    /// another film.
     pub fn write_coming(&self, path: &Path, from: f64) -> Result<(), PlayerError> {
         let (from, path) = (format!("{from:.3}"), path.to_string_lossy());
-        self.mpv
-            .command_async(&["dump-cache", &from, "no", &path])
-            .map_err(PlayerError::Mpv)
+        // Begun before this returns, and left running. Queued instead, a stop right after it could be done first, and
+        // the file was read before it was written (2026-12-26).
+        self.cmd(&["async", "dump-cache", &from, "no", &path])
     }
 
     /// Finish what [`Player::write_coming`] writes: when this returns, the file is whole and nobody has it open.

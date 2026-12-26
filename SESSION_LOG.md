@@ -3124,6 +3124,10 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   still coming (another episode of a season, or a download joining it) and a peer asking for its next piece took the same
   two locks in opposite orders, inside librqbit 9.0.1. A stuck test showed it; a new test asks for it (2 of 2 runs stopped)
   and passes with librqbit 9.1.0 (5 of 5), whose authors had met it too. Upgraded for that reason alone (rule 15).
+- **And by the one after it**: a test that failed only on a busy machine was right to. What a web stream brings was asked
+  to be written and to stop by two routes, and the stop could overtake; and mpv counts a passage as here only once the
+  next key frame was read, so a slow stream's opening was written without its first seconds. Both fixed (0 of 12 runs
+  passed under load, then 12 of 12); a real web series still ends its openings at 53.25 and 53.5 s.
 
 ### Phase 24 retrospective
 

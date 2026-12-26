@@ -739,10 +739,9 @@ fn what_comes_of_a_stream_is_written_while_it_plays_and_its_end_on_its_own() {
     p.wait_first_frame(Duration::from_secs(10)).unwrap();
     // From its start, as it comes: finished when asked, whole, and nobody's any more.
     let start = dir.path().join("start.mkv");
+    wait_until("its start to be held", || p.holds(0.0));
     p.write_coming(&start, 0.0).unwrap();
-    wait_until("it to be here", || {
-        p.state().buffered_until.unwrap_or(0.0) > 5.5
-    });
+    wait_until("all of it to be here", || all_here(&p));
     p.stop_writing().unwrap();
     let long = |path: &Path| {
         let out = Command::new("ffprobe")
@@ -767,6 +766,34 @@ fn what_comes_of_a_stream_is_written_while_it_plays_and_its_end_on_its_own() {
     wait_until("it to go on", || {
         p.state().position.unwrap_or(0.0) > at + 0.2
     });
+}
+
+/// The whole of what is playing is here, to its end.
+fn all_here(p: &Player) -> bool {
+    p.property("demuxer-cache-state")
+        .is_some_and(|s| s.contains("\"eof-cached\":true"))
+}
+
+#[test]
+fn a_slow_streams_opening_is_written_from_its_first_picture() {
+    // Written the moment it played, the opening lacked what was here already, its key frame with it (2026-12-26).
+    let dir = tempfile::tempdir().unwrap();
+    let p = player();
+    p.load(&slowly(clip(dir.path()), 1.5), None).unwrap();
+    p.wait_first_frame(Duration::from_secs(10)).unwrap();
+    wait_until("its start to be held", || p.holds(0.0));
+    let start = dir.path().join("start.mkv");
+    p.write_coming(&start, 0.0).unwrap();
+    wait_until("all of it to be here", || all_here(&p));
+    p.stop_writing().unwrap();
+    let out = Command::new("ffprobe")
+        .args(["-v", "error", "-select_streams", "v", "-count_packets"])
+        .args(["-show_entries", "stream=nb_read_packets", "-of", "csv=p=0"])
+        .arg(&start)
+        .output()
+        .unwrap();
+    let pictures: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
+    assert_eq!(pictures, 150);
 }
 
 /// The clip from a server at a share of the speed it plays at, on a port of its own.

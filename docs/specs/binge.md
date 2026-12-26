@@ -85,7 +85,8 @@ host who introduces each episode is the episode.
 
 - **A torrent** is on this PC as it comes, and FFmpeg reads it there.
 - **A web stream** is only in the player's memory, and asking its server again would fetch it twice. So the player
-  writes it to a file as it comes (mpv's `dump-cache`), its start and then its end, in `<data>/cache/coming`; each file
+  writes it to a file as it comes (mpv's `dump-cache`), once it holds the place (`Player::holds`: up to the next key
+  frame, or the passage lacks its first seconds), its start and then its end, in `<data>/cache/coming`; each file
   goes once it is read. The name kept for a web copy is its episode and its size, never its address, which may carry a
   key. It needs 5 GB free, and writes at most 2 GB of a start.
 - The start is read when 60, 120 and 240 seconds of it are here, so titles in the first minute are known within it.

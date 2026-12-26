@@ -183,7 +183,7 @@ pub(crate) fn tick(player: &sinephile_player::Player, s: &sinephile_player::Stat
     };
     let due = live.see(at, s.buffered_until.unwrap_or(at), duration);
     if let Some((dir, written)) = &mut now.coming {
-        match live.write(duration) {
+        match live.write(duration, |at| player.holds(at)) {
             Some(Write::From(from)) => {
                 let n = WRITTEN.fetch_add(1, Ordering::SeqCst);
                 let path = dir.join(format!("{}-{n}.mkv", std::process::id()));

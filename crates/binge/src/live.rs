@@ -88,8 +88,9 @@ impl Live {
         }
     }
 
-    /// What the player should write now. Asked after each [`Live::see`]; each answer is given once.
-    pub fn write(&mut self, duration: f64) -> Option<Write> {
+    /// What the player should write now. Asked after each [`Live::see`]; each answer is given once. `holds` says whether
+    /// the player can write from a place yet: begun sooner, the passage would lack its first seconds.
+    pub fn write(&mut self, duration: f64, holds: impl Fn(f64) -> bool) -> Option<Write> {
         let ((from, to), web) = (self.here?, self.web.as_mut()?);
         let ends = duration - f64::from(tail(duration));
         let (side, answer) = match web.writing {
@@ -100,6 +101,9 @@ impl Live {
             None if web.end && from <= ends && to >= ends => (Some(Side::End), Write::From(ends)),
             None => return None,
         };
+        if matches!(answer, Write::From(from) if !holds(from)) {
+            return None;
+        }
         web.writing = side;
         Some(answer)
     }
@@ -358,55 +362,64 @@ mod tests {
         let head = |secs, whole| Some(Due::Head { secs, whole });
         let mut live = Live::web(true, Some(500_000.0));
         assert_eq!(live.see(0.0, 80.0, 2700.0), None);
-        assert_eq!(live.write(2700.0), Some(Write::From(0.0)));
-        assert_eq!(live.write(2700.0), None, "once");
+        assert_eq!(
+            live.write(2700.0, |_| false),
+            None,
+            "the player cannot write from there yet"
+        );
+        assert_eq!(live.write(2700.0, |at| at < 9.0), Some(Write::From(0.0)));
+        assert_eq!(live.write(2700.0, |_| true), None, "once");
         assert_eq!(live.see(0.5, 80.0, 2700.0), head(60, false));
         live.done(Due::Head {
             secs: 60,
             whole: false,
         });
-        assert_eq!(live.write(2700.0), None, "the rest of it is still to come");
+        assert_eq!(
+            live.write(2700.0, |_| true),
+            None,
+            "the rest of it is still to come"
+        );
         // Everything comes at once: the end waits for the start to be read.
         assert_eq!(live.see(1.0, 2700.0, 2700.0), head(600, true));
         assert_eq!(live.see(1.5, 2700.0, 2700.0), None);
-        assert_eq!(live.write(2700.0), None);
+        assert_eq!(live.write(2700.0, |_| true), None);
         live.done(Due::Head {
             secs: 600,
             whole: true,
         });
-        assert_eq!(live.write(2700.0), Some(Write::Stop));
+        assert_eq!(live.write(2700.0, |_| true), Some(Write::Stop));
         let ends = 2700.0 - f64::from(tail(2700.0));
-        assert_eq!(live.write(2700.0), Some(Write::From(ends)));
+        assert_eq!(live.write(2700.0, |_| true), Some(Write::From(ends)));
         // Only its end was written, so not all of it can be heard.
         let end = Due::End { whole: false };
         assert_eq!(live.see(2.0, 2700.0, 2700.0), Some(end));
         live.done(end);
-        assert_eq!(live.write(2700.0), Some(Write::Stop));
-        assert_eq!(live.write(2700.0), None);
+        assert_eq!(live.write(2700.0, |_| true), Some(Write::Stop));
+        assert_eq!(live.write(2700.0, |_| true), None);
     }
 
     #[test]
     fn a_jump_stops_the_writing_and_a_film_writes_only_its_end() {
         let mut live = Live::web(true, None);
         live.see(0.0, 40.0, 2700.0);
-        assert_eq!(live.write(2700.0), Some(Write::From(0.0)));
+        assert_eq!(live.write(2700.0, |_| true), Some(Write::From(0.0)));
         live.see(1500.0, 1510.0, 2700.0);
-        assert_eq!(live.write(2700.0), Some(Write::Stop));
-        assert_eq!(live.write(2700.0), None);
+        assert_eq!(live.write(2700.0, |_| true), Some(Write::Stop));
+        assert_eq!(live.write(2700.0, |_| true), None);
         // Its end is written when it comes, and again if a jump back left it.
         live.see(1501.0, 2650.0, 2700.0);
-        assert!(matches!(live.write(2700.0), Some(Write::From(_))));
+        assert!(matches!(live.write(2700.0, |_| true), Some(Write::From(_))));
         live.see(100.0, 160.0, 2700.0);
-        assert_eq!(live.write(2700.0), Some(Write::Stop));
+        assert_eq!(live.write(2700.0, |_| true), Some(Write::Stop));
 
         let mut film = Live::web(false, Some(500_000.0));
         film.see(0.0, 700.0, 6000.0);
-        assert_eq!(film.write(6000.0), None);
+        assert_eq!(film.write(6000.0, |_| true), None);
         assert_eq!(film.see(0.2, 700.0, 6000.0), None);
         // The largest are written less of: here two minutes and a half.
         let mut large = Live::web(true, Some(13_333_333.0));
         large.see(0.0, 80.0, 2700.0);
-        large.write(2700.0);
+        large.write(2700.0, |_| true);
         assert_eq!(
             large.see(0.2, 170.0, 2700.0),
             Some(Due::Head {
