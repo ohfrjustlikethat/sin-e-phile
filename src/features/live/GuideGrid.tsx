@@ -102,7 +102,11 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
   // What is looked at: by focus, or by the pointer over it.
   const [here, setHere] = useState<At | null>(null);
   const [over, setOver] = useState<At | null>(null);
-  const wants = useRef(false);
+  /**
+   * The place that is to take the focus once it is in the page. Kept here and not read from `here`: with steps in quick
+   * succession an effect of the render before would send the focus back to where it was.
+   */
+  const wants = useRef<At | null>(null);
   /** The hour being looked at: up and down keep to it, whatever the programmes' own starts. */
   const hour = useRef(opened);
   const of = (w: At | null) => {
@@ -124,8 +128,8 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
   }, []);
   const land = useCallback(
     (row: number, p: ProgrammeView | null) => {
-      wants.current = true;
-      setHere({ row, start: p?.start ?? null });
+      wants.current = { row, start: p?.start ?? null };
+      setHere(wants.current);
       const a = p ? xOf(Math.max(from, p.start), from) : xOf(hour.current, from);
       // Of a long one, as much as says what it is.
       scrollTo(row, a, p ? Math.min(xOf(p.stop, from), a + 420) : a);
@@ -135,22 +139,24 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
 
   /** One step. False when there is nothing that way, and the page's own focus goes on. */
   const step = (direction: string): boolean => {
-    if (!here) return false;
-    const channel = at(here.row);
+    // From where the last step was going, if it has not arrived yet.
+    const place = wants.current ?? here;
+    if (!place) return false;
+    const channel = at(place.row);
     const mine = channel ? programmes(channel.id) : [];
     if (direction === "up" || direction === "down") {
-      const row = here.row + (direction === "down" ? 1 : -1);
+      const row = place.row + (direction === "down" ? 1 : -1);
       if (row < 0 || row >= count) return false;
       const to = at(row);
       land(row, to ? onAt(programmes(to.id), hour.current) : null);
       return true;
     }
     const next = direction === "right";
-    const p = here.start === null ? null : beside(mine, here.start, next);
+    const p = place.start === null ? null : beside(mine, place.start, next);
     // What is over is worth nothing unless it was kept.
     if (p && (p.stop > now || p.kept)) {
       hour.current = Math.max(p.start, from) + 60;
-      land(here.row, p);
+      land(place.row, p);
       return true;
     }
     return next;
@@ -159,9 +165,10 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
     hour.current = Math.min(until - 1800, Math.max(from, hour.current + seconds));
     const el = box.current;
     if (el) el.scrollLeft = xOf(hour.current, from) - (el.clientWidth - NAMES) / 6;
-    wants.current = true;
     const channel = here ? at(here.row) : undefined;
-    if (here && channel) setHere({ row: here.row, start: onAt(programmes(channel.id), hour.current)?.start ?? null });
+    if (!here || !channel) return;
+    wants.current = { row: here.row, start: onAt(programmes(channel.id), hour.current)?.start ?? null };
+    setHere(wants.current);
   };
   const does = useRef({ step, leap });
   does.current = { step, leap };
@@ -195,17 +202,20 @@ export function GuideGrid({ ask, onWatch, onChoose }: { ask: LiveAsk; onWatch: W
   }, []);
   // Focus follows once the place is in the page. A row whose guide came after it takes what is on at the hour.
   useEffect(() => {
-    if (!here) return;
-    const channel = at(here.row);
-    if (here.start === null && channel) {
+    const channel = here ? at(here.row) : undefined;
+    if (here && here.start === null && channel) {
       const p = onAt(programmes(channel.id), hour.current);
-      if (p) return setHere({ row: here.row, start: p.start });
+      if (p) {
+        const found = { row: here.row, start: p.start };
+        if (wants.current?.row === here.row) wants.current = found;
+        return setHere(found);
+      }
     }
-    if (!wants.current) return;
-    const el = box.current?.querySelector<HTMLElement>(`[data-at="${here.row}:${here.start ?? ""}"]`);
+    const to = wants.current;
+    const el = to && box.current?.querySelector<HTMLElement>(`[data-at="${to.row}:${to.start ?? ""}"]`);
     if (el) {
       el.focus({ preventScroll: true });
-      if (here.start !== null) wants.current = false;
+      if (to.start !== null) wants.current = null;
     }
   });
   // The first place to take the focus: what is on now, on the first channel.

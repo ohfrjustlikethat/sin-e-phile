@@ -122,8 +122,13 @@ describe("a channel on the screen (Phase 25)", () => {
     show();
     await waitFor(() => expect(commands.liveOpen).toHaveBeenCalledTimes(1));
     await says();
-    for (let i = 0; i < 4; i++) act(() => void sendPlayerIntent({ kind: "volume", delta: 5 }, "dpad"));
-    expect(await screen.findByRole("heading", { name: "Channel 7" })).toBeInTheDocument();
+    // As fast as a thumb is: each is said, and only the last is opened.
+    for (const name of ["Channel 4", "Channel 5", "Channel 6", "Channel 7"]) {
+      act(() => void sendPlayerIntent({ kind: "volume", delta: 5 }, "dpad"));
+      expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
+      await act(() => new Promise((r) => setTimeout(r, 40)));
+    }
+    expect(commands.liveOpen).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(commands.liveOpen).toHaveBeenCalledTimes(2));
     expect(commands.liveOpen).toHaveBeenLastCalledWith(7, false);
     expect(commands.playerClose).not.toHaveBeenCalled();

@@ -268,6 +268,19 @@ describe("the guide (Phase 25, E2)", () => {
     await waitFor(async () => expect(await cell(/^Now on 1,/)).toHaveFocus());
   });
 
+  it("steps pressed faster than the page draws are all taken", async () => {
+    show();
+    const first = await cell(/^Now on 1,/);
+    act(() => first.focus());
+    act(() => {
+      for (const key of ["ArrowRight", "ArrowDown", "ArrowDown"]) {
+        first.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      }
+    });
+    // At the hour the first step went to, the third channel is still on its first programme.
+    await waitFor(async () => expect(await cell(/^Now on 3,/)).toHaveFocus());
+  });
+
   it("the pad's steps are the guide's own, until there is nothing that way", async () => {
     show();
     const first = await cell(/^Now on 1,/);
