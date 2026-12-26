@@ -5864,6 +5864,8 @@ name = "sinephile-downloads"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "futures",
+ "image",
  "librqbit",
  "reqwest 0.12.24",
  "serde",
@@ -5871,6 +5873,8 @@ dependencies = [
  "sinephile-library",
  "sinephile-metadata-api",
  "sinephile-persistence",
+ "sinephile-reading",
+ "sinephile-sources",
  "sinephile-torrent",
  "source-protocol",
  "tempfile",

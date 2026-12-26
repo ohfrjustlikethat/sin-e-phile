@@ -10,7 +10,20 @@ import { WorkTile } from "../WorkTile";
  * After the last page: the next part, a press away; or, when that was the last there is, how it was, and what else is
  * like it.
  */
-export function After({ book, onNext, onLeave, focused }: { book: BookView; onNext: () => void; onLeave: () => void; focused: boolean }) {
+export function After({
+  book,
+  asked,
+  onNext,
+  onLeave,
+  focused,
+}: {
+  book: BookView;
+  /** The person's own sources were asked for what comes after. */
+  asked: boolean;
+  onNext: () => void;
+  onLeave: () => void;
+  focused: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const { halves, set } = useTitleRating(book.work);
   const next = book.after;
@@ -40,7 +53,7 @@ export function After({ book, onNext, onLeave, focused }: { book: BookView; onNe
         </>
       ) : (
         <>
-          <p className="mt-4 text-[14px] text-ink-muted">That is all of it that is on this PC.</p>
+          <p className="mt-4 text-[14px] text-ink-muted">{asked ? "That is all there is of it for now." : "That is all of it that is on this PC."}</p>
           <div className="mt-7 flex items-center gap-4">
             <StarRating value={halves} onChange={set} />
           </div>

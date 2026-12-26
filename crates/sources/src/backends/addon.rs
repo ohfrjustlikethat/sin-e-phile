@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use sinephile_metadata_api::{Request, Transport};
 use source_protocol::wire::{
-    parse_find, parse_resolve, ResolveRequest, MAX_FIND_RESPONSE_BYTES, MAX_RESOLVE_RESPONSE_BYTES,
+    max_find_bytes, parse_find, parse_resolve, ResolveRequest, MAX_PAGES_RESPONSE_BYTES,
 };
 use source_protocol::{
     async_trait, AddonManifest, BackendCapabilities, Manifest, MediaQuery, PlayableStream,
@@ -78,10 +78,14 @@ impl SourceBackend for AddonBackend {
     async fn find(&self, query: &MediaQuery) -> Result<Vec<SourceCandidate>, SourceError> {
         let body = serde_json::to_string(query).expect("a query always serialises");
         let text = self
-            .post(&self.manifest.endpoints.find, body, MAX_FIND_RESPONSE_BYTES)
+            .post(
+                &self.manifest.endpoints.find,
+                body,
+                max_find_bytes(query.kind),
+            )
             .await?;
-        let (candidates, dropped) =
-            parse_find(text.as_bytes()).map_err(|e| SourceError::InvalidResponse(e.to_string()))?;
+        let (candidates, dropped) = parse_find(text.as_bytes(), query.kind)
+            .map_err(|e| SourceError::InvalidResponse(e.to_string()))?;
         if dropped > 0 {
             tracing::info!(addon = %self.id, dropped, "ignored malformed candidates");
         }
@@ -97,7 +101,7 @@ impl SourceBackend for AddonBackend {
             .post(
                 &self.manifest.endpoints.resolve,
                 body,
-                MAX_RESOLVE_RESPONSE_BYTES,
+                MAX_PAGES_RESPONSE_BYTES,
             )
             .await?;
         parse_resolve(text.as_bytes()).map_err(|e| SourceError::InvalidResponse(e.to_string()))

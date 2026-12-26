@@ -35,6 +35,12 @@ export const commands = {
 	madeFrom: (id: number) => typedError<WorkCard[], string>(__TAURI_INVOKE("made_from", { id })),
 	/**  What is like one title, watched or read (`suggest::near`). Asked for apart from the page itself, which does not wait. */
 	likeIt: (id: number) => typedError<LikeIt, string>(__TAURI_INVOKE("like_it", { id })),
+	/**  What the sources have of a work. `language` is the one to read in from now on, when somebody chose. */
+	fromSources: (id: number, language: string | null) => typedError<FromSources, string>(__TAURI_INVOKE("from_sources", { id, language })),
+	/**  The part a source offers under this number, made one of the work's so that it can be opened and its place kept. */
+	takePart: (work: number, part: PartKey) => typedError<number, string>(__TAURI_INVOKE("take_part", { work, part })),
+	/**  What is before and after an open book. The one after it is fetched now, if it is not here. */
+	bookAround: (part: number) => typedError<Around, string>(__TAURI_INVOKE("book_around", { part })),
 	/**  Mark a part, or every part of a work, read or not. */
 	markRead: (id: number, whole: boolean, read: boolean) => typedError<null, string>(__TAURI_INVOKE("mark_read", { id, whole, read })),
 	/**
@@ -1096,6 +1102,14 @@ export type AniListStatus = {
 	last_error: string | null,
 };
 
+/**  What is before and after a part, those the person's sources have among them. */
+export type Around = {
+	/**  Some source of theirs was asked. */
+	asked: boolean,
+	before: Beside | null,
+	after: Beside | null,
+};
+
 export type ArtworkView = {
 	/**  The keyless posters are switched on for this profile. */
 	posters: boolean,
@@ -1173,6 +1187,18 @@ export type Beside = {
 	part: number,
 	name: string,
 	cover: string | null,
+};
+
+/**  How far a chapter that is being fetched has come (`book-coming`). */
+export type BookComing = {
+	part: number,
+	name: string,
+	/**  Which source has it. */
+	from: string,
+	/**  Pages, or bytes where it is one file: none is larger than two gigabytes. */
+	done: number,
+	of: number | null,
+	pages: boolean,
 };
 
 export type BookMark = {
@@ -1519,6 +1545,20 @@ export type FacesView = {
 export type Facet = {
 	name: string,
 	count: number,
+};
+
+/**  A work's parts, those the person's sources have among them. */
+export type FromSources = {
+	/**  Some source of theirs has things to read. Where none has, everything else is empty. */
+	asked: boolean,
+	/**  Those that did not answer, by name. */
+	silent: string[],
+	/**  How many parts a source has that are not on this PC. */
+	offered: number,
+	parts: WorkPart[],
+	next: OpenNext | null,
+	languages: string[],
+	language: string | null,
 };
 
 export type GapView = {
@@ -1932,6 +1972,13 @@ export type PageSize = {
 	/**  0 for a page that is not unpacked yet, or is damaged. */
 	width: number,
 	height: number,
+};
+
+/**  What a part is called and numbered: enough to find it by among what is offered. */
+export type PartKey = {
+	name: string,
+	volume: number | null,
+	chapter: number | null,
 };
 
 export type PartStanding = "unread" | "begun" | "finished";
@@ -2922,10 +2969,16 @@ export type WorkPart = {
 	cover: string | null,
 	/**  Its file is here, and can be opened. */
 	here: boolean,
+	/**  That file was fetched to be read, and goes again when room is wanted. */
+	fetched: boolean,
 	/**  Where, for "Show in folder". */
 	path: string | null,
 	standing: PartStanding,
 	progress: number | null,
+	volume: number | null,
+	chapter: number | null,
+	/**  The person's own source that has it, whether or not it is here too. */
+	from: string | null,
 };
 
 export type WorkRail = {

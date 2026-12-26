@@ -105,6 +105,7 @@ mod tests {
 
     fn cand(title: &str, year: Option<u16>) -> SourceCandidate {
         SourceCandidate {
+            part: Default::default(),
             key: title.into(),
             title: title.into(),
             year,

@@ -23,6 +23,22 @@ pub struct MediaQuery {
     pub season: Option<u32>,
     #[serde(default)]
     pub episode: Option<u32>,
+    /// Present only for something to read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<Form>,
+}
+
+/// What kind of work something to read is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Form {
+    Manga,
+    Webtoon,
+    Comic,
+    LightNovel,
+    Book,
+    #[serde(other)]
+    Unknown,
 }
 
 impl MediaQuery {
@@ -34,6 +50,7 @@ impl MediaQuery {
             ids: ExternalIds::default(),
             season: None,
             episode: None,
+            form: None,
         }
     }
 }
@@ -56,6 +73,9 @@ pub struct ExternalIds {
 pub enum MediaKind {
     Film,
     Episode,
+    /// The parts of a work to read: chapters, volumes, issues, or the one file that is a book. Asked for all at once,
+    /// by the work: unlike a show's episodes, no catalogue lists a manga's chapters.
+    Chapter,
     #[serde(other)]
     Unknown,
 }
@@ -81,8 +101,12 @@ pub enum Transport {
 pub struct SourceCandidate {
     /// Opaque to everyone but the backend that made it: what `resolve` is given back.
     pub key: String,
-    /// What the source calls it — which is not always what was asked for.
+    /// What the source calls it — which is not always what was asked for. Only a numbered part may have no name.
+    #[serde(default)]
     pub title: String,
+    /// Which part it is, of something to read.
+    #[serde(flatten)]
+    pub part: PartNumbers,
     #[serde(default)]
     pub year: Option<u16>,
     pub transport: Transport,
@@ -112,6 +136,15 @@ pub struct SourceCandidate {
     /// Filled in by the resolver, never trusted from a backend.
     #[serde(default)]
     pub provenance: Provenance,
+}
+
+/// A chapter's or a volume's number. Chapters are numbered 10.5 too. Neither, for a work that is one file.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct PartNumbers {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapter: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -237,6 +270,10 @@ pub enum PlayableStream {
         /// alone, but slowly. Supplied by the source at runtime; the app ships none.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         trackers: Vec<String>,
+    },
+    /// A chapter as its pages: the addresses of its pictures, in order.
+    Pages {
+        urls: Vec<String>,
     },
 }
 

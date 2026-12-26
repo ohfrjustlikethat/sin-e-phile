@@ -45,6 +45,9 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::reading::work,
             commands::reading::made_from,
             commands::reading::like_it,
+            commands::offers::from_sources,
+            commands::offers::take_part,
+            commands::offers::book_around,
             commands::reading::mark_read,
             commands::reading::choose_work,
             commands::reading::open_book,
@@ -363,6 +366,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::made::SubtitlesMade>()
         .typ::<commands::faces::FacesModelProgress>()
         .typ::<commands::live::LiveStateView>()
+        .typ::<commands::offers::BookComing>()
         .typ::<commands::live::LiveCheckView>()
         .typ::<commands::closing::StillRunning>()
 }
@@ -436,7 +440,7 @@ pub fn run() {
             commands::binge::start(app.handle().clone());
             tauri::async_runtime::spawn(commands::downloads::downloads_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::season::top_up_loop(app.handle().clone()));
-            tauri::async_runtime::spawn(commands::reading::upkeep());
+            tauri::async_runtime::spawn(commands::reading::upkeep(app.handle().clone()));
             tauri::async_runtime::spawn(commands::live::recordings_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::live::keep_current(app.handle().clone()));
             tauri::async_runtime::spawn(commands::home::warm_models(app.handle().clone()));

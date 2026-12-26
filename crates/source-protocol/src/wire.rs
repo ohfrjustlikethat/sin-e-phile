@@ -15,11 +15,19 @@
 use serde::{Deserialize, Serialize};
 
 use crate::manifest::{bounded_json, check_text, check_url, malformed, ManifestError};
-use crate::types::{PlayableStream, SourceCandidate};
+use crate::types::{MediaKind, PartNumbers, PlayableStream, SourceCandidate};
 
 pub const MAX_FIND_RESPONSE_BYTES: usize = 1024 * 1024;
 pub const MAX_RESOLVE_RESPONSE_BYTES: usize = 16 * 1024;
 pub const MAX_CANDIDATES: usize = 200;
+/// A long manga has more than a thousand chapters, each in several languages, and all are asked for at once.
+pub const MAX_PARTS: usize = 5_000;
+pub const MAX_PARTS_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+/// A volume read page by page, each an address.
+pub const MAX_PAGES: usize = 1_000;
+pub const MAX_PAGES_RESPONSE_BYTES: usize = 1024 * 1024;
+/// Nothing is numbered higher, and nothing below nought.
+pub const MAX_PART_NUMBER: f64 = 99_999.0;
 pub const MAX_KEY_CHARS: usize = 2048;
 pub const MAX_TITLE_CHARS: usize = 300;
 pub const MAX_LANGUAGES: usize = 16;
@@ -42,43 +50,78 @@ pub struct ResolveResponse {
 
 /// Parse a find response. Returns the candidates that passed, and how many did not —
 /// the count is for the health line ("3 results ignored as malformed"), not an error.
-pub fn parse_find(bytes: &[u8]) -> Result<(Vec<SourceCandidate>, usize), ManifestError> {
-    let text = bounded_json(bytes, MAX_FIND_RESPONSE_BYTES)?;
+pub fn parse_find(
+    bytes: &[u8],
+    kind: MediaKind,
+) -> Result<(Vec<SourceCandidate>, usize), ManifestError> {
+    let text = bounded_json(bytes, max_find_bytes(kind))?;
     let r: FindResponse = serde_json::from_str(text).map_err(malformed)?;
     let total = r.candidates.len();
     let kept: Vec<SourceCandidate> = r
         .candidates
         .into_iter()
-        .take(MAX_CANDIDATES)
+        .take(max_candidates(kind))
         .filter_map(clean)
         .collect();
     let dropped = total - kept.len();
     Ok((kept, dropped))
 }
 
+/// How many answers one addon may give to one question.
+pub fn max_candidates(kind: MediaKind) -> usize {
+    match kind {
+        MediaKind::Chapter => MAX_PARTS,
+        _ => MAX_CANDIDATES,
+    }
+}
+
+/// And how long they may be together.
+pub fn max_find_bytes(kind: MediaKind) -> usize {
+    match kind {
+        MediaKind::Chapter => MAX_PARTS_RESPONSE_BYTES,
+        _ => MAX_FIND_RESPONSE_BYTES,
+    }
+}
+
 pub fn parse_resolve(bytes: &[u8]) -> Result<PlayableStream, ManifestError> {
-    let text = bounded_json(bytes, MAX_RESOLVE_RESPONSE_BYTES)?;
+    let text = bounded_json(bytes, MAX_PAGES_RESPONSE_BYTES)?;
     let r: ResolveResponse = serde_json::from_str(text).map_err(malformed)?;
+    // Only a list of pages has any reason to be long.
+    if !matches!(r.stream, PlayableStream::Pages { .. }) {
+        bounded_json(bytes, MAX_RESOLVE_RESPONSE_BYTES)?;
+    }
     check_stream(&r.stream)?;
     Ok(r.stream)
 }
 
-/// A remote stream may be HTTP(S) or a torrent; never a file on this machine.
-pub fn check_stream(stream: &PlayableStream) -> Result<(), ManifestError> {
-    let refuse = |problem: &str| ManifestError::Field {
+fn refuse(problem: &str) -> ManifestError {
+    ManifestError::Field {
         field: "stream",
         problem: problem.into(),
-    };
+    }
+}
+
+/// An address on the web, with nobody's password in it.
+fn check_web(url: &str) -> Result<(), ManifestError> {
+    let parsed = url::Url::parse(url).map_err(|_| refuse("is not a valid web address"))?;
+    if !matches!(parsed.scheme(), "https" | "http") || parsed.host().is_none() {
+        return Err(refuse("must be an http or https address"));
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err(refuse("contains a user name or password"));
+    }
+    Ok(())
+}
+
+/// A remote stream may be HTTP(S), pages there, or a torrent; never a file on this machine.
+pub fn check_stream(stream: &PlayableStream) -> Result<(), ManifestError> {
     match stream {
-        PlayableStream::Http { url, .. } => {
-            let parsed = url::Url::parse(url).map_err(|_| refuse("is not a valid web address"))?;
-            if !matches!(parsed.scheme(), "https" | "http") || parsed.host().is_none() {
-                return Err(refuse("must be an http or https address"));
+        PlayableStream::Http { url, .. } => check_web(url),
+        PlayableStream::Pages { urls } => {
+            if urls.is_empty() || urls.len() > MAX_PAGES {
+                return Err(refuse("must have between one page and a thousand"));
             }
-            if !parsed.username().is_empty() || parsed.password().is_some() {
-                return Err(refuse("contains a user name or password"));
-            }
-            Ok(())
+            urls.iter().try_for_each(|url| check_web(url))
         }
         PlayableStream::Torrent {
             info_hash,
@@ -116,7 +159,9 @@ fn clean(mut c: SourceCandidate) -> Option<SourceCandidate> {
     if c.key.is_empty() || c.key.chars().count() > MAX_KEY_CHARS {
         return None;
     }
-    check_text("title", &c.title, 1, MAX_TITLE_CHARS).ok()?;
+    // Many a chapter has a number and no name.
+    let numbered = c.part != PartNumbers::default();
+    check_text("title", &c.title, usize::from(!numbered), MAX_TITLE_CHARS).ok()?;
     if c.languages.len() > MAX_LANGUAGES || c.subtitles.len() > MAX_LANGUAGES {
         return None;
     }
@@ -125,6 +170,14 @@ fn clean(mut c: SourceCandidate) -> Option<SourceCandidate> {
         .iter()
         .chain(&c.subtitles)
         .all(|l| is_language_tag(l))
+    {
+        return None;
+    }
+    let numbers = [c.part.volume, c.part.chapter];
+    if numbers
+        .iter()
+        .flatten()
+        .any(|n| !(0.0..=MAX_PART_NUMBER).contains(n))
     {
         return None;
     }
@@ -162,7 +215,64 @@ mod tests {
     use super::*;
 
     fn find(json: &str) -> (Vec<SourceCandidate>, usize) {
-        parse_find(json.as_bytes()).unwrap()
+        parse_find(json.as_bytes(), MediaKind::Film).unwrap()
+    }
+
+    #[test]
+    fn a_works_parts_come_numbered_and_all_at_once() {
+        let parts = |json: &str| parse_find(json.as_bytes(), MediaKind::Chapter).unwrap();
+        let (kept, dropped) = parts(
+            r#"{"candidates":[
+                {"key":"a","title":"The Ferry","transport":"http","volume":2,"chapter":10.5,"languages":["en"]},
+                {"key":"b","transport":"http","volume":1},
+                {"key":"n","title":"","transport":"http"},
+                {"key":"c","title":"Below nought","transport":"http","chapter":-1},
+                {"key":"d","title":"Beyond counting","transport":"http","chapter":1e12}
+            ]}"#,
+        );
+        let of = |volume, chapter| PartNumbers { volume, chapter };
+        let numbers: Vec<PartNumbers> = kept.iter().map(|c| c.part).collect();
+        assert_eq!(
+            (numbers, dropped),
+            (vec![of(Some(2.0), Some(10.5)), of(Some(1.0), None)], 3)
+        );
+        // Of a film no more than two hundred are looked at; of a manga, every chapter.
+        let one = r#"{"key":"k","title":"T","transport":"http","chapter":1}"#;
+        let body = format!(r#"{{"candidates":[{}]}}"#, vec![one; 1_200].join(","));
+        assert_eq!(parts(&body).0.len(), 1_200);
+        assert_eq!(find(&body).0.len(), MAX_CANDIDATES);
+        // And what is sent back says nothing of numbers for a film.
+        assert!(!serde_json::to_string(
+            &find(r#"{"candidates":[{"key":"k","title":"T","transport":"http"}]}"#).0
+        )
+        .unwrap()
+        .contains("chapter"));
+    }
+
+    #[test]
+    fn a_chapter_may_be_its_pages_and_each_is_an_address_on_the_web() {
+        let pages = |urls: &[&str]| {
+            let stream = PlayableStream::Pages {
+                urls: urls.iter().map(|u| (*u).to_owned()).collect(),
+            };
+            parse_resolve(
+                serde_json::json!({ "stream": stream })
+                    .to_string()
+                    .as_bytes(),
+            )
+        };
+        assert!(pages(&["https://cdn.example/1.jpg", "https://cdn.example/2.jpg"]).is_ok());
+        for bad in ["file:///C:/x.jpg", "https://a:b@cdn.example/1.jpg", "1.jpg"] {
+            assert!(pages(&["https://cdn.example/1.jpg", bad]).is_err(), "{bad}");
+        }
+        assert!(pages(&[]).is_err());
+        assert!(pages(&vec!["https://cdn.example/1.jpg"; MAX_PAGES + 1]).is_err());
+        // A long answer is for a long list of pages, and for nothing else.
+        let long = "x".repeat(MAX_RESOLVE_RESPONSE_BYTES);
+        assert!(pages(&[&format!("https://cdn.example/{long}.jpg")]).is_ok());
+        let film =
+            format!(r#"{{"stream":{{"kind":"http","url":"https://cdn.example/{long}.mp4"}}}}"#);
+        assert!(parse_resolve(film.as_bytes()).is_err());
     }
 
     #[test]

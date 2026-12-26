@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, EmptyState, Skeleton, TypographicCard } from "@/design-system";
+import { Button, EmptyState, Select, Skeleton, TypographicCard } from "@/design-system";
 import { POSTER } from "@/design-system/focus/transition";
 import { ListsAction } from "@/features/detail/ListsAction";
 import { ICONS, RoundAction } from "@/features/detail/RoundAction";
 import { TitleRail } from "@/features/home/TitleRail";
 import { RateRow } from "@/features/ratings/TitleRating";
-import { commands, type WorkCard, type WorkPart, type WorkView } from "@/lib/ipc";
+import { commands, type FromSources, type WorkCard, type WorkPart, type WorkView } from "@/lib/ipc";
 import { openSettingsAt } from "@/lib/openSettings";
+import { languageName } from "@/lib/playbackChoice";
 import { toast } from "@/lib/toast";
 import { useUi } from "@/lib/store";
-import { FORM_NAMES, ok, READING, useLikeIt, useReadingChanges, useWork } from "./data";
+import { FORM_NAMES, idOf, ok, READING, useFromSources, useLikeIt, useWork } from "./data";
 import { audienceSaid } from "./WorkIndex";
 import { WorkRail } from "./WorkRail";
 
@@ -19,20 +20,23 @@ import { WorkRail } from "./WorkRail";
  * parts, and what goes with it: the films and shows made from it, what is like it to watch and to read.
  */
 export function WorkScreen({ id }: { id: number }) {
-  useReadingChanges();
   const work = useWork(id);
   const client = useQueryClient();
   const openBook = useUi((s) => s.openBook);
-  const v = work.data ?? null;
+  // What the person's own sources have is put among what is here as soon as they have said.
+  const sources = useFromSources(id);
+  const offered = sources.data?.asked ? sources.data : null;
+  const v = work.data && offered ? { ...work.data, parts: offered.parts.filter(matters), next: offered.next } : (work.data ?? null);
   const like = useLikeIt(id).data;
 
   // As on a film's page: the wide button has the focus as the page opens, unless something else has it.
   const main = useRef<HTMLButtonElement>(null);
   const loaded = v !== null;
+  const opensSomething = Boolean(v?.next);
   useEffect(() => {
     const at = document.activeElement;
     if (loaded && (!at || at === document.body)) main.current?.focus();
-  }, [loaded, id]);
+  }, [loaded, opensSomething, id]);
 
   const again = () => {
     for (const key of [READING, ["watchlisted", id], ["watchlist"], ["home"], ["watch-stats"]]) {
@@ -41,10 +45,22 @@ export function WorkScreen({ id }: { id: number }) {
   };
   const save = useMutation({ mutationFn: (on: boolean) => ok(commands.setWatchlisted(id, on)), onSettled: again });
   const mark = useMutation({
-    mutationFn: ({ part, read }: { part: number | null; read: boolean }) => ok(commands.markRead(part ?? id, part === null, read)),
+    mutationFn: async ({ part, read }: { part: WorkPart | null; read: boolean }) =>
+      ok(commands.markRead(part ? await idOf(id, part) : id, part === null, read)),
     onSettled: again,
     onError: (e) => toast(`Not marked: ${e.message}`, "danger"),
   });
+
+  const open = (part: WorkPart) => {
+    if (part.id > 0) return openBook(part.id);
+    void idOf(id, part)
+      .then(openBook)
+      .catch((e: Error) => toast(`Not opened: ${e.message}`, "danger"));
+  };
+  const speak = async (language: string) => {
+    const said = await commands.fromSources(id, language);
+    if (said.status === "ok") client.setQueryData([...READING, "from-sources", id], said.data);
+  };
 
   if (work.isPending) {
     return (
@@ -59,10 +75,12 @@ export function WorkScreen({ id }: { id: number }) {
   if (!v) return <EmptyState title="Not found" body={work.error?.message ?? "This work is no longer in the catalogue."} />;
 
   const { card, next } = v;
-  const here = v.parts.filter((p) => p.here);
+  const here = v.parts.filter(owned);
   const finished = v.parts.length > 0 && v.parts.every((p) => p.standing === "finished") && !partWay(v);
   const opens = v.parts.find((p) => p.id === next?.part);
   const left = opens?.standing === "begun" && opens.progress !== null ? Math.max(1, Math.round(opens.progress * 100)) : null;
+  // The button says which it is; what it is called goes under it.
+  const [which, called] = apartName(next?.name ?? "");
   // One file that is the whole of it needs no name of its own.
   const only = v.parts.length === 1;
   const byline = [
@@ -88,17 +106,18 @@ export function WorkScreen({ id }: { id: number }) {
                   size="lg"
                   data-pad-down="work-save"
                   className="h-16 w-full text-[17px]"
-                  onClick={() => openBook(next.part)}
+                  onClick={() => (opens ? open(opens) : openBook(next.part))}
                 >
                   {next.begun ? "Go on" : opens?.standing === "finished" ? "Read again" : "Read"}
-                  {!only && `: ${next.name}`}
+                  {!only && `: ${which}`}
                 </Button>
                 <p className="mt-3 text-sm text-ink-muted">
-                  {left !== null ? `${left}% of the way through${only ? "" : ` ${next.name}`}` : whatIsHere(v)}
+                  {called && <span className="mr-3 text-ink">{called}</span>}
+                  {left !== null ? `${left}% of the way through${only ? "" : ` ${which}`}` : whatIsHere(v)}
                 </p>
               </>
             ) : (
-              <NotHere work={v} button={main} />
+              <NotHere work={v} sources={offered} asking={sources.isPending} button={main} />
             )}
           </div>
 
@@ -140,8 +159,10 @@ export function WorkScreen({ id }: { id: number }) {
           {!only && v.parts.length > 0 && (
             <Parts
               parts={v.parts}
-              onOpen={openBook}
-              onMark={(part) => mark.mutate({ part: part.id, read: part.standing !== "finished" })}
+              sources={offered}
+              onOpen={open}
+              onLanguage={(l) => void speak(l)}
+              onMark={(part) => mark.mutate({ part, read: part.standing !== "finished" })}
             />
           )}
           {here.length > 0 && <FixWork id={id} title={card.title} files={here.length} />}
@@ -192,14 +213,39 @@ export function partWay(v: Known): boolean {
   return all === null || Number(said[2]) < all;
 }
 
+/** "Chapter 93: The Pier" as the number it goes by and the name it has. */
+export function apartName(name: string): [string, string | null] {
+  const said = /^((?:Volume|Chapter|Issue)s? [\d.–]+): (.+)$/.exec(name);
+  return said ? [said[1]!, said[2]!] : [name, null];
+}
+
 /** "Chapter 162" in the middle of a sentence; anything else keeps the name it has. */
 const midSentence = (name: string) => name.replace(/^(Volume|Chapter|Issue)\b/, (w) => w.toLowerCase());
+
+/** "Tidewater", "Tidewater and Low Tide", "3 of your sources". */
+function sourcesOf(parts: WorkPart[]): string {
+  const names = [...new Set(parts.flatMap((p) => p.from ?? []))];
+  return names.length > 2 ? `${names.length} of your sources` : names.join(" and ");
+}
+
+/** One opened once, in another language perhaps, that nobody has now and nobody read, is nothing to list. */
+const matters = (p: WorkPart) => p.here || p.from !== null || p.standing !== "unread";
+
+/** A file of the person's own: a chapter fetched to be read is here only for now. */
+const owned = (p: WorkPart) => p.here && !p.fetched;
 
 /** "All 12 volumes on this PC", or that the one file is; and how far somebody is who read on elsewhere. */
 export function whatIsHere(v: Known): string {
   const all = v.parts.length;
-  const here = v.parts.filter((p) => p.here);
+  const here = v.parts.filter(owned);
   const at = reached(v);
+  const theirs = v.parts.filter((p) => !owned(p) && p.from);
+  if (theirs.length > 0) {
+    const from = sourcesOf(theirs);
+    return here.length === 0 ? `From ${from}` : `${count(here.length, kindOf(here))} on this PC, ${theirs.length.toLocaleString()} more from ${from}`;
+  }
+  // Nobody offers it now, and what was fetched of it is still to be read.
+  if (here.length === 0) return `${count(v.parts.filter((p) => p.here).length, kindOf(v.parts))} still here from before`;
   if (all <= 1) return "On this PC";
   if (at) return `${count(here.length, kindOf(here))} on this PC. You have read to ${midSentence(at.name)}.`;
   if (here.length < all) return `${here.length} of ${count(all, kindOf(v.parts))} on this PC`;
@@ -215,13 +261,38 @@ function articleName(address: string): string {
 }
 
 /** Nothing of it here: said plainly, with the one thing that helps. The app sells nothing and names no shop. */
-function NotHere({ work, button }: { work: WorkView; button: React.RefObject<HTMLButtonElement | null> }) {
+function NotHere({
+  work,
+  sources,
+  asking,
+  button,
+}: {
+  work: WorkView;
+  sources: FromSources | null;
+  asking: boolean;
+  button: React.RefObject<HTMLButtonElement | null>;
+}) {
   const at = reached(work);
+  // Asking takes seconds only where there is somebody to ask, and is not worth a word before that.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!asking) return setSlow(false);
+    const t = window.setTimeout(() => setSlow(true), 400);
+    return () => window.clearTimeout(t);
+  }, [asking]);
+  if (slow) {
+    return (
+      <p role="status" className="border-t border-line-strong pt-4 text-[15px] text-ink-muted">
+        Not on this PC. Asking your sources for it.
+      </p>
+    );
+  }
+  const said = !sources ? "" : sources.silent.length > 0 ? ` ${unanswered(sources.silent)}` : " Your sources do not have it.";
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-strong pt-4">
       <p className="min-w-0 flex-1 basis-[280px] text-[15px] leading-relaxed text-ink-muted">
         {at ? `You have read ${/^(Volume|Chapter|Issue)/.test(at.name) ? `to ${midSentence(at.name)}` : at.name}. ` : ""}Not on
-        this PC. When a file of it is in one of your folders, it opens from here.
+        this PC.{said} When a file of it is in one of your folders, it opens from here.
       </p>
       <Button ref={button} variant="secondary" data-pad-down="work-save" onClick={() => openSettingsAt("Library")}>
         Your folders
@@ -229,6 +300,8 @@ function NotHere({ work, button }: { work: WorkView; button: React.RefObject<HTM
     </div>
   );
 }
+
+const unanswered = (names: string[]) => (names.length === 1 ? `${names[0]} did not answer.` : `${names.length} of your sources did not answer.`);
 
 function Cover({ card }: { card: WorkCard }) {
   return (
@@ -291,10 +364,29 @@ function Facts({ v, here }: { v: WorkView; here: number }) {
 const COVERS = 60;
 
 /** Its volumes or chapters, each with how far it was read. X on a pad (or a right click) marks one read. */
-function Parts({ parts, onOpen, onMark }: { parts: WorkPart[]; onOpen: (part: number) => void; onMark: (part: WorkPart) => void }) {
+function Parts({
+  parts,
+  sources,
+  onOpen,
+  onMark,
+  onLanguage,
+}: {
+  parts: WorkPart[];
+  sources: FromSources | null;
+  onOpen: (part: WorkPart) => void;
+  onMark: (part: WorkPart) => void;
+  onLanguage: (language: string) => void;
+}) {
   const covers = parts.length <= COVERS && parts.some((p) => p.cover);
-  const said = (p: WorkPart) =>
-    p.standing === "finished" ? "read" : !p.here ? "not on this PC" : p.progress !== null ? `${Math.max(1, Math.round(p.progress * 100))}% read` : "not read";
+  const there = (p: WorkPart) => p.here || p.from !== null;
+  const online = parts.some((p) => !owned(p) && p.from);
+  const said = (p: WorkPart) => {
+    if (p.standing === "finished") return "read";
+    if (!there(p)) return "not on this PC";
+    if (p.progress !== null) return `${Math.max(1, Math.round(p.progress * 100))}% read`;
+    // Where some are here and some are not, that is the difference worth saying.
+    return !online ? "not read" : owned(p) ? "on this PC" : "";
+  };
   const menu = (p: WorkPart) => ({
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
@@ -313,6 +405,19 @@ function Parts({ parts, onOpen, onMark }: { parts: WorkPart[]; onOpen: (part: nu
         <h2 className="label">{count(parts.length, kindOf(parts))}</h2>
         <span className="text-[12px] text-ink-faint">Right click, or X on a controller, marks one read or not</span>
       </div>
+      {sources && (sources.languages.length > 1 || sources.silent.length > 0) && (
+        <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+          {sources.languages.length > 1 && (
+            <Select
+              aria-label="Read in"
+              value={sources.language ?? ""}
+              options={sources.languages.map((l) => ({ value: l, label: languageName(l) }))}
+              onChange={(e) => onLanguage(e.target.value)}
+            />
+          )}
+          {sources.silent.length > 0 && <p className="text-[13px] text-ink-muted">{unanswered(sources.silent)}</p>}
+        </div>
+      )}
       {covers ? (
         <ul className="grid gap-x-4 gap-y-6" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(118px, 1fr))" }}>
           {parts.map((p) => (
@@ -320,10 +425,10 @@ function Parts({ parts, onOpen, onMark }: { parts: WorkPart[]; onOpen: (part: nu
               <button
                 type="button"
                 data-focus-key={`part-${p.id}`}
-                aria-disabled={!p.here}
-                aria-label={`${p.name}, ${said(p)}`}
-                onClick={() => p.here && onOpen(p.id)}
-                className={`group block w-full text-left ${p.here ? "" : "opacity-45"}`}
+                aria-disabled={!there(p)}
+                aria-label={[p.name, said(p)].filter(Boolean).join(", ")}
+                onClick={() => there(p) && onOpen(p)}
+                className={`group block w-full text-left ${there(p) ? "" : "opacity-45"}`}
                 {...menu(p)}
               >
                 <span className="relative block aspect-[2/3] overflow-hidden rounded-sm border border-line-subtle bg-surface group-hover:border-line-strong">
@@ -357,10 +462,11 @@ function Parts({ parts, onOpen, onMark }: { parts: WorkPart[]; onOpen: (part: nu
               <button
                 type="button"
                 data-focus-key={`part-${p.id}`}
-                aria-disabled={!p.here}
-                onClick={() => p.here && onOpen(p.id)}
+                aria-disabled={!there(p)}
+                aria-label={[p.name, said(p)].filter(Boolean).join(", ")}
+                onClick={() => there(p) && onOpen(p)}
                 className={`flex w-full items-baseline justify-between gap-4 border-b border-line-subtle py-2 text-left text-[14px] ${
-                  p.here ? (p.standing === "finished" ? "text-ink-faint" : "text-ink-muted hover:text-ink") : "text-ink-faint opacity-60"
+                  there(p) ? (p.standing === "finished" ? "text-ink-faint" : "text-ink-muted hover:text-ink") : "text-ink-faint opacity-60"
                 }`}
                 {...menu(p)}
               >

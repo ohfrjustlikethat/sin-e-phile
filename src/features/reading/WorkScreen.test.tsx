@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LikeIt, WorkPart, WorkView } from "@/lib/ipc";
+import type { FromSources, LikeIt, PartKey, WorkPart, WorkView } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
 
 const part = (id: number, name: string, more: Partial<WorkPart> = {}): WorkPart => ({
-  id, name, cover: null, here: true, path: null, standing: "unread", progress: null, ...more,
+  id, name, cover: null, here: true, fetched: false, path: null, standing: "unread", progress: null, volume: null, chapter: null, from: null, ...more,
 });
 const READ = { standing: "finished" } as const;
 const AWAY = { here: false, standing: "finished" } as const;
@@ -28,7 +28,11 @@ const WORK: WorkView = {
   on_screen: [],
 };
 
+const NOBODY: FromSources = { asked: false, silent: [], offered: 0, parts: [], next: null, languages: [], language: null };
+
 const commands = {
+  fromSources: vi.fn((_id: number, _language: string | null) => ok<FromSources>(NOBODY)),
+  takePart: vi.fn((_id: number, _part: PartKey) => ok(50)),
   work: vi.fn((_id: number) => ok<WorkView | null>(WORK)),
   likeIt: vi.fn((_id: number) => ok<LikeIt>({ to_watch: [], to_read: [] })),
   markRead: vi.fn((_id: number, _whole: boolean, _read: boolean) => ok(null)),
@@ -38,7 +42,7 @@ const commands = {
   showRatings: vi.fn(() => ok({ seasons: [], average: null })),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
-const { WorkScreen, kindOf, partWay, reached, whatIsHere } = await import("./WorkScreen");
+const { WorkScreen, apartName, kindOf, partWay, reached, whatIsHere } = await import("./WorkScreen");
 
 const show = async (more: Partial<WorkView> = {}) => {
   commands.work.mockReturnValue(ok({ ...WORK, ...more }));
@@ -52,7 +56,10 @@ const show = async (more: Partial<WorkView> = {}) => {
 
 // jsdom has none, and a rail watches its own width.
 vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  commands.fromSources.mockReturnValue(ok(NOBODY));
+});
 
 describe("a work's page (Phase 26)", () => {
   it("opens the next part, and says what of it is here, who made it and for whom", async () => {
@@ -111,6 +118,61 @@ describe("a work's page (Phase 26)", () => {
   });
 });
 
+describe("what the person's own sources have", () => {
+  const TIDE = { here: false, from: "Tidewater" } as const;
+  const said = (more: Partial<FromSources>) => commands.fromSources.mockReturnValue(ok({ ...NOBODY, asked: true, ...more }));
+  const CHAPTERS = [
+    part(1, "Chapter 1", { from: "Tidewater", standing: "finished" }),
+    part(-1, "Chapter 2: The Pier", { ...TIDE, chapter: 2 }),
+    part(-2, "Chapter 3", { ...TIDE, chapter: 3 }),
+  ];
+  const SAID = { parts: CHAPTERS, offered: 2, next: { part: -1, name: "Chapter 2: The Pier", begun: true }, languages: ["en", "de"], language: "en" };
+
+  it("opens a chapter that is not here like one that is, and makes it a part of the work first", async () => {
+    useUi.setState({ book: null });
+    said(SAID);
+    await show();
+    fireEvent.click(await screen.findByRole("button", { name: "Go on: Chapter 2" }));
+    await waitFor(() => expect(useUi.getState().book).toBe(50));
+    expect(commands.takePart).toHaveBeenCalledWith(7, { name: "Chapter 2: The Pier", volume: null, chapter: 2 });
+    expect(screen.getByText("The Pier")).toBeInTheDocument();
+    expect(screen.getByText(/1 chapter on this PC, 2 more from Tidewater$/)).toBeInTheDocument();
+  });
+
+  it("is read in another language when somebody says so", async () => {
+    said(SAID);
+    await show();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Read in" }), { target: { value: "de" } });
+    await waitFor(() => expect(commands.fromSources).toHaveBeenLastCalledWith(7, "de"));
+  });
+
+  it("lists nothing that nobody has and nobody read", async () => {
+    said({ ...SAID, parts: [...CHAPTERS, part(8, "Chapter 8", { here: false }), part(9, "Chapter 9", AWAY)] });
+    await show();
+    expect(await screen.findByRole("button", { name: /^Chapter 9/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Chapter 8/ })).toBeNull();
+  });
+
+  it("marks one that is not here read", async () => {
+    said(SAID);
+    await show();
+    fireEvent.contextMenu(await screen.findByRole("button", { name: /^Chapter 3/ }));
+    await waitFor(() => expect(commands.markRead).toHaveBeenLastCalledWith(50, false, true));
+  });
+
+  it("says who was asked in vain", async () => {
+    said({});
+    await show({ parts: [], next: null });
+    expect(await screen.findByText(/^Not on this PC\. Your sources do not have it\./)).toBeInTheDocument();
+  });
+
+  it("says who did not answer, which is not the same", async () => {
+    said({ silent: ["Tidewater"] });
+    await show({ parts: [], next: null });
+    expect(await screen.findByText(/^Not on this PC\. Tidewater did not answer\./)).toBeInTheDocument();
+  });
+});
+
 describe("how far somebody is", () => {
   const known = (parts: WorkPart[], volumes: number | null = null, chapters: number | null = null) => ({ parts, volumes, chapters });
 
@@ -134,10 +196,20 @@ describe("how far somebody is", () => {
     expect(partWay(known(at("Harbour Lights")))).toBe(false);
   });
 
+  it("tells a chapter's number from its name", () => {
+    expect(apartName("Chapter 10.5: The Pier: Night")).toEqual(["Chapter 10.5", "The Pier: Night"]);
+    expect(apartName("Volumes 1–3")).toEqual(["Volumes 1–3", null]);
+    expect(apartName("Harbour Lights: The Return")).toEqual(["Harbour Lights: The Return", null]);
+  });
+
   it("counts what is here", () => {
     expect(whatIsHere(known([part(1, "Harbour Lights")]))).toBe("On this PC");
     expect(whatIsHere(known([part(1, "Volume 1"), part(2, "Volume 2")]))).toBe("Both volumes on this PC");
     expect(whatIsHere(known([part(1, "Volume 1"), part(2, "Volume 2", { here: false })]))).toBe("1 of 2 volumes on this PC");
+    // What was fetched to be read is nobody's own.
+    const lent = part(1, "Chapter 1", { fetched: true, from: "Tidewater" });
+    expect(whatIsHere(known([lent, part(2, "Chapter 2", { here: false, from: "Tidewater" })]))).toBe("From Tidewater");
+    expect(whatIsHere(known([{ ...lent, from: null }, part(2, "Chapter 2", { here: false })]))).toBe("1 chapter still here from before");
     expect(kindOf([part(1, "Volume 1"), part(2, "Annual")])).toBe("part");
   });
 });

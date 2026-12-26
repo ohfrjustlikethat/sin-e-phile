@@ -13,6 +13,7 @@ pub struct C(pub SourceCandidate);
 
 pub fn http(key: &str) -> C {
     C(SourceCandidate {
+        part: Default::default(),
         key: key.into(),
         title: key.into(),
         year: None,

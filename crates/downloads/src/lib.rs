@@ -13,6 +13,7 @@
 pub mod add;
 pub mod advise;
 pub mod backend;
+pub mod chapters;
 pub mod closing;
 pub mod direct;
 pub mod manager;

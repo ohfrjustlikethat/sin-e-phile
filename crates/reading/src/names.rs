@@ -12,6 +12,8 @@ pub struct Named {
     /// The first and, for several in one, the last.
     pub volume: Option<(f64, f64)>,
     pub chapter: Option<(f64, f64)>,
+    /// It is called a chapter, and not an issue or only a number.
+    pub says_chapter: bool,
     pub year: Option<i32>,
     /// What stands after the number.
     pub title: Option<String>,
@@ -45,6 +47,18 @@ const CHAPTER: &[&str] = &[
     "#",
     "no",
     "nr",
+];
+/// Those of them that mean a chapter and nothing else.
+const SAYS_CHAPTER: &[&str] = &[
+    "c",
+    "ch",
+    "chap",
+    "chapter",
+    "chapters",
+    "chapitre",
+    "capitulo",
+    "capítulo",
+    "kapitel",
 ];
 /// And the signs that stand after one.
 const VOLUME_AFTER: &[char] = &['巻', '卷', '권'];
@@ -110,6 +124,7 @@ fn one(name: &str, prose: bool) -> Named {
                 };
                 place.get_or_insert(span);
             }
+            found.says_chapter |= says_chapter(words[i]);
             cut.get_or_insert(i);
             i += used;
             after = i;
@@ -262,6 +277,15 @@ fn marked(words: &[&str]) -> Option<(Vec<(Part, Span)>, usize)> {
     (!found.is_empty()).then_some((found, 1))
 }
 
+/// `Chapter`, `c012`, `v03c012`, `12話`.
+fn says_chapter(word: &str) -> bool {
+    let word = word.to_lowercase();
+    word.contains(CHAPTER_AFTER)
+        || word
+            .split(|c: char| !c.is_alphabetic())
+            .any(|letters| SAYS_CHAPTER.contains(&letters))
+}
+
 /// `第3巻`, `12話`, `3권`: the sign is after the number, and there may be a name before it without a space.
 fn after_signs(word: &str) -> Option<Vec<(Part, Span)>> {
     let mut found = Vec::new();
@@ -411,6 +435,31 @@ mod tests {
             ("Shelf/Harbour Lights v02", "Harbour Lights v2"),
         ] {
             assert_eq!(says(path, false), expected, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_chapter_is_told_from_an_issue() {
+        for path in [
+            "Night Ferry Chapter 3",
+            "Night Ferry c003",
+            "Night Ferry v01c003",
+            "Night Ferry/Ch. 3",
+            "夜 第3話",
+        ] {
+            assert!(
+                named(&[], path.rsplit('/').next().unwrap(), false).says_chapter,
+                "{path}"
+            );
+        }
+        for path in [
+            "Night Ferry #3",
+            "Night Ferry 003",
+            "Night Ferry issue 3",
+            "Night Ferry v03",
+            "Vitamin C 03",
+        ] {
+            assert!(!named(&[], path, false).says_chapter, "{path}");
         }
     }
 

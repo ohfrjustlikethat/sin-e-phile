@@ -41,6 +41,7 @@ impl SourceBackend for Pack {
             return Ok(vec![]);
         }
         Ok(vec![SourceCandidate {
+            part: Default::default(),
             key: n.to_string(),
             title: format!("{} S01 1080p", q.title),
             year: None,

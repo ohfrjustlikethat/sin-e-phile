@@ -1,11 +1,11 @@
 # The sin-e-phile addon protocol, version 1
 
-**Status:** implemented (Phase 6) · **Decides:** [ADR-0006](../adr/0006-ships-empty-source-posture.md) (declarative, ships empty), [ADR-0017](../adr/0017-dual-license-extracted-crates.md) (permissive licence)
+**Status:** implemented (Phase 6; things to read, Phase 26) · **Decides:** [ADR-0006](../adr/0006-ships-empty-source-posture.md) (declarative, ships empty), [ADR-0017](../adr/0017-dual-license-extracted-crates.md) (permissive licence)
 **Code:** `crates/source-protocol/` (types, manifest and wire validators, MIT OR Apache-2.0) · `crates/sources/` (the app's resolver and addon client) · [`docs/schemas/addon-manifest.schema.json`](../schemas/addon-manifest.schema.json)
 **Example:** [`tools/protocol/example_addon.py`](../../tools/protocol/example_addon.py), a complete addon in one stdlib Python file
 
 This document is written for someone who has never seen this repository and wants
-sin-e-phile to find films through a service they run. Everything an addon must do is
+sin-e-phile to find films, or things to read, through a service they run. Everything an addon must do is
 here. Where this document and the reference validator disagree, that is a bug in one of
 them; report it.
 
@@ -65,7 +65,7 @@ Served at any address you like, by `GET`, as `application/json`, UTF-8.
 | `name` | yes | 1–64 characters, not only whitespace. Shown to the user. |
 | `version` | yes | 1–32 characters, free-form; semver suggested. Shown to the user. |
 | `description` | no | Up to 500 characters; may contain newlines. Shown before the user confirms. |
-| `media` | yes | 1–8 of `"film"`, `"episode"`. At least one must be a value this version knows; unknown values are ignored. |
+| `media` | yes | 1–8 of `"film"`, `"episode"`, `"chapter"` (§3.1). At least one must be a value this version knows; unknown values are ignored. |
 | `transports` | yes | 1–8 of `"http"`, `"p2p"`, `"local"` — how your candidates' bytes travel. Shown to the user as sentences. |
 | `endpoints.find`, `endpoints.resolve` | yes | See §2.1. |
 | `homepage` | no | An address shown as a link. Same address rules as endpoints, except it may be on any host. |
@@ -126,11 +126,12 @@ The body is a **query**:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `kind` | `"film"` or `"episode"` | You are only sent kinds your manifest lists. |
+| `kind` | `"film"`, `"episode"` or `"chapter"` | You are only sent kinds your manifest lists. |
 | `title` | string | The catalogue's primary title, or what the user typed. |
 | `year` | integer or `null` | Release year, when known. |
 | `ids` | object | Any of `imdb` (string, `tt` + digits), `tmdb` (integer), `anilist` (integer). Absent keys are unknown, not empty. |
 | `season`, `episode` | integer or `null` | Set for an episode. |
+| `form` | string | Only with `chapter`: `"manga"`, `"webtoon"`, `"comic"`, `"light_novel"` or `"book"`. |
 
 Answer `200` with:
 
@@ -186,6 +187,41 @@ What the app does with your answer:
 - `provenance.backend` and `provenance.also_from` are **overwritten**. The app knows
   which source answered; a candidate cannot claim to come from another.
 
+### 3.1 Things to read
+
+An addon that lists `"chapter"` in `media` is asked for what there is to read of a manga,
+a comic or a book. No catalogue lists a manga's chapters, so you are asked **by the work,
+once, for all of them**, where an episode is asked for by its number:
+
+```json
+{ "kind": "chapter", "title": "Harbour Lights", "year": 1988,
+  "ids": { "anilist": 77 }, "season": null, "episode": null, "form": "manga" }
+```
+
+Each candidate is one part, in one language:
+
+```json
+{ "key": "harbour-lights-12-en", "title": "The Pier", "transport": "http",
+  "volume": 2, "chapter": 12, "languages": ["en"] }
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `chapter` | no | Its number, 0 to 99,999, and not always a whole one (`10.5`). A comic's issue is one too. |
+| `volume` | no | The volume it is in; or, with no `chapter`, the volume that this is the whole of. |
+| `title` | no | Required only of a part with neither number: many a chapter has no name. |
+| `languages` | no | The first is the one it is in. A chapter in two languages is two candidates. |
+
+Neither number is for a book that is one file. The rest of §3 holds, with these differences:
+
+- The response may be at most **4 MiB**, and at most **5,000** candidates are read.
+- **Only `"http"` candidates are shown.** A chapter is opened whole, and no swarm is asked
+  for one.
+- Where several sources have the same chapter in the same language, the one that is higher in
+  the user's own order is shown.
+- A chapter in a volume that the user has on their PC is not shown beside it, which is what
+  `volume` is for.
+
 ## 4. Resolve
 
 When the user chooses one of your candidates:
@@ -209,14 +245,26 @@ Answer `200` with one stream, tagged by `kind`:
               "file_index": 0 } }
 ```
 
+```json
+{ "stream": { "kind": "pages", "urls": ["https://cdn.example/12/01.jpg",
+                                         "https://cdn.example/12/02.jpg"] } }
+```
+
 - `http`: an `http://` or `https://` address with a host and no credentials. It may be on
   any host — a CDN is normal. `content_type` and `size_bytes` are optional.
 - `torrent`: a 40-hex-character BitTorrent v1 info hash; `file_index` is optional, and so
   is `trackers` — up to 32 `http`, `https` or `udp` tracker addresses that know the swarm.
   Without them the app finds peers through DHT from the hash alone, which is slower.
+- `pages`: for a `chapter` only, the addresses of its pictures in the order they are read, 1
+  to 1,000 of them, each by the rules of `http`. JPEG, PNG, WebP, GIF, BMP or AVIF, none
+  larger than 40 MB. Four are asked for at a time, and one that fails for a passing reason
+  (a `5xx`, a `429`, a lost connection) up to three times.
+- A `chapter` may be an `http` stream too: a CBZ, CBR, CB7, PDF, EPUB, MOBI or AZW3 of at
+  most 2 GB. What it is is told by what is in it, not by its address. **A book with DRM is
+  refused**, and the user is told so.
 - **An addon may not return a `file` stream.** A remote service has no business naming a
   path on the user's computer; such an answer is refused.
-- At most 16 KiB.
+- At most 16 KiB, or 1 MiB for `pages`.
 
 A key you no longer recognise should be answered with a `404`; the user sees that the
 source no longer has it.
@@ -285,6 +333,9 @@ python tools/protocol/example_addon.py --port 8765
 SINEPHILE_ADDON=http://127.0.0.1:8765/manifest.json \
   cargo test -p sinephile-sources --test conformance -- --ignored --nocapture
 ```
+
+For things to read, say of what form the work is:
+`SINEPHILE_ADDON_FORM=manga SINEPHILE_ADDON_QUERY="Harbour Lights"`.
 
 The manifest's JSON Schema, for your own validation, is
 [`docs/schemas/addon-manifest.schema.json`](../schemas/addon-manifest.schema.json). Three

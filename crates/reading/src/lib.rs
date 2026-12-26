@@ -10,6 +10,7 @@ mod error;
 pub mod info;
 pub mod mobi;
 pub mod names;
+pub mod pack;
 pub mod pages;
 pub mod panels;
 #[cfg(windows)]

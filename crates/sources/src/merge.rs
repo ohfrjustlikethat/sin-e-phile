@@ -70,6 +70,7 @@ mod tests {
 
     fn cand(backend: &str, key: &str, locator: Option<&str>, langs: &[&str]) -> SourceCandidate {
         SourceCandidate {
+            part: Default::default(),
             key: key.into(),
             title: "T".into(),
             year: None,

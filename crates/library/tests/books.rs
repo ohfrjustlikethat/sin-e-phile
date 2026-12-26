@@ -195,7 +195,7 @@ async fn books_among_films_go_on_shelves_of_their_own() {
         s.shelves().await,
         [
             of("Harbour Lights", Form::Manga, &["Volume 1", "Volume 2"]),
-            of("Night Ferry", Form::Comic, &["Chapter 4: Fog"]),
+            of("Night Ferry", Form::Comic, &["Issue 4: Fog"]),
             of("The Coast", Form::Book, &["The Lamp"]),
             of("The Lamp", Form::Book, &["The Lamp"]),
             of("broken", Form::Comic, &["broken"]),
@@ -242,7 +242,7 @@ async fn in_a_folder_of_books_folders_of_pictures_are_books_too() {
     assert_eq!(names[0].2, ["Chapter 1", "Chapter 2"]);
     assert_eq!(
         (names[1].0.as_str(), names[1].2[0].as_str()),
-        ("Night Ferry", "Chapter 7")
+        ("Night Ferry", "Issue 7")
     );
 
     // A page more, seen by the watcher, is a change to its book.
@@ -430,7 +430,8 @@ async fn a_place_is_kept_and_the_next_part_follows_the_last_page() {
     for id in &ids[1..] {
         put_down(&s.db, s.me, *id, &place(2), 60).await.unwrap();
     }
-    assert_eq!(next().await, None);
+    // All of it read: its first part again.
+    assert_eq!(next().await, Some((ids[0], false)));
 }
 
 #[tokio::test]

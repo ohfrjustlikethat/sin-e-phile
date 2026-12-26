@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePageName } from "@/app/BackBar";
-import { Button } from "@/design-system";
+import { Button, ProgressBar } from "@/design-system";
 import { play } from "@/design-system/focus/feedback";
 import { useScreenHints, type Hint } from "@/design-system/focus/FocusLayer";
 import { ShortcutsPanel } from "@/features/player/PlayerPanels";
 import { setWindowFullscreen } from "@/lib/fullscreen";
 import { BUTTON, claimButtons, claimSticks } from "@/lib/gamepad";
-import { commands, type BookView, type ReaderLook } from "@/lib/ipc";
+import { onEvent } from "@/lib/events";
+import { commands, type BookComing, type BookView, type ReaderLook } from "@/lib/ipc";
+import { megabytes } from "@/lib/size";
 import { useUi } from "@/lib/store";
 import { ok } from "../data";
 import { MODE_NAMES, readerKey, readerMove, readerPad, READER_SHORTCUTS, shown as asShown, type Act } from "./acts";
@@ -31,12 +33,13 @@ import { Words } from "./Words";
  * (`turner.ts`), so the keys, the pad, the bars, the place kept and what comes after the last page are said once, here.
  */
 
+const NEXT: Hint = ["RT", "Next part"];
 const PICTURE_HINTS: Hint[] = [
   ["A", "On"],
   ["B", "Back"],
   ["LB", "Page"],
   ["RB", "Page"],
-  ["RT", "Next part"],
+  NEXT,
   ["X", "Guided View"],
   ["Y", "Contents"],
   ["Menu", "How it is shown"],
@@ -44,9 +47,19 @@ const PICTURE_HINTS: Hint[] = [
 const WORD_HINTS: Hint[] = [
   ["A", "On"],
   ["B", "Back"],
-  ["RT", "Next part"],
+  NEXT,
   ["Y", "Contents"],
   ["Menu", "How it is set"],
+];
+/** Something is over the page, and has the pad: a panel, or what comes after the last page. */
+const PANEL_HINTS: Hint[] = [
+  ["A", "Select"],
+  ["B", "Close"],
+];
+const END_HINTS: Hint[] = [
+  ["A", "Select"],
+  ["LB", "Last page"],
+  ["B", "Back"],
 ];
 
 /** How long the bars stay when nobody asked for them, and the pointer when nobody moves it. */
@@ -88,25 +101,82 @@ export function Reader({ part }: { part: number }) {
     });
   }, [book.data, client, part]);
 
-  if (book.isError) return <Refused why={book.error.message} onBack={close} />;
-  if (!book.data) return <div className="fixed inset-0 z-30 bg-void" role="status" aria-label="Opening" />;
+  // One that failed on its way may well come the next time; a file that cannot be read never will.
+  const onItsWay = useRef(false);
+  const onComing = useCallback(() => void (onItsWay.current = true), []);
+  if (book.isError && !book.isFetching) {
+    return <Refused why={book.error.message} onBack={close} {...(onItsWay.current && { onAgain: () => void book.refetch() })} />;
+  }
+  if (!book.data) return <Opening part={part} onComing={onComing} onBack={close} />;
   // By the part and not by the number it is open under: put away and opened again, it is the same reading.
-  return <Open key={book.data.part} book={book.data} onBroken={onBroken} />;
+  return <Open key={book.data.part} given={book.data} onBroken={onBroken} />;
+}
+
+/** Before its first page: nothing, for the moment a file takes; how far it has come, for one from a source. */
+function Opening({ part, onComing, onBack }: { part: number; onComing: () => void; onBack: () => void }) {
+  const [coming, setComing] = useState<BookComing | null>(null);
+  const [slow, setSlow] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const to = usePageName();
+  useEffect(() => {
+    const t = window.setTimeout(() => setSlow(true), 500);
+    const off = onEvent<BookComing>("book-coming", (c) => {
+      if (c.part !== part) return;
+      setComing(c);
+      onComing();
+    });
+    return () => {
+      window.clearTimeout(t);
+      off();
+    };
+  }, [part, onComing]);
+  useEffect(() => {
+    if (slow) button.current?.focus();
+  }, [slow]);
+  if (!slow) return <div className="fixed inset-0 z-30 bg-void" role="status" aria-label="Opening" />;
+  const far = coming?.of ? coming.done / coming.of : 0;
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col items-start justify-center bg-base px-16">
+      <p className="label">{coming ? `${coming.name} · from ${coming.from}` : "Opening"}</p>
+      <p className="mt-4 font-serif text-[38px] leading-[1.08] text-ink" role="status">
+        {coming ? howFar(coming) : "One moment"}
+      </p>
+      <div className="mt-8 w-full max-w-[420px]">
+        <ProgressBar value={far} label="How far it has come" />
+      </div>
+      <div className="mt-9">
+        <Button ref={button} size="lg" onClick={onBack}>
+          Back to {to}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** "8 of 20 pages", "3 of 12 MB", or only what has come where nobody said how much there is. */
+export function howFar({ done, of, pages }: Pick<BookComing, "done" | "of" | "pages">): string {
+  if (pages) return `${done} of ${of ?? done} pages`;
+  return of ? `${megabytes(done)} of ${megabytes(of)}` : megabytes(done);
 }
 
 /** It could not be opened, and why, in words; a book locked to a shop's own reader is one of the reasons. */
-function Refused({ why, onBack }: { why: string; onBack: () => void }) {
+function Refused({ why, onBack, onAgain }: { why: string; onBack: () => void; onAgain?: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
   const to = usePageName();
   useEffect(() => button.current?.focus(), []);
   return (
     <div className="fixed inset-0 z-30 flex flex-col items-start justify-center bg-base px-16">
-      <p className="label">It cannot be opened</p>
+      <p className="label">{onAgain ? "It did not come" : "It cannot be opened"}</p>
       <p className="mt-4 max-w-[30ch] font-serif text-[38px] leading-[1.08] text-ink" role="alert">
         {why}
       </p>
-      <div className="mt-9">
-        <Button ref={button} variant="primary" size="lg" onClick={onBack}>
+      <div className="mt-9 flex gap-3">
+        {onAgain && (
+          <Button ref={button} variant="primary" size="lg" onClick={onAgain}>
+            Try again
+          </Button>
+        )}
+        <Button ref={onAgain ? null : button} variant={onAgain ? "secondary" : "primary"} size="lg" onClick={onBack}>
           Back to {to}
         </Button>
       </div>
@@ -128,14 +198,21 @@ function shareOf(part: number, page: number): number {
   }
 }
 
-function Open({ book, onBroken }: { book: BookView; onBroken: () => void }) {
+function Open({ given, onBroken }: { given: BookView; onBroken: () => void }) {
+  // What is before and after it, once the person's sources have said what they have: and the next one is fetched.
+  const around = useQuery({
+    queryKey: ["book-around", given.part],
+    queryFn: () => ok(commands.bookAround(given.part)),
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+  }).data;
+  const book = useMemo(() => (around ? { ...given, before: around.before, after: around.after } : given), [given, around]);
   const words = book.pages === 0;
   const client = useQueryClient();
   const close = useUi((s) => s.closeBook);
   const openBook = useUi((s) => s.openBook);
   const to = usePageName();
-  useScreenHints(words ? WORD_HINTS : PICTURE_HINTS);
-
   const surface = useRef<HTMLDivElement>(null);
   const view = useSize(surface);
   const turner = useRef<Turner>(null);
@@ -243,6 +320,8 @@ function Open({ book, onBroken }: { book: BookView; onBroken: () => void }) {
 
   // The keys and the pad begin at the page, and come back to it when what was over it goes.
   const over = panel !== null || (ended && how.mode !== "strip") || (ended && words);
+  const hints = words ? WORD_HINTS : PICTURE_HINTS;
+  useScreenHints(panel ? PANEL_HINTS : over ? END_HINTS : book.after ? hints : hints.filter((h) => h !== NEXT));
   useEffect(() => {
     if (!over) surface.current?.focus({ preventScroll: true });
   }, [over]);
@@ -289,7 +368,7 @@ function Open({ book, onBroken }: { book: BookView; onBroken: () => void }) {
   const goPart = (on: boolean) => {
     const beside = on ? book.after : book.before;
     if (beside) openBook(beside.part);
-    else setSaid(on ? "There is no part after this one on this PC" : "This is the first part on this PC");
+    else setSaid(on ? "There is no part after this one" : "There is no part before this one");
   };
   const atEnd = (on: boolean) => {
     if (!on) {
@@ -462,7 +541,7 @@ function Open({ book, onBroken }: { book: BookView; onBroken: () => void }) {
   const loaded = words ? type.isFetched : look.isFetched && !measured.isPending;
   const start = now.current.at;
   const after = (
-    <After book={book} focused={ended} onNext={() => book.after && openBook(book.after.part)} onLeave={close} />
+    <After book={book} asked={around?.asked ?? false} focused={ended} onNext={() => book.after && openBook(book.after.part)} onLeave={close} />
   );
   const covered = ended && (words || how.mode !== "strip");
   return (

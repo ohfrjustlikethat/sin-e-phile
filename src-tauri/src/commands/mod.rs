@@ -22,6 +22,7 @@ pub mod library_health;
 pub mod lists;
 pub mod live;
 pub mod made;
+pub mod offers;
 pub mod overlay;
 pub mod playback;
 pub mod player;

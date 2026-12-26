@@ -69,14 +69,19 @@ pub fn display_name(id: &str, addons: &[(Url, AddonManifest)]) -> String {
 
 /// What an add-on offers streams for, in words.
 pub fn serves(media: &[source_protocol::MediaKind]) -> String {
-    use source_protocol::MediaKind::{Episode, Film};
-    match (media.contains(&Film), media.contains(&Episode)) {
-        (true, true) => "Films and series",
-        (true, false) => "Films",
-        (false, true) => "Series",
-        (false, false) => "Nothing this app plays",
+    use source_protocol::MediaKind::{Chapter, Episode, Film};
+    let known = [(Film, "films"), (Episode, "series"), (Chapter, "reading")];
+    let names: Vec<&str> = known
+        .into_iter()
+        .filter(|(kind, _)| media.contains(kind))
+        .map(|(_, name)| name)
+        .collect();
+    if names.is_empty() {
+        return "Nothing this app plays".into();
     }
-    .to_string()
+    let mut said = crate::addons::listed(&names);
+    said[..1].make_ascii_uppercase();
+    said
 }
 
 /// The health line. Counts, phrased: no score, because a score would need a meaning

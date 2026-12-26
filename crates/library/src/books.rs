@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use sinephile_persistence::model::Form;
 use sinephile_persistence::repositories::{
     FileMatch, LibraryRepository, LocalFile, Maker, MatchMethod, NewWork, Numbers,
-    ProfileRepository, WorkNames, WorkRepository,
+    ProfileRepository, WorkNames, WorkRepository, FETCHED,
 };
 use sinephile_persistence::{Db, DbError};
 use sinephile_reading::info::{Age, Direction, Info, Role};
@@ -20,7 +20,7 @@ use sinephile_reading::Book;
 use sinephile_works::genres::genres;
 use sinephile_works::index::{plain, Guess, WorkIndex};
 
-use crate::scan::folders_between;
+use crate::scan::{folders_between, measured, record};
 
 /// Files that are nothing but books, wherever they are.
 const BOOKS: &[&str] = &["cbz", "cbr", "cb7", "epub", "mobi", "azw3", "azw"];
@@ -234,6 +234,14 @@ fn part_name(work: &str, named: &Named, numbers: Numbers, title: Option<&String>
     }
 }
 
+/// What a comic's reader calls a chapter: "Issue 12: The Ferry".
+pub fn as_issue(part: String) -> String {
+    match part.strip_prefix("Chapter") {
+        Some(rest) => format!("Issue{rest}"),
+        None => part,
+    }
+}
+
 /// The work a file tells of, for one the catalogue does not have.
 fn own_work(about: &About, placed: &Placed) -> NewWork {
     let info = &about.info;
@@ -357,6 +365,12 @@ impl Shelver {
         } else {
             placed.numbers
         };
+        let form = self.index.get(work).map(|w| w.form);
+        // Unless the file itself says "Chapter".
+        let comic = form.unwrap_or_else(|| own_work(about, &placed).form) == Form::Comic;
+        if comic && !about.named.says_chapter {
+            placed.part = as_issue(placed.part);
+        }
         let part = works.part(work, numbers, &placed.part).await?;
         LibraryRepository::new(db)
             .set_match(
@@ -498,6 +512,45 @@ pub async fn set_reading_folder(db: &Db, folder: i64, reading: bool) -> Result<(
     ProfileRepository::new(db)
         .set_setting(READING_FOLDERS, &kept.join(" "))
         .await
+}
+
+/// Put a file the app fetched itself on its shelf: which part it is is known.
+pub async fn keep(db: &Db, file: &Path, part: i64) -> Result<(), DbError> {
+    let Some(found) = measured(file) else {
+        return Ok(());
+    };
+    let (up, _) = record(db, FETCHED, &found).await?;
+    let known = FileMatch {
+        media_item_id: part,
+        confidence: 1.0,
+        method: MatchMethod::Metadata,
+        covers: 1,
+        confirmed: true,
+    };
+    LibraryRepository::new(db).set_match(up.id(), &known).await
+}
+
+/// Keep the files the app fetched itself within `cap` bytes: the least recently read go first, and never the one of
+/// `part`, which somebody is about to read. Where they were in one that goes is kept. One that is gone already is
+/// forgotten. Returns how many went.
+pub async fn trim(db: &Db, cap: u64, part: Option<i64>) -> Result<usize, DbError> {
+    let library = LibraryRepository::new(db);
+    let files = WorkRepository::new(db).by_last_read(FETCHED).await?;
+    let mut held: u64 = files.iter().map(|(_, f)| f.size.max(0) as u64).sum();
+    let mut gone = 0;
+    for (of, file) in files {
+        if Path::new(&file.path).exists() {
+            let wanted = part.is_some_and(|p| of == p);
+            // One Windows will not delete goes another time.
+            if held <= cap || wanted || std::fs::remove_file(&file.path).is_err() {
+                continue;
+            }
+        }
+        library.delete_file(file.id).await?;
+        held -= file.size.max(0) as u64;
+        gone += 1;
+    }
+    Ok(gone)
 }
 
 /// The index of every work, read now.

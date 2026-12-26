@@ -58,6 +58,7 @@ fn resolver() -> Resolver {
 
 fn candidate(key: &str) -> SourceCandidate {
     SourceCandidate {
+        part: Default::default(),
         key: key.into(),
         title: "T".into(),
         year: None,

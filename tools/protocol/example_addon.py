@@ -5,8 +5,8 @@ evidence for Phase 6 E5 ("complete enough that a third party could implement a b
 from it alone"), and a starting point for anyone writing an addon.
 
 It serves a manifest, a find endpoint and a resolve endpoint over plain HTTP on
-loopback (allowed there and only there, spec §2.1), from a two-film list whose stream
-addresses are on a reserved example domain. It does not stream anything itself.
+loopback (allowed there and only there, spec §2.1), from a list of two films and a manga
+whose addresses are on a reserved example domain. It does not stream anything itself.
 
 Usage:
     python tools/protocol/example_addon.py --port 8765
@@ -43,6 +43,15 @@ FILMS = [
 ]
 
 
+# And what there is to read of one work (spec 3.1): each part in one language.
+WORKS = [
+    {"title": "Harbour Lights", "form": "manga", "parts": [
+        {"key": "harbour-lights-1", "title": "The Ferry", "volume": 1, "chapter": 1, "pages": 18},
+        {"key": "harbour-lights-2", "title": "The Pier", "volume": 1, "chapter": 2, "pages": 20},
+    ]},
+]
+
+
 def fold(text: str) -> str:
     """Lowercase, accents removed, punctuation to spaces — so "NOSFERATU." matches."""
     text = unicodedata.normalize("NFD", text)
@@ -68,8 +77,8 @@ def manifest(base: str) -> dict:
         "id": "com.example.reference",
         "name": "Reference Films",
         "version": "1.0.0",
-        "description": "The protocol's example addon. Two silent films, served by nobody.",
-        "media": ["film"],
+        "description": "The protocol's example addon. Two silent films and a manga, served by nobody.",
+        "media": ["film", "chapter"],
         "transports": ["http"],
         "endpoints": {"find": f"{base}/find", "resolve": f"{base}/resolve"},
     }
@@ -77,6 +86,8 @@ def manifest(base: str) -> dict:
 
 def find(query: dict) -> dict:
     # Spec §3: kind, title, year; answer {"candidates": [...]}, empty is normal.
+    if query.get("kind") == "chapter":
+        return {"candidates": find_parts(query)}
     if query.get("kind") != "film":
         return {"candidates": []}
     wanted, year = fold(query.get("title", "")), query.get("year")
@@ -98,11 +109,28 @@ def find(query: dict) -> dict:
     return {"candidates": out}
 
 
+def find_parts(query: dict) -> list[dict]:
+    # Spec §3.1: asked once, by the work, for every part of it.
+    wanted = fold(query.get("title", ""))
+    return [
+        {
+            "key": p["key"], "title": p["title"], "transport": "http",
+            "volume": p["volume"], "chapter": p["chapter"], "languages": ["en"],
+        }
+        for w in WORKS if fold(w["title"]) == wanted and w["form"] == query.get("form")
+        for p in w["parts"]
+    ]
+
+
 def resolve(body: dict) -> tuple[int, dict]:
     # Spec §4: {"key"} -> {"stream": {...}}; an unknown key is a 404.
     for f in FILMS:
         if f["key"] == body.get("key"):
             return 200, {"stream": {"kind": "http", "url": f["url"], "content_type": "video/mp4"}}
+    for p in (p for w in WORKS for p in w["parts"]):
+        if p["key"] == body.get("key"):
+            urls = [f"https://cdn.example/{p['key']}/{n:03}.jpg" for n in range(1, p["pages"] + 1)]
+            return 200, {"stream": {"kind": "pages", "urls": urls}}
     return 404, {"error": "no such key"}
 
 

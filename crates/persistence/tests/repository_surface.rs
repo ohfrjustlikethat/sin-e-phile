@@ -5913,6 +5913,46 @@ async fn work_repository_surface() {
     assert_eq!(repo.tidy().await.unwrap(), 4 + 2);
     assert_eq!(repo.parts(me, lights).await.unwrap().len(), 1);
     assert!(repo.work(again).await.unwrap().is_none());
+    repo.add(std::slice::from_ref(&novel)).await.unwrap();
+
+    // by_last_read: one folder's files, each with its part.
+    let of_folder = repo.by_last_read(folder).await.unwrap();
+    assert!(of_folder
+        .iter()
+        .any(|(part, f)| (*part, f.id) == (first, file)));
+    assert!(repo.by_last_read(0).await.unwrap().is_empty());
+
+    // What the app fetched is there to be read, and is not among the person's own; a part that has both opens theirs.
+    let second = repo
+        .part(lights, n(Some(2.0), None), "Volume 2")
+        .await
+        .unwrap();
+    let mut lent = Vec::new();
+    for (part, path) in [(first, "C:\\A\\1.cbz"), (second, "C:\\A\\2.cbz")] {
+        let found = NewLocalFile {
+            folder_id: sinephile_persistence::repositories::FETCHED,
+            path,
+            size_bytes: 7,
+            modified_at: None,
+        };
+        let id = library.upsert_file(&found).await.unwrap().id();
+        library.set_match(id, &matched(part)).await.unwrap();
+        lent.push(id);
+    }
+    let parts = repo.parts(me, lights).await.unwrap();
+    let opens = |i: usize| parts[i].file.as_ref().map(|f| (f.id, f.fetched));
+    assert_eq!(
+        (opens(0), opens(1)),
+        (Some((file, false)), Some((lent[1], true)))
+    );
+    assert_eq!(repo.files().await.unwrap().len(), 1);
+    assert_eq!(repo.shelf().await.unwrap()[0].files, 1);
+    let fetched = repo.by_last_read(0).await.unwrap();
+    assert!(fetched.len() == 2 && fetched.iter().all(|(_, f)| f.fetched));
+    for id in lent {
+        library.delete_file(id).await.unwrap();
+    }
+    assert_eq!(repo.tidy().await.unwrap(), 1 + 1);
     let again = repo.add(std::slice::from_ref(&novel)).await.unwrap()[0];
 
     // by_hand_in: only what somebody placed, and only directly in the folder.

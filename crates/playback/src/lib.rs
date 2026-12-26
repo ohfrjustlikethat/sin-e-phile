@@ -95,6 +95,7 @@ pub async fn query_for(db: &Db, media_item_id: i64) -> Result<Option<MediaQuery>
         {
             if let Some(series) = media.by_id(series_id).await? {
                 return Ok(Some(MediaQuery {
+                    form: None,
                     kind: Kind::Episode,
                     title: series.primary_title,
                     year: series.release_year.and_then(|y| u16::try_from(y).ok()),
@@ -110,6 +111,7 @@ pub async fn query_for(db: &Db, media_item_id: i64) -> Result<Option<MediaQuery>
         _ => Kind::Film,
     };
     Ok(Some(MediaQuery {
+        form: None,
         kind,
         title: item.primary_title,
         year: item.release_year.and_then(|y| u16::try_from(y).ok()),
@@ -179,6 +181,7 @@ pub async fn resolved(
         }
         (PlayableStream::Http { url, .. }, None) => Ok(Target::Url(url.clone())),
         (PlayableStream::File { path }, None) => Ok(Target::File(path.into())),
+        (PlayableStream::Pages { .. }, None) => return Err("something to read, not to play".into()),
     };
     let open = match opened.map_err(|e| e.to_string())? {
         Target::Url(u) => u,

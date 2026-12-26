@@ -105,6 +105,14 @@ pub struct Description {
     pub replaces: bool,
 }
 
+/// "films", "films and TV episodes", "films, TV episodes and things to read".
+pub(crate) fn listed(names: &[&str]) -> String {
+    match names {
+        [first @ .., last] if !first.is_empty() => format!("{} and {last}", first.join(", ")),
+        _ => names.concat(),
+    }
+}
+
 pub fn describe(url: &Url, manifest: &AddonManifest, installed: &[AddonRow]) -> Description {
     let id = backend_id(manifest);
     let kinds: Vec<&str> = manifest
@@ -113,6 +121,7 @@ pub fn describe(url: &Url, manifest: &AddonManifest, installed: &[AddonRow]) -> 
         .filter_map(|k| match k {
             MediaKind::Film => Some("films"),
             MediaKind::Episode => Some("TV episodes"),
+            MediaKind::Chapter => Some("things to read"),
             MediaKind::Unknown => None,
         })
         .collect();
@@ -139,7 +148,7 @@ pub fn describe(url: &Url, manifest: &AddonManifest, installed: &[AddonRow]) -> 
         name: manifest.name().to_string(),
         version: manifest.version().to_string(),
         description: manifest.description().to_string(),
-        finds: format!("Finds {}.", kinds.join(" and ")),
+        finds: format!("Finds {}.", listed(&kinds)),
         delivers,
         host: url.host_str().unwrap_or_default().to_string(),
         homepage: manifest.homepage().map(str::to_string),

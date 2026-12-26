@@ -50,6 +50,7 @@ impl SourceBackend for Swarm {
     }
     async fn find(&self, _q: &MediaQuery) -> Result<Vec<SourceCandidate>, SourceError> {
         Ok(vec![SourceCandidate {
+            part: Default::default(),
             key: self.0.clone(),
             title: "Test Film".into(),
             year: Some(1922),

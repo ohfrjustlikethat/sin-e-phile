@@ -114,8 +114,10 @@ pub(crate) fn changed(app: &AppHandle) {
     let _ = app.emit("reading-changed", ());
 }
 
-/// Let go of what nobody is using: books left open, and the list of works.
-pub async fn upkeep() {
+/// Let go of what nobody is using: books left open, the list of works, and chapters fetched long ago.
+pub async fn upkeep(app: AppHandle) {
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    super::offers::tidy(&app).await;
     loop {
         tokio::time::sleep(Duration::from_secs(60)).await;
         let closed = room().desk.idle(desk::IDLE);
@@ -186,8 +188,9 @@ pub struct WorkCard {
     pub progress: Option<f64>,
 }
 
-fn cover_at(file: &PartFile) -> String {
-    format!("http://page.localhost/cover/{}-{}", file.id, file.size)
+/// The first page of a chapter fetched to be read is a page like any other, and no cover.
+fn cover_at(file: &PartFile) -> Option<String> {
+    (!file.fetched).then(|| format!("http://page.localhost/cover/{}-{}", file.id, file.size))
 }
 
 fn made_by(names: &[String]) -> Option<String> {
@@ -210,7 +213,7 @@ impl Shelves {
             form: work.form.into(),
             made_by: made_by(&work.makers),
             genres: work.genres.iter().take(3).cloned().collect(),
-            cover: here.map(|(file, _)| cover_at(file)),
+            cover: here.and_then(|(file, _)| cover_at(file)),
             here: here.map_or(0, |(_, files)| *files as i32),
             note: None,
             progress: None,
@@ -279,7 +282,7 @@ async fn going(state: &AppState, me: i64, children: bool) -> Result<Vec<WorkCard
                 made_by: made_by(&makers),
                 genres: work.genres.iter().take(3).cloned().collect(),
                 // The cover of what is being read, not of the first.
-                cover: going.part.file.as_ref().map(cover_at),
+                cover: going.part.file.as_ref().and_then(cover_at),
                 here: 1,
                 progress: progress(&going.part),
                 // A book of one part is called what it is called: its maker is said instead.
@@ -596,14 +599,23 @@ pub struct WorkPart {
     pub cover: Option<String>,
     /// Its file is here, and can be opened.
     pub here: bool,
+    /// That file was fetched to be read, and goes again when room is wanted.
+    pub fetched: bool,
     /// Where, for "Show in folder".
     pub path: Option<String>,
     pub standing: PartStanding,
     pub progress: Option<f64>,
+    pub volume: Option<f64>,
+    pub chapter: Option<f64>,
+    /// The person's own source that has it, whether or not it is here too.
+    pub from: Option<String>,
 }
 
-fn part_view(part: Part) -> WorkPart {
+pub(super) fn part_view(part: Part) -> WorkPart {
     WorkPart {
+        volume: part.numbers.volume,
+        chapter: part.numbers.chapter,
+        from: None,
         standing: match places::standing(&part) {
             Standing::Unread => PartStanding::Unread,
             Standing::Begun => PartStanding::Begun,
@@ -611,9 +623,10 @@ fn part_view(part: Part) -> WorkPart {
         },
         progress: progress(&part),
         id: part.id as i32,
-        cover: part.file.as_ref().map(cover_at),
+        cover: part.file.as_ref().and_then(cover_at),
         here: part.file.is_some(),
-        path: part.file.map(|f| f.path),
+        fetched: part.file.as_ref().is_some_and(|f| f.fetched),
+        path: part.file.filter(|f| !f.fetched).map(|f| f.path),
         name: part.name,
     }
 }
@@ -846,6 +859,9 @@ pub async fn mark_read(
     let db = state.db().ok_or("the library is still opening")?;
     let me = state.profile().await?;
     let scope = if whole {
+        if read {
+            super::offers::take_all(&state, &db, me, i64::from(id)).await?;
+        }
         WatchScope::Series(i64::from(id))
     } else {
         WatchScope::Title(i64::from(id))
@@ -940,11 +956,11 @@ pub struct BookView {
     pub after: Option<Beside>,
 }
 
-fn beside(part: &Part) -> Beside {
+pub(super) fn beside(part: &Part) -> Beside {
     Beside {
         part: part.id as i32,
         name: part.name.clone(),
-        cover: part.file.as_ref().map(cover_at),
+        cover: part.file.as_ref().and_then(cover_at),
     }
 }
 
@@ -983,7 +999,11 @@ fn is_strip(book: &Book) -> bool {
 /// Open a part of a work.
 #[tauri::command]
 #[specta::specta]
-pub async fn open_book(state: State<'_, AppState>, part: i32) -> Result<BookView, String> {
+pub async fn open_book(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    part: i32,
+) -> Result<BookView, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let me = state.profile().await?;
     let id = i64::from(part);
@@ -997,13 +1017,10 @@ pub async fn open_book(state: State<'_, AppState>, part: i32) -> Result<BookView
         .iter()
         .find(|p| p.id == id)
         .ok_or("this part is not in the catalogue any more")?;
-    let path = PathBuf::from(
-        &this
-            .file
-            .as_ref()
-            .ok_or("The file is not here any more.")?
-            .path,
-    );
+    let path = match &this.file {
+        Some(file) if Path::new(&file.path).exists() => PathBuf::from(&file.path),
+        _ => super::offers::bring(&app, &told, this).await?,
+    };
     let (before, after) = places::around(&parts, id);
     let begun = places::standing(this) == Standing::Begun;
 
@@ -1390,6 +1407,7 @@ async fn cover_of(app: &AppHandle, file: &str) -> Option<Picture> {
         id,
         path: String::new(),
         size,
+        fetched: false,
     };
     let bytes = match room().covers.kept(&wanted) {
         Some(kept) => kept?,

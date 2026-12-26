@@ -153,7 +153,7 @@ pub struct Numbers {
 impl Numbers {
     /// In order as text, and read back exactly. A volume by itself comes before its chapters, and what has no number
     /// after everything that has.
-    pub(crate) fn key(self) -> String {
+    pub fn key(self) -> String {
         let one = |n: Option<f64>, none: &str| n.map_or(none.to_owned(), |n| format!("{n:08.2}"));
         let whole = if self.volume.is_some() {
             "--------"
@@ -197,11 +197,26 @@ pub struct Part {
     pub finished: bool,
 }
 
+/// The folder that files the app fetched itself are in, as the library counts folders: none of the person's, so it is
+/// not listed among theirs, looked through or watched.
+pub const FETCHED: i64 = 0;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartFile {
     pub id: i64,
     pub path: String,
     pub size: i64,
+    /// Fetched to be read, and let go of again when room is wanted: not one of the person's own.
+    pub fetched: bool,
+}
+
+fn own(id: i64, path: String, size: i64) -> PartFile {
+    PartFile {
+        id,
+        path,
+        size,
+        fetched: false,
+    }
 }
 
 /// The part of a work somebody read last.
@@ -662,7 +677,7 @@ impl<'a> WorkRepository<'a> {
     pub async fn parts(&self, profile_id: i64, work: i64) -> Result<Vec<Part>, DbError> {
         let rows = sqlx::query(
             "SELECT m.id, m.primary_title, COALESCE(m.sort_title, '') AS key,
-                    f.id AS file, f.path, f.size_bytes,
+                    f.id AS file, f.path, f.size_bytes, f.folder_id = 0 AS fetched,
                     p.position_seconds, p.duration_seconds, p.updated_at,
                     EXISTS (SELECT 1 FROM watch_events w WHERE w.profile_id = ?1 AND w.media_item_id = m.id
                               AND w.completed = 1) AS finished
@@ -671,7 +686,7 @@ impl<'a> WorkRepository<'a> {
                LEFT JOIN local_files f ON f.id = (
                     SELECT l.id FROM local_file_matches lm JOIN local_files l ON l.id = lm.local_file_id
                      WHERE lm.media_item_id = m.id AND l.missing_since IS NULL AND l.ignored_at IS NULL
-                     ORDER BY l.path LIMIT 1)
+                     ORDER BY l.folder_id = 0, l.path LIMIT 1)
               WHERE e.series_id = ?2
               ORDER BY key, m.primary_title COLLATE NOCASE, m.id",
         )
@@ -692,6 +707,7 @@ impl<'a> WorkRepository<'a> {
                             id,
                             path: r.try_get("path")?,
                             size: r.try_get("size_bytes")?,
+                            fetched: r.try_get("fetched")?,
                         }),
                         None => None,
                     },
@@ -711,8 +727,8 @@ impl<'a> WorkRepository<'a> {
             .collect()
     }
 
-    /// Every file on this PC that is read, with its work, in the order of the works' parts: the first of each work is
-    /// the one whose cover the work wears.
+    /// Every file of the person's own that is read, with its work, in the order of the works' parts: the first of each
+    /// work is the one whose cover the work wears. A chapter fetched to be read has a first page and no cover.
     pub async fn files(&self) -> Result<Vec<(i64, i64, PartFile)>, DbError> {
         let rows: Vec<(i64, i64, i64, String, i64)> = sqlx::query_as(crate::fixed(format!(
             "SELECT e.series_id, m.id, f.id, f.path, f.size_bytes
@@ -721,13 +737,44 @@ impl<'a> WorkRepository<'a> {
                JOIN episodes e ON e.media_item_id = l.media_item_id
                JOIN media_items m ON m.id = e.media_item_id
               WHERE m.kind IN ({READ}) AND f.missing_since IS NULL AND f.ignored_at IS NULL
+                AND f.folder_id <> {FETCHED}
               ORDER BY e.series_id, COALESCE(m.sort_title, ''), m.primary_title COLLATE NOCASE, f.path"
         )))
         .fetch_all(self.db.pool())
         .await?;
         Ok(rows
             .into_iter()
-            .map(|(work, part, id, path, size)| (work, part, PartFile { id, path, size }))
+            .map(|(work, part, id, path, size)| (work, part, own(id, path, size)))
+            .collect())
+    }
+
+    /// The files of one library folder, the least recently read first: each with the part it is of and its size. One
+    /// never read counts from when it was made.
+    pub async fn by_last_read(&self, folder_id: i64) -> Result<Vec<(i64, PartFile)>, DbError> {
+        let rows: Vec<(Option<i64>, i64, String, i64)> = sqlx::query_as(
+            "SELECT l.media_item_id, f.id, f.path, f.size_bytes
+               FROM local_files f LEFT JOIN local_file_matches l ON l.local_file_id = f.id
+              WHERE f.folder_id = ?
+              ORDER BY MAX(CAST(COALESCE(f.modified_at, '0') AS INTEGER),
+                           COALESCE((SELECT MAX(CAST(strftime('%s', p.updated_at) AS INTEGER))
+                                       FROM playback_positions p WHERE p.media_item_id = l.media_item_id), 0)),
+                       f.id",
+        )
+        .bind(folder_id)
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(part, id, path, size)| {
+                let fetched = folder_id == FETCHED;
+                (
+                    part.unwrap_or(0),
+                    PartFile {
+                        fetched,
+                        ..own(id, path, size)
+                    },
+                )
+            })
             .collect())
     }
 
@@ -857,7 +904,7 @@ impl<'a> WorkRepository<'a> {
         Ok(read)
     }
 
-    /// Works with files here, the newest first.
+    /// Works with files of the person's own here, the newest first.
     pub async fn shelf(&self) -> Result<Vec<Shelved>, DbError> {
         let rows: Vec<(i64, i64, String)> = sqlx::query_as(crate::fixed(format!(
             "SELECT e.series_id, COUNT(DISTINCT f.id), MAX(l.matched_at) AS at
@@ -866,6 +913,7 @@ impl<'a> WorkRepository<'a> {
                JOIN episodes e ON e.media_item_id = l.media_item_id
                JOIN media_items m ON m.id = e.series_id
               WHERE m.kind IN ({READ}) AND f.missing_since IS NULL AND f.ignored_at IS NULL
+                AND f.folder_id <> {FETCHED}
               GROUP BY e.series_id ORDER BY at DESC, e.series_id"
         )))
         .fetch_all(self.db.pool())
