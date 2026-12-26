@@ -4535,3 +4535,89 @@ against 11,256 (-40.5%) and 1.14 MB against 1.05 MB (+8.9%); the paths without S
 regression in the app's own work, and a necessary upgrade: the baseline is updated to it
 (`python tools/bench/compare.py bench.json --frontend dist --update`), the frontend's three costs with it (Phase 22's
 previews and preload).
+
+## Phase 23 — Vision Layer
+
+### 23.4: subtitles made on this PC, 2026-12-26
+
+`eval film-speech --model DIR --films DIR --from 600 --threads 6 --language en`, commit eb539a2 (the runs were made on
+its tree before the commit). Twenty minutes, from the tenth, of films in the public domain or openly licensed, with
+subtitles somebody published for them. **Found**: published words heard in order within 10 s of their time. **Added**: heard
+words the published file does not have, which counts speech its author left out as well as anything invented. **Apart**:
+how far a line starts from the published line that opens with the same word, once the file's own offset (its median) is
+taken out, since many files are timed to another copy.
+
+Choosing the model, on *The Little Shop of Horrors* (1960) alone, 2,245 words (six threads each, the three side by side):
+
+| Model | Size | Found | Added | Apart (median, as published) | Seconds a minute of film |
+|---|---|---|---|---|---|
+| Whisper base, English | 77 MB | 77.3% | 14.6% | 162 ms | 3.9 |
+| Whisper small, English | 252 MB | 82.5% | 13.5% | 158 ms | 6.8 |
+| **Whisper small, many languages** | 252 MB | 80.8% | **11.4%** | **128 ms** | 6.3 |
+
+(*The Last Man on Earth*, the other tuning film, has a published file that drifts by seconds against its sound, so it was
+used only to read what was invented over music; its scores are not comparable.)
+
+The chosen one on films it was not tuned on:
+
+| Film | Words | Found | Added | Apart | Within 1 s |
+|---|---|---|---|---|---|
+| *Beat the Devil* (1953) | 3,101 | 84.7% | 11.0% | 452 ms as published | 93% |
+| *The Man with the Golden Arm* (1955) | 2,444 | 80.3% | 18.5% | 381 ms (its file is 1.2 s off) | 86% |
+| *Horror Express* (1972) | 903 | 75.5% | 19.4% | 828 ms | 54% |
+| *Tears of Steel* (2012) | 347 | 77.8% | 16.9% | 256 ms as published | 82% |
+| **Together** | 6,795 | **81.6%** | 15.1% | | |
+
+**Languages it is not told.** With no language given (`--language any`), *Horror Express* scores the same to the word, and
+*The Blue Angel* is still taken for German and put into English (18.4% of the published translation's words against 18.7%
+when told).
+
+**Translation is the gist.** *The Blue Angel* and *Westfront 1918* (German, 1930): 18.7% and 13.5% of the published
+translation's words. Two good translations share few words, so the number says little alone; read side by side, plain
+lines come through ("You can't even pronounce the English article"), and songs and shouting do not ("In the blue English"
+for the Blue Angel). The interface says "the gist, not every word" before it starts.
+
+**In the app** (debug build with the crate optimised, real window, a 5-minute 1080p film with no language tag): first
+lines 4.1 and 4.0 s after asking in two runs, the whole film in 26 and 27 s while it played, **1 and 0 frames dropped**,
+and the same subtitles shown by themselves when the film was opened again.
+
+### 23.1 to 23.3: who is on screen (E1, E2, E3), 2026-12-26
+
+`SINEPHILE_DATA_DIR=<copy> eval faces [--tune | --wide] --report`, commit 553069b. Film stills on Wikimedia Commons, 1910
+to 2025, one a film (`fixtures/faces/frames.tsv`). **The labels are Commons' own**: its structured data, and everyone of
+the film's cast its caption or file name names in full. Each still goes through the app's own pass: the billed cast from
+the catalogue, their portraits by IMDb id from Wikidata and Commons (no key), YuNet, SFace, the rules. A portrait that is
+the still itself is left out. **Strangers**: every still against the casts of films none of its people are in, where any
+name is wrong by construction.
+
+The rules were chosen on the tuning set (197 stills, 263 people), the likeness a name needs being the one that matters:
+
+| At least (lead 0.05) | Right | Wrong | Strangers named |
+|---|---|---|---|
+| 0.38 | 125 | 7 | 1.48% |
+| 0.40 | 113 | 5 | 0.76% |
+| 0.42 | 105 | 3 | 0.37% |
+| **0.45** | **92** | **1** | **0.13%** |
+| 0.50 | 64 | 1 | 0.02% |
+
+Then, with **0.45 and a lead of 0.05**, on films and people of neither other set:
+
+| Set | People captioned | Named right | Named wrong | Strangers named | The pass, median and slowest |
+|---|---|---|---|---|---|
+| **test**, 50 stills (E1) | 71 | 13 | **0** | 12 of 4,745 (0.25%) | 27 and 170 ms |
+| **wide**, 193 stills (E3) | 266 | 93 | **1 (1.1% of names said)** | 64 of 61,431 (0.10%) | 22 and **237 ms** (E2: 400) |
+
+The one wrong name is on a still whose caption lists nobody, so it may be right. **What it costs: it names about one
+person in three, and one in five on the test set** (which reaches further from the 1930s to 1950s), and says nothing of
+the rest: 50 of the 337 have no portrait at all, and the others usually have one, often from another decade than the
+film. Silence is the design (E3), and the whole cast is listed below; what would lift it is in the known debt.
+
+The labels were completed once, before the rules were chosen: at first they held only the structured data, and most of
+the names counted as wrong on the tuning set were people the still's own caption lists.
+
+**Other models and tricks, on the same tuning set** (right / wrong at the best threshold for each): averaging with the
+mirror image 95 / 1 at 0.45, greyscale 97 / 2, both 99 / 2, all naming more strangers; **AuraFace** (Apache 2.0, 261 MB
+against SFace's 39) 93 / 0 at 0.36 with 0.40% of strangers named. None is worth its cost.
+
+**In the app** (real window, a public-domain trailer frame of *The Band Wagon* looped as a film): the photos of its cast
+were fetched and read while it played, and paused at 8 s it named all five people, in the order of Commons' own caption.
