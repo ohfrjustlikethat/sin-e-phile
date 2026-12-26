@@ -1,5 +1,5 @@
 {
-  "spec_version": "4.13.0",
+  "spec_version": "4.14.0",
   "project": "sin-e-phile",
   "last_updated": "2026-12-27",
   "sessions_completed": 23,
@@ -57,13 +57,13 @@
       {
         "id": "26.7",
         "text": "Works from the person's own add-ons: a chapter asked for as an episode is.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "9030f7b"
       },
       {
         "id": "26.8",
         "text": "The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -2962,13 +2962,13 @@
         {
           "id": "26.7",
           "text": "Works from the person's own add-ons: a chapter asked for as an episode is.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "9030f7b"
         },
         {
           "id": "26.8",
           "text": "The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {

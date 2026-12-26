@@ -82,6 +82,11 @@ watches, ratings with their day, the Watchlist with its day, tags, and named lis
 Watchlist to *Plan to Watch*, part watched to *Watching*; the score is the rating in half stars, which is already out of ten, and
 AniList imports the same file.
 
+**Its manga come in** (Phase 26, `crates/imports/src/reading.rs`), from the `.xml.gz` MyAnimeList hands out or the XML in
+it. Each is found by its names among the works there are to read; where a manga and a light novel share one, by its number
+of volumes, or it is listed as not placed. It is read here as far as it was there, on the day it was finished where the
+list gives one, by the rules of section 6. *(test: `a_reading_list_is_read_here_as_far_and_twice_adds_nothing`)*
+
 ## 6. What is read, with AniList (Phase 26, E5)
 
 `crates/sync/src/anilist/`. What to do about one work is a pure function, `settle::settle`, over a table of cases;
@@ -102,12 +107,14 @@ still different the next time, and goes then. *(test: `a_write_that_did_not_go_g
 |---|---|
 | Place | The furthest wins, in chapters and in volumes, each by itself. Nothing is ever lowered on AniList from here, nor here from there. |
 | The end | A work is finished here when as many chapters or volumes are read as there are. What AniList calls finished, or being reread, is never told otherwise. |
+| Chapters an add-on offers | They are no parts of the work until one is opened, so how far the list says is kept as a number and is true of them too. Marking the work unread puts it away until the list says more. |
 | Ratings | One to one: half stars are AniList's hundred in twenties. The newer stands; two that both changed since the last sync are settled the same way and the other is offered in Settings. |
 | Waiting to be read | The Watchlist here is Planning there. Taken off one, it leaves the other. |
 | Taken off there | It stays off until more of it is read here. |
 | Reading done privately | Is not kept here, so it cannot go. |
 
 *(tests: `the_furthest_place_wins_on_either_side_and_what_ends_is_finished`,
+`what_a_list_says_was_read_is_read_of_what_is_offered`,
 `both_rated_it_the_newer_stands_and_the_other_is_offered`, `what_is_taken_off_one_list_leaves_the_other`,
 `volumes_that_each_begin_again_at_one_are_counted_by_volume`,
 `the_first_sync_adds_both_ways_and_the_second_changes_nothing`)*
