@@ -42,14 +42,15 @@ export const useReadingHome = () =>
 export const useReadingOnHome = () =>
   useQuery({ queryKey: [...READING, "on-home"], queryFn: () => ok(commands.readingOnHome()), retry: false });
 
-/** What a film's or a show's page says of reading. */
-export const useReadingFor = (id: number) =>
-  useQuery({
-    queryKey: [...READING, "for", id],
-    queryFn: () => ok(commands.readingFor(id)),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+const FIVE_MINUTES = 5 * 60_000;
+
+/** What a film or a show was made from. */
+export const useMadeFrom = (id: number) =>
+  useQuery({ queryKey: [...READING, "made-from", id], queryFn: () => ok(commands.madeFrom(id)), staleTime: FIVE_MINUTES, retry: false });
+
+/** What is like a title, to watch and to read. Not under READING: it takes a while, and nothing read here changes it. */
+export const useLikeIt = (id: number, enabled = true) =>
+  useQuery({ queryKey: ["like-it", id], queryFn: () => ok(commands.likeIt(id)), staleTime: FIVE_MINUTES, retry: false, enabled });
 
 /** How many works are on a page of the list (`A_PAGE` in commands/reading.rs). */
 export const A_PAGE = 60;

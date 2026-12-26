@@ -30,10 +30,11 @@ export const commands = {
 	next: OpenNext | null,
 	saved: boolean,
 	on_screen: HomeCard[],
-	to_watch: HomeCard[],
-	to_read: WorkCard[],
 } | null, string>(__TAURI_INVOKE("work", { id })),
-	readingFor: (id: number) => typedError<TitleReading, string>(__TAURI_INVOKE("reading_for", { id })),
+	/**  What a film or a show was made from. */
+	madeFrom: (id: number) => typedError<WorkCard[], string>(__TAURI_INVOKE("made_from", { id })),
+	/**  What is like one title, watched or read (`suggest::near`). Asked for apart from the page itself, which does not wait. */
+	likeIt: (id: number) => typedError<LikeIt, string>(__TAURI_INVOKE("like_it", { id })),
 	/**  Mark a part, or every part of a work, read or not. */
 	markRead: (id: number, whole: boolean, read: boolean) => typedError<null, string>(__TAURI_INVOKE("mark_read", { id, whole, read })),
 	/**
@@ -1673,6 +1674,13 @@ export type LibraryScanEvent = {
 	asked: number,
 };
 
+/**  What is like one title, to watch and to read. */
+export type LikeIt = {
+	/**  For a work's page: a film's has its own. */
+	to_watch: HomeCard[],
+	to_read: WorkCard[],
+};
+
 /**  One of the user's own links. Ids are rowids, far below 2^53 (see `SearchHit`). */
 export type LinkInfo = {
 	id: number,
@@ -2670,12 +2678,6 @@ export type TitleFile = {
 	name: string,
 };
 
-/**  What a film's or a show's page says of reading. */
-export type TitleReading = {
-	made_from: WorkCard[],
-	to_read: WorkCard[],
-};
-
 export type TitleView = {
 	id: number,
 	title: string,
@@ -2948,8 +2950,6 @@ export type WorkView = {
 	next: OpenNext | null,
 	saved: boolean,
 	on_screen: HomeCard[],
-	to_watch: HomeCard[],
-	to_read: WorkCard[],
 };
 
 export type WorksFound = {

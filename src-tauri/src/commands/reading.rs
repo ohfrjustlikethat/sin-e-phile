@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use sinephile_library::books;
 use sinephile_library::covers::Covers;
 use sinephile_library::reading::{self as places, Standing};
+use sinephile_metadata_api::anilist::AniList;
 use sinephile_persistence::model::Form;
 use sinephile_persistence::repositories::{
     CredentialRepository, Numbers, Pair, Part, PartFile, Place, ProfileRepository, Work,
@@ -649,8 +650,6 @@ pub struct WorkView {
     pub next: Option<OpenNext>,
     pub saved: bool,
     pub on_screen: Vec<HomeCard>,
-    pub to_watch: Vec<HomeCard>,
-    pub to_read: Vec<WorkCard>,
 }
 
 /// "Story" and "Art" are said only where one person did one and another the other.
@@ -705,7 +704,6 @@ pub async fn work(state: State<'_, AppState>, id: i32) -> Result<Option<WorkView
         .filter(|p| p.work == id)
         .map(|p| p.title)
         .collect();
-    let (films, works) = like(&state, &shelves, id, children).await?;
     let next = places::to_open(&db, me, id).await.map_err(text)?;
     Ok(Some(WorkView {
         card: shelves
@@ -742,8 +740,6 @@ pub async fn work(state: State<'_, AppState>, id: i32) -> Result<Option<WorkView
             .await
             .map_err(text)?,
         on_screen: watchable(&db, &made, children).await?,
-        to_watch: watchable(&db, &films, children).await?,
-        to_read: shelves.cards(&works, children),
         genres: work.genres,
     }))
 }
@@ -761,19 +757,38 @@ async fn watchable(db: &Db, ids: &[i64], children: bool) -> Result<Vec<HomeCard>
     Ok(cards)
 }
 
-/// What is near one title, watched or read: films and shows, and works (`suggest::near`).
-async fn like(
-    state: &AppState,
-    shelves: &Shelves,
-    id: i64,
-    children: bool,
-) -> Result<(Vec<i64>, Vec<i64>), String> {
+/// What is like one title, to watch and to read.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
+pub struct LikeIt {
+    /// For a work's page: a film's has its own.
+    pub to_watch: Vec<HomeCard>,
+    pub to_read: Vec<WorkCard>,
+}
+
+/// A page waits this long for what AniList's people recommend, once a week for one title.
+const ANILIST_WAITS: Duration = Duration::from_millis(1500);
+
+/// What is like one title, watched or read (`suggest::near`). Asked for apart from the page itself, which does not wait.
+#[tauri::command]
+#[specta::specta]
+pub async fn like_it(state: State<'_, AppState>, id: i32) -> Result<LikeIt, String> {
     let (Some(db), Some(engine)) = (state.db(), state.engine()) else {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(LikeIt::default());
     };
+    let id = i64::from(id);
+    let shelves = shelves(&db).await?;
+    let told_as = suggest::told_as(&shelves.pairs, id);
+    let ask = async {
+        let anilist = AniList::new(state.http.as_ref()).await;
+        sinephile_catalogue::live::ask_about(&db, &anilist, &told_as).await
+    };
+    if let Ok(Err(error)) = tokio::time::timeout(ANILIST_WAITS, ask).await {
+        tracing::warn!(%error, "what AniList's people recommend was not kept");
+    }
+    let children = crate::commands::profiles::kids(&state).await;
     let mut engine = engine.lock().await;
     let Some(semantic) = engine.semantic_mut() else {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(LikeIt::default());
     };
     let library = suggest::Library {
         index: &shelves.index,
@@ -785,19 +800,25 @@ async fn like(
     let near = suggest::near(&db, semantic, library, id, fits, 20)
         .await
         .map_err(text)?;
-    Ok((near.seen, near.works))
+    drop(engine);
+    let to_watch = match shelves.index.get(id) {
+        Some(work) => {
+            let mut films = watchable(&db, &near.seen, children).await?;
+            films.retain(|f| !suggest::of_its_world(&work.title, &f.title));
+            films
+        }
+        None => Vec::new(),
+    };
+    Ok(LikeIt {
+        to_watch,
+        to_read: shelves.cards(&near.works, children),
+    })
 }
 
-/// What a film's or a show's page says of reading.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-pub struct TitleReading {
-    pub made_from: Vec<WorkCard>,
-    pub to_read: Vec<WorkCard>,
-}
-
+/// What a film or a show was made from.
 #[tauri::command]
 #[specta::specta]
-pub async fn reading_for(state: State<'_, AppState>, id: i32) -> Result<TitleReading, String> {
+pub async fn made_from(state: State<'_, AppState>, id: i32) -> Result<Vec<WorkCard>, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let shelves = shelves(&db).await?;
     let children = crate::commands::profiles::kids(&state).await;
@@ -808,11 +829,7 @@ pub async fn reading_for(state: State<'_, AppState>, id: i32) -> Result<TitleRea
         .filter(|p| p.title == id)
         .map(|p| p.work)
         .collect();
-    let (_, works) = like(&state, &shelves, id, children).await?;
-    Ok(TitleReading {
-        made_from: shelves.cards(&from, children),
-        to_read: shelves.cards(&works, children),
-    })
+    Ok(shelves.cards(&from, children))
 }
 
 /// Mark a part, or every part of a work, read or not.

@@ -3,7 +3,7 @@ import { Button, StarRating } from "@/design-system";
 import type { BookView } from "@/lib/ipc";
 import { useTitleRating } from "@/features/ratings/useRating";
 import { useUi } from "@/lib/store";
-import { useWork } from "../data";
+import { useLikeIt } from "../data";
 import { WorkTile } from "../WorkTile";
 
 /**
@@ -12,13 +12,12 @@ import { WorkTile } from "../WorkTile";
  */
 export function After({ book, onNext, onLeave, focused }: { book: BookView; onNext: () => void; onLeave: () => void; focused: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  const work = useWork(book.work).data ?? null;
   const { halves, set } = useTitleRating(book.work);
   const next = book.after;
   useEffect(() => {
     if (focused) box.current?.querySelector<HTMLElement>("[data-first]")?.focus();
   }, [focused]);
-  const like = next ? [] : (work?.to_read ?? []).slice(0, 4);
+  const like = (useLikeIt(book.work, !next).data?.to_read ?? []).slice(0, 4);
   return (
     <div ref={box} role="group" aria-label="After the last page" data-reader-chrome className="mx-auto flex max-w-[760px] flex-col items-center px-8 py-16 text-center">
       <p className="label">The end of {book.name}</p>

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkPart, WorkView } from "@/lib/ipc";
+import type { LikeIt, WorkPart, WorkView } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
@@ -26,12 +26,11 @@ const WORK: WorkView = {
   next: { part: 1, name: "Volume 1", begun: false },
   saved: false,
   on_screen: [],
-  to_watch: [],
-  to_read: [],
 };
 
 const commands = {
   work: vi.fn((_id: number) => ok<WorkView | null>(WORK)),
+  likeIt: vi.fn((_id: number) => ok<LikeIt>({ to_watch: [], to_read: [] })),
   markRead: vi.fn((_id: number, _whole: boolean, _read: boolean) => ok(null)),
   setWatchlisted: vi.fn(() => ok(null)),
   titleRating: vi.fn(() => ok(null)),
@@ -51,6 +50,8 @@ const show = async (more: Partial<WorkView> = {}) => {
   await screen.findByRole("heading", { level: 1, name: "Harbour Lights" });
 };
 
+// jsdom has none, and a rail watches its own width.
+vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 beforeEach(() => vi.clearAllMocks());
 
 describe("a work's page (Phase 26)", () => {
@@ -69,6 +70,17 @@ describe("a work's page (Phase 26)", () => {
     await show({ parts: [part(1, "Volume 1", { standing: "begun", progress: 0.42 }), part(2, "Volume 2")], next: { part: 1, name: "Volume 1", begun: true } });
     expect(screen.getByRole("button", { name: "Go on: Volume 1" })).toBeInTheDocument();
     expect(screen.getByText("42% of the way through Volume 1")).toBeInTheDocument();
+  });
+
+  it("shows what is like it once that is known, and is itself there before", async () => {
+    let told = (_: { status: "ok"; data: LikeIt }) => {};
+    commands.likeIt.mockReturnValueOnce(new Promise((done) => (told = done)));
+    await show();
+    expect(screen.queryByText("Like it, to read")).toBeNull();
+    told({ status: "ok", data: { to_watch: [], to_read: [{ ...WORK.card, id: 9, title: "Night Ferry" }] } });
+    expect(await screen.findByRole("heading", { name: "Like it, to read" })).toBeInTheDocument();
+    expect(screen.getByText("By what it is about, and by who loves it")).toBeInTheDocument();
+    expect(commands.likeIt).toHaveBeenCalledWith(7);
   });
 
   it("offers what was read to the end again", async () => {

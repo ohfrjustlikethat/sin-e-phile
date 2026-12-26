@@ -10,7 +10,7 @@ import { commands, type WorkCard, type WorkPart, type WorkView } from "@/lib/ipc
 import { openSettingsAt } from "@/lib/openSettings";
 import { toast } from "@/lib/toast";
 import { useUi } from "@/lib/store";
-import { FORM_NAMES, ok, READING, useReadingChanges, useWork } from "./data";
+import { FORM_NAMES, ok, READING, useLikeIt, useReadingChanges, useWork } from "./data";
 import { audienceSaid } from "./WorkIndex";
 import { WorkRail } from "./WorkRail";
 
@@ -24,6 +24,7 @@ export function WorkScreen({ id }: { id: number }) {
   const client = useQueryClient();
   const openBook = useUi((s) => s.openBook);
   const v = work.data ?? null;
+  const like = useLikeIt(id).data;
 
   // As on a film's page: the wide button has the focus as the page opens, unless something else has it.
   const main = useRef<HTMLButtonElement>(null);
@@ -154,10 +155,10 @@ export function WorkScreen({ id }: { id: number }) {
         {v.on_screen.length > 0 && (
           <TitleRail rail={{ key: "on_screen", title: "On the screen", items: v.on_screen }} lead={false} why="Made from it" whole />
         )}
-        {v.to_watch.length > 0 && (
-          <TitleRail rail={{ key: "like_to_watch", title: "Like it, to watch", items: v.to_watch }} lead={false} why="Close in what it is about" whole />
+        {like && like.to_watch.length > 0 && (
+          <TitleRail rail={{ key: "like_to_watch", title: "Like it, to watch", items: like.to_watch }} lead={false} why="By what it is about, and by who loves it" whole />
         )}
-        {v.to_read.length > 0 && <WorkRail name="Like it, to read" why="Close in what it is about" works={v.to_read} />}
+        {like && like.to_read.length > 0 && <WorkRail name="Like it, to read" why="By what it is about, and by who loves it" works={like.to_read} />}
       </div>
     </article>
   );

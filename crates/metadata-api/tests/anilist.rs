@@ -594,5 +594,6 @@ async fn recommendations_come_back_best_first_without_the_voted_down() {
         .clone()
         .unwrap_or_default();
     assert!(body.contains("recommendations(sort: RATING_DESC"), "{body}");
+    assert!(!body.contains("ANIME"), "manga are asked about too: {body}");
     assert!(client.recommendations(&[]).await.unwrap().is_empty());
 }

@@ -3200,21 +3200,25 @@ async fn neighbour_sources_surface() {
     let repo = NeighbourRepository::new(&db);
 
     // typical_scores: empty before the matrix; then MovieLens' mean at each rank
-    assert!(repo.typical_scores(3).await.unwrap().is_empty());
-    repo.replace_all(&[
+    assert!(repo.typical_scores().await.unwrap().is_empty());
+    let matrix = [
         (f[0], f[1], 0.4),
         (f[0], f[2], 0.2),
         (f[1], f[0], 0.6),
         (f[1], f[2], 0.4),
-    ])
-    .await
-    .unwrap();
-    let typical = repo.typical_scores(3).await.unwrap();
+    ];
+    repo.replace_all(&matrix).await.unwrap();
+    let typical = repo.typical_scores().await.unwrap();
     assert_eq!(typical.len(), 2);
     assert!(
         (typical[0] - 0.5).abs() < 1e-6 && (typical[1] - 0.3).abs() < 1e-6,
         "{typical:?}"
     );
+    // kept as they were, until the matrix is another
+    assert_eq!(repo.typical_scores().await.unwrap(), typical);
+    repo.replace_all(&[(f[0], f[1], 0.3)]).await.unwrap();
+    assert_eq!(repo.typical_scores().await.unwrap(), [0.3]);
+    repo.replace_all(&matrix).await.unwrap();
 
     // replace_for: one title's rows from one source; itself and repeats left out
     repo.replace_for(
@@ -5698,6 +5702,22 @@ async fn work_repository_surface() {
         repo.without_meaning(9).await.unwrap(),
         [lights, back, again]
     );
+
+    // of_screen: the neighbours of a manga are manga, and no film rail holds one.
+    use sinephile_persistence::repositories::{NeighbourRepository, NeighbourSource};
+    let beside = NeighbourRepository::new(&db);
+    let other = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Night Ferry", 2005))
+        .await
+        .unwrap();
+    for (of, to) in [(lights, back), (film, other)] {
+        let row = [(to, 0.5)];
+        let kept = beside.replace_for(of, NeighbourSource::AniList, &row);
+        kept.await.unwrap();
+    }
+    assert_eq!(beside.of_many(&[lights, film]).await.unwrap().len(), 2);
+    let seen = beside.of_screen(&[lights, film]).await.unwrap();
+    assert_eq!(seen, [(film, other, 0.5)]);
 
     // tell_again: what is told now is in the place of what was, and the story stays.
     let longer = NewWork {

@@ -5,7 +5,8 @@
 //!
 //! Beside that, some of it is simply known: which film was made from which book. That is worth more than itself.
 //! Nobody has told this app what the readers of a manga love, but thousands have said what those who love its anime do,
-//! and what those were made from; so a work the screen has borrows the company its film keeps ([`near`]).
+//! and what those were made from; so a work the screen has borrows the company its film keeps ([`near`]). Company is a
+//! push and not a list of its own: by itself it is what everybody loves, whatever this one is about.
 
 use std::collections::{HashMap, HashSet};
 
@@ -14,22 +15,27 @@ use sinephile_persistence::model::Form;
 use sinephile_persistence::repositories::{MediaRepository, NeighbourRepository, Pair, WorkNames};
 use sinephile_persistence::{Db, DbError};
 use sinephile_search_engine::{ranked, Semantic};
+use sinephile_vector_index::brute::cosine_i8;
 use sinephile_vector_index::flat::Flat;
-use sinephile_works::browse::suits_children;
+use sinephile_works::browse::{suggested, suits_children};
 use sinephile_works::WorkIndex;
 
 use crate::modes::{interleave_by_weight, Mode};
 
-/// How much being widely known, and being of the same kinds, count beside being near (`eval reading --sweep`).
+/// How much being widely known, being of the same kinds, and being loved by the same people count beside being near.
+/// The first two are measured (`eval reading --sweep`); the third is judged by eye (`eval reading --like`), since the
+/// only answers that are known are a work's own films.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Weights {
     pub known: f64,
     pub kinds: f64,
+    pub company: f64,
 }
 
 pub const WEIGHTS: Weights = Weights {
     known: 0.05,
     kinds: 0.03,
+    company: 0.12,
 };
 /// The nearest looked at before the best among them are put first.
 const POOL: usize = 200;
@@ -37,14 +43,7 @@ const POOL: usize = 200;
 const FILMS: usize = 600;
 /// Films with fewer votes, and works fewer encyclopaedias tell of, are not anybody's next one.
 const VOTES: i64 = 1_000;
-const KNOWN_IN: i64 = 5;
-
-/// What is asked about: where it lies, and its kinds.
-#[derive(Debug, Clone, Copy)]
-pub struct Told<'a> {
-    pub vector: &'a [i8],
-    pub genres: &'a [String],
-}
+const KNOWN_IN: i64 = 10;
 
 /// Kinds that say what something is like. That it is drama, or drawn, says nothing.
 fn telling(genres: &[String]) -> Vec<&str> {
@@ -66,6 +65,38 @@ fn agree(a: &[String], b: &[String]) -> f64 {
     both as f64 / ((a.len() * b.len()) as f64).sqrt()
 }
 
+/// Company this far down is half as much of a push as the first.
+const HALF: f64 = 50.0;
+
+/// What is asked about: where it lies, its kinds, and what is loved by those who love it, the most first.
+#[derive(Debug, Clone, Copy)]
+pub struct Told<'a> {
+    pub vector: &'a [i8],
+    pub genres: &'a [String],
+    pub company: &'a [i64],
+}
+
+impl Told<'_> {
+    /// Its company that is not among the nearest already, and how far each is.
+    fn besides(
+        &self,
+        near: &[(i64, f32)],
+        vector: impl Fn(i64) -> Option<Vec<i8>>,
+    ) -> Vec<(i64, f32)> {
+        let had: HashSet<i64> = near.iter().map(|(id, _)| *id).collect();
+        let far = |id: i64| Some((id, 1.0 - cosine_i8(self.vector, &vector(id)?)));
+        let besides = self.company.iter().filter(|id| !had.contains(id));
+        besides.filter_map(|id| far(*id)).collect()
+    }
+
+    /// What each loses for its kinds, and gains for its company.
+    fn apart(&self, id: i64, genres: &[String], weights: Weights) -> f64 {
+        let rank = self.company.iter().position(|c| *c == id);
+        let company = rank.map_or(0.0, |rank| HALF / (HALF + rank as f64));
+        weights.kinds * (1.0 - agree(self.genres, genres)) - weights.company * company
+    }
+}
+
 /// Works near something, of those `wanted`, the best first.
 pub fn works_near(
     reading: &Flat,
@@ -75,17 +106,15 @@ pub fn works_near(
     wanted: impl Fn(&WorkNames) -> bool,
     k: usize,
 ) -> Vec<i64> {
-    let near = reading.nearest(told.vector, POOL.max(k), |id| {
-        index.get(id).is_some_and(&wanted)
-    });
-    let near: Vec<(i64, f32)> = near.iter().map(|n| (n.media_item_id, n.distance)).collect();
+    let fits = |id: i64| index.get(id).is_some_and(&wanted);
+    let near = reading.nearest(told.vector, POOL.max(k), fits);
+    let mut near: Vec<(i64, f32)> = near.iter().map(|n| (n.media_item_id, n.distance)).collect();
+    let besides = told.besides(&near, |id| reading.vector(id).map(<[i8]>::to_vec));
+    near.extend(besides.into_iter().filter(|(id, _)| fits(*id)));
     let (mut known, mut apart) = (HashMap::new(), HashMap::new());
     for work in near.iter().filter_map(|(id, _)| index.get(*id)) {
         known.insert(work.id, work.known);
-        apart.insert(
-            work.id,
-            weights.kinds * (1.0 - agree(told.genres, &work.genres)),
-        );
+        apart.insert(work.id, told.apart(work.id, &work.genres, weights));
     }
     ranked(&near, &known, weights.known, &apart, k)
 }
@@ -106,43 +135,25 @@ pub async fn seen_near(
         .unwrap_or_default()
         .iter()
         .map(|n| (n.media_item_id, n.distance))
-        .filter(|(id, _)| !but.contains(id))
         .collect();
-    let ids: Vec<i64> = near.iter().map(|(id, _)| *id).collect();
+    let besides = told.besides(&near, |id| semantic.index.vector(id));
+    let ids: Vec<i64> = near.iter().chain(&besides).map(|(id, _)| *id).collect();
     let mut votes = MediaRepository::new(db).votes_of(&ids).await?;
     votes.retain(|_, votes| *votes >= least);
-    let near: Vec<(i64, f32)> = near
-        .into_iter()
-        .filter(|(id, _)| least == 0 || votes.contains_key(id))
-        .take(POOL.max(k))
-        .collect();
+    let fits = |(id, _): &(i64, f32)| !but.contains(id) && (least == 0 || votes.contains_key(id));
+    let nearest = near.into_iter().filter(fits).take(POOL.max(k));
+    let near: Vec<(i64, f32)> = nearest.chain(besides.into_iter().filter(fits)).collect();
     let ids: Vec<i64> = near.iter().map(|(id, _)| *id).collect();
     let apart = MediaRepository::new(db)
         .genres_of(&ids)
         .await?
         .into_iter()
-        .map(|(id, genres)| (id, weights.kinds * (1.0 - agree(told.genres, &genres))))
+        .map(|(id, genres)| (id, told.apart(id, &genres, weights)))
         .collect();
     Ok(ranked(&near, &votes, weights.known, &apart, k))
 }
 
-/// Ranks this far down are worth half the first when two lists are made one.
-const HALF: f64 = 20.0;
-
-/// Several rankings made one: what is high in any is high, what is in two is higher.
-fn together(lists: &[&[i64]], k: usize) -> Vec<i64> {
-    let mut worth: HashMap<i64, f64> = HashMap::new();
-    for list in lists {
-        for (rank, id) in list.iter().enumerate() {
-            *worth.entry(*id).or_default() += HALF / (HALF + rank as f64);
-        }
-    }
-    let mut out: Vec<(i64, f64)> = worth.into_iter().collect();
-    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    out.into_iter().take(k).map(|(id, _)| id).collect()
-}
-
-/// What those who love some titles love besides: each title's own neighbours.
+/// What those who love some titles love besides, watched or read: each title's own neighbours.
 pub type Company = HashMap<i64, Vec<(i64, f32)>>;
 
 pub async fn company(db: &Db, titles: &[i64]) -> Result<Company, DbError> {
@@ -164,20 +175,23 @@ fn shared(company: &Company, titles: &[i64]) -> Vec<i64> {
     out.into_iter().map(|(id, _)| id).collect()
 }
 
-/// What these titles were made from, in their order, each once.
-fn pages_of(pairs: &[Pair], titles: &[i64], wanted: impl Fn(i64) -> bool) -> Vec<i64> {
-    let mut from: HashMap<i64, Vec<i64>> = HashMap::new();
-    for pair in pairs {
-        from.entry(pair.title).or_default().push(pair.work);
-    }
-    let mut taken = HashSet::new();
-    titles
-        .iter()
-        .filter_map(|t| from.get(t))
-        .flatten()
-        .copied()
-        .filter(|w| wanted(*w) && taken.insert(*w))
+/// A title with what was made of it, or what it was made from: its story, in every form it has.
+pub fn told_as(pairs: &[Pair], id: i64) -> Vec<i64> {
+    let other = |p: &Pair| match (p.work == id, p.title == id) {
+        (true, _) => Some(p.title),
+        (_, true) => Some(p.work),
+        _ => None,
+    };
+    [id].into_iter()
+        .chain(pairs.iter().filter_map(other))
         .collect()
+}
+
+/// Whether a film is of a work's own world and not only like it: "One Piece Film: Z", of "One Piece".
+pub fn of_its_world(work: &str, film: &str) -> bool {
+    let (work, film) = (work.to_lowercase(), film.to_lowercase());
+    film.strip_prefix(&work)
+        .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
 }
 
 /// What to watch and what to read for somebody who loved one title.
@@ -198,52 +212,43 @@ pub async fn near(
     k: usize,
 ) -> Result<Near, DbError> {
     let index = library.index;
-    let own: Vec<i64> = library
-        .pairs
-        .iter()
-        .filter(|p| p.work == id)
-        .map(|p| p.title)
-        .collect();
+    let wanted = |w: &WorkNames| suggested(w) && wanted(w);
+    let told_of = told_as(library.pairs, id);
     let kin: HashSet<i64> = library
         .pairs
         .iter()
-        .filter(|p| p.work == id || p.title == id || own.contains(&p.title))
+        .filter(|p| told_of.contains(&p.work) || told_of.contains(&p.title))
         .flat_map(|p| [p.work, p.title])
         .chain([id])
         .collect();
-    let screen = if index.get(id).is_some() {
-        own
-    } else {
-        vec![id]
+    let loved = shared(&company(db, &told_of).await?, &told_of);
+    let mut seen = library.screens(&loved);
+    seen.retain(|t| !kin.contains(t));
+    let mut read = library.pages(&loved, |w| !kin.contains(&w.id) && wanted(w));
+    let Some(vector) = semantic.vector(id) else {
+        // Nothing is known of what it is about: its company is all there is to go by.
+        seen.truncate(k);
+        read.truncate(k);
+        return Ok(Near { seen, works: read });
     };
-    let company = company(db, &screen).await?;
-    let mut loved = shared(&company, &screen);
-    loved.retain(|t| !kin.contains(t));
-    let read = pages_of(library.pairs, &loved, |w| {
-        !kin.contains(&w) && index.get(w).is_some_and(&wanted)
-    });
-    let (mut told, mut told_works) = (Vec::new(), Vec::new());
-    if let Some(vector) = semantic.vector(id) {
-        let genres = match index.get(id) {
-            Some(work) => work.genres.clone(),
-            None => {
-                let mut of = MediaRepository::new(db).genres_of(&[id]).await?;
-                of.remove(&id).unwrap_or_default()
-            }
-        };
-        let this = Told {
-            vector: &vector,
-            genres: &genres,
-        };
-        told = seen_near(db, semantic, this, WEIGHTS, &kin, VOTES, POOL).await?;
-        if let Some(reading) = library.reading {
-            let fits = |w: &WorkNames| !kin.contains(&w.id) && w.known >= KNOWN_IN && wanted(w);
-            told_works = works_near(reading, index, this, WEIGHTS, fits, POOL);
+    let genres = match index.get(id) {
+        Some(work) => work.genres.clone(),
+        None => {
+            let mut of = MediaRepository::new(db).genres_of(&[id]).await?;
+            of.remove(&id).unwrap_or_default()
         }
-    }
+    };
+    let told = |company| Told {
+        vector: &vector,
+        genres: &genres,
+        company,
+    };
+    let fits = |w: &WorkNames| !kin.contains(&w.id) && w.known >= KNOWN_IN && wanted(w);
     Ok(Near {
-        seen: together(&[&told, &loved], k),
-        works: together(&[&told_works, &read], k),
+        seen: seen_near(db, semantic, told(&seen), WEIGHTS, &kin, VOTES, k).await?,
+        works: library.reading.map_or_else(Vec::new, |reading| {
+            works_near(reading, index, told(&read), WEIGHTS, fits, k)
+        }),
     })
 }
 
@@ -287,6 +292,36 @@ pub struct Library<'a> {
 }
 
 impl Library<'_> {
+    /// Titles as what there is to read of them: a work itself, and what a film or a show was made from. In their
+    /// order, each once.
+    fn pages(&self, titles: &[i64], wanted: impl Fn(&WorkNames) -> bool) -> Vec<i64> {
+        let mut from: HashMap<i64, Vec<i64>> = HashMap::new();
+        for pair in self.pairs {
+            from.entry(pair.title).or_default().push(pair.work);
+        }
+        let mut taken = HashSet::new();
+        let each = titles.iter().flat_map(|t| match self.index.get(*t) {
+            Some(_) => vec![*t],
+            None => from.remove(t).unwrap_or_default(),
+        });
+        each.filter(|w| self.index.get(*w).is_some_and(&wanted) && taken.insert(*w))
+            .collect()
+    }
+
+    /// Titles as what there is to watch of them: a film or a show itself, and the most seen of what was made of a work.
+    fn screens(&self, titles: &[i64]) -> Vec<i64> {
+        let mut of: HashMap<i64, i64> = HashMap::new();
+        for pair in self.pairs {
+            of.entry(pair.work).or_insert(pair.title);
+        }
+        let mut taken = HashSet::new();
+        let each = titles.iter().filter_map(|t| match self.index.get(*t) {
+            Some(_) => of.get(t).copied(),
+            None => Some(*t),
+        });
+        each.filter(|t| taken.insert(*t)).collect()
+    }
+
     /// Works for one taste: near its direction, and what the company of its titles was made from.
     fn for_taste(
         &self,
@@ -295,26 +330,26 @@ impl Library<'_> {
         wanted: impl Fn(&WorkNames) -> bool,
     ) -> Vec<i64> {
         let loved = shared(company, &mode.members);
-        let fits = |w: i64| self.index.get(w).is_some_and(&wanted);
-        let read = pages_of(self.pairs, &loved, fits);
-        let towards = quantise(&mode.direction).values;
-        let told = self.reading.map_or_else(Vec::new, |reading| {
-            let taste = Told {
-                vector: &towards,
-                // A taste is not of a kind.
-                genres: &[],
-            };
-            works_near(reading, self.index, taste, WEIGHTS, &wanted, POOL)
-        });
-        together(&[&told, &read], PER_RAIL)
+        let read = self.pages(&loved, &wanted);
+        let Some(reading) = self.reading else {
+            return read.into_iter().take(PER_RAIL).collect();
+        };
+        let taste = Told {
+            vector: &quantise(&mode.direction).values,
+            // A taste is not of a kind.
+            genres: &[],
+            company: &read,
+        };
+        works_near(reading, self.index, taste, WEIGHTS, &wanted, PER_RAIL)
     }
 }
 
 /// What a profile might read, the surest reason first. `names` are the titles the reasons may name.
 pub fn rails(library: Library<'_>, mine: Mine<'_>, names: &HashMap<i64, String>) -> Vec<Rail> {
     let index = library.index;
-    let wanted =
-        |w: &WorkNames| !mine.met.contains(&w.id) && (!mine.children || suits_children(&w.genres));
+    let wanted = |w: &WorkNames| {
+        !mine.met.contains(&w.id) && suggested(w) && (!mine.children || suits_children(&w.genres))
+    };
     let mut shown: HashSet<i64> = HashSet::new();
     let mut out = Vec::new();
     let mut add = |rail: Rail, shown: &mut HashSet<i64>| {
@@ -508,16 +543,34 @@ mod tests {
         let told = Told {
             vector: &[100, 0],
             genres: &dark,
+            company: &[],
         };
+        let order = |told, weights| works_near(&flat, &index, told, weights, |_| true, 9);
+        assert_eq!(order(told, WEIGHTS), [2, 1]);
+        let blind = Weights {
+            kinds: 0.0,
+            ..WEIGHTS
+        };
+        assert_eq!(order(told, blind), [1, 2]);
+
+        // And the one loved by the same people, the first of them the most.
+        let with = |company| Told { company, ..told };
+        assert_eq!(order(with(&[1]), WEIGHTS), [1, 2]);
+        assert_eq!(order(with(&[2]), blind), [2, 1]);
+        assert_eq!(order(with(&[1, 2]), blind), [1, 2]);
+        assert_eq!(order(with(&[2, 1]), blind), [2, 1]);
+        // What was left out is not let in by its company.
+        let but = |w: &WorkNames| w.id != 1;
+        assert_eq!(works_near(&flat, &index, with(&[1]), WEIGHTS, but, 9), [2]);
+        // Company far down the list of the nearest is looked at, and company that is nothing like it stays last.
+        let vector = |id| Some(vec![100, if id == 1 { 1 } else { 90 }]);
+        let besides = with(&[1, 2]).besides(&[(2, 0.1)], vector);
+        assert!(matches!(besides[..], [(1, far)] if far < 0.001));
+        flat.insert(1, &[0, 100]).unwrap();
         assert_eq!(
-            works_near(&flat, &index, told, WEIGHTS, |_| true, 9),
+            works_near(&flat, &index, with(&[1]), blind, |_| true, 9),
             [2, 1]
         );
-        let blind = Weights {
-            known: 0.05,
-            kinds: 0.0,
-        };
-        assert_eq!(works_near(&flat, &index, told, blind, |_| true, 9), [1, 2]);
     }
 
     fn ids(rail: &Rail) -> Vec<i64> {
@@ -579,6 +632,19 @@ mod tests {
             .iter()
             .all(|r| ids(r).iter().all(|id| *id < 10)));
 
+        // One written to make a people hated is suggested to nobody, however well known it is.
+        let mut hated = work(20, Form::Book, 99, &["Horror"]);
+        hated.title = "Mein Kampf".into();
+        let works = (1..=9).map(|n| work(n, Form::Book, n, &[]));
+        let shelf = WorkIndex::new(works.chain([hated]).collect());
+        let with = Library {
+            index: &shelf,
+            pairs: &[],
+            reading: None,
+        };
+        let shown = rails(with, Mine { modes: &[], ..mine }, &names);
+        assert_eq!(ids(&shown[0]).first(), Some(&9));
+
         // Nothing known of anybody, and no meanings: what is widely known, by kind.
         let nobody = Mine {
             modes: &[],
@@ -608,20 +674,19 @@ mod tests {
         assert_eq!(shared(&company, &[101]), [104, 103]);
         assert_eq!(shared(&company, &[101, 102]), [103, 104, 900]);
         let (index, flat, pairs) = library();
-        assert_eq!(pages_of(&pairs, &[104, 900, 103, 104], |_| true), [4, 3]);
-        assert_eq!(pages_of(&pairs, &[104, 103], |w| w != 4), [3]);
-
-        // High in one, or in both.
-        assert_eq!(together(&[&[1, 2, 3], &[3, 4]], 9), [3, 1, 2, 4]);
-        assert_eq!(together(&[&[1, 2, 3], &[]], 2), [1, 2]);
-
-        // A taste that lies towards 1 to 6, whose title is loved with what 2 was made into.
-        let company: Company = [(101, vec![(102, 0.5)])].into();
         let known = Library {
             index: &index,
             pairs: &pairs,
             reading: Some(&flat),
         };
+        assert_eq!(known.pages(&[104, 900, 103, 104], |_| true), [4, 3]);
+        assert_eq!(known.pages(&[104, 103], |w| w.id != 4), [3]);
+        // A work loved with it is read itself, and watched as what was made of it.
+        assert_eq!(known.pages(&[6, 102, 2], |_| true), [6, 2]);
+        assert_eq!(known.screens(&[6, 900, 2, 102]), [900, 102]);
+
+        // A taste that lies towards 1 to 6, whose title is loved with what 2 was made into.
+        let company: Company = [(101, vec![(102, 0.5)])].into();
         let mode = Mode {
             direction: vec![1.0, 0.0],
             weight: 1.0,
@@ -636,6 +701,13 @@ mod tests {
     #[test]
     fn what_was_read_leads_to_the_screen() {
         let (_, _, pairs) = library();
+        assert_eq!(told_as(&pairs, 2), [2, 102]);
+        assert_eq!(told_as(&pairs, 102), [102, 2]);
+        assert_eq!(told_as(&pairs, 9), [9]);
+        assert!(of_its_world("One Piece", "One Piece Film: Z"));
+        assert!(of_its_world("Dune", "DUNE"));
+        assert!(!of_its_world("It", "Italian for Beginners"));
+        assert!(!of_its_world("Monster", "My Monster"));
         let met: HashSet<i64> = [1, 2, 3, 102].into();
         let mine = Mine {
             modes: &[],

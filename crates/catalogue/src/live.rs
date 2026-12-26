@@ -1,5 +1,5 @@
 //! "People who loved this also loved", live (ADR-0054 step 3): AniList's community
-//! recommendations for anime (no key) and TMDB's for films and series (a profile's own key,
+//! recommendations for anime, manga and light novels (no key) and TMDB's for films and series (a profile's own key,
 //! ADR-0013) stand beside MovieLens' matrix in the neighbour graph, each row marked with its
 //! source. MovieLens is a snapshot GroupLens updates rarely; these change every day, and
 //! they know this month's releases.
@@ -7,10 +7,11 @@
 //! # Who is asked about, and when
 //!
 //! The titles a profile liked or finished (`ProfileRepository::liked`, strongest first,
-//! every profile), because the ranker reads the neighbours *of* what a profile loved: a
+//! every profile; an episode or a chapter stands for its show or its work), because the ranker reads the neighbours *of* what a profile loved: a
 //! new release reaches a rail by being recommended beside something loved. Each title is
 //! asked of each source once a [`WEEK`], answered or not, and a launch asks at most
-//! [`ANILIST_PER_LAUNCH`] and [`TMDB_PER_LAUNCH`].
+//! [`ANILIST_PER_LAUNCH`] and [`TMDB_PER_LAUNCH`]. AniList is asked about one title more when
+//! its page is opened ([`ask_about`]), so that what is said to be like it is.
 //!
 //! # What a row is worth
 //!
@@ -26,8 +27,8 @@ use sinephile_metadata_api::anilist::AniList;
 use sinephile_metadata_api::tmdb::{Now, Tmdb};
 use sinephile_metadata_api::Transport;
 use sinephile_persistence::repositories::{
-    CredentialRepository, MediaRepository, NeighbourRepository, NeighbourSource, ProfileRepository,
-    TmdbAccess,
+    CredentialRepository, EpisodeRepository, MediaRepository, NeighbourRepository, NeighbourSource,
+    ProfileRepository, TmdbAccess,
 };
 use sinephile_persistence::{Db, IdSource};
 
@@ -83,16 +84,99 @@ fn tmdb_key(what: Now, id: i64) -> String {
 /// Every profile's liked titles, strongest first, each once.
 async fn wanted(db: &Db) -> Result<Vec<i64>, JobError> {
     let profiles = ProfileRepository::new(db);
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
+    let mut out: Vec<i64> = Vec::new();
     for p in profiles.all().await.map_err(step)? {
-        for (id, _) in profiles.liked(p.id).await.map_err(step)? {
-            if seen.insert(id) {
-                out.push(id);
-            }
-        }
+        out.extend(
+            profiles
+                .liked(p.id)
+                .await
+                .map_err(step)?
+                .iter()
+                .map(|(id, _)| *id),
+        );
     }
+    let whole = EpisodeRepository::new(db).series_of_many(&out).await;
+    let whole: HashMap<i64, i64> = whole.map_err(step)?.into_iter().collect();
+    let mut seen = HashSet::new();
+    out = out.iter().map(|id| *whole.get(id).unwrap_or(id)).collect();
+    out.retain(|id| seen.insert(*id));
     Ok(out)
+}
+
+/// What AniList's people recommend beside each of `group` (at most fifty, with their ids there), kept. How many rows.
+async fn ask_anilist(
+    db: &Db,
+    anilist: &AniList<'_>,
+    group: &[i64],
+    ids: &HashMap<i64, String>,
+    typical: &[f32],
+) -> Result<Option<usize>, JobError> {
+    let asked: Vec<i64> = group.iter().filter_map(|id| ids[id].parse().ok()).collect();
+    let answers = match anilist.recommendations(&asked).await {
+        Ok(answers) => answers,
+        Err(error) => {
+            tracing::info!(%error, "live neighbours: AniList stopped answering");
+            return Ok(None);
+        }
+    };
+    let targets: Vec<String> = answers
+        .iter()
+        .flat_map(|(_, recs)| recs.iter().map(|(t, _)| t.to_string()))
+        .collect();
+    let items = MediaRepository::new(db)
+        .items_by_external(IdSource::Anilist, &targets)
+        .await
+        .map_err(step)?;
+    let by_anilist: HashMap<i64, Vec<(i64, i64)>> = answers.into_iter().collect();
+    let mut kept = 0;
+    for &item in group {
+        let Ok(own) = ids[&item].parse::<i64>() else {
+            continue;
+        };
+        // Ranked by the source's own order, so a title the catalogue lacks leaves
+        // its place empty rather than promoting the next.
+        let rows: Vec<(i64, f32)> = by_anilist
+            .get(&own)
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .filter_map(|(rank, (t, _))| {
+                Some((*items.get(&t.to_string())?, score_at(typical, rank)))
+            })
+            .collect();
+        NeighbourRepository::new(db)
+            .replace_for(item, NeighbourSource::AniList, &rows)
+            .await
+            .map_err(step)?;
+        kept += rows.len();
+    }
+    Ok(Some(kept))
+}
+
+/// Ask AniList about a title whose page is open, and what goes with it: at most fifty, in one question, and of those
+/// only the ones with an id there that were not asked this week. Whether anything new is known.
+pub async fn ask_about(db: &Db, anilist: &AniList<'_>, items: &[i64]) -> Result<bool, JobError> {
+    let repo = NeighbourRepository::new(db);
+    let ids = MediaRepository::new(db)
+        .external_ids_of(IdSource::Anilist, items)
+        .await
+        .map_err(step)?;
+    let there: Vec<i64> = items
+        .iter()
+        .copied()
+        .filter(|i| ids.contains_key(i))
+        .collect();
+    let mut due = repo
+        .due(NeighbourSource::AniList, &there, WEEK)
+        .await
+        .map_err(step)?;
+    due.truncate(50);
+    if due.is_empty() {
+        return Ok(false);
+    }
+    let typical = repo.typical_scores().await.map_err(step)?;
+    let kept = ask_anilist(db, anilist, &due, &ids, &typical).await?;
+    Ok(kept.is_some_and(|rows| rows > 0))
 }
 
 /// Ask the live sources about the titles that are due. Either source may be absent: no key,
@@ -105,7 +189,7 @@ pub async fn keep_current(
     let repo = NeighbourRepository::new(db);
     let media = MediaRepository::new(db);
     let wanted = wanted(db).await?;
-    let typical = repo.typical_scores(50).await.map_err(step)?;
+    let typical = repo.typical_scores().await.map_err(step)?;
     let mut report = Report::default();
 
     if let Some(anilist) = anilist {
@@ -113,55 +197,22 @@ pub async fn keep_current(
             .external_ids_of(IdSource::Anilist, &wanted)
             .await
             .map_err(step)?;
-        let anime: Vec<i64> = wanted
+        let there: Vec<i64> = wanted
             .iter()
             .copied()
             .filter(|w| ids.contains_key(w))
             .collect();
         let due = repo
-            .due(NeighbourSource::AniList, &anime, WEEK)
+            .due(NeighbourSource::AniList, &there, WEEK)
             .await
             .map_err(step)?;
         let due: Vec<i64> = due.into_iter().take(ANILIST_PER_LAUNCH).collect();
         for group in due.chunks(50) {
-            let asked: Vec<i64> = group.iter().filter_map(|id| ids[id].parse().ok()).collect();
-            let answers = match anilist.recommendations(&asked).await {
-                Ok(answers) => answers,
-                Err(error) => {
-                    tracing::info!(%error, "live neighbours: AniList stopped answering");
-                    break;
-                }
+            let Some(kept) = ask_anilist(db, anilist, group, &ids, &typical).await? else {
+                break;
             };
-            let targets: Vec<String> = answers
-                .iter()
-                .flat_map(|(_, recs)| recs.iter().map(|(t, _)| t.to_string()))
-                .collect();
-            let items = media
-                .items_by_external(IdSource::Anilist, &targets)
-                .await
-                .map_err(step)?;
-            let by_anilist: HashMap<i64, Vec<(i64, i64)>> = answers.into_iter().collect();
-            for &item in group {
-                let Ok(own) = ids[&item].parse::<i64>() else {
-                    continue;
-                };
-                // Ranked by the source's own order, so a title the catalogue lacks leaves
-                // its place empty rather than promoting the next.
-                let rows: Vec<(i64, f32)> = by_anilist
-                    .get(&own)
-                    .into_iter()
-                    .flatten()
-                    .enumerate()
-                    .filter_map(|(rank, (t, _))| {
-                        Some((*items.get(&t.to_string())?, score_at(&typical, rank)))
-                    })
-                    .collect();
-                repo.replace_for(item, NeighbourSource::AniList, &rows)
-                    .await
-                    .map_err(step)?;
-                report.anilist_asked += 1;
-                report.anilist_rows += rows.len();
-            }
+            report.anilist_asked += group.len();
+            report.anilist_rows += kept;
         }
     }
 

@@ -143,7 +143,7 @@ pub async fn loved_with(
 ) -> Result<HashMap<i64, Vec<(i64, f32)>>, DbError> {
     let mut out: HashMap<i64, Vec<(i64, f32)>> = HashMap::new();
     for (from, to, score) in NeighbourRepository::new(db)
-        .of_many(&strongest(liked))
+        .of_screen(&strongest(liked))
         .await?
     {
         if !met.contains(&to) {

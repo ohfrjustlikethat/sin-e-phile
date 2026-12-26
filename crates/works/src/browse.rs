@@ -17,6 +17,23 @@ pub fn suits_children(genres: &[String]) -> bool {
         && !genres.iter().any(|g| GROWN.contains(&g.as_str()))
 }
 
+/// Books written to make a people hated. They are in the catalogue, films having been made from them, and are found by
+/// whoever looks for them; the app puts them in front of nobody who did not. By name, because nothing in Wikidata marks
+/// them that does not mark the histories of them too.
+const NOT_SUGGESTED: &[&str] = &[
+    "The Protocols of the Elders of Zion",
+    "The Clansman: A Historical Romance of the Ku Klux Klan",
+    "The Camp of the Saints",
+    "The International Jew",
+    "The Turner Diaries",
+    "Mein Kampf",
+];
+
+/// Whether a work may be recommended to somebody who did not ask for it.
+pub fn suggested(work: &WorkNames) -> bool {
+    !NOT_SUGGESTED.contains(&work.title.as_str())
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Order {
     /// The best known of each form first, the forms in turn ([`WorkIndex::standing`]).

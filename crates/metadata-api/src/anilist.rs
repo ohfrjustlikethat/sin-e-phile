@@ -289,9 +289,9 @@ impl<'a> AniList<'a> {
             .collect())
     }
 
-    /// Up to 50 anime's community recommendations (ADR-0054 step 3, no key): for each, the
-    /// titles its people recommend with their vote, best first, at most ten, leaving out the
-    /// ones voted down.
+    /// The community's recommendations for up to 50 anime, manga or light novels (ADR-0054 step 3, no key): for each,
+    /// the titles its people recommend with their vote, best first, at most ten, leaving out the ones voted down. An
+    /// anime's are anime and a manga's are manga or novels; the two share one row of ids, so nothing says which is asked.
     pub async fn recommendations(
         &self,
         ids: &[i64],
@@ -301,7 +301,7 @@ impl<'a> AniList<'a> {
         }
         let ids = &ids[..ids.len().min(50)];
         let query = "query ($ids: [Int]) { Page(perPage: 50) { \
-                     media(id_in: $ids, type: ANIME) { id \
+                     media(id_in: $ids) { id \
                      recommendations(sort: RATING_DESC, perPage: 10) { \
                      nodes { rating mediaRecommendation { id } } } } } }";
         let variables = serde_json::json!({ "ids": ids }).to_string();

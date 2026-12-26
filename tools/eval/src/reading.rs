@@ -128,7 +128,11 @@ pub async fn run(data_dir: &Path, sweep: bool, unnamed: bool) -> Result<bool, Ev
         .genres_of(&from.keys().copied().collect::<Vec<_>>())
         .await?;
     let all: Vec<Weights> = if sweep {
-        let knowns = [0.0, 0.05, 0.1, 0.15].map(|known| Weights { known, kinds: 0.0 });
+        let knowns = [0.0, 0.05, 0.1, 0.15].map(|known| Weights {
+            known,
+            kinds: 0.0,
+            ..WEIGHTS
+        });
         let kinds = [0.02, 0.05, 0.08, 0.12, 0.2].map(|kinds| Weights { kinds, ..WEIGHTS });
         knowns.into_iter().chain(kinds).collect()
     } else {
@@ -144,6 +148,7 @@ pub async fn run(data_dir: &Path, sweep: bool, unnamed: bool) -> Result<bool, Ev
             let this = Told {
                 vector: &vector,
                 genres: &told.genres,
+                company: &[],
             };
             let near = seen_near(&db, semantic, this, *weights, &HashSet::new(), 0, DEEP).await?;
             let rank = near.iter().position(|id| titles.contains(id));
@@ -175,6 +180,7 @@ pub async fn run(data_dir: &Path, sweep: bool, unnamed: bool) -> Result<bool, Ev
             let this = Told {
                 vector: &vector,
                 genres: genres.get(title).map_or(&[], Vec::as_slice),
+                company: &[],
             };
             let near = works_near(&semantic.reading, &index, this, *weights, |_| true, DEEP);
             score.add(near.iter().position(|id| theirs.contains(id)));

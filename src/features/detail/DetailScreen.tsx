@@ -23,7 +23,7 @@ import { useImagesOn, useTitleImage } from "@/features/home/TitleCard";
 import { POSTER } from "@/design-system/focus/transition";
 import { FixMatch } from "./FixMatch";
 import { TitleRail } from "@/features/home/TitleRail";
-import { FORM_NAMES, useReadingFor } from "@/features/reading/data";
+import { FORM_NAMES, useLikeIt, useMadeFrom } from "@/features/reading/data";
 import { WorkRail } from "@/features/reading/WorkRail";
 import { ContinueRemoval, RateRow, ShowAverage } from "@/features/ratings/TitleRating";
 
@@ -482,7 +482,7 @@ function Facts({
 
 /** The book, the manga or the comic it was made from (Phase 26), each a way to its page. */
 function MadeFrom({ id }: { id: number }) {
-  const from = useReadingFor(id).data?.made_from ?? [];
+  const from = useMadeFrom(id).data ?? [];
   if (from.length === 0) return null;
   return (
     <section className="mt-14" aria-label="Made from">
@@ -505,11 +505,11 @@ function MadeFrom({ id }: { id: number }) {
 
 /** What is like it to read, as a rail; nothing without the meaning index or the list of works. */
 function ToRead({ id }: { id: number }) {
-  const works = useReadingFor(id).data?.to_read ?? [];
+  const works = useLikeIt(id).data?.to_read ?? [];
   if (works.length === 0) return null;
   return (
     <div className="relative pb-16">
-      <WorkRail name="Like it, to read" why="Close in what it is about" works={works} />
+      <WorkRail name="Like it, to read" why="By what it is about, and by who loves it" works={works} />
     </div>
   );
 }

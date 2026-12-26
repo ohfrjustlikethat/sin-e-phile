@@ -29,6 +29,9 @@ pub struct NeighbourRepository<'a> {
     db: &'a Db,
 }
 
+/// Where [`NeighbourRepository::typical_scores`] are kept.
+const TYPICAL: &str = "neighbours.typical";
+
 /// Rows per INSERT: three values each, well inside SQLite's limit on bound values.
 const CHUNK: usize = 300;
 
@@ -43,6 +46,10 @@ impl<'a> NeighbourRepository<'a> {
     pub async fn replace_all(&self, rows: &[(i64, i64, f32)]) -> Result<u64, DbError> {
         let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM item_neighbours WHERE source = 'movielens'")
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM settings WHERE key = ?")
+            .bind(TYPICAL)
             .execute(&mut *tx)
             .await?;
         let mut written = 0;
@@ -137,21 +144,36 @@ impl<'a> NeighbourRepository<'a> {
             .collect())
     }
 
-    /// MovieLens' mean score at each rank, 1 to `ranks`: what a live source's k-th
+    /// MovieLens' mean score at each rank, 1 to 50: what a live source's k-th
     /// recommendation is worth beside the matrix, so neither scale outweighs the other.
-    /// Empty before the matrix is built.
-    pub async fn typical_scores(&self, ranks: i64) -> Result<Vec<f32>, DbError> {
+    /// Empty before the matrix is built. Kept until the matrix changes: it takes 1.4 s to work out.
+    pub async fn typical_scores(&self) -> Result<Vec<f32>, DbError> {
+        let kept: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
+            .bind(TYPICAL)
+            .fetch_optional(self.db.pool())
+            .await?;
+        if let Some(kept) = kept {
+            return Ok(kept.split(' ').filter_map(|s| s.parse().ok()).collect());
+        }
         let rows: Vec<(i64, f64)> = sqlx::query_as(
             "SELECT rank, AVG(score) FROM (
                  SELECT score, ROW_NUMBER() OVER (
                      PARTITION BY media_item_id ORDER BY score DESC) AS rank
                    FROM item_neighbours WHERE source = 'movielens')
-              WHERE rank <= ? GROUP BY rank ORDER BY rank",
+              WHERE rank <= 50 GROUP BY rank ORDER BY rank",
         )
-        .bind(ranks)
         .fetch_all(self.db.pool())
         .await?;
-        Ok(rows.into_iter().map(|(_, s)| s as f32).collect())
+        let scores: Vec<f32> = rows.into_iter().map(|(_, s)| s as f32).collect();
+        if !scores.is_empty() {
+            let told: Vec<String> = scores.iter().map(f32::to_string).collect();
+            sqlx::query("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
+                .bind(TYPICAL)
+                .bind(told.join(" "))
+                .execute(self.db.pool())
+                .await?;
+        }
+        Ok(scores)
     }
 
     /// When `source` last answered anything, and how many titles it has rows for: what
@@ -190,15 +212,26 @@ impl<'a> NeighbourRepository<'a> {
     }
 
     /// Every stored neighbour of each of `items`: (title, neighbour, score), any source, a
-    /// pair two sources agree on once at its best score. What the ranker sums over a
-    /// profile's liked titles.
+    /// pair two sources agree on once at its best score.
     pub async fn of_many(&self, items: &[i64]) -> Result<Vec<(i64, i64, f32)>, DbError> {
+        self.beside(items, "").await
+    }
+
+    /// [`Self::of_many`] for the films and shows among `items`, whose neighbours are films and shows: what the ranker
+    /// sums over a profile's liked titles. The neighbours of a manga are manga, and no film rail holds one.
+    pub async fn of_screen(&self, items: &[i64]) -> Result<Vec<(i64, i64, f32)>, DbError> {
+        let of = "JOIN media_items m ON m.id = n.media_item_id
+                    AND m.kind NOT IN ('manga_chapter', 'comic_issue')";
+        self.beside(items, of).await
+    }
+
+    async fn beside(&self, items: &[i64], of: &str) -> Result<Vec<(i64, i64, f32)>, DbError> {
         let mut out = Vec::new();
         for chunk in items.chunks(500) {
             let marks = vec!["?"; chunk.len()].join(",");
             let sql = format!(
-                "SELECT media_item_id, neighbour_id, MAX(score) FROM item_neighbours
-                 WHERE media_item_id IN ({marks}) GROUP BY media_item_id, neighbour_id"
+                "SELECT n.media_item_id, n.neighbour_id, MAX(n.score) FROM item_neighbours n {of}
+                 WHERE n.media_item_id IN ({marks}) GROUP BY n.media_item_id, n.neighbour_id"
             );
             let mut query = sqlx::query_as::<_, (i64, i64, f64)>(crate::fixed(&sql));
             for id in chunk {

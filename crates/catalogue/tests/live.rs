@@ -7,8 +7,9 @@ use sinephile_catalogue::live::{self, Report};
 use sinephile_metadata_api::anilist::AniList;
 use sinephile_metadata_api::tmdb::Tmdb;
 use sinephile_metadata_api::{FakeTransport, Response, Transport};
+use sinephile_persistence::model::Form;
 use sinephile_persistence::repositories::{
-    MediaRepository, NeighbourRepository, ProfileRepository,
+    MediaRepository, NeighbourRepository, NewWork, Numbers, ProfileRepository, WorkRepository,
 };
 use sinephile_persistence::{Db, IdSource, NewMediaItem};
 
@@ -151,4 +152,74 @@ fn a_live_rank_scores_what_movielens_scores_at_that_rank() {
     assert!((live::score_at(&[], 0) - 0.29).abs() < 1e-6);
     assert!((live::score_at(&[], 9) - 0.163).abs() < 0.01);
     assert!((live::score_at(&[], 49) - 0.109).abs() < 0.01);
+}
+
+/// Asked about what is read as about what is watched (Phase 26): a chapter read stands for its work, and a page asks
+/// about its own title once a week.
+#[tokio::test]
+async fn what_is_read_is_asked_about_too_and_a_page_asks_for_itself() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open_in(dir.path()).await.expect("open");
+    let me = ProfileRepository::new(&db).ensure_default().await.unwrap();
+    let manga = |title: &str, anilist| NewWork {
+        anilist,
+        ..NewWork::named(Form::Manga, title)
+    };
+    let works = WorkRepository::new(&db);
+    let added = works
+        .add(&[
+            manga("Harbour Lights", Some(30_001)),
+            manga("Night Ferry", Some(30_002)),
+            manga("The Lamp", None),
+        ])
+        .await
+        .unwrap();
+    let [lights, ferry, lamp] = added[..] else {
+        panic!("{added:?}")
+    };
+    let first = Numbers {
+        volume: None,
+        chapter: Some(1.0),
+    };
+    let chapter = works.part(lights, first, "Chapter 1").await.unwrap();
+    let read = [chapter];
+    let read = works.read_elsewhere(me, &read, None, "2026-12-01 10:00:00");
+    assert_eq!(read.await.unwrap(), 1);
+
+    let answers = |of: i64, to: i64| {
+        let fake = FakeTransport::new();
+        fake.push(Response::new(
+            200,
+            format!(
+                r#"{{"data":{{"Page":{{"media":[{{"id":{of},"recommendations":{{"nodes":[
+                    {{"rating":9,"mediaRecommendation":{{"id":{to}}}}}]}}}}]}}}}}}"#
+            ),
+        ));
+        fake
+    };
+    let fake = answers(30_001, 30_002);
+    let anilist = AniList::new(&fake).await;
+    let report = live::keep_current(&db, Some(&anilist), None).await.unwrap();
+    assert_eq!((report.anilist_asked, report.anilist_rows), (1, 1));
+    let beside = NeighbourRepository::new(&db);
+    assert_eq!(beside.of(lights, 9).await.unwrap()[0].0, ferry);
+
+    // Its page has nothing more to ask this week, and one with no id there never has.
+    let quiet = FakeTransport::new();
+    let anilist = AniList::new(&quiet).await;
+    let asked = live::ask_about(&db, &anilist, &[lights, lamp]).await;
+    assert!(!asked.unwrap());
+    assert!(quiet.requests.lock().unwrap().is_empty());
+    // Another's asks, once, and about nothing that need not be.
+    let fake = answers(30_002, 30_001);
+    let anilist = AniList::new(&fake).await;
+    for new in [true, false] {
+        let asked = live::ask_about(&db, &anilist, &[ferry, lights, lamp]).await;
+        assert_eq!(asked.unwrap(), new);
+    }
+    let requests = std::mem::take(&mut *fake.requests.lock().unwrap());
+    assert_eq!(requests.len(), 1);
+    let body = requests[0].body.as_deref().unwrap();
+    assert!(body.contains(r#"{"ids":[30002]}"#), "{body}");
+    assert_eq!(beside.of(ferry, 9).await.unwrap()[0].0, lights);
 }
