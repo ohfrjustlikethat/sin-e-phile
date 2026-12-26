@@ -1,7 +1,7 @@
 //! A season's episodes compared with each other: the stretch near the start that comes back in the others is its opening
 //! titles.
 
-use crate::compare::{heard, seen, SOUND_LEAST};
+use crate::compare::{heard, seen, seen_with_sound, Shared, SOUND_LEAST};
 use crate::look;
 use crate::sound;
 use crate::{Prints, Stretch};
@@ -18,7 +18,7 @@ pub(crate) const SAME_EPISODE: f32 = 240.0;
 /// What may part two stretches of one opening: a card with this episode's own name.
 const GAP: f32 = 8.0;
 /// A story does not start this soon after the file does: an opening that begins within it begins the file.
-const LEAD_IN: f32 = 6.0;
+const LEAD_IN: f32 = 8.0;
 /// What the others agree on must be at least this long by itself, before what leads into it is counted.
 const CORE: f32 = 5.0;
 /// Ends this close are the same end.
@@ -31,6 +31,9 @@ pub const NEIGHBOURS: usize = 3;
 const WORN: f32 = 8.0;
 /// Sound that agrees for less than this is an effect from the same library, not a theme.
 const LEAST_HEARD: f32 = 3.0;
+/// The least that sound must agree where the pictures never do. A tune by itself says that a theme is playing, not that
+/// the titles are up: a short one is as likely to be under the story, or under someone talking.
+const SOUND_ALONE: f32 = 25.0;
 /// Votes are counted this finely, in seconds.
 const STEP: f32 = 0.25;
 
@@ -49,6 +52,8 @@ pub struct Match {
     pub look_from: f32,
     /// How well the sound agrees, a moment.
     pub rate: f32,
+    /// Whether the picture is the same anywhere in it, laid where the sound is.
+    pub looks_too: bool,
 }
 
 /// What two episodes share, sound and picture together. Stretches at the same distance are one, if what parts them is
@@ -60,6 +65,11 @@ pub fn matches(a: &Prints, b: &Prints) -> Vec<Match> {
         .filter(|s| s.len >= least)
         .map(|s| (s, true));
     let looks = seen(&a.looks, &b.looks).into_iter().map(|s| (s, false));
+    let looks_too = |s: &Shared| {
+        let at = |moment: usize| moment * look::PER_SECOND / sound::PER_SECOND;
+        let later = at(s.b) as isize - at(s.a) as isize;
+        seen_with_sound(&a.looks, &b.looks, at(s.a)..at(s.a + s.len), later)
+    };
     let mut all: Vec<Match> = sounds
         .chain(looks)
         .map(|(s, sound)| {
@@ -82,6 +92,7 @@ pub fn matches(a: &Prints, b: &Prints) -> Vec<Match> {
                 look_to: only(!sound, at.to),
                 look_from: only(!sound, at.from),
                 rate: only(sound, s.score as f32 / s.len as f32),
+                looks_too: !sound || looks_too(&s),
             }
         })
         .collect();
@@ -105,6 +116,7 @@ pub fn matches(a: &Prints, b: &Prints) -> Vec<Match> {
                     o.look_to = o.look_to.max(m.look_to);
                 }
                 o.seen += m.seen;
+                o.looks_too |= m.looks_too;
             }
             None => out.push(m),
         }
@@ -233,6 +245,11 @@ fn openings_of(pairs: &[&[Match]], own: &[look::Look]) -> Vec<Stretch> {
             .filter(fits)
             .max_by(|a, b| a.len().total_cmp(&b.len()))
     });
+    let main = main.filter(|s| {
+        let heard = |p: &&[Match]| pieces(p, s).map(|m| m.heard).sum::<f32>();
+        let looks_too = |p: &&[Match]| pieces(p, s).any(|m| m.looks_too);
+        pairs.iter().any(looks_too) || pairs.iter().any(|p| heard(p) >= SOUND_ALONE)
+    });
     let mut out: Vec<Stretch> = main.into_iter().collect();
     // Anything else two others show again is titles too: a compilation opens once a chapter.
     let again = votes(pairs, |m| m.seen >= 5.0);
@@ -249,6 +266,14 @@ fn openings_of(pairs: &[&[Match]], own: &[look::Look]) -> Vec<Stretch> {
         if let Some(end) = end_of(pairs, s).filter(|end| end - s.from >= SHORTEST) {
             s.to = end;
         }
+        let on = pairs.iter().filter_map(|p| goes_on(p, s));
+        s.to = on.fold(s.to, |to, end| {
+            if end - s.from <= LONGEST {
+                to.max(end)
+            } else {
+                to
+            }
+        });
         s.to = held(own, s.to);
     }
     out.sort_by(|a, b| a.from.total_cmp(&b.from));
@@ -307,6 +332,28 @@ fn pieces<'a>(pair: &'a [Match], s: &'a Stretch) -> impl Iterator<Item = &'a Mat
     let covers = move |m: &Match| at(m.later).map(|m| within(m, s)).sum::<f32>();
     let main = (pair.iter().filter(here)).max_by(|a, b| covers(a).total_cmp(&covers(b)));
     main.into_iter().flat_map(move |main| at(main.later))
+}
+
+/// How far one of the others goes on from inside a stretch both sounding and looking the same. No story does both, so
+/// this is still the titles, even where the rest of the season has shorter ones.
+fn goes_on(pair: &[Match], s: &Stretch) -> Option<f32> {
+    let main = pieces(pair, s).max_by(|a, b| within(a, s).total_cmp(&within(b, s)))?;
+    let mut both: Vec<(f32, f32)> = pair
+        .iter()
+        .filter(|m| (m.later - main.later).abs() <= SAME_PLACE && m.at.len() <= SAME_EPISODE)
+        .filter(|m| m.heard > 0.0 && m.seen > 0.0)
+        .map(|m| (m.at.from, m.sound_to.min(m.look_to)))
+        .collect();
+    both.sort_by(|a, b| a.0.total_cmp(&b.0));
+    both.into_iter()
+        .fold((s.to, None), |(to, found), (from, end)| {
+            if from <= to + 1.0 && end > s.from {
+                (to.max(end), Some(found.map_or(end, |f: f32| f.max(end))))
+            } else {
+                (to, found)
+            }
+        })
+        .1
 }
 
 /// Where the opening ends: where the most of the others stop agreeing, in picture or in sound.
@@ -479,6 +526,7 @@ mod tests {
             look_to,
             look_from: from,
             rate: 20.0,
+            looks_too: look_to > from,
         }]
     }
 
@@ -568,6 +616,39 @@ mod tests {
         fn map_later(mut self, later: f32) -> Self {
             self.iter_mut().for_each(|m| m.later = later);
             self
+        }
+    }
+
+    #[test]
+    fn a_short_tune_with_other_pictures_is_not_the_titles() {
+        // Fifteen seconds of band under the announcer, over a different picture in every episode.
+        let band = [pair(0.0, 15.5, 0.0), pair(0.0, 15.2, 0.0)];
+        assert!(from(&band, &[]).is_empty(), "{:?}", from(&band, &[]));
+        // The same tune with the card it belongs to in one of them, or a whole theme, is.
+        let mut card = band.clone();
+        card[1][0].looks_too = true;
+        assert!(near(from(&card, &[])[0].to, 15.5));
+        let theme = [pair(0.0, 29.8, 0.0), pair(0.0, 29.1, 0.0)];
+        assert!(near(from(&theme, &[])[0].to, 29.8));
+    }
+
+    #[test]
+    fn titles_longer_in_some_episodes_than_in_others_go_on_to_their_end() {
+        // Two episodes open with the sponsor's sketch after the titles; the rest have the titles only.
+        let long = [
+            pair(0.0, 105.9, 113.5),
+            pair(0.0, 29.2, 25.0),
+            pair(0.0, 26.2, 27.5),
+        ];
+        assert!(
+            near(from(&long, &[])[0].to, 105.9),
+            "{:?}",
+            from(&long, &[])
+        );
+        // Only a tune going on, or only pictures, is no reason to.
+        for other in [pair(0.0, 90.0, 27.0), pair(0.0, 27.0, 90.0)] {
+            let short = [other, pair(0.0, 27.2, 27.0), pair(0.0, 27.2, 27.5)];
+            assert!(from(&short, &[])[0].to < 29.0, "{:?}", from(&short, &[]));
         }
     }
 

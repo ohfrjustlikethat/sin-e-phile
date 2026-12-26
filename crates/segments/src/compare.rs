@@ -31,6 +31,10 @@ const SOUND_DROP: i32 = 160 * QUARTERS;
 /// Bits of 64 that may differ in a picture before it counts against a match. Unrelated pictures differ in 32.
 const LOOK_ALLOWED: i32 = 16;
 const LOOK_DROP: i32 = 100;
+/// Pictures laid where the sound says need far less to be the same: about two and a half seconds.
+const LOOK_WITH_SOUND: i32 = 100;
+/// How far apart sound and picture may be in a badly made file, in pictures.
+const OUT_OF_STEP: isize = 3;
 /// The least a stretch of sound must score. Between different series the best of some seven hundred pairs scored 122,
 /// and the worst copies of one theme that were measured, 355.
 pub const SOUND_LEAST: i32 = 240;
@@ -57,12 +61,7 @@ pub fn heard(a: &[Moment], b: &[Moment], least: i32) -> Vec<Shared> {
 
 /// The stretches of picture two prints share, best first.
 pub fn seen(a: &[Look], b: &[Look]) -> Vec<Shared> {
-    let point = |i: usize, j: usize| match a[i].apart(&b[j]) {
-        Some(far) => LOOK_ALLOWED - far,
-        // Black, or a blank wall, in both says nothing; in only one, that they differ.
-        None if a[i].blank() && b[j].blank() => 0,
-        None => -8,
-    };
+    let point = |i: usize, j: usize| alike(&a[i], &b[j]);
     let aside = |s: &Shared, by: isize| -> i32 {
         (0..s.len)
             .filter_map(|k| {
@@ -74,6 +73,31 @@ pub fn seen(a: &[Look], b: &[Look]) -> Vec<Shared> {
     let mut found = runs(a.len(), b.len(), LOOK_LEAST, LOOK_DROP, point);
     found.retain(|s| s.score - aside(s, ASIDE).max(aside(s, -ASIDE)) >= LOOK_LEAST);
     found
+}
+
+/// Whether the pictures of `part` of the first are anywhere the same as the second's `later` moments on, where the sound
+/// is. A title card that stands still matches itself wherever it is laid, so pictures alone cannot say where it belongs;
+/// here the sound has.
+pub fn seen_with_sound(a: &[Look], b: &[Look], part: std::ops::Range<usize>, later: isize) -> bool {
+    (later - OUT_OF_STEP..=later + OUT_OF_STEP).any(|later| {
+        let mut sum = 0;
+        part.clone().any(|i| {
+            let other = usize::try_from(i as isize + later).ok();
+            let points = a.get(i).zip(other.and_then(|j| b.get(j)));
+            sum = (sum + points.map_or(0, |(x, y)| alike(x, y))).max(0);
+            sum >= LOOK_WITH_SOUND
+        })
+    })
+}
+
+/// What two pictures score: for agreeing, or against it.
+fn alike(a: &Look, b: &Look) -> i32 {
+    match a.apart(b) {
+        Some(far) => LOOK_ALLOWED - far,
+        // Black, or a blank wall, in both says nothing; in only one, that they differ.
+        None if a.blank() && b.blank() => 0,
+        None => -8,
+    }
 }
 
 /// Every distance's best runs, and of those that cover the same stretch of the first, the best. One stretch of the
@@ -237,5 +261,19 @@ mod tests {
         );
         // A news desk: the same set, all episode long, in both.
         assert!(seen(&film(5, 60, true), &film(5, 60, true)).is_empty());
+    }
+
+    #[test]
+    fn a_still_card_is_the_same_where_the_sound_says_it_is() {
+        // Three seconds of one card, two seconds later in the other film: too little for the pictures alone to go by.
+        let card = film(1, 3, true);
+        let one = [card.clone(), film(2, 20, false)].concat();
+        let two = [film(3, 2, false), card, film(4, 20, false)].concat();
+        assert!(seen(&one, &two).is_empty());
+        assert!(seen_with_sound(&one, &two, 0..60, 8));
+        // Half a second out of step is a badly made file; other pictures under the same tune are not the card.
+        assert!(seen_with_sound(&one, &two, 0..60, 10));
+        assert!(!seen_with_sound(&one, &two, 30..100, 8));
+        assert!(!seen_with_sound(&one, &[], 0..60, 8));
     }
 }
