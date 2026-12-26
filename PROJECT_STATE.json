@@ -4,81 +4,93 @@
   "last_updated": "2026-12-26",
   "sessions_completed": 23,
   "current_phase": {
-    "number": 23,
-    "slug": "vision-layer-tier-2",
-    "title": "Vision Layer (Tier 2)",
+    "number": 24,
+    "slug": "binge-intelligence",
+    "title": "Binge Intelligence",
     "status": "in_progress",
-    "branch": "phase/23-vision-layer-tier-2",
+    "branch": "phase/24-binge-intelligence",
     "started_at": "2026-12-26",
-    "note": "The author's instruction (2026-12-26): go on through Phase 26 without them, then report. Receives, for the one author batch after Phase 26 (docs/MANUAL_TESTS.md): Phase 22 E1 (a real swarm's first frame, Home's scroll in the real window) and E5 (Tier 0 on real use), Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. Also D100's second half: subtitles made by Whisper on Tier 2.",
+    "note": "The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch, now carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. Receives D106 (the film's own faces as references) and D107 (a sentence searched without the meaning files).",
     "subtasks": [
       {
-        "id": "23.0",
-        "text": "Plan and decisions: ADR-0064 (YuNet and SFace, openly licensed; the cast's photos from Wikidata and Commons with no key, and from TMDB with the profile's; the overlay shows the face from the frame itself; what the feature never does); SPEC.md section 15 amended to name both photo sources.",
+        "id": "24.0",
+        "text": "crates/segments: openings by sound shared between a season's episodes, their two edges by the pictures there; recaps by lines repeated from earlier episodes; credits by the picture; chapters where scenes change; named chapters first. Rules chosen on tuning sets, judged once on sealed ones.",
         "status": "complete",
-        "commit": "91fa165"
+        "commit": "d093d66"
       },
       {
-        "id": "23.1",
-        "text": "crates/faces: finding faces (YuNet's grids read, repeats dropped), one face turned upright (five points, least squares), its 128 numbers (SFace), whose it is (likeness, lead, one face a person), and a title's cast kept as numbers; each rule seen to fail.",
+        "id": "24.1",
+        "text": "crates/binge and migration 0051: which copies to read and when, a stream read as it comes, prints kept, evidence by FFmpeg, habits; the reading thread behind everything else.",
         "status": "complete",
-        "commit": "ef90b1e"
+        "commit": "afbb076"
       },
       {
-        "id": "23.2",
-        "text": "The evaluation (E1, E2, E3): captioned stills from Commons as a tuning and a test set, `eval faces`: the rules chosen on the tuning set, 50 hand-checked test stills, thousands of comparisons with strangers, the pass timed.",
+        "id": "24.2",
+        "text": "The player: Skip intro, recap and credits (pad A, Enter), learnt from; the next episode made ready and played in the same player; the sleep timer (I02), Still watching? (I03), chapters listed (I08).",
         "status": "complete",
-        "commit": "553069b"
+        "commit": "c58d719"
       },
       {
-        "id": "23.3",
-        "text": "In the app (E2, E4, E5): the cast's photos gathered in the background at the first play; the pass on pause, off the UI thread, abandoned at 400 ms; On screen at the top of the pause panel; the download in Settings, on Tier 2 only; nothing said of it on Tier 0 and 1.",
-        "status": "complete",
-        "commit": "5292a4d"
-      },
-      {
-        "id": "23.4",
-        "text": "Subtitles made on this PC (D100): Whisper over a whole film on Tier 2, in the background with progress, when no subtitles are found; timed cues, measured against published subtitles.",
-        "status": "complete",
-        "commit": "793e580"
-      },
-      {
-        "id": "23.5",
-        "text": "Close: learning note, HOW_IT_WORKS, README, the pause panel's screenshots looked at, regression check, merge and tag phase-23.",
+        "id": "24.3",
+        "text": "Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71).",
         "status": "in_progress",
+        "commit": null
+      },
+      {
+        "id": "24.4",
+        "text": "Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10).",
+        "status": "not_started",
+        "commit": null
+      },
+      {
+        "id": "24.5",
+        "text": "Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13).",
+        "status": "not_started",
+        "commit": null
+      },
+      {
+        "id": "24.6",
+        "text": "D107 fixed and measured; D106 decided.",
+        "status": "not_started",
+        "commit": null
+      },
+      {
+        "id": "24.7",
+        "text": "The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.",
+        "status": "not_started",
+        "commit": null
+      },
+      {
+        "id": "24.8",
+        "text": "docs/specs/binge.md, the learning note, SETUP and the author's page, regression check, close.",
+        "status": "not_started",
         "commit": null
       }
     ],
     "exit_criteria": [
       {
         "id": "E1",
-        "text": "Correct identification on a hand-checked set of 50 paused frames across varied films, lighting, and eras.",
-        "met": true,
-        "evidence": "`eval faces --report` (553069b, docs/eval-results.md Phase 23): 50 captioned stills, 1910 to 2025, labels from Commons' structured data and captions: 13 people named, all 13 correct, 0 wrong. RECALL IS LOW and said so: 58 of the 71 captioned people were not named (8 have no portrait); on the 193 wide stills 93 of 266 were (known debt D106). Real window: The Band Wagon's trailer frame paused at 8 s, all five named in the caption's order."
+        "text": "Intro detection is accurate to within 2 s on a test set of 10 series across different runtimes and structures.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E2",
-        "text": "The pass never blocks the UI and never exceeds 400 ms.",
-        "met": true,
-        "evidence": "`eval faces`: median 22 to 27 ms, slowest 237 ms over 243 stills. The pass runs off the UI thread and is abandoned at 400 ms (crates/faces/src/on_screen.rs BUDGET; test time_that_has_run_out_abandons_the_pass)."
+        "text": "Next episode starts in < 1 s when prefetched.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E3",
-        "text": "Wrong identifications are rarer than 2% — below-threshold matches show nothing rather than guessing.",
-        "met": true,
-        "evidence": "`eval faces --wide`: 1 wrong of 94 names said (1.1%) on 193 stills of films and people not in the tuning set; test set 0 of 13. Strangers: 64 of 61,431 faces named against casts they cannot be in (0.10%)."
+        "text": "Detection runs in the background without affecting playback.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E4",
-        "text": "Tier 0 and Tier 1 users see a well-designed cast panel with no hint anything is missing.",
-        "met": true,
-        "evidence": "PlayerScreen.test.tsx 'who is on screen (Phase 23)' (nothing asked and no heading on a slower PC), WhoIsOnScreen.test.tsx and MadeSubtitles.test.tsx (no setting, and Settings' search does not find it). Real window without the models: the pause screen is the cast list alone, looked at 2026-12-26."
-      },
-      {
-        "id": "E5",
-        "text": "Models are optional and the app is fully functional without them.",
-        "met": true,
-        "evidence": "Models fetched only by a button that states 39 MB (and 252 MB for made subtitles); without them the real app paused with the full cast list and asked Wikimedia for nothing (app.log, 2026-12-26). Controller flow: 165 checks by pad alone, 0 failed (793e580 and its test)."
+        "text": "Failures are silent — no intro detected means no button, never a wrong button.",
+        "met": false,
+        "evidence": null
       }
     ]
   },
@@ -993,7 +1005,7 @@
           "text": "Binding to a specific network interface works, verified by disabling that adapter mid-download and confirming traffic stops rather than falling back.",
           "met": false,
           "evidence": "MEASURED 2026-11-05, carried (ADR-0036): crates/torrent/tests/binding.rs (a279415) — an unknown adapter stops the engine starting; bound to loopback, local traffic flows and an outside address is unreachable (seen to fail with IP_UNICAST_IF removed). Probe: bound to the VPN adapter a connection succeeds, bound to a disconnected adapter it fails WSAENETUNREACH instead of using Wi-Fi.",
-          "carried_to_phase": 23,
+          "carried_to_phase": 26,
           "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Needs the author to drop their VPN mid-download with the engine bound to it; built and tested as far as code allows (binding.rs). Re-asked in the batched author checks. Carried again 9 -> 13 on 2026-11-06: the author asked (mid Phase 9) to be involved only after Phases 9-13, so the batched author checks are asked at the end of Phase 13. Carried again at Phase 13's close (2026-11-07): it needs the "
         },
         {
@@ -1691,7 +1703,7 @@
           "text": "Every onboarding screen is beautiful — this is the first impression.",
           "met": false,
           "evidence": "MEASURED: the three onboarding steps captured in the real window (docs/evidence/phase-14/onboarding-*.png) and by the pad flow (tools/uiaudit/out/controller/00a, 00b).",
-          "carried_to_phase": 23,
+          "carried_to_phase": 26,
           "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: 'Beautiful' is the author's sign-off on these screens, batched after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): 'beautiful' needs the author's judgement of the first run as it now is, which their 'everything else is good' (round 10, on an existing install) does not show they saw. Phase 19's first-run mockups and screenshot sign-off receive it. Carried again at "
         }
       ],
@@ -2197,7 +2209,7 @@
           "text": "Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).",
           "met": false,
           "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md). GUARD 2026-12-26 (abd7c3a): the headless guard allows one shrink frame over 25 ms and none over 50 (CI run 51826101453 failed on one 33 ms frame of 19, a shared runner's stall); seen to fail with a 30 ms busy-wait on every shrink frame (10 of 15 over 25 ms); here 0 of 24, worst 17 ms. E11 itself stays the real window's measurement.",
-          "carried_to_phase": 23,
+          "carried_to_phase": 26,
           "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it jo"
         },
         {
@@ -2290,7 +2302,7 @@
           "text": "Trakt scrobbling correctly marks items watched at the right threshold.",
           "met": false,
           "evidence": "MEASURED 2026-12-25 (cb082a4, c0bdfb5): `cargo test -p sinephile-sync --test rules a_stop_past_the_threshold_is_a_watch_and_one_before_it_is_a_place`, against a fake Trakt applying the 80% scrobble threshold: a stop at 95% counted by both is linked to the app's watch and never sent again; at 85% Trakt counts it, the app (credits or 90%) does not, it is said and does not become a watch here; at 50% Trakt keeps the place; seen to fail with the link not written. The app sends the exact progress and records Trakt's answer rather than assuming the threshold. NOT MET until checked on a real Trakt account (the author's own app): asked in Phase 20's author batch.",
-          "carried_to_phase": 23,
+          "carried_to_phase": 26,
           "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: The app's half is built and tested against a fake Trakt applying the documented threshold; whether Trakt itself marks the 95% stop watched and keeps the 50% one's place needs a real account, which only the author has (their own Development app, ADR-0059). Asked in docs/MANUAL_TESTS.md's Phase 20 batch; the author asked to keep going, so Phase 21's author batch receives it. Still waiting at Phase 2"
         },
         {
@@ -2392,7 +2404,7 @@
           "text": "Media keys control playback with correct metadata in the Windows volume flyout.",
           "met": false,
           "evidence": "Measured, not yet met: the media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); in the real window (debug build, scratch data, 2026-12-25) `crates/desktop/examples/sessions.rs` read Windows' media session as the flyout does: dev.sinephile.app, title \"Silent Test Pattern (2026)\", Playing; `--toggle` (play/pause through the session, as a media key) paused and resumed the film: status 4, then 5, then 4. Not yet: a library film's year and poster in the flyout, and the media keys pressed, which are the author's (Phase 21's batch).",
-          "carried_to_phase": 23,
+          "carried_to_phase": 26,
           "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: The app's half is built and measured: SMTC's session read back by crates/desktop/examples/sessions.rs (playing, paused, playing again by its own toggle). The volume flyout showing a library film's title and poster, and a real keyboard's media keys, need the author's eyes and hands in the real window (synthetic input on their desktop is ruled out). Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
         },
         {
@@ -2400,7 +2412,7 @@
           "text": "Clicking a magnet link in a browser opens sin-e-phile and starts resolving.",
           "met": false,
           "evidence": "BUILT AND TESTED 2026-12-25: `magnet:` registered per user from the manifest when chosen in Settings, Windows (crates/shell/tests/registry.rs registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, with the protocol among what is written and removed); a link reaches the running app through single instance and is accepted only if it starts `magnet:?` (crates/shell/src/args.rs each_verb_and_link_is_understood, anything_else_is_an_ordinary_start); src-tauri/src/commands/shell.rs open_link resolves it through the torrent engine's play path. NOT MET until a link is clicked in a real browser: on the author's PC another app holds magnet: (Windows' Default apps decides, and only the author may choose); asked in docs/MANUAL_TESTS.md's Phase 21 batch.",
-          "carried_to_phase": 23,
+          "carried_to_phase": 26,
           "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Built and tested to the click: registration, argument forwarding and the link's acceptance are tested; clicking a link in a real browser needs the author, whose PC gives magnet: to another app until they choose sin-e-phile in Windows' Default apps. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
         },
         {
@@ -2414,7 +2426,7 @@
           "text": "Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.",
           "met": false,
           "evidence": "Measured, not yet met: the process is per-monitor DPI aware (v2, set by tao at start); the video window's placement rounds each edge (crates/player host::tests::at_every_scale_edges_meet_with_no_seam at 100, 125, 150, 175 and 200 %, the old rounding seen to fail; 9bd4c2f); the page places it again when the scale changes with no resize (src/lib/scale.test.ts, onScaleChange); the main surfaces laid out as Windows does a 1920x1080 screen at 100, 150 and 200 % (`node tools/shots/shots.mjs --dpi`: 33 screenshots in docs/design/review/phase-21/dpi, nothing off the side, every masthead button on the screen; seen to fail at 640x360; adbcde5). Not yet: the real window at each scale and across two monitors of different scale, which needs the author's displays (Phase 21's batch).",
-          "carried_to_phase": 23,
+          "carried_to_phase": 26,
           "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Measured headless and in code: per-monitor v2 awareness, the player window's edges rounded at 100 to 200% (crates/player host tests), the page's scale watcher, 33 screenshots at three sizes and three scales (docs/design/review/phase-21/dpi). Windows' own display scale changed on the author's screens, and a window dragged between two monitors of different scales, need the author's hardware and hand"
         }
       ],
@@ -2484,7 +2496,7 @@
           "text": "Every budget in Section 2.3 met on the constrained test configuration.",
           "met": false,
           "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch. AMENDED 2026-12-26 by the author's answers (ADR-0062, ADR-0063; SPEC 4.11.0, A48 and A49): installed size now under 200 MB with the player, 186 MB as Windows counts with fat LTO (the installer now carries libmpv, checked at bundling by tools/bundle/check_size.py); the local first frame measured with the sound device awake (363-373 ms at Tier 0, met), the sleeping device's 2.1 s recorded beside it. Left for E1: a real swarm's first frame and the real window's scroll, by hand.",
-          "carried_to_phase": 23,
+          "carried_to_phase": 26,
           "carried_reason": "Every row measured in the constrained configuration and met but two that need the author: a real healthy swarm's first frame (the app's own path on loopback 24-33 ms; peers found on the internet in 2-55 s here, D61) and Home's scroll in the real window (met headless). docs/MANUAL_TESTS.md, the Phase 22 batch."
         },
         {
@@ -2510,7 +2522,7 @@
           "text": "The Tier 0 experience is genuinely good, not merely functional — verified by the manual test plan.",
           "met": false,
           "evidence": "NOT MET YET: needs the author's eyes on a weak machine (or this one inside tools/tier0/launch.py): the plan is docs/MANUAL_TESTS.md, the Phase 22 batch (2026-12-26).",
-          "carried_to_phase": 23,
+          "carried_to_phase": 26,
           "carried_reason": "A judgement of the Tier 0 experience on real use, which is the author's (docs/MANUAL_TESTS.md, the Phase 22 batch: a weak PC, or this one inside tools/tier0/launch.py). Everything measurable at Tier 0 is measured and met (E1, E2, E3)."
         }
       ],
@@ -2572,8 +2584,8 @@
       "title": "Vision Layer (Tier 2)",
       "depends_on": "11",
       "sessions": "1–2",
-      "status": "in_progress",
-      "completion_commit": null,
+      "status": "complete",
+      "completion_commit": "f6e578a",
       "exit_criteria": [
         {
           "id": "E1",
@@ -2640,8 +2652,8 @@
         {
           "id": "23.5",
           "text": "Close: learning note, HOW_IT_WORKS, README, the pause panel's screenshots looked at, regression check, merge and tag phase-23.",
-          "status": "in_progress",
-          "commit": null
+          "status": "complete",
+          "commit": "051e243"
         }
       ],
       "note": "The author's instruction (2026-12-26): go on through Phase 26 without them, then report. Receives, for the one author batch after Phase 26 (docs/MANUAL_TESTS.md): Phase 22 E1 (a real swarm's first frame, Home's scroll in the real window) and E5 (Tier 0 on real use), Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. Also D100's second half: subtitles made by Whisper on Tier 2."
@@ -2652,7 +2664,7 @@
       "title": "Binge Intelligence",
       "depends_on": "11, 12",
       "sessions": "1–2",
-      "status": "not_started",
+      "status": "in_progress",
       "completion_commit": null,
       "exit_criteria": [
         {
@@ -2679,7 +2691,64 @@
           "met": false,
           "evidence": null
         }
-      ]
+      ],
+      "subtasks": [
+        {
+          "id": "24.0",
+          "text": "crates/segments: openings by sound shared between a season's episodes, their two edges by the pictures there; recaps by lines repeated from earlier episodes; credits by the picture; chapters where scenes change; named chapters first. Rules chosen on tuning sets, judged once on sealed ones.",
+          "status": "complete",
+          "commit": "d093d66"
+        },
+        {
+          "id": "24.1",
+          "text": "crates/binge and migration 0051: which copies to read and when, a stream read as it comes, prints kept, evidence by FFmpeg, habits; the reading thread behind everything else.",
+          "status": "complete",
+          "commit": "afbb076"
+        },
+        {
+          "id": "24.2",
+          "text": "The player: Skip intro, recap and credits (pad A, Enter), learnt from; the next episode made ready and played in the same player; the sleep timer (I02), Still watching? (I03), chapters listed (I08).",
+          "status": "complete",
+          "commit": "c58d719"
+        },
+        {
+          "id": "24.3",
+          "text": "Sound and subtitles: night mode (I04), a show remembers its sound, subtitles and shift (I05), a second language (I06), Try the next subtitle (I11), subtitles in the torrent and a stream's hash (I53, D70, D71).",
+          "status": "in_progress",
+          "commit": null
+        },
+        {
+          "id": "24.4",
+          "text": "Streams and picture: a stall says why and offers Download instead (I07), A-B repeat (I09), automatic deinterlacing (I10).",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "24.5",
+          "text": "Shows: a random episode (I12), a season downloaded in one press and the next N kept downloaded (I13).",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "24.6",
+          "text": "D107 fixed and measured; D106 decided.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "24.7",
+          "text": "The evaluation: a sealed set of series labelled by eye before the detector sees it, one run of the frozen detector (E1); E2 and E3 in the real app; E4; every rule seen to fail; eval intros as a harness.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "24.8",
+          "text": "docs/specs/binge.md, the learning note, SETUP and the author's page, regression check, close.",
+          "status": "not_started",
+          "commit": null
+        }
+      ],
+      "note": "The author's instruction (2026-12-26): go on through Phase 26 without them, then report. The one author batch, now carried to Phase 26 itself: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7. Receives D106 (the film's own faces as references) and D107 (a sentence searched without the meaning files)."
     },
     {
       "number": 25,
@@ -2870,8 +2939,15 @@
       ]
     }
   ],
-  "next_action": "Phase 23, 23.5: push main and phase/23-vision-layer-tier-2 with tools/prepush/run.py, regression check of every eval harness, then close, merge, tag phase-23 and open Phase 24.",
-  "blockers": [],
+  "next_action": "Phase 24, 24.3 (sound and subtitles): on branch phase/24-binge-intelligence finish `crates/subtitles/src/plan.rs` (Before, second, Stream) and its commands in `src-tauri/src/commands/subtitles.rs`, then night mode in `crates/player/src/player.rs`.",
+  "blockers": [
+    {
+      "id": "B22",
+      "raised": "2026-12-26",
+      "needs_user": false,
+      "description": "CI red on two flaky checks, both explained and fixed in 051e243, which this push carries: main's run 51909202760 lost a PIN digit pressed the moment a wrong PIN was answered (a real fault: the pad's busy flag was state; now a ref, with a test), and the Phase 23 branch's run 51909202880 had two stalled frames in the shrink (now done again up to three times; a shrink made slow on purpose still fails). Remove when main's CI is green."
+    }
+  ],
   "decisions_pending": [
     {
       "id": "P1",
@@ -3761,6 +3837,11 @@
       "id": "D106",
       "phase_raised": 23,
       "text": "WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there."
+    },
+    {
+      "id": "D107",
+      "phase_raised": 23,
+      "text": "SEARCH WITHOUT THE MEANING FILES IS SLOW FOR A SENTENCE (found by Phase 23's regression check; older than it). A copy with no meaning files (a plain build before ADR-0050's download) answers a descriptive query from the words alone: the keyword half wants every word, finds nothing, and the typo tier (crates/persistence/src/repositories/search.rs, `fuzzy`) ORs every trigram of the sentence over the whole catalogue: p50 872 ms, p95 1,283 ms against E1's 80 ms, and the answers are noise. Plan (Phase 24): the typo tier only for what could be a title (few words), and for a longer query the rarest words by themselves (FTS5 vocabulary counts), so it is fast and says something sensible; measured by `eval search` with the meaning files moved away."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."

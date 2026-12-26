@@ -4621,3 +4621,41 @@ against SFace's 39) 93 / 0 at 0.36 with 0.40% of strangers named. None is worth 
 
 **In the app** (real window, a public-domain trailer frame of *The Band Wagon* looped as a film): the photos of its cast
 were fetched and read while it played, and paused at 8 s it named all five people, in the order of Commons' own caption.
+
+### Regression check before merging Phase 23 (rule 13), 2026-12-26
+
+Every harness, release build of the branch (`d722a27`), a copy of the development data with migration 0050 applied,
+`SINEPHILE_DATA_DIR=<copy> eval.exe <harness>`, against Phase 22's:
+
+| Harness | Phase 22 | Now |
+|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 9.3 to 9.4 ms, 0.3276; meaning queries p95 14.9 to 16.1 ms | 43/43, 10.9 ms, 0.3276; 15.6 ms |
+| `search` typos | 24 of 26 | 24 of 26 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | the same |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same |
+| `browse` slowest question | 1.80 ms | 1.61 ms |
+| `switch` p95, empty / 650 films | 1.1 / 1.5 ms | 1.0 / 1.1 ms |
+| `surprise` slowest press | 10.6 ms | 1.6 ms |
+| `taste` as shipped | lift 98x, 1.17x over popularity | the same |
+| `update` slowest | 105.4 ms | 86.7 ms |
+| `import` 600 films | 598 right, 0 wrong | the same |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same |
+| `advise` | 10/10 | 9/10 twice (at least 8; Phase 21 was 9/10): the swarm of four at 0.88 MB/s for a film that needs 0.8, called a stream, paused once |
+| `modes` | E1 met, purity 96.6% | the same |
+| `recommend` Recall@20 | +74.1% over popularity | the same |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same, every line, on the same data |
+| `views --from 1150` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same |
+| `voice` | titles first 26/43, word accuracy 58.5% | the same |
+| `voice --whisper` | titles first 33/43, word accuracy 72.9% | the same |
+
+No regression. `discovery` was run twice. On the copy the debug runs had opened, whose catalogue had refreshed itself
+from 6,213,360 to 6,234,254 titles, it read +39.95% and 467,734 labels true, which prints as E4 not met; on a fresh copy
+of the original data, as Phase 22 measured it, +40.0% (0.3630 against 0.2593), +1.71 bits and 467,741 labels, all true.
+The branch changes nothing in the recommender, so the difference is the newer catalogue's: E4's line sits exactly on
+Phase 22's figure, and a refresh of the catalogue moves it by 0.05 points.
+
+**Found on the way, not a regression (D107)**: with no meaning files present (a build that did not carry them, before
+the 347 MB download of ADR-0050), a query written as a sentence matches no title on every word and falls to the trigram
+scan, which reads the whole catalogue: p50 872 ms, p95 1,283 ms against the 80 ms budget, for answers a typo tool gives.
+Older than this phase; to be fixed in Phase 24.
