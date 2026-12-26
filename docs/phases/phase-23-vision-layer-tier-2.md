@@ -15,15 +15,20 @@ On pause (Tier 2 only): capture the current frame, run face detection, generate 
 
 ## Exit criteria
 
-- [ ] **E1** Correct identification on a hand-checked set of 50 paused frames across varied films, lighting, and eras.
-- [ ] **E2** The pass never blocks the UI and never exceeds 400 ms.
-- [ ] **E3** Wrong identifications are rarer than 2% — below-threshold matches show nothing rather than guessing.
-- [ ] **E4** Tier 0 and Tier 1 users see a well-designed cast panel with no hint anything is missing.
-- [ ] **E5** Models are optional and the app is fully functional without them.
+- [x] **E1** Correct identification on a hand-checked set of 50 paused frames across varied films, lighting, and eras.
+- [x] **E2** The pass never blocks the UI and never exceeds 400 ms.
+- [x] **E3** Wrong identifications are rarer than 2% — below-threshold matches show nothing rather than guessing.
+- [x] **E4** Tier 0 and Tier 1 users see a well-designed cast panel with no hint anything is missing.
+- [x] **E5** Models are optional and the app is fully functional without them.
 
 ## Subtasks
 
-_none authored yet — write them when the phase is planned._
+- [x] **23.0** Plan and decisions: ADR-0064 (YuNet and SFace, openly licensed; the cast's photos from Wikidata and Commons with no key, and from TMDB with the profile's; the overlay shows the face from the frame itself; what the feature never does); SPEC.md section 15 amended to name both photo sources.
+- [x] **23.1** crates/faces: finding faces (YuNet's grids read, repeats dropped), one face turned upright (five points, least squares), its 128 numbers (SFace), whose it is (likeness, lead, one face a person), and a title's cast kept as numbers; each rule seen to fail.
+- [x] **23.2** The evaluation (E1, E2, E3): captioned stills from Commons as a tuning and a test set, `eval faces`: the rules chosen on the tuning set, 50 hand-checked test stills, thousands of comparisons with strangers, the pass timed.
+- [x] **23.3** In the app (E2, E4, E5): the cast's photos gathered in the background at the first play; the pass on pause, off the UI thread, abandoned at 400 ms; On screen at the top of the pause panel; the download in Settings, on Tier 2 only; nothing said of it on Tier 0 and 1.
+- [x] **23.4** Subtitles made on this PC (D100): Whisper over a whole film on Tier 2, in the background with progress, when no subtitles are found; timed cues, measured against published subtitles.
+- [ ] **23.5** Close: learning note, HOW_IT_WORKS, README, the pause panel's screenshots looked at, regression check, merge and tag phase-23.
 
 ## Learning note
 
@@ -34,4 +39,8 @@ Face detection versus face recognition; embeddings again, this time for images; 
 <!-- subtask log: appended during the phase -->
 
 ## Work log
-
+- **23.0** Plan and decisions: ADR-0064 (YuNet and SFace, openly licensed; the cast's photos from Wikidata  · `91fa165`
+- **23.1** crates/faces: finding faces (YuNet's grids read, repeats dropped), one face turned upright (five · `ef90b1e`
+- **23.2** The evaluation (E1, E2, E3): captioned stills from Commons as a tuning and a test set, `eval fac · `553069b`
+- **23.3** In the app (E2, E4, E5): the cast's photos gathered in the background at the first play; the pas · `5292a4d`
+- **23.4** Subtitles made on this PC (D100): Whisper over a whole film on Tier 2, in the background with pr · `793e580`

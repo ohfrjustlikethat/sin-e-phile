@@ -15,37 +15,37 @@
       {
         "id": "23.0",
         "text": "Plan and decisions: ADR-0064 (YuNet and SFace, openly licensed; the cast's photos from Wikidata and Commons with no key, and from TMDB with the profile's; the overlay shows the face from the frame itself; what the feature never does); SPEC.md section 15 amended to name both photo sources.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "91fa165"
       },
       {
         "id": "23.1",
         "text": "crates/faces: finding faces (YuNet's grids read, repeats dropped), one face turned upright (five points, least squares), its 128 numbers (SFace), whose it is (likeness, lead, one face a person), and a title's cast kept as numbers; each rule seen to fail.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "ef90b1e"
       },
       {
         "id": "23.2",
         "text": "The evaluation (E1, E2, E3): captioned stills from Commons as a tuning and a test set, `eval faces`: the rules chosen on the tuning set, 50 hand-checked test stills, thousands of comparisons with strangers, the pass timed.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "553069b"
       },
       {
         "id": "23.3",
         "text": "In the app (E2, E4, E5): the cast's photos gathered in the background at the first play; the pass on pause, off the UI thread, abandoned at 400 ms; On screen at the top of the pause panel; the download in Settings, on Tier 2 only; nothing said of it on Tier 0 and 1.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "5292a4d"
       },
       {
         "id": "23.4",
         "text": "Subtitles made on this PC (D100): Whisper over a whole film on Tier 2, in the background with progress, when no subtitles are found; timed cues, measured against published subtitles.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "793e580"
       },
       {
         "id": "23.5",
         "text": "Close: learning note, HOW_IT_WORKS, README, the pause panel's screenshots looked at, regression check, merge and tag phase-23.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       }
     ],
@@ -53,32 +53,32 @@
       {
         "id": "E1",
         "text": "Correct identification on a hand-checked set of 50 paused frames across varied films, lighting, and eras.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "`eval faces --report` (553069b, docs/eval-results.md Phase 23): 50 captioned stills, 1910 to 2025, labels from Commons' structured data and captions: 13 people named, all 13 correct, 0 wrong. RECALL IS LOW and said so: 58 of the 71 captioned people were not named (8 have no portrait); on the 193 wide stills 93 of 266 were (known debt D106). Real window: The Band Wagon's trailer frame paused at 8 s, all five named in the caption's order."
       },
       {
         "id": "E2",
         "text": "The pass never blocks the UI and never exceeds 400 ms.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "`eval faces`: median 22 to 27 ms, slowest 237 ms over 243 stills. The pass runs off the UI thread and is abandoned at 400 ms (crates/faces/src/on_screen.rs BUDGET; test time_that_has_run_out_abandons_the_pass)."
       },
       {
         "id": "E3",
         "text": "Wrong identifications are rarer than 2% — below-threshold matches show nothing rather than guessing.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "`eval faces --wide`: 1 wrong of 94 names said (1.1%) on 193 stills of films and people not in the tuning set; test set 0 of 13. Strangers: 64 of 61,431 faces named against casts they cannot be in (0.10%)."
       },
       {
         "id": "E4",
         "text": "Tier 0 and Tier 1 users see a well-designed cast panel with no hint anything is missing.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "PlayerScreen.test.tsx 'who is on screen (Phase 23)' (nothing asked and no heading on a slower PC), WhoIsOnScreen.test.tsx and MadeSubtitles.test.tsx (no setting, and Settings' search does not find it). Real window without the models: the pause screen is the cast list alone, looked at 2026-12-26."
       },
       {
         "id": "E5",
         "text": "Models are optional and the app is fully functional without them.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "Models fetched only by a button that states 39 MB (and 252 MB for made subtitles); without them the real app paused with the full cast list and asked Wikimedia for nothing (app.log, 2026-12-26). Controller flow: 165 checks by pad alone, 0 failed (793e580 and its test)."
       }
     ]
   },
@@ -2578,69 +2578,69 @@
         {
           "id": "E1",
           "text": "Correct identification on a hand-checked set of 50 paused frames across varied films, lighting, and eras.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "`eval faces --report` (553069b, docs/eval-results.md Phase 23): 50 captioned stills, 1910 to 2025, labels from Commons' structured data and captions: 13 people named, all 13 correct, 0 wrong. RECALL IS LOW and said so: 58 of the 71 captioned people were not named (8 have no portrait); on the 193 wide stills 93 of 266 were (known debt D106). Real window: The Band Wagon's trailer frame paused at 8 s, all five named in the caption's order."
         },
         {
           "id": "E2",
           "text": "The pass never blocks the UI and never exceeds 400 ms.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "`eval faces`: median 22 to 27 ms, slowest 237 ms over 243 stills. The pass runs off the UI thread and is abandoned at 400 ms (crates/faces/src/on_screen.rs BUDGET; test time_that_has_run_out_abandons_the_pass)."
         },
         {
           "id": "E3",
           "text": "Wrong identifications are rarer than 2% — below-threshold matches show nothing rather than guessing.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "`eval faces --wide`: 1 wrong of 94 names said (1.1%) on 193 stills of films and people not in the tuning set; test set 0 of 13. Strangers: 64 of 61,431 faces named against casts they cannot be in (0.10%)."
         },
         {
           "id": "E4",
           "text": "Tier 0 and Tier 1 users see a well-designed cast panel with no hint anything is missing.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "PlayerScreen.test.tsx 'who is on screen (Phase 23)' (nothing asked and no heading on a slower PC), WhoIsOnScreen.test.tsx and MadeSubtitles.test.tsx (no setting, and Settings' search does not find it). Real window without the models: the pause screen is the cast list alone, looked at 2026-12-26."
         },
         {
           "id": "E5",
           "text": "Models are optional and the app is fully functional without them.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "Models fetched only by a button that states 39 MB (and 252 MB for made subtitles); without them the real app paused with the full cast list and asked Wikimedia for nothing (app.log, 2026-12-26). Controller flow: 165 checks by pad alone, 0 failed (793e580 and its test)."
         }
       ],
       "subtasks": [
         {
           "id": "23.0",
           "text": "Plan and decisions: ADR-0064 (YuNet and SFace, openly licensed; the cast's photos from Wikidata and Commons with no key, and from TMDB with the profile's; the overlay shows the face from the frame itself; what the feature never does); SPEC.md section 15 amended to name both photo sources.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "91fa165"
         },
         {
           "id": "23.1",
           "text": "crates/faces: finding faces (YuNet's grids read, repeats dropped), one face turned upright (five points, least squares), its 128 numbers (SFace), whose it is (likeness, lead, one face a person), and a title's cast kept as numbers; each rule seen to fail.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "ef90b1e"
         },
         {
           "id": "23.2",
           "text": "The evaluation (E1, E2, E3): captioned stills from Commons as a tuning and a test set, `eval faces`: the rules chosen on the tuning set, 50 hand-checked test stills, thousands of comparisons with strangers, the pass timed.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "553069b"
         },
         {
           "id": "23.3",
           "text": "In the app (E2, E4, E5): the cast's photos gathered in the background at the first play; the pass on pause, off the UI thread, abandoned at 400 ms; On screen at the top of the pause panel; the download in Settings, on Tier 2 only; nothing said of it on Tier 0 and 1.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "5292a4d"
         },
         {
           "id": "23.4",
           "text": "Subtitles made on this PC (D100): Whisper over a whole film on Tier 2, in the background with progress, when no subtitles are found; timed cues, measured against published subtitles.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "793e580"
         },
         {
           "id": "23.5",
           "text": "Close: learning note, HOW_IT_WORKS, README, the pause panel's screenshots looked at, regression check, merge and tag phase-23.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         }
       ],
@@ -2870,7 +2870,7 @@
       ]
     }
   ],
-  "next_action": "Phase 23, 23.1: finish crates/faces (add it to Cargo.toml's workspace, cargo test -p sinephile-faces), then tools/eval/src/faces.rs and fixtures/faces/frames.tsv per docs/adr/0064-who-is-on-screen.md.",
+  "next_action": "Phase 23, 23.5: push main and phase/23-vision-layer-tier-2 with tools/prepush/run.py, regression check of every eval harness, then close, merge, tag phase-23 and open Phase 24.",
   "blockers": [],
   "decisions_pending": [
     {
@@ -3730,7 +3730,7 @@
     {
       "id": "D100",
       "phase_raised": 21,
-      "text": "Found in Phase 21: SPEC.md section 7's subtitle order ends with \"Tier 2 only: locally generated via Whisper\" (Phase 10's pipeline), never built. The engine now exists (crates/whisper, 61badb6) and hears the voice key on Tier 2 (21.3). Left: subtitles made from it, carried to Phase 23 (Vision Layer, Tier 2: the on-device model phase) because a whole film needs what a spoken title does not: the cached decoder (past key values), 30 s windows with timestamps stitched into cues, and hours of CPU per film run in the background with progress; a feature of its own, measured against a film's published subtitles."
+      "text": "Found in Phase 21: SPEC.md section 7's subtitle order ends with \"Tier 2 only: locally generated via Whisper\" (Phase 10's pipeline), never built. The engine now exists (crates/whisper, 61badb6) and hears the voice key on Tier 2 (21.3). Left: subtitles made from it, carried to Phase 23 (Vision Layer, Tier 2: the on-device model phase) because a whole film needs what a spoken title does not: the cached decoder (past key values), 30 s windows with timestamps stitched into cues, and hours of CPU per film run in the background with progress; a feature of its own, measured against a film's published subtitles. DONE in Phase 23 (23.4): docs/specs/made-subtitles.md, measured by `eval film-speech`."
     },
     {
       "id": "D101",
@@ -3756,6 +3756,11 @@
       "id": "D105",
       "phase_raised": 22,
       "text": "B19 RESOLVED 2026-12-26 by its own decided path: option (a), thematic documents from Wikidata (P921, P136), probed in Phase 22 (tools/eval/src/themes.rs, `eval themes`): the meaning half's nDCG@10 0.0570 to 0.0691 on each query's 200 nearest, the grief query worse (docs/eval-results.md 22.6 B19), so option (c): Phase 5 E3 recorded as not met with its full history for Phase 28's case study, not carried again; Phase 20 E4's mood half the same. The 0.75 bar is the author's call. Was blocker B19: Phase 5 E3 (meaning nDCG@10 > 0.75) has had four distinct approaches and sits at 0.3276: the model (bge-small, P13), plot-first documents (v3), a popularity prior (18.4), negation (19.1). By section 10.9 it stops here. Options: (a) thematic documents: Wikidata's main subject (P921) and genre (P136), asked beside P495/P135 in the hourly pass (ADR-0055), added to each title's document, then a re-embed and index rebuild (hours of Tier 2 machine time, and the installer's meaning files re-hashed, ADR-0053); it attacks the cause seen in 19.1: documents say what a film is about, rarely how it feels. (b) a cross-encoder re-ranking the top 50 meaning results: the largest known lever, but a second model (~90 MB) and ~40-120 ms a meaning query on CPU, over E1's 80 ms p95 unless Tier 2 only. (c) E3 recorded as not met at Phase 19's close with its full history, for Phase 28's case study; changing the 0.75 bar is the author's call, never mine. Taken: (a), carried at Phase 19's close to Phase 22 (which also measures search on Tier 0, P8); if (a) fails there, (c). DECIDED 2026-12-24 by the author ('your call'): the default. Option (a) in Phase 22; if E3 is still below 0.75 there, it is recorded as not met (c) and not carried again."
+    },
+    {
+      "id": "D106",
+      "phase_raised": 23,
+      "text": "WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."
