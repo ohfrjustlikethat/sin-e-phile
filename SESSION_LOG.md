@@ -3007,3 +3007,37 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   reads the speller's words (the warm-up does); code splitting not kept (10 to 15 ms for its risk); the launch sound
   warm-up tried and removed (the device sleeps again). **Spec amendments**: none (Appendix F's Done column only).
   **Waiting on the author**: P15, P16, and the manual batch (docs/MANUAL_TESTS.md, Phase 22).
+
+## 2026-12-26 (later) — Phase 22: closed
+
+- **The author**: "P15 yes, P16 your call; continue", then "continue".
+- **Built since the last entry**: the author's answers as ADR-0062 (the installed size counts the player, under 200 MB;
+  checking it found the installer never carried libmpv, so installed copies played only through a path to the
+  repository: now carried, checked at every bundle, and the exe 10% smaller with fat LTO) and ADR-0063 (picture and
+  sound start together; SPEC 4.11.0, A48 and A49); D92 (sqlx 0.9.1 and SQLite 3.54: the advisory gone, every dynamic SQL
+  string audited); 22.3's render profiling (R1: nothing to memoise); D96 (hover previews for films on this PC, built
+  once their Tier 0 cost was measured); B19's option (a) probed (`eval themes`: 0.0570 to 0.0691 on the meaning half),
+  so option (c); Phase 5 E1 and Phase 17 E5 met at Tier 0; build output cleared from 148 GB.
+- **Exit criteria**: E2, E3, E4 met. E1 met on every row but two that need the author (a real swarm, the real
+  window's scroll) and E5 the author's: carried to Phase 23's batch. Carried in and met: Phase 5 E1, Phase 17 E5. Recorded
+  not met for Phase 28's case study (B19, option (c)): Phase 5 E3 and E4, Phase 20 E4's mood half. The author's
+  hands-on checks from Phases 7, 14, 19, 20 and 21 carried to Phase 23's batch.
+- **Regression check**: every harness against Phase 21's: no regression (docs/eval-results.md); `advise` 9/10 to 10/10,
+  the browse read 10.3 s to 2.0 s, search p95 21.4 to 9.4 ms quiet.
+- **Decisions**: ADR-0062, ADR-0063 (the author's answers); fat LTO for release; the decoder probe off the launch path;
+  code splitting measured and not kept; the launch sound warm-up tried and removed; a search never reads the speller's
+  words; B19 closed by its decided path. **Spec amendments**: A48, A49 (4.11.0).
+
+### Phase 22 retrospective
+
+- **What worked**: measuring before changing, every time. The biggest wins came from reading what a slow run actually did
+  (a slow statement in a log, a load's own timeline, a CPU profile), not from the change first imagined: the cold Home
+  was one read, the cold paint was late fonts, the director search was a case-sensitive index.
+- **What did not**: a push went out with three local checks failing, because the command pushed whatever they said;
+  every push since is gated on all fifteen. Margins tuned on a fast morning failed on a slow afternoon (the Home audit,
+  the E11 guard); budgets now carry their headroom or a guard at the measured level.
+- **What was learned**: questions asked for one reason find bigger answers (the installed-size question found an
+  installer with no player; the busy-sound question found the sleeping-device second). The constrained configuration
+  made every Tier 0 number reproducible on one machine.
+- **Next time**: run the full check list before a push, never after; keep a guard's margin honest by measuring on a slow
+  day too.

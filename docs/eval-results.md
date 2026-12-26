@@ -4525,3 +4525,13 @@ Phase 21's:
 | `voice --whisper` | Whisper base.en: titles first 33/43, word accuracy 72.9%, slowest 321 ms | 33/43, 72.9%, 320 ms |
 
 No regression. E3 stays at 0.3276: recorded as not met for Phase 28's case study (B19, option (c)).
+
+### 22.6: E4's baseline after sqlx 0.9 (D92), 2026-12-26
+
+CI's tracked benchmarks failed on 4f0cdf3: `identify_bytes` +10.5% against the baseline, just over the 10% gate (+10.2%
+here). The dependency upgrade (sqlx 0.8.6 to 0.9.1, for SQLite's RUSTSEC-2026-0459) allocates fewer, larger buffers:
+`identify` 153,093 allocations against 192,649 (-20.5%) and 17.43 MB against 15.82 MB (+10.2%); `search_keyword` 6,692
+against 11,256 (-40.5%) and 1.14 MB against 1.05 MB (+8.9%); the paths without SQL unchanged to the allocation. Not a
+regression in the app's own work, and a necessary upgrade: the baseline is updated to it
+(`python tools/bench/compare.py bench.json --frontend dist --update`), the frontend's three costs with it (Phase 22's
+previews and preload).

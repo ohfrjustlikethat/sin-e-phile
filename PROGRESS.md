@@ -50,7 +50,7 @@ Phase 22, 22.7: finish the regression check (scratchpad/reg22, every harness aga
 
 ## Blockers
 
-- **B21** CI red on 2e3c474: the Rust job's clippy step ran before libmpv was fetched, and since ADR-0062 the installer carries libmpv-2.dll, so Tauri's build script refuses a missing bundle resource. Fixed by fetching libmpv before clippy (.github/workflows/ci.yml), which this push carries. Remove when the branch's CI is green.
+- **B21** CI red: on 2e3c474 the Rust job's clippy ran before libmpv was fetched (fixed in 4f0cdf3: fetched first), then on 4f0cdf3 the tracked benchmarks' identify_bytes was +10.5% after the sqlx 0.9 upgrade (fewer, larger buffers: allocations -20.5%); the baseline is updated with the reason (docs/eval-results.md 22.6), which this push carries. Remove when the branch's CI is green.
 
 ---
 
