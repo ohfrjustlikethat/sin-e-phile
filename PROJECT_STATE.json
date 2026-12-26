@@ -2870,7 +2870,7 @@
       ]
     }
   ],
-  "next_action": "Phase 23, 23.5: push main and phase/23-vision-layer-tier-2 with tools/prepush/run.py, regression check of every eval harness, then close, merge, tag phase-23 and open Phase 24.",
+  "next_action": "Phase 23, 23.5: push main and phase/23-vision-layer-tier-2 with `python tools/prepush/run.py --push main phase/23-vision-layer-tier-2`; CI green; merge --no-ff, tag phase-23, close the record, then open Phase 24 (branch phase/24-binge-intelligence already holds crates/segments).",
   "blockers": [],
   "decisions_pending": [
     {
@@ -3761,6 +3761,11 @@
       "id": "D106",
       "phase_raised": 23,
       "text": "WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there."
+    },
+    {
+      "id": "D107",
+      "phase_raised": 23,
+      "text": "SEARCH WITHOUT THE MEANING FILES IS SLOW FOR A SENTENCE (found by Phase 23's regression check; older than it). A copy with no meaning files (a plain build before ADR-0050's download) answers a descriptive query from the words alone: the keyword half wants every word, finds nothing, and the typo tier (crates/persistence/src/repositories/search.rs, `fuzzy`) ORs every trigram of the sentence over the whole catalogue: p50 872 ms, p95 1,283 ms against E1's 80 ms, and the answers are noise. Plan (Phase 24): the typo tier only for what could be a title (few words), and for a longer query the rarest words by themselves (FTS5 vocabulary counts), so it is fast and says something sensible; measured by `eval search` with the meaning files moved away."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."

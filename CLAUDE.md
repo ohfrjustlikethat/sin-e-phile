@@ -53,6 +53,7 @@ could hurt the whole app.* So:
   `npm run audit:ui` (CI runs it in a plain browser in dev mode, where anything that calls the
   Tauri API without `src/lib/events.ts`'s guard throws) ·
   `python tools/state/build_state.py --check` (CI runs it; the state's criteria must match §15) ·
+  `python tools/statecheck/check.py` (the push hook asks it too) ·
   `python tools/guard/guard.py --staged` (the hook) · `python tools/guard/secretscan.py --tree` ·
   **gitleaks over full history** (CI runs it; the regex scanner does not catch what it
   catches): `gitleaks detect --source . --redact --no-banner --exit-code 1`, using the

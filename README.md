@@ -394,8 +394,8 @@ Honestly:
   corrected, a busy sound device that no longer holds the picture, two episodes of one pack downloading together, HDR
   passed through or tone-mapped, previews of your own films, and an installer that carries its player.
 - ✅ **The vision layer** (Phase 23, on a fast PC, by choice): pause a film and the actors in the frame come first, with
-  the parts they play, worked out on the PC against the film's own cast (1 wrong name in 94 on 193 captioned stills,
-  and silence when unsure); and subtitles for a film that has none, written from its own sound while you watch, in
+  the parts they play, worked out on the PC against the film's own cast (on 193 captioned stills it named about one
+  person in three, 1 of 94 names wrong, and kept silent when unsure); and subtitles for a film that has none, written from its own sound while you watch, in
   English whatever is spoken.
 - ⬜ Everything else described above this section
 

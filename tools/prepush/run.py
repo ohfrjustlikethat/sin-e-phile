@@ -51,6 +51,7 @@ def checks() -> list[tuple[str, list[str] | str]]:
                   f'"{py}" tools/bench/compare.py "{bench}" --frontend dist'),
         ("auditui", "npm run audit:ui"),
         ("buildstate", [py, "tools/state/build_state.py", "--check"]),
+        ("statecheck", [py, "tools/statecheck/check.py"]),  # the hook asks it too, but only once all the rest has run
         ("guard", [py, "tools/guard/guard.py", "--staged"]),
         ("secretscan", [py, "tools/guard/secretscan.py", "--tree"]),
         ("gitleaks", leaks if leaks else "echo gitleaks is not installed (winget install Gitleaks.Gitleaks) && exit 1"),
@@ -60,7 +61,7 @@ def checks() -> list[tuple[str, list[str] | str]]:
 # What may run at the same time: each stage starts when the one before has ended, and holds lanes, each a list of checks
 # run in order. Cargo's checks share one lane (they share its lock), and the page is driven only once it is built.
 STAGES = [
-    [["fmt", "clippy", "cargotest"], ["lint", "vitest", "build", "designlint"], ["buildstate", "guard", "secretscan", "gitleaks"]],
+    [["fmt", "clippy", "cargotest"], ["lint", "vitest", "build", "designlint"], ["buildstate", "statecheck", "guard", "secretscan", "gitleaks"]],
     [["controller"], ["bench"]],  # bench counts allocations and bytes, not time
     [["home", "auditui"]],
 ]
@@ -104,7 +105,7 @@ def run_all(selected: list[tuple[str, list[str] | str]]) -> list[str]:
 
 def selftest() -> int:
     names = [n for n, _ in checks()]
-    assert len(names) == 15 and len(set(names)) == 15, names
+    assert len(names) == 16 and len(set(names)) == 16, names
     assert names[0] == "fmt" and "gitleaks" in names and "bench" in names
     staged = [n for stage in STAGES for lane in stage for n in lane]
     assert sorted(staged) == sorted(names), "every check is in exactly one lane"
@@ -129,7 +130,7 @@ def main(argv: list[str]) -> int:
     if failed:
         print(f"prepush: {len(failed)} failed ({', '.join(failed)}); NOT pushed")
         return 1
-    print("prepush: all 15 passed")
+    print(f"prepush: all {len(checks())} passed")
     if push:
         code = subprocess.run(["git", "push", "origin", *refs], cwd=ROOT).returncode
         print("prepush: pushed" if code == 0 else f"prepush: git push exited {code}")
