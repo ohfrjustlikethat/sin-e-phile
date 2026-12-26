@@ -269,6 +269,7 @@ pub async fn keep_current(app: AppHandle) {
         showing_now(&app).await;
         live_neighbours(&app).await;
         regions(&app).await;
+        crate::commands::reading::keep_works(&app).await;
         playable(&app).await;
         listed(&app).await;
         // Phase 20: every signed-in profile's Trakt sync, hourly, in the background like the rest of this loop.

@@ -26,6 +26,7 @@ pub mod playback;
 pub mod player;
 pub mod profiles;
 pub mod ratings;
+pub mod reading;
 pub mod reset;
 pub mod search;
 pub mod season;
