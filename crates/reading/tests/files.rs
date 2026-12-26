@@ -237,6 +237,22 @@ fn a_book_of_words_in_every_kind() {
 }
 
 #[test]
+fn a_kindle_book_is_the_same_however_it_is_packed() {
+    let plain = read("a.mobi", &mobi6(0));
+    for packed in [Packed::Palm, Packed::Huff] {
+        let bytes = mobi6_as(0, packed);
+        let book = read("a.mobi", &bytes);
+        check_words(&book, &format!("{packed:?}"));
+        for (a, b) in book.parts.iter().zip(&plain.parts) {
+            assert_eq!(a.html, b.html, "{packed:?}");
+        }
+        assert!(book.parts[1]
+            .html
+            .contains("to the caf\u{e9}, the caf\u{e9}."));
+    }
+}
+
+#[test]
 fn a_comic_bound_as_a_book_is_a_comic() {
     let pages: String = (0..6)
         .map(|i| {
@@ -250,7 +266,7 @@ fn a_comic_bound_as_a_book_is_a_comic() {
         epub(),
         "OEBPS/book.opf",
         &format!(
-            r#"<package><metadata><dc:title>Bound</dc:title></metadata><manifest>{pages}</manifest><spine page-progression-direction="rtl">{spine}</spine></package>"#
+            r#"<package><metadata><dc:title>Bound</dc:title></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>{pages}</manifest><spine page-progression-direction="rtl">{spine}</spine></package>"#
         ),
     );
     for i in 0..6 {
@@ -261,9 +277,30 @@ fn a_comic_bound_as_a_book_is_a_comic() {
         );
         files.push((format!("OEBPS/img/{i}.png"), page(i + 1)));
     }
+    files = with(
+        files,
+        "OEBPS/nav.xhtml",
+        r##"<html xmlns:epub="urn:ops"><body><nav epub:type="toc"><ol><li><a href="0.xhtml">One</a></li><li><a href="3.xhtml#top">Two</a></li><li><a href="3.xhtml">Two, again</a></li><li><a href="gone.xhtml">Gone</a></li></ol></nav></body></html>"##,
+    );
     let book = pictures("bound.epub", &zip(&files));
     assert_eq!(widths(&book), [1, 2, 3, 4, 5, 6]);
     assert_eq!(book.info.direction, Some(Direction::RightToLeft));
+    let marks: Vec<_> = book
+        .marks
+        .iter()
+        .map(|m| (m.title.as_str(), m.page))
+        .collect();
+    assert_eq!(marks, [("One", 0), ("Two", 3)]);
+}
+
+#[test]
+fn what_a_book_leaves_empty_is_not_said() {
+    let bare = r#"<package><metadata><dc:title></dc:title><dc:language> </dc:language><dc:creator/><dc:date>unknown</dc:date></metadata><manifest><item id="a" href="text/one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>"#;
+    let book = read("a.epub", &zip(&with(epub(), "OEBPS/book.opf", bare)));
+    assert_eq!(book.info.title, None);
+    assert_eq!(book.info.language, None);
+    assert_eq!(book.info.year, None);
+    assert_eq!(book.info.people, []);
 }
 
 #[test]
@@ -468,6 +505,8 @@ fn whatever_is_done_to_a_file_it_is_opened_or_refused() {
         ),
         ("a.epub", zip(&epub())),
         ("a.mobi", mobi6(0)),
+        ("palm.mobi", mobi6_as(0, Packed::Palm)),
+        ("huff.mobi", mobi6_as(0, Packed::Huff)),
         ("a.azw3", azw3()),
         ("a.pdf", pdf(&[(612, 792), (300, 300)])),
     ] {

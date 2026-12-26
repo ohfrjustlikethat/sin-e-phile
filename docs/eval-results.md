@@ -4974,3 +4974,25 @@ written like it) and John Wick, where after four thrillers comes 1 Litre no Nami
 **A cost found on the way.** The mean score at each rank of MovieLens' matrix (1.25 million rows) was worked out at every
 launch, 1.4 s, whether or not anything was due. It is kept until the matrix changes. What a page says is like its title:
 320 to 430 ms the first time in a week, when AniList is asked, and 33 to 50 ms after.
+
+### A strip on the constrained test configuration (E2, 2026-12-27)
+
+A webtoon of 48 pictures of 800 by 2,400 (a CBZ of 15 MB, Pepper&Carrot's panels under one another, CC BY 4.0), in the real
+window of the release build, 1,707 by 1,019 at 150%, on a 240 Hz screen: scrolled for six seconds at 3,000 px a second, which
+is faster than anybody reads, and six at 700.
+
+| | Frames | Over 16.7 ms | 99th | Worst | Middle of the screen without its picture |
+|---|---|---|---|---|---|
+| Unconstrained | 1,440 and 1,439 | 0 | 4.4 ms | 6.1 ms | never |
+| **4 GB, 2 CPUs, no hardware decode** (ADR-0061) | 1,409 and 1,410 | **0** | 9.2 and 9.9 ms | **14.8 ms** | never |
+| The same, each CPU capped at half (`--slow 50`) | 1,434 and 1,147 | 0 and 11 | 5.1 and 17 ms | 8.6 and 250 ms | never |
+
+Three or four of the 48 pictures are in the page at a time. The first is on the screen 430 to 540 ms after the button.
+`tools/uiaudit/controller.mjs --reading` keeps watch at 60 Hz, over 19,000 px of sixty pages: 0 of 359 frames over 25 ms.
+
+### A list from MyAnimeList (2026-12-27)
+
+A list of twenty written as MyAnimeList exports it (its own spellings of the names: "Shingeki no Kyojin", "Koe no Katachi",
+"Yotsuba to!"), brought into the whole catalogue: 18 of 20 found at first, **20 of 20** once a long vowel is found however it is
+spelt ("Zunousen", "Zunōsen") and a Japanese, Korean or Chinese novel is told from a light novel by its language. 19 stars,
+one waiting to be read, and how far each was read.

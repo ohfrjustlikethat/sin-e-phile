@@ -78,13 +78,13 @@
         "id": "E1",
         "text": "All listed formats open correctly, including malformed archives, without crashing.",
         "met": true,
-        "evidence": "cargo test -p sinephile-reading --test files (18 tests; f164989, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
+        "evidence": "cargo test -p sinephile-reading --test files (17 tests, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
       },
       {
         "id": "E2",
         "text": "Webtoon continuous scroll is smooth at 60 fps on Tier 0.",
-        "met": false,
-        "evidence": null
+        "met": true,
+        "evidence": "docs/eval-results.md, 'A strip on the constrained test configuration' (2026-12-27, release build of c9018fb in its real window under python tools/tier0/launch.py: 4 GB, 2 CPUs, no hardware decode): 48 pictures of 800 by 2,400 scrolled at 3,000 and at 700 px a second for six seconds each: 0 of 2,819 frames over 16.7 ms, worst 14.8 ms, never a frame without the picture in the middle of the screen. node tools/uiaudit/controller.mjs --reading keeps watch: 0 of 359 frames over 25 ms on 19,000 px of sixty pages."
       },
       {
         "id": "E3",
@@ -110,7 +110,7 @@
         "id": "E6",
         "text": "EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.",
         "met": true,
-        "evidence": "cargo test -p sinephile-reading --test files (f164989, 2026-12-27): a_book_of_words_in_every_kind (EPUB, MOBI 6, AZW3), a_comic_bound_as_a_book_is_a_comic (fixed-layout EPUB), what_is_sold_with_drm_is_refused_and_named (Adobe, Readium, Apple and Kindle protection, before anything else is read; nothing in the crate decrypts). Twenty real files of five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 and MOBI 6, all open with the same chapters at the same places (docs/eval-results.md, Phase 26)."
+        "evidence": "cargo test -p sinephile-reading --test files (f164989, 2026-12-27): a_book_of_words_in_every_kind (EPUB, MOBI 6, AZW3), a_kindle_book_is_the_same_however_it_is_packed (unpacked, PalmDOC, HUFF/CDIC), a_comic_bound_as_a_book_is_a_comic (fixed-layout EPUB), what_is_sold_with_drm_is_refused_and_named (Adobe, Readium, Apple and Kindle protection, before anything else is read; nothing in the crate decrypts). Twenty real files of five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 and MOBI 6, all open with the same chapters at the same places (docs/eval-results.md, Phase 26)."
       },
       {
         "id": "E7",
@@ -2873,13 +2873,13 @@
           "id": "E1",
           "text": "All listed formats open correctly, including malformed archives, without crashing.",
           "met": true,
-          "evidence": "cargo test -p sinephile-reading --test files (18 tests; f164989, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
+          "evidence": "cargo test -p sinephile-reading --test files (17 tests, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
         },
         {
           "id": "E2",
           "text": "Webtoon continuous scroll is smooth at 60 fps on Tier 0.",
-          "met": false,
-          "evidence": null
+          "met": true,
+          "evidence": "docs/eval-results.md, 'A strip on the constrained test configuration' (2026-12-27, release build of c9018fb in its real window under python tools/tier0/launch.py: 4 GB, 2 CPUs, no hardware decode): 48 pictures of 800 by 2,400 scrolled at 3,000 and at 700 px a second for six seconds each: 0 of 2,819 frames over 16.7 ms, worst 14.8 ms, never a frame without the picture in the middle of the screen. node tools/uiaudit/controller.mjs --reading keeps watch: 0 of 359 frames over 25 ms on 19,000 px of sixty pages."
         },
         {
           "id": "E3",
@@ -2905,7 +2905,7 @@
           "id": "E6",
           "text": "EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.",
           "met": true,
-          "evidence": "cargo test -p sinephile-reading --test files (f164989, 2026-12-27): a_book_of_words_in_every_kind (EPUB, MOBI 6, AZW3), a_comic_bound_as_a_book_is_a_comic (fixed-layout EPUB), what_is_sold_with_drm_is_refused_and_named (Adobe, Readium, Apple and Kindle protection, before anything else is read; nothing in the crate decrypts). Twenty real files of five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 and MOBI 6, all open with the same chapters at the same places (docs/eval-results.md, Phase 26)."
+          "evidence": "cargo test -p sinephile-reading --test files (f164989, 2026-12-27): a_book_of_words_in_every_kind (EPUB, MOBI 6, AZW3), a_kindle_book_is_the_same_however_it_is_packed (unpacked, PalmDOC, HUFF/CDIC), a_comic_bound_as_a_book_is_a_comic (fixed-layout EPUB), what_is_sold_with_drm_is_refused_and_named (Adobe, Readium, Apple and Kindle protection, before anything else is read; nothing in the crate decrypts). Twenty real files of five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 and MOBI 6, all open with the same chapters at the same places (docs/eval-results.md, Phase 26)."
         },
         {
           "id": "E7",
@@ -3984,6 +3984,21 @@
       "id": "D108",
       "phase_raised": 24,
       "text": "WASAPI UNDER-RUN 0.8 S AFTER THE SOUND DEVICE WAKES (seen while measuring Phase 24's E3, mpv's log at `v`): once a film, with files on this PC too, not every time, and with nothing being read or written meanwhile. Nobody has heard it: whether it is audible needs ears (docs/MANUAL_TESTS.md). If it is, the lever is a longer first buffer (`audio-buffer`) while the device wakes (ADR-0063)."
+    },
+    {
+      "id": "D109",
+      "phase_raised": 26,
+      "text": "KEEPING A WHOLE SERIES FROM AN ADD-ON IS NOT OFFERED (Phase 26, ADR-0068). A chapter is fetched to be read, into a cache of 4 GB (crates/downloads/src/chapters.rs), with the next one fetched while it is read; there is no tray of chapters to keep and no setting for the size. Films have both (Phase 24's season in one press). Wants: a keep button on a work's page that writes chapters into a folder of books, and the cache's size beside the streams' in Downloads, Settings."
+    },
+    {
+      "id": "D110",
+      "phase_raised": 26,
+      "text": "GUIDED VIEW'S KNOWN MISSES (Phase 26 E7, docs/eval-results.md): leaning gutters with a balloon or a screen of dots against them (6 of 60 drawn pages), and newspaper pages whose panels touch (1 of 5 of 1908's right). A small detection model would do better; the open ones were trained on scans whose licence is not known. Shown whole where unsure, so the cost is a wrong step now and then."
+    },
+    {
+      "id": "D111",
+      "phase_raised": 26,
+      "text": "READING, SMALL THINGS NOT BUILT (Phase 26): finding a word in an open book; opening a book by dropping its file on the window or from Explorer (video files have both); MyAnimeList's manga list can be read in and not written out (AniList takes the same file, and is kept in step); no Wikipedia article, no work, unless a file of it is here or it is on the person's AniList."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."

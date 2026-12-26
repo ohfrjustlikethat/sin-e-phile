@@ -330,13 +330,159 @@ fn about() -> Vec<(u32, Vec<u8>)> {
     ]
 }
 
+/// How a book's text is packed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Packed {
+    Not,
+    /// PalmDOC: runs seen before, and a space with a letter in one byte.
+    Palm,
+    /// HUFF and CDIC: codes that stand for phrases.
+    Huff,
+}
+
+fn palm(text: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at < text.len() {
+        let seen = (3..=10.min(text.len() - at)).rev().find_map(|n| {
+            (1..=at.min(2047))
+                .find(|back| (0..n).all(|i| text[at - back + i % back] == text[at + i]))
+                .map(|back| (back, n))
+        });
+        if let Some((back, n)) = seen {
+            out.extend((0x8000 | (back << 3 | (n - 3)) as u16).to_be_bytes());
+            at += n;
+        } else if text[at] == b' ' && text.get(at + 1).is_some_and(|c| (0x40..0x80).contains(c)) {
+            out.push(text[at + 1] ^ 0x80);
+            at += 2;
+        } else if text[at] < 0x80 {
+            out.push(text[at]);
+            at += 1;
+        } else {
+            let n = text[at..]
+                .iter()
+                .take(8)
+                .take_while(|c| **c >= 0x80)
+                .count();
+            out.push(n as u8);
+            out.extend(&text[at..at + n]);
+            at += n;
+        }
+    }
+    out
+}
+
+/// The phrases of a book, the commonest first: two have codes of 2 bits, six of 4, and the rest of 12.
+struct Phrases(Vec<Vec<u8>>);
+
+impl Phrases {
+    fn code(i: usize) -> (u32, u32) {
+        match i {
+            0..=1 => (3 - i as u32, 2),
+            2..=7 => (7 - (i as u32 - 2), 4),
+            _ => (0x1ff - (i as u32 - 8), 12),
+        }
+    }
+
+    fn of(text: &[u8]) -> Self {
+        let mut all: Vec<Vec<u8>> = ["<p>", "</p>", "e", " ", "t", "</", "<h1>", "They set "]
+            .map(|s| s.as_bytes().to_vec())
+            .to_vec();
+        let mut letters: Vec<u8> = text.to_vec();
+        letters.sort_unstable();
+        letters.dedup();
+        all.extend(
+            letters
+                .iter()
+                .filter(|c| !b"e t".contains(c))
+                .map(|c| vec![*c]),
+        );
+        Self(all)
+    }
+
+    fn pack(&self, text: &[u8], without: Option<usize>) -> Vec<u8> {
+        let (mut out, mut held, mut bits, mut at) = (Vec::new(), 0u64, 0, 0);
+        while at < text.len() {
+            let i = (0..self.0.len())
+                .filter(|i| Some(*i) != without && text[at..].starts_with(&self.0[*i]))
+                .max_by_key(|i| self.0[*i].len())
+                .unwrap();
+            let (code, long) = Self::code(i);
+            held = held << long | u64::from(code);
+            bits += long;
+            at += self.0[i].len();
+            while bits >= 8 {
+                bits -= 8;
+                out.push((held >> bits) as u8);
+            }
+        }
+        if bits > 0 {
+            out.push((held << (8 - bits)) as u8);
+        }
+        out
+    }
+
+    /// The table of codes, and the phrases in records of 32. The last of the common ones is itself packed.
+    fn records(&self) -> Vec<Vec<u8>> {
+        let mut huff = b"HUFF".to_vec();
+        for n in [24u32, 24, 24 + 1024, 0, 0] {
+            huff.extend(n.to_be_bytes());
+        }
+        for byte in 0..256u32 {
+            let (long, sure, most) = match byte {
+                0x80.. => (2u32, 0x80u32, 3u32),
+                0x20..=0x7f => (4, 0x80, 7 + 2),
+                _ => (9, 0, 0),
+            };
+            huff.extend((most << 8 | sure | long).to_be_bytes());
+        }
+        for long in 1..=32u32 {
+            let (least, most) = match long {
+                2 => (2, 3),
+                4 => (2, 7 + 2),
+                5..=11 => (2 << (long - 4), 0),
+                12 => (0x1ff - (self.0.len() as u32 - 9), 0x1ff + 8),
+                _ => (0, 0),
+            };
+            huff.extend(u32::to_be_bytes(least));
+            huff.extend(u32::to_be_bytes(most));
+        }
+        let mut records = vec![huff];
+        for (n, some) in self.0.chunks(32).enumerate() {
+            let mut cdic = b"CDIC".to_vec();
+            for v in [16, self.0.len() as u32, 5] {
+                cdic.extend(v.to_be_bytes());
+            }
+            let mut words = Vec::new();
+            for (i, phrase) in some.iter().enumerate() {
+                cdic.extend((some.len() as u16 * 2 + words.len() as u16).to_be_bytes());
+                if n * 32 + i == 7 {
+                    let packed = self.pack(phrase, Some(7));
+                    words.extend((packed.len() as u16).to_be_bytes());
+                    words.extend(packed);
+                } else {
+                    words.extend((phrase.len() as u16 | 0x8000).to_be_bytes());
+                    words.extend(phrase);
+                }
+            }
+            cdic.extend(words);
+            records.push(cdic);
+        }
+        records
+    }
+}
+
 /// The older kind: one page, links by where they lead in it, a picture by number.
 pub fn mobi6(encryption: u16) -> Vec<u8> {
+    mobi6_as(encryption, Packed::Not)
+}
+
+pub fn mobi6_as(encryption: u16, packed: Packed) -> Vec<u8> {
     let mut text = String::from(
         r#"<html><body><h1>One</h1><p>They set <i>out</i>. See <a filepos=0000000000>the end</a>.</p><img recindex="00001"><mbp:pagebreak/>"#,
     );
     let two = text.len();
-    text.push_str("<h1>Two</h1><p>Home.</p></body></html>");
+    text.push_str("<h1>Two</h1><p>Home, to the caf\u{e9}, the caf\u{e9}.</p></body></html>");
     let text = text.replace("filepos=0000000000", &format!("filepos={two:010}"));
     let (names, at) = words(&["One", "Two"]);
     let entries = vec![
@@ -346,14 +492,36 @@ pub fn mobi6(encryption: u16) -> Vec<u8> {
     let mut records = vec![Vec::new()];
     // In two records, cut in the middle of a word.
     let (a, b) = text.as_bytes().split_at(two / 2);
-    records.push(a.to_vec());
-    records.push(b.to_vec());
-    let set = vec![(244, 3), (108, 6)];
+    let phrases = Phrases::of(text.as_bytes());
+    for part in [a, b] {
+        records.push(match packed {
+            Packed::Not => part.to_vec(),
+            Packed::Palm => palm(part),
+            Packed::Huff => phrases.pack(part, None),
+        });
+    }
+    let mut set = vec![(244, 3), (108, 6)];
     records.extend(index(&[(1, 1, 1), (3, 1, 2), (4, 1, 4)], &entries, &names));
     records.push(page(7));
+    if packed != Packed::Not {
+        // What Kindle sticks on the end of a record: nothing of a cut letter, and three bytes that say they are three.
+        set.push((240, 0b11));
+        records[1..3]
+            .iter_mut()
+            .for_each(|r| r.extend([0, b'x', b'y', 0x83]));
+    }
+    if packed == Packed::Huff {
+        let more = phrases.records();
+        set.extend([(112, records.len() as u32), (116, more.len() as u32)]);
+        records.extend(more);
+    }
     records[0] = head(&Head {
         version: 6,
-        compression: 1,
+        compression: match packed {
+            Packed::Not => 1,
+            Packed::Palm => 2,
+            Packed::Huff => 17480,
+        },
         texts: 2,
         encryption,
         set,

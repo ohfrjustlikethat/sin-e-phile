@@ -581,6 +581,27 @@ mod tests {
     }
 
     #[test]
+    fn the_language_and_direction_of_a_passage_stay() {
+        for (html, said) in [
+            ("<p lang='ja'>猫</p>", " lang=\"ja\""),
+            ("<p xml:lang='pt-BR'>gato</p>", " lang=\"pt-BR\""),
+            (
+                "<p dir='RTL' lang='he'>חתול</p>",
+                " dir=\"rtl\" lang=\"he\"",
+            ),
+            ("<p lang='x'>cat</p>", ""),
+            ("<p lang='en us' dir='up'>cat</p>", ""),
+        ] {
+            let c = cleaned(html);
+            assert!(
+                c.html.contains(&format!("<p data-c=\"0\"{said}>")),
+                "{html}: {}",
+                c.html
+            );
+        }
+    }
+
+    #[test]
     fn a_picture_has_its_room_and_one_that_is_not_there_is_left_out() {
         let c = cleaned("<p><img src='img/a.png' alt='A &quot;ferry&quot;'/><img src='gone.png'/></p><svg><image xlink:href='img/b.png' width='9'/></svg>");
         assert_eq!(c.pictures, 2);
