@@ -56,6 +56,12 @@ export const FAKE = `(() => {
     faces_status: () => ({ allowed: !window.__slowPc, ready: !window.__slowPc, bytes: 38928942 }),
     faces_on_screen: () => [3, 1].map((person_id) => ({ person_id, face: "data:image/svg+xml," + encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#4a4640"/></svg>') })),
+    subtitles_made_status: () => ({ allowed: !window.__slowPc, ready: !!window.__speechModel, bytes: 251590062, spoken: "en",
+      making: window.__making ?? null }),
+    subtitles_get_model: () => { window.__speechModel = true; return null; },
+    subtitles_remove_model: () => { window.__speechModel = false; return null; },
+    subtitles_make: (a) => { window.__making = { title: a.title, playing: true, done: 0.34 }; return null; },
+    subtitles_make_stop: () => { window.__making = null; return null; },
     voice_status: () => ({ available: false, engine: null, whisper: { allowed: false, ready: false, bytes: 78638715 } }),
     shell_status: () => ({ choices: { menu: false, open_with: false, links: false, start_with_windows: false, thumbnails: false }, other_copy: null, links_held_elsewhere: false }),
     // Appendix F, I58: one daily copy, the database sound.

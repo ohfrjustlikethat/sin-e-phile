@@ -114,6 +114,10 @@ export function keyIntent(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" 
       return { kind: "screenshot", subtitles: true };
     case "S":
       return { kind: "screenshot", subtitles: false };
+    // Everything a film's sound, subtitles, speed and picture can do: the pad's Menu, and More in the bar.
+    case "o":
+    case "O":
+      return { kind: "player_menu" };
     case "?":
       return { kind: "shortcuts" };
     case "Escape":
@@ -187,7 +191,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "?", pad: null, does: "This list", sample: k("?"), intent: { kind: "shortcuts" } },
   { keys: "Esc", pad: "B", does: "Back", sample: k("Escape"), intent: { kind: "back" } },
   { keys: "", pad: "X", does: "Sound", sample: k(""), intent: { kind: "audio_menu" } },
-  { keys: "", pad: "Menu", does: "The player menu: everything above, by pad", sample: k(""), intent: { kind: "player_menu" } },
+  { keys: "O", pad: "Menu", does: "More: subtitles to find, load or make, timing, speed and picture", sample: k("o"), intent: { kind: "player_menu" } },
 ];
 
 /** What the player last reported, and when (ms on the page's clock). */

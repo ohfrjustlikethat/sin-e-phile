@@ -330,6 +330,22 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
     }
   });
 
+  it("a film with no subtitles leads somewhere without a pad: Find more in its menu, More in the bar, and O (D100)", async () => {
+    render(<PlayerScreen />);
+    const panel = () => screen.queryByRole("dialog", { name: "Player menu" });
+    fireEvent.click(await screen.findByRole("button", { name: "Subtitles" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Find more…" }));
+    expect(panel()).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Find more…" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Find subtitles/ })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(panel()).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "o" });
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
+
   it("G nudges the subtitles and says where they are now (Phase 10)", async () => {
     render(<PlayerScreen />);
     fireEvent.keyDown(window, { key: "g" });
@@ -533,7 +549,7 @@ describe("PlayerScreen (SPEC.md Phase 8)", () => {
       act(() => events.on["player-state"]?.({ payload: { ...STATE, tracks } }));
       fireEvent.click(await screen.findByRole("button", { name: "Subtitles" }));
       const menu = screen.getByRole("menu", { name: "Subtitles" });
-      expect(menu.querySelectorAll('[role="menuitem"]')).toHaveLength(41);
+      expect(menu.querySelectorAll('[role="menuitem"]')).toHaveLength(42);
       expect(menu.className).toMatch(/max-h-\[60vh\]/);
       expect(menu.className).toMatch(/overflow-y-auto/);
     });

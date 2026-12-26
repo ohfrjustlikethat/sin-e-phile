@@ -913,6 +913,18 @@ try {
   await waitFor(async () => (await calls("set_subtitle_settings")).length > 0, "the style saved", 25);
   const styled = (await calls("set_subtitle_settings")).at(-1);
   check(styled.settings.size === 50, `A on 'Larger subtitles' sets the style for this profile (size 46 -> ${styled.settings.size})`);
+  // D100: subtitles made here. One row: A fetches the model and makes them, and A again, on the same row, stops.
+  await steerToButton("Make them on this PC");
+  await press(B.A);
+  await waitFor(() => evalJs(`document.body.textContent.includes("Making subtitles")`), "subtitles being made", 25);
+  const fetched = (await calls("subtitles_get_model")).length;
+  const making = (await calls("subtitles_make"))[0];
+  const onRow = ((await active())?.text ?? "").startsWith("Making subtitles");
+  check(fetched === 1 && !!making?.title && onRow,
+    `A on 'Make them on this PC' fetches its model, makes them for "${making?.title}", and stays on the row`);
+  await press(B.A);
+  await waitFor(async () => (await calls("subtitles_make_stop")).length === 1, "the making stopped", 25);
+  check(true, "and A on it again stops");
   await press(B.B);
   await waitFor(() => evalJs(`!document.querySelector('[aria-label="Player menu"]')`), "the panel to close", 25);
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { commands, type SubtitleOfferView, type SubtitleSettings } from "@/lib/ipc";
+import { MadeHere } from "./MadeHere";
 
 /**
  * The subtitles in the player (SPEC.md Phase 16, ADR-0045): how they look, changed live and
@@ -40,7 +41,7 @@ export function offerLine(o: SubtitleOfferView): string {
 const row = "flex w-full items-center justify-between gap-4 rounded-sm px-2 py-1.5 text-left text-[14px] hover:bg-raised";
 const small = "h-8 min-w-8 rounded-sm border border-line-strong px-2 text-[13px] text-ink hover:bg-raised";
 
-export function SubtitleTools() {
+export function SubtitleTools({ title }: { title: string }) {
   const client = useQueryClient();
   const settings = useQuery({ queryKey: SUB_SETTINGS, queryFn: () => ok(commands.subtitleSettings()) });
   const [said, setSaid] = useState<string | null>(null);
@@ -108,6 +109,7 @@ export function SubtitleTools() {
       <button type="button" className={row} onClick={() => realign.mutate()}>
         <span className="text-ink">Align again</span>
       </button>
+      <MadeHere title={title} />
       {said && (
         <p role="status" className="px-2 py-1 text-[12px] text-ink-muted">
           {said}

@@ -4,8 +4,8 @@ import { Button } from "@/design-system";
 import { onEvent } from "@/lib/events";
 import { commands, type FacesModelProgress } from "@/lib/ipc";
 import { FACES, useFaces } from "@/lib/onScreen";
+import { megabytes } from "@/lib/size";
 import { toast } from "@/lib/toast";
-import { megabytes } from "./VoiceSearch";
 
 async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "error"; error: string }>) {
   const r = await p;

@@ -6,8 +6,9 @@ import { DEFAULTS as CONTROLLER_DEFAULTS, useControllerSettings } from "@/lib/co
 import { usePlaybackChoice } from "@/lib/playbackChoice";
 import type { SettingsSection } from "@/lib/store";
 import { toast } from "@/lib/toast";
+import { useMade } from "@/lib/madeSubtitles";
 import { useFaces } from "@/lib/onScreen";
-import { findSettings, RESETTABLE, WHO_IS_ON_SCREEN, type IndexedSetting } from "./settingsIndex";
+import { findSettings, MADE_ON_THIS_PC, RESETTABLE, WHO_IS_ON_SCREEN, type IndexedSetting } from "./settingsIndex";
 
 /**
  * Settings' search (Appendix F, I55): every setting by its words and its one line; choosing one opens its section
@@ -22,7 +23,11 @@ export function SettingsSearch({
 }) {
   const [query, setQuery] = useState("");
   const faces = useFaces();
-  const found = findSettings(query, faces.data?.allowed ? [] : [WHO_IS_ON_SCREEN]);
+  const made = useMade();
+  const found = findSettings(query, [
+    ...(faces.data?.allowed ? [] : [WHO_IS_ON_SCREEN]),
+    ...(made.data?.allowed ? [] : [MADE_ON_THIS_PC]),
+  ]);
   return (
     <div className="mb-6">
       <Input label="Search settings" placeholder="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} />

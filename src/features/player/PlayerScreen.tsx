@@ -14,6 +14,7 @@ import { PICTURE_DEFAULT, PlayerMenu, ShortcutsPanel, StatsPanel, type Picture }
 import { EndCard, NextEpisodeCard } from "./WhatNext";
 import { moment } from "./endCard";
 import { previewLeft, tileAt } from "./scrubPreview";
+import { useMadeNotice } from "@/lib/madeSubtitles";
 import { usePlaybackChoice } from "@/lib/playbackChoice";
 import { setWindowFullscreen } from "@/lib/fullscreen";
 import { onScaleChange } from "@/lib/scale";
@@ -244,6 +245,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   }, [menu]);
   // The last nudge, shown for a moment in the controls (G/H, LB/RB).
   const [nudge, setNudge] = useState<string | null>(null);
+  useMadeNotice(setNudge);
   useEffect(() => {
     if (!nudge) return;
     const t = window.setTimeout(() => setNudge(null), 2500);
@@ -500,6 +502,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       const s = state;
       switch (intent.kind) {
         case "player_menu":
+          setMenu(null);
           setPanel("menu");
           break;
         case "shortcuts":
@@ -766,6 +769,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       {panel === "menu" && (
         <PlayerMenu
           ref={menuPanel}
+          title={heading}
           tracks={tracks}
           picture={picture}
           audioDelayMs={audioDelayMs}
@@ -941,11 +945,15 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
                 onPick={(id) => { act({ kind: "audio", id: id ?? 1 }); setMenu(null); }} />
               <TrackMenu label="Subtitles" kind="sub" open={menu === "sub"} tracks={tracks}
                 onToggle={() => run({ kind: "subtitles_menu" })}
-                onPick={(id) => { act({ kind: "subtitles", id }); setMenu(null); }} />
+                onPick={(id) => { act({ kind: "subtitles", id }); setMenu(null); }}
+                onMore={() => run({ kind: "player_menu" })} />
               <button type="button" onClick={() => run({ kind: "mute" })} className="px-2 py-1 text-ink-muted hover:text-ink">
                 {/* What the button does. The level is said once, beside it, when it changes
                     (Phase 16: two volume readouts side by side). */}
                 {state?.muted ? "Unmute" : "Mute"}
+              </button>
+              <button type="button" onClick={() => run({ kind: "player_menu" })} className="px-2 py-1 text-ink-muted hover:text-ink">
+                More
               </button>
               <button type="button" onClick={() => run({ kind: "fullscreen" })} className="px-2 py-1 text-ink-muted hover:text-ink">
                 {fullscreen ? "Exit full screen" : "Full screen"}
@@ -1011,7 +1019,7 @@ function Scrub({
 }
 
 function TrackMenu({
-  label, kind, open, tracks, onToggle, onPick,
+  label, kind, open, tracks, onToggle, onPick, onMore,
 }: {
   label: string;
   kind: "audio" | "sub";
@@ -1019,6 +1027,8 @@ function TrackMenu({
   tracks: TrackView[];
   onToggle: () => void;
   onPick: (id: number | null) => void;
+  /** Where the rest is, when what the film brought is not enough. */
+  onMore?: () => void;
 }) {
   const list = tracks.filter((t) => t.kind === kind);
   if (kind === "audio" && list.length < 2) return null;
@@ -1053,6 +1063,13 @@ function TrackMenu({
             </li>
           ))}
           {list.length === 0 && <li className="px-3 py-1.5 text-ink-faint">None in this file</li>}
+          {onMore && (
+            <li className="mt-1 border-t border-line pt-1">
+              <button type="button" role="menuitem" onClick={onMore} className="w-full px-3 py-1.5 text-left text-ink-muted hover:bg-surface hover:text-ink">
+                Find more…
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>

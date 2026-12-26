@@ -5,6 +5,7 @@ import { Button, Input, Select, Slider, Toggle } from "@/design-system";
 import { commands, type SubtitleSettings, type SubtitleSettingsView } from "@/lib/ipc";
 import { languageName } from "@/lib/playbackChoice";
 import { SETTINGS_HEADING } from "./heading";
+import { MadeSubtitles } from "./MadeSubtitles";
 
 /**
  * Settings → Subtitles — SPEC.md Phase 10.
@@ -121,6 +122,7 @@ function Form({ view, onSaved }: { view: SubtitleSettingsView; onSaved: () => vo
       </div>
 
       <OpenSubtitlesKey view={view} onChanged={onSaved} />
+      <MadeSubtitles />
     </Section>
   );
 }

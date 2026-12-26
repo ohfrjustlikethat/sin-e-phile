@@ -265,6 +265,11 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::player::audio_settings,
             commands::player::set_audio_settings,
             commands::downloads::download_seeding,
+            commands::made::subtitles_made_status,
+            commands::made::subtitles_get_model,
+            commands::made::subtitles_remove_model,
+            commands::made::subtitles_make,
+            commands::made::subtitles_make_stop,
             commands::voice::voice_status,
             commands::voice::voice_listen,
             commands::voice::voice_cancel,
@@ -284,6 +289,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::library::LibraryScanEvent>()
         .typ::<commands::library_health::HealthProgress>()
         .typ::<commands::voice::VoiceModelProgress>()
+        .typ::<commands::made::SubtitleModelProgress>()
+        .typ::<commands::made::SubtitlesMade>()
         .typ::<commands::faces::FacesModelProgress>()
 }
 

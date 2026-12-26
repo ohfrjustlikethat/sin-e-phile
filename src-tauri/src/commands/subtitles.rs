@@ -103,6 +103,8 @@ type Showing = (std::path::PathBuf, Option<String>, String);
 /// The name of a track the app chose by itself (the chain's pick). A file a person loads or
 /// chooses is named for itself (round 10).
 const CHOSEN_BY_THE_APP: &str = "sin-e-phile";
+/// And for ones made here from the film's sound (`commands/made.rs`).
+const MADE_HERE: &str = "Made on this PC";
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -328,14 +330,15 @@ pub(crate) async fn open_for(
                 note,
             } => {
                 tracing::info!(path = %path.display(), %note, "subtitles: a file");
-                p.add_subtitle(
-                    &path.to_string_lossy(),
-                    CHOSEN_BY_THE_APP,
-                    language.as_deref(),
-                )
-                .map_err(err)?;
+                let title = if decided.subtitle_key.as_deref() == Some("made") {
+                    MADE_HERE
+                } else {
+                    CHOSEN_BY_THE_APP
+                };
+                p.add_subtitle(&path.to_string_lossy(), title, language.as_deref())
+                    .map_err(err)?;
                 *SHOWING.lock().expect("showing") =
-                    Some((path.clone(), language.clone(), CHOSEN_BY_THE_APP.into()));
+                    Some((path.clone(), language.clone(), title.into()));
             }
         }
         if let Some(sub) = decided.subtitle_key.clone() {
@@ -358,6 +361,42 @@ pub struct SubtitleOfferView {
     pub hash_match: bool,
     pub downloads: i32,
     pub release: Option<String>,
+}
+
+/// What is playing: a path or a URL.
+pub(crate) fn playing() -> Option<String> {
+    PLAYING.lock().ok()?.clone()
+}
+
+/// What a film's subtitles are remembered by: its file's hash, else its address.
+pub(crate) fn file_key(target: &str) -> String {
+    let local = std::path::Path::new(target);
+    local
+        .is_file()
+        .then(|| sinephile_subtitles::hash::of_file(local).ok().flatten())
+        .flatten()
+        .unwrap_or_else(|| target.to_string())
+}
+
+/// Show the subtitles being made for `target`, if it is still what plays: a new track the first time, and from then
+/// on read again, without showing it again if the viewer has since chosen another.
+pub(crate) fn show_made(state: &AppState, target: &str, path: &std::path::Path, language: &str) {
+    if playing().as_deref() != Some(target) {
+        return;
+    }
+    let Some(rt) = state.player() else { return };
+    let subs = || rt.player.tracks().into_iter().filter(|t| t.kind == "sub");
+    let made = subs().find(|t| t.title.as_deref() == Some(MADE_HERE));
+    let file = path.to_string_lossy();
+    let shown = match made {
+        None => rt.player.add_subtitle(&file, MADE_HERE, Some(language)),
+        Some(t) => rt
+            .player
+            .renew_subtitle(&t, &file, MADE_HERE, Some(language)),
+    };
+    if let Err(e) = shown {
+        tracing::warn!("the made subtitles could not be shown: {e}");
+    }
 }
 
 /// The playing film's file on this machine, or why there is none.

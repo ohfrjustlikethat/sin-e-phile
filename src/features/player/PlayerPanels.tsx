@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useRef, useState } from "react";
 import { commands, type StatView, type TrackView } from "@/lib/ipc";
 import { SHORTCUTS } from "./intents";
 import { changes, useControls } from "@/lib/controls";
+import { languageName } from "@/lib/playbackChoice";
 import { SubtitleTools } from "./SubtitleTools";
 
 /**
@@ -43,6 +44,8 @@ export const ZOOM_MIN = 50;
 export const ZOOM_MAX = 300;
 
 interface MenuProps {
+  /** The film, as its subtitles are said to be made for it. */
+  title: string;
   tracks: TrackView[];
   picture: Picture;
   audioDelayMs: number;
@@ -78,7 +81,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
   const zoom = (by: number) =>
     p.onPicture({ ...p.picture, zoom: Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, p.picture.zoom + by)) });
   const shape = ASPECTS.find(([value]) => value === p.picture.aspect)?.[1] ?? "As filmed";
-  const label = (t: TrackView) => [t.lang, t.title].filter(Boolean).join(" · ") || `Track ${t.id}`;
+  const label = (t: TrackView) => [t.lang && languageName(t.lang), t.title].filter(Boolean).join(" · ") || `Track ${t.id}`;
 
   return (
     <div
@@ -127,7 +130,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
           <button type="button" className={small} aria-label="Subtitles earlier" onClick={() => p.onSubtitleDelay(-100)}>−</button>
           <button type="button" className={small} aria-label="Subtitles later" onClick={() => p.onSubtitleDelay(100)}>+</button>
         </div>
-        <SubtitleTools />
+        <SubtitleTools title={p.title} />
       </section>
       <section aria-label="Sound timing">
         <div className="flex items-center gap-2 px-2">

@@ -756,6 +756,18 @@ export const commands = {
 	 *  follow Settings, Network. Given to the torrent engine at once when it holds the download.
 	 */
 	downloadSeeding: (id: number, rule: string | null) => typedError<null, string>(__TAURI_INVOKE("download_seeding", { id, rule })),
+	subtitlesMadeStatus: () => __TAURI_INVOKE<MadeView>("subtitles_made_status"),
+	/**
+	 *  Fetch the model (behind a button that says its size): `subtitle-model` events as it comes, each file checked
+	 *  against its pinned hash and deleted if it fails.
+	 */
+	subtitlesGetModel: () => typedError<null, string>(__TAURI_INVOKE("subtitles_get_model")),
+	/**  Forget the model (Settings). What was made with it stays. */
+	subtitlesRemoveModel: () => typedError<null, string>(__TAURI_INVOKE("subtitles_remove_model")),
+	/**  Start making subtitles for the film that is playing, titled `title`. */
+	subtitlesMake: (title: string) => typedError<null, string>(__TAURI_INVOKE("subtitles_make", { title })),
+	/**  Stop, keeping nothing. */
+	subtitlesMakeStop: () => __TAURI_INVOKE<void>("subtitles_make_stop"),
 	voiceStatus: () => typedError<VoiceStatusView, string>(__TAURI_INVOKE("voice_status")),
 	/**
 	 *  Listens on the default microphone once: what is heard so far comes as `voice-heard` events, and the cleaned
@@ -1387,6 +1399,27 @@ export type ListViews = {
 	moods: MoodChoice[],
 };
 
+/**  Whether this PC can make subtitles, and which film it is making them for. */
+export type MadeView = {
+	/**  This PC's tier runs it (Tier 2, `Capability::LocalTranscription`). */
+	allowed: boolean,
+	/**  Its model is here. */
+	ready: boolean,
+	/**  What fetching it takes, for the button. */
+	bytes: number | null,
+	/**  The language the playing film's sound says it is in (`fr`): anything but English is put into English. */
+	spoken: string | null,
+	making: MakingView | null,
+};
+
+export type MakingView = {
+	title: string,
+	/**  It is the film that is playing. */
+	playing: boolean,
+	/**  0 to 1. */
+	done: number | null,
+};
+
 /**  A mood the person can choose for "Matches your mood". */
 export type MoodChoice = {
 	key: string,
@@ -1851,6 +1884,12 @@ export type StreamCacheView = {
 	used_bytes: number | null,
 };
 
+/**  Progress of fetching the model, as the `subtitle-model` event. */
+export type SubtitleModelProgress = {
+	done: number | null,
+	of: number | null,
+};
+
 export type SubtitleOfferView = {
 	file_id: string,
 	language: string,
@@ -1884,6 +1923,16 @@ export type SubtitleSettingsView = {
 	budget: number,
 	/**  What OpenSubtitles last said is left today, if it said. */
 	server_remaining: number | null,
+};
+
+/**  How far a film has been heard, as the `subtitles-made` event. */
+export type SubtitlesMade = {
+	title: string,
+	/**  0 to 1: at the end, 1 if the whole film was heard and 0 if not. */
+	done: number | null,
+	ended: boolean,
+	/**  Why it ended before the whole film was heard, if not because it was told to. */
+	problem: string | null,
 };
 
 /**  Surprise me's film (Phase 18, ADR-0043). */

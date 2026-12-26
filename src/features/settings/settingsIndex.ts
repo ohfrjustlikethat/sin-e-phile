@@ -10,8 +10,9 @@ export interface IndexedSetting {
   says: string;
 }
 
-/** Only on a PC that runs it: found nowhere else, or its search would point at nothing (Phase 23 E4). */
+/** Only on a PC that runs them: found nowhere else, or its search would point at nothing (Phase 23 E4). */
 export const WHO_IS_ON_SCREEN = "Who is on screen";
+export const MADE_ON_THIS_PC = "Made on this PC";
 
 export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "profile", label: "Profiles", says: "Who watches here: names, colours, a picture, a kids profile, a PIN." },
@@ -47,6 +48,7 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "subtitles", label: "Height", says: "How high on the picture subtitles sit." },
   { section: "subtitles", label: "Dark box behind the text", says: "A box behind subtitles, for bright pictures." },
   { section: "subtitles", label: "API key", says: "Your OpenSubtitles key, to find subtitles for any film." },
+  { section: "subtitles", label: MADE_ON_THIS_PC, says: "Subtitles written from a film's own sound, when it has none." },
   { section: "downloads", label: "Downloading at once", says: "How many downloads run together." },
   { section: "downloads", label: "Space to set aside, GB", says: "How much of the disk downloads may use." },
   { section: "downloads", label: "Clear watched downloads to stay within it", says: "Watched downloads deleted, largest first, when over." },
