@@ -104,6 +104,9 @@ const FUZZY_THRESHOLD: usize = 2;
 /// D107: a query of more words than this is a description, not a title typed wrongly.
 const MISSPELT_WORDS: usize = 3;
 
+/// D107: a word fewer titles than this use may be another word misspelt ("atack" is in 71).
+const FEW: u32 = 100;
+
 /// D107: a word this many titles use says too little about which one is meant ("night", "love").
 const TOO_COMMON: u32 = 5_000;
 
@@ -413,7 +416,7 @@ impl<'a> SearchRepository<'a> {
 
     /// What comes nearest when no title has every word of the query (D107).
     ///
-    /// A short query holding a word no title, name or person uses is a title typed wrongly, and is matched by its
+    /// A short query holding a word few titles, names or people use is a title typed wrongly, and is matched by its
     /// letters ([`Self::fuzzy`]). Any other is a description, and its words are spelt well enough: the answer is the
     /// titles with the most of its rarest words. The letters of a whole sentence are in every title, so matching those
     /// read all of them, for a second or more, to say nothing.
@@ -426,7 +429,7 @@ impl<'a> SearchRepository<'a> {
             }
         }
         let counts = self.word_counts(&words, TOO_COMMON).await?;
-        if words.len() <= MISSPELT_WORDS && counts.contains(&0) {
+        if words.len() <= MISSPELT_WORDS && counts.iter().any(|&count| count < FEW) {
             return self.fuzzy(query, limit).await;
         }
         let mut rare: Vec<(u32, &String)> = counts

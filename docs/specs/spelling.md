@@ -45,8 +45,23 @@ names a title wins. That title goes first, the meaning half is skipped (as for a
 uses the respelt words. A respelling that names no title changes nothing, so a wrong guess costs a lookup, never a
 result.
 
-## 6. Limits
+## 6. When nothing has every word (D107)
+
+The keyword tier wants every word of the query. When it finds fewer than two titles (and no person's name was typed),
+`SearchRepository::nearest` answers, in one of two ways:
+
+- **A title typed wrongly**: three words or fewer, one of them in fewer than 100 titles ("atack" is in 71). Matched by
+  its letters, three at a time, as before.
+- **Anything else is a description**, and its words are spelt well enough. The answer is the titles with the most of its
+  four rarest words, BM25-ranked. A word in 5,000 titles or more ("night", "love") says too little to be one of them,
+  and so does one of two letters. If no word is left, there is no answer, which is better than a wrong one.
+
+The letters of a sentence are in every title, so matching those read the whole catalogue: about a second, for noise. It
+showed only without the meaning files, which otherwise answer a description.
+
+## 7. Limits
 
 - A misspelling that is itself a real word (WALL-E as "Walle") is not corrected.
 - The words are read once a session, so titles added since are corrected to on the next launch.
 - The trigram tier still answers what the speller cannot: about 400 ms, keyword-only, 3 of 26 on the typo set (D30).
+- A description is matched by its words, not its sense: "films about grief" finds titles with "grief" in them.
