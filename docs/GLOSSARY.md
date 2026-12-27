@@ -176,11 +176,11 @@ source scoring.
 NVDEC, QSV) to decode video instead of the CPU. The difference between smooth 4K and
 a slideshow on a weak machine. Its absence is one of the Tier 0 detection signals.
 
-**Muxing / remuxing / transcoding** *(Phase 26)* — **Muxing** combines streams into a
+**Muxing / remuxing / transcoding** *(Phase 27)* — **Muxing** combines streams into a
 container. **Remuxing** moves streams into a different container without
 re-encoding — fast and lossless. **Transcoding** re-encodes, which is slow and lossy.
-Phase 26 remuxes where it can and transcodes only when the receiver cannot handle the
-source codec.
+Phase 27 sends a file as it is where it can, and transcodes only when the screen cannot
+play it.
 
 **ASS/SSA** *(Phase 10)* — Advanced SubStation Alpha, a subtitle format supporting
 positioning, styling, fonts and effects, used heavily in anime fansubs. Unlike plain
@@ -396,3 +396,23 @@ nothing more; its search plugins, feeds and tracker lists are never read.
 **Wikidata, SPARQL** *(Phase 26)* — An encyclopaedia's facts as data, free for any use, and the language they are asked for in.
 
 **MRR** *(Phase 26)* — Mean reciprocal rank: 1 when the right answer comes first, 1/2 when second, and so on, averaged.
+
+**DLNA, UPnP** *(Phase 27)* — How devices in a home find and drive each other: a television says what it plays and takes an address and "play".
+
+**SSDP, mDNS** *(Phase 27)* — Two ways of asking everybody on a network at once who is there; televisions answer the first, Chromecasts the second.
+
+**Renderer, receiver** *(Phase 27)* — The device that shows the film: a renderer in DLNA's words, a receiver in Google's.
+
+**Cast (CASTV2)** *(Phase 27)* — The protocol of a Chromecast: small messages over an encrypted line, each on a named channel.
+
+**Tone mapping** *(Phase 27)* — Fitting an HDR film's brightness into what an ordinary screen can show.
+
+**Port mapping** *(Phase 27)* — A router letting what arrives on one of its ports through to one PC behind it; UPnP is how a program asks for it.
+
+**CGNAT** *(Phase 27)* — A provider putting many homes behind one address, so that no router of theirs can let anybody in.
+
+**Relay** *(Phase 27)* — A program two others can both reach, passing between them what it cannot read.
+
+**Pre-shared key** *(Phase 27)* — A secret both ends have before they meet; here, the code.
+
+**Clock offset, drift** *(Phase 27)* — How far one PC's clock is from another's; and two players slowly coming apart because no two sound cards run at quite the same speed.

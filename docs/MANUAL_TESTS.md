@@ -55,6 +55,12 @@ On an installed release with your own data (`npm run release` builds the install
 - [ ] AniList: Sync now, then read a chapter here and look there. (26 E5)
 - [ ] Your Watchlist's four views: does each hold what its name says? (20 E4)
 
+**With another screen, and a friend** (Phase 27)
+
+- [ ] Your Samsung Smart Monitor: in the player, "Play on", and choose it. (27 E1)
+- [ ] A Chromecast, if you or somebody you know has one: the same. (27 E1)
+- [ ] A friend in another home, with their own copy of a film: "Watch together". (27 E3)
+
 **An evening on the sofa, with the pad**
 
 - [ ] Three or four episodes of a show of yours: Skip intro and the next episode, right or wrong. (24 E1, E4)
@@ -256,3 +262,17 @@ behave better than a real service does.
       panel or go to them in the wrong order? The page and the book, for each time it did.
 - [ ] **A webtoon and a novel**, if you have one: does the strip scroll without a jerk; are the letters right from the sofa?
 - [ ] **What it suggests:** Reading, "For your taste", and "Like it, to read" on three films you love: would you?
+
+## Another screen, and a friend (Phase 27, E1)
+
+Everything here was built and measured against a television, a Chromecast, a router and a friend made on this PC. The Samsung
+Smart Monitor on your network was only asked what it plays; nothing was put on it.
+
+- [ ] **The Samsung Smart Monitor (E1):** play a film, "Play on", choose it. Windows may ask about the firewall: allow it. How many
+      seconds to the picture? Then from here: pause, skip ten seconds, go to the middle, change the subtitles, the volume, and
+      stop. Does it come back here at the right place? If the page said "Converted as you watch", what was the reason?
+- [ ] **An MKV and an MP4** there, one after the other, and one in 4K if you have it.
+- [ ] **A Chromecast (E1)**, the same steps. Say which model.
+- [ ] **A friend in another home:** open a room, send them the code. Did the app say your router opened the door? Watch for ten
+      minutes, with pauses and a skip by each. Is a line heard at the same moment on both (a phone call beside it tells)?
+- [ ] **On the sofa, with the pad:** "Watch together" from Menu in the player, and a line typed there.

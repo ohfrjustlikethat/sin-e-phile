@@ -511,6 +511,17 @@ between them (`panels.rs`). A story is turned into numbers by the films' model, 
 watched, and the other way (`crates/taste/src/reading.rs`). A chapter can come from an add-on the person installed, into a
 cache; AniList is kept in step both ways (`docs/specs/reading.md`, `docs/specs/sync.md` 6, ADR-0067, ADR-0068).
 
+### Another screen, and a friend ✅ `Phase 27`
+
+**A television or a Chromecast** is asked for on the home network when "Play on" is opened (`crates/cast`). The film goes to it
+from a small server on this PC that answers only that device, as it is whenever the screen can play it, and otherwise
+converted as it is watched by the same libmpv that plays it here, with the reason shown (`plan.rs`,
+`crates/player/src/make.rs`). While it is there, what the page hears of the player is that screen, so every control is the
+one there was. **Watching together** is a sealed line between two PCs, opened by a code that says where the other is and holds
+the key (`crates/together`): one player leads, the others measure how far off they are and walk it off a few per cent
+faster or slower, and the film itself is never sent. There is no server; a relay anybody can run is there for two homes whose
+routers let nobody in. How it all fits: `docs/specs/connected.md`, ADR-0070, ADR-0071.
+
 ### Windows itself ✅ `Phase 21`
 
 Where the app meets Windows: Explorer's right-click entries, file and `magnet:` associations and start with Windows,
