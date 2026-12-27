@@ -73,7 +73,7 @@ fn scanning(id: i64) -> bool {
 fn db(state: &AppState) -> Result<Arc<Db>, String> {
     state
         .db()
-        .ok_or_else(|| "the catalogue is still opening".to_string())
+        .ok_or_else(|| "the library is not open".to_string())
 }
 
 #[tauri::command]

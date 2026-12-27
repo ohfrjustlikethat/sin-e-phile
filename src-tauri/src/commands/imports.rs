@@ -59,7 +59,7 @@ pub async fn import_history(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<ImportView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let p = std::path::PathBuf::from(&path);
     let (format, entries) =
@@ -115,7 +115,7 @@ pub async fn export_history(
     state: State<'_, AppState>,
     format: String,
 ) -> Result<Option<String>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let owner = app
         .get_webview_window("main")
@@ -175,7 +175,7 @@ pub async fn import_jellyfin(
     key: String,
     user: Option<String>,
 ) -> Result<ImportView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     // The address is the person's, as an add-on's is: the transport for addresses the app did not choose.
     let entries = sinephile_imports::jellyfin::read(

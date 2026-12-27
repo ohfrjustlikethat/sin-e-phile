@@ -105,6 +105,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::system::log_ui_error,
             commands::system::debug_trigger_panic,
             commands::system::frontend_ready,
+            commands::system::library_open,
             commands::system::home_ready,
             commands::search::search_warm,
             commands::search::search,
@@ -384,6 +385,14 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::closing::StillRunning>()
 }
 
+/// What is answered before the library is open: the window's first showing, its closing, and what went wrong.
+const AT_ONCE: [&str; 4] = [
+    "frontend_ready",
+    "start_in_tv",
+    "system_power",
+    "log_ui_error",
+];
+
 pub fn run() {
     let _ = PROCESS_START.set(Instant::now());
 
@@ -422,6 +431,19 @@ pub fn run() {
         tracing::warn!(%error, "no app id; notifications may not show");
     }
 
+    // Everything asked before the library is open is kept until it is (`sinephile_desktop::held`), but what is `AT_ONCE`.
+    let answer = std::sync::Arc::new(builder.invoke_handler());
+    let held = std::sync::Arc::new(sinephile_desktop::held::Held::default());
+    let (answer_now, asked) = (answer.clone(), held.clone());
+    // Answered on the window's own thread, where they would have been.
+    let let_go = move |app: &tauri::AppHandle| {
+        let _ = app.run_on_main_thread(move || {
+            for question in held.let_go() {
+                answer(question);
+            }
+        });
+    };
+
     tauri::Builder::default()
         // First, as the plugin requires: a second launch hands its arguments over and exits.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
@@ -432,7 +454,13 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol("page", |ctx, request, answer| {
             commands::reading::serve(ctx.app_handle(), &request, answer);
         })
-        .invoke_handler(builder.invoke_handler())
+        .invoke_handler(move |question| {
+            let at_once = AT_ONCE.contains(&question.message.command());
+            match asked.pass(question, at_once) {
+                Some(question) => answer_now(question),
+                None => true,
+            }
+        })
         // Appendix F, I50: closing the window while downloads run asks first, or keeps downloading in the tray.
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -480,6 +508,10 @@ pub fn run() {
                     Ok(dir) => dir,
                     Err(error) => {
                         tracing::error!(%error, "no data directory; the catalogue is unavailable");
+                        db_handle
+                            .state::<AppState>()
+                            .set_unopened(error.to_string());
+                        let_go(&db_handle);
                         return;
                     }
                 };
@@ -491,6 +523,10 @@ pub fn run() {
                         // is unavailable, which is a far better outcome than refusing
                         // to start over a locked file.
                         tracing::error!(%error, "could not open the database");
+                        db_handle
+                            .state::<AppState>()
+                            .set_unopened(error.to_string());
+                        let_go(&db_handle);
                         return;
                     }
                 };
@@ -499,6 +535,7 @@ pub fn run() {
                     .state::<AppState>()
                     .set_db(std::sync::Arc::clone(&db));
                 tracing::info!("database open");
+                let_go(&db_handle);
 
                 // The search engine, built the way the eval harness builds it: hybrid
                 // when the model and index are present, keyword-only otherwise. The

@@ -156,7 +156,7 @@ fn today() -> String {
 }
 
 pub(crate) async fn settings(state: &AppState) -> Result<SubtitleSettings, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let raw = CredentialRepository::new(&db)
         .get(profile, SETTINGS_KEY)
@@ -170,7 +170,7 @@ pub(crate) async fn settings(state: &AppState) -> Result<SubtitleSettings, Strin
 #[tauri::command]
 #[specta::specta]
 pub async fn subtitle_settings(state: State<'_, AppState>) -> Result<SubtitleSettingsView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let has_key = CredentialRepository::new(&db)
         .opensubtitles_key(profile)
@@ -196,7 +196,7 @@ pub async fn set_subtitle_settings(
     state: State<'_, AppState>,
     settings: SubtitleSettings,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let json = serde_json::to_string(&settings).map_err(err)?;
     CredentialRepository::new(&db)
@@ -215,7 +215,7 @@ pub async fn set_subtitle_settings(
 #[tauri::command]
 #[specta::specta]
 pub async fn set_opensubtitles_key(state: State<'_, AppState>, key: String) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     // Checked as it is entered (Phase 16). Refused: not saved. Unreachable: saved, since
     // being offline says nothing about the key.
@@ -241,7 +241,7 @@ pub async fn set_opensubtitles_key(state: State<'_, AppState>, key: String) -> R
 #[tauri::command]
 #[specta::specta]
 pub async fn clear_opensubtitles_key(state: State<'_, AppState>) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     CredentialRepository::new(&db)
         .clear_opensubtitles_key(profile)
@@ -266,7 +266,7 @@ pub async fn subtitle_nudge(state: State<'_, AppState>, delta_ms: i32) -> Result
     rt.player
         .set_subtitle_delay(total as f64 / 1000.0)
         .map_err(err)?;
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     SubtitleRepository::new(&db)
         .set_nudge(&file, &sub, total)
         .await
@@ -637,7 +637,7 @@ pub(crate) async fn open_for(
 
 /// What `wants` comes to for the film playing. On a blocking thread: extracting audio and aligning take seconds.
 async fn decide(state: &AppState, rt: Arc<PlayerRuntime>, wants: Wants) -> Result<Plan, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let playing = PLAYING.lock().expect("playing").clone();
     let Playing { target, key, .. } = playing.ok_or("nothing is playing")?;
     let profile = state.profile().await?;
@@ -785,7 +785,7 @@ pub struct SubtitleNameView {
 #[specta::specta]
 pub async fn subtitle_next(state: State<'_, AppState>) -> Result<Option<SubtitleNameView>, String> {
     let rt = state.player().ok_or("nothing is playing")?;
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let repo = SubtitleRepository::new(&db);
     let wrong = CURRENT.lock().expect("current").clone();
     if let Some((file, sub, _)) = &wrong {
@@ -899,7 +899,7 @@ async fn playing_hash() -> Result<String, String> {
 
 /// The profile's OpenSubtitles client, or why there is none.
 async fn provider(state: &AppState) -> Result<OpenSubtitles, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let key = CredentialRepository::new(&db)
         .opensubtitles_key(profile)
@@ -950,7 +950,7 @@ async fn show_file(
     sub: String,
 ) -> Result<String, String> {
     let rt = state.player().ok_or("nothing is playing")?;
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let Show::File {
         path,
         language,
@@ -1006,7 +1006,7 @@ pub async fn subtitle_choose(
     state: State<'_, AppState>,
     offer: SubtitleOfferView,
 ) -> Result<String, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let hash = playing_hash().await?;
     let os = provider(&state).await?;
     // Listed in the player by the release the person chose.

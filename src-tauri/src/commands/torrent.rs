@@ -72,7 +72,7 @@ pub struct StreamCacheView {
 #[tauri::command]
 #[specta::specta]
 pub async fn stream_cache(state: State<'_, AppState>) -> Result<StreamCacheView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let stored = ProfileRepository::new(&db)
         .setting(SETTINGS_KEY)
         .await
@@ -90,7 +90,7 @@ pub async fn stream_cache(state: State<'_, AppState>) -> Result<StreamCacheView,
 #[tauri::command]
 #[specta::specta]
 pub async fn set_stream_cache(state: State<'_, AppState>, gib: u32) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profiles = ProfileRepository::new(&db);
     let stored = profiles
         .setting(SETTINGS_KEY)
@@ -123,7 +123,7 @@ pub struct AdapterView {
 #[tauri::command]
 #[specta::specta]
 pub async fn torrent_settings(state: State<'_, AppState>) -> Result<TorrentSettingsView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let stored = ProfileRepository::new(&db)
         .setting(SETTINGS_KEY)
         .await
@@ -162,7 +162,7 @@ pub async fn set_torrent_settings(
     seed_hours: Option<u32>,
     bind_interface: Option<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let stored = ProfileRepository::new(&db)
         .setting(SETTINGS_KEY)
         .await

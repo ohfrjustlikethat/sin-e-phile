@@ -25,6 +25,6 @@ describe("Download season (Appendix F, I13)", () => {
     );
     expect(fetchWords(fetch({ done: 8, missing: [1, 2, 3, 4, 5, 6, 7, 8] }))).toBe("None of your sources has this season.");
     expect(fetchWords(fetch({ done: 5, added: 5, full: true }))).toBe("5 episodes in Downloads. There is no room for the rest.");
-    expect(fetchWords(fetch({ error: "the library is still opening" }))).toBe("It stopped: the library is still opening");
+    expect(fetchWords(fetch({ error: "the library is not open" }))).toBe("It stopped: the library is not open");
   });
 });

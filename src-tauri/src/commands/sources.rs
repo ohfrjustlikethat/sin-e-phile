@@ -20,7 +20,7 @@ use crate::state::AppState;
 fn db(state: &AppState) -> Result<Arc<Db>, String> {
     state
         .db()
-        .ok_or_else(|| "The library is still opening. Try again in a moment.".to_string())
+        .ok_or_else(|| "The library is not open.".to_string())
 }
 
 async fn context(state: &AppState, db: &Db) -> Result<(Context, Vec<String>), String> {

@@ -120,7 +120,7 @@ pub async fn series_detail(
     state: State<'_, AppState>,
     id: i32,
 ) -> Result<SeriesView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let series = i64::from(id);
     let episodes = EpisodeRepository::new(&db);
 
@@ -241,7 +241,7 @@ pub async fn season_episodes(
     id: i32,
     season: Option<i32>,
 ) -> Result<Vec<EpisodeView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let seen = ProfileRepository::new(&db)
         .finished_in_season(profile, i64::from(id), season.map(i64::from))
@@ -294,7 +294,7 @@ pub async fn set_watched(
     scope: WatchedScope,
     watched: bool,
 ) -> Result<i32, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let scope = match scope {
         WatchedScope::Title { id } => WatchScope::Title(i64::from(id)),
@@ -317,7 +317,7 @@ pub async fn set_watched(
 #[tauri::command]
 #[specta::specta]
 pub async fn title_watched(state: State<'_, AppState>, id: i32) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     ProfileRepository::new(&db)
         .finished(profile, i64::from(id))
@@ -340,7 +340,7 @@ pub async fn episode_neighbours(
     shuffle: bool,
     here: bool,
 ) -> Result<Neighbours, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let repo = EpisodeRepository::new(&db);
     // Phase 24 (I12): an episode played at random goes on to another at random.
     if let (true, Some((series, ..))) = (shuffle, repo.placement(i64::from(id)).await.map_err(err)?)
@@ -369,7 +369,7 @@ pub async fn episode_neighbours(
 #[tauri::command]
 #[specta::specta]
 pub async fn follow_show(state: State<'_, AppState>, id: i32, on: bool) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     sinephile_persistence::repositories::ProfileRepository::new(&db)
         .follow(me, i64::from(id), on)
@@ -382,7 +382,7 @@ pub async fn follow_show(state: State<'_, AppState>, id: i32, on: bool) -> Resul
 #[tauri::command]
 #[specta::specta]
 pub async fn show_followed(state: State<'_, AppState>, id: i32) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     sinephile_persistence::repositories::ProfileRepository::new(&db)
         .follows(me, i64::from(id))
@@ -419,7 +419,7 @@ pub struct UpcomingView {
 #[specta::specta]
 pub async fn upcoming(state: State<'_, AppState>) -> Result<UpcomingView, String> {
     use sinephile_persistence::repositories::EpisodeRepository;
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

@@ -72,7 +72,7 @@ pub struct HomeArrangement {
 #[tauri::command]
 #[specta::specta]
 pub async fn playable_ids(state: State<'_, AppState>) -> Result<Vec<u32>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     Ok(
         sinephile_persistence::repositories::PlayableRepository::new(&db)
             .list(10_000)
@@ -88,7 +88,7 @@ pub async fn playable_ids(state: State<'_, AppState>) -> Result<Vec<u32>, String
 #[tauri::command]
 #[specta::specta]
 pub async fn home_arrangement(state: State<'_, AppState>) -> Result<HomeArrangement, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let stored = CredentialRepository::new(&db)
         .get(me, sinephile_taste::home::ARRANGEMENT)
@@ -115,7 +115,7 @@ pub async fn set_home_arrangement(
     state: State<'_, AppState>,
     arrangement: HomeArrangement,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let a = sinephile_taste::home::Arrangement {
         hidden: arrangement
@@ -148,7 +148,7 @@ pub struct RailView {
 #[specta::specta]
 pub async fn home(state: State<'_, AppState>, hour: Option<u32>) -> Result<Vec<RailView>, String> {
     let ask = sinephile_taste::home::Ask { hour, ahead: false };
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let kids = crate::commands::profiles::kids(&state).await;
     let love = CredentialRepository::new(&db)
@@ -219,7 +219,7 @@ pub async fn surprise_me(
     state: State<'_, AppState>,
     hour: Option<u32>,
 ) -> Result<Option<SurpriseView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let kids = crate::commands::profiles::kids(&state).await;
     let love = CredentialRepository::new(&db)
@@ -307,7 +307,7 @@ pub async fn dismiss(
     kind: Dismissal,
     hour: Option<u32>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     sinephile_taste::discover::dismiss(&db, me, i64::from(id), kind.key(), hour)
         .await
@@ -318,7 +318,7 @@ pub async fn dismiss(
 #[tauri::command]
 #[specta::specta]
 pub async fn undismiss(state: State<'_, AppState>, id: i32) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     sinephile_persistence::repositories::DiscoveryRepository::new(&db)
         .undismiss(me, i64::from(id))
@@ -331,7 +331,7 @@ pub async fn undismiss(state: State<'_, AppState>, id: i32) -> Result<(), String
 #[tauri::command]
 #[specta::specta]
 pub async fn discovery_budget(state: State<'_, AppState>) -> Result<f64, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     sinephile_taste::discover::budget(&db, me)
         .await
@@ -341,7 +341,7 @@ pub async fn discovery_budget(state: State<'_, AppState>) -> Result<f64, String>
 #[tauri::command]
 #[specta::specta]
 pub async fn set_discovery_budget(state: State<'_, AppState>, value: f64) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     sinephile_taste::discover::set_budget(&db, me, value)
         .await
@@ -389,7 +389,7 @@ pub(crate) async fn liked_of(
     ids: &[i64],
     k: usize,
 ) -> Result<Vec<HomeCard>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let kids = crate::commands::profiles::kids(state).await;
     let today = sinephile_taste::model::day_of(&sinephile_downloads::now_iso()).unwrap_or(0.0);
@@ -408,7 +408,7 @@ pub(crate) async fn liked_of(
 #[tauri::command]
 #[specta::specta]
 pub async fn watchlist(state: State<'_, AppState>) -> Result<Vec<HomeCard>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let ids = ProfileRepository::new(&db)
         .watchlist(me)
@@ -425,7 +425,7 @@ pub async fn library_titles(
     state: State<'_, AppState>,
     shows: bool,
 ) -> Result<Vec<HomeCard>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let ids = LibraryRepository::new(&db)
         .library_titles(shows)
         .await
@@ -441,7 +441,7 @@ pub async fn catalogue_rails(
     state: State<'_, AppState>,
     shows: bool,
 ) -> Result<Vec<RailView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let kids = crate::commands::profiles::kids(&state).await;
     let year = sinephile_taste::shelf::this_year();
     let rails = sinephile_taste::shelf::catalogue_rails(&db, shows, kids, year)
@@ -466,7 +466,7 @@ pub async fn continue_watching(
     state: State<'_, AppState>,
     shows: bool,
 ) -> Result<Vec<HomeCard>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let kids = crate::commands::profiles::kids(&state).await;
     let picked = sinephile_taste::continuing::of_kind(&db, me, shows, kids, 20)
@@ -485,7 +485,7 @@ pub async fn continue_watching(
 #[tauri::command]
 #[specta::specta]
 pub async fn title_watchlisted(state: State<'_, AppState>, id: i32) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ProfileRepository::new(&db)
         .on_watchlist(me, i64::from(id))
@@ -497,7 +497,7 @@ pub async fn title_watchlisted(state: State<'_, AppState>, id: i32) -> Result<bo
 #[tauri::command]
 #[specta::specta]
 pub async fn set_watchlisted(state: State<'_, AppState>, id: i32, on: bool) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let profiles = ProfileRepository::new(&db);
     if on {
@@ -520,7 +520,7 @@ pub async fn set_watchlisted(state: State<'_, AppState>, id: i32, on: bool) -> R
 #[tauri::command]
 #[specta::specta]
 pub async fn onboarding_done(state: State<'_, AppState>) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     Ok(ProfileRepository::new(&db)
         .setting(ONBOARDED)
         .await
@@ -531,7 +531,7 @@ pub async fn onboarding_done(state: State<'_, AppState>) -> Result<bool, String>
 #[tauri::command]
 #[specta::specta]
 pub async fn finish_onboarding(state: State<'_, AppState>) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     ProfileRepository::new(&db)
         .set_setting(ONBOARDED, &sinephile_downloads::now_iso())
         .await

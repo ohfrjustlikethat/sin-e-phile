@@ -36,7 +36,7 @@ pub async fn person_works(
     state: State<'_, AppState>,
     person_id: i32,
 ) -> Result<PersonWorksView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let hits = SearchRepository::new(&db)
         .works_of(i64::from(person_id), WORKS)
@@ -86,7 +86,7 @@ pub async fn person_works(
 #[tauri::command]
 #[specta::specta]
 pub async fn more_like_this(state: State<'_, AppState>, id: i32) -> Result<Vec<HomeCard>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let (Some(engine), Ok(Some(document))) = (
         state.engine(),
         sinephile_catalogue::embed::document_for(&db, i64::from(id)).await,
@@ -116,7 +116,7 @@ pub struct TitleFile {
 #[tauri::command]
 #[specta::specta]
 pub async fn title_files(state: State<'_, AppState>, id: i32) -> Result<Vec<TitleFile>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let files = sinephile_persistence::repositories::LibraryRepository::new(&db)
         .files_for_item(i64::from(id))
         .await
@@ -148,7 +148,7 @@ const CAST_PHOTOS: usize = 12;
 #[specta::specta]
 pub async fn cast_photos(state: State<'_, AppState>, id: i32) -> Result<Vec<CastPhoto>, String> {
     use sinephile_persistence::repositories::{CredentialRepository, MediaRepository, TmdbAccess};
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let Ok(TmdbAccess::Configured(key)) = CredentialRepository::new(&db).tmdb_access(me).await
     else {
@@ -198,7 +198,7 @@ pub struct ExtraView {
 #[tauri::command]
 #[specta::specta]
 pub async fn title_extras(state: State<'_, AppState>, id: i32) -> Result<Vec<ExtraView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     Ok(
         sinephile_persistence::repositories::LibraryRepository::new(&db)
             .extras_of(i64::from(id))
@@ -215,7 +215,7 @@ pub async fn title_extras(state: State<'_, AppState>, id: i32) -> Result<Vec<Ext
 #[tauri::command]
 #[specta::specta]
 pub async fn title_show(state: State<'_, AppState>, id: i32) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let file = sinephile_persistence::repositories::LibraryRepository::new(&db)
         .files_for_item(i64::from(id))
         .await

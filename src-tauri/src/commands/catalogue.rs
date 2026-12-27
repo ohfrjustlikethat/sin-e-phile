@@ -55,7 +55,7 @@ pub struct CatalogueStatus {
 #[tauri::command]
 #[specta::specta]
 pub async fn catalogue_status(state: State<'_, AppState>) -> Result<CatalogueStatus, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let raw = ProfileRepository::new(&db)
         .setting(sinephile_catalogue::freshness::LAST_REFRESH)
         .await
@@ -102,7 +102,7 @@ pub struct SourceStatus {
 #[tauri::command]
 #[specta::specta]
 pub async fn staying_current(state: State<'_, AppState>) -> Result<Vec<SourceStatus>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     Ok(sinephile_catalogue::current::sources(&db)
         .await
         .map_err(|e| e.to_string())?
@@ -131,7 +131,7 @@ pub async fn find_episodes(
     state: State<'_, AppState>,
     series: i32,
 ) -> Result<i32, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let dir = state.data_dir().ok_or("the data folder is not open")?;
     if RUNNING.load(Ordering::SeqCst) {
         return Err(
@@ -468,7 +468,7 @@ pub struct TmdbStatus {
 #[tauri::command]
 #[specta::specta]
 pub async fn tmdb_status(state: State<'_, AppState>) -> Result<TmdbStatus, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let has_key = matches!(
         CredentialRepository::new(&db)
@@ -494,7 +494,7 @@ pub async fn set_tmdb_key(
     state: State<'_, AppState>,
     key: String,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let key = key.trim().to_string();
     match Tmdb::new(state.http.clone(), key.clone()).check().await {
@@ -517,7 +517,7 @@ pub async fn set_tmdb_key(
 #[tauri::command]
 #[specta::specta]
 pub async fn clear_tmdb_key(state: State<'_, AppState>) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let creds = CredentialRepository::new(&db);
     let (removed, _) = creds.clear_tmdb_key(me).await.map_err(|e| e.to_string())?;

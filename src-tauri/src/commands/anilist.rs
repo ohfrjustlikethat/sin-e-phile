@@ -51,7 +51,7 @@ pub struct AniListStatus {
 #[tauri::command]
 #[specta::specta]
 pub async fn anilist_status(state: State<'_, AppState>) -> Result<AniListStatus, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let repo = SyncRepository::new(&db);
     let kept = repo.state(me, SERVICE).await.map_err(text)?;
@@ -99,7 +99,7 @@ pub async fn open_anilist_sign_in(
     state: State<'_, AppState>,
     client_id: String,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     anilist::set_client_id(&db, me, &client_id)
         .await
@@ -119,7 +119,7 @@ pub async fn anilist_sign_in(
     state: State<'_, AppState>,
     token: String,
 ) -> Result<AniListStatus, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     anilist::sign_in(&db, state.http.as_ref(), me, &token)
         .await
@@ -143,7 +143,7 @@ pub async fn anilist_sync_now(
 #[tauri::command]
 #[specta::specta]
 pub async fn anilist_sign_out(state: State<'_, AppState>, forget: bool) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     anilist::sign_out(&db, me).await.map_err(text)?;
     if forget {
@@ -164,7 +164,7 @@ pub async fn anilist_settle(
     conflict: i32,
     other: bool,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let repo = SyncRepository::new(&db);
     let c = repo

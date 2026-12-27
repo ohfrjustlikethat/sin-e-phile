@@ -84,7 +84,7 @@ pub struct ReadMaker {
 #[tauri::command]
 #[specta::specta]
 pub async fn watch_stats(state: State<'_, AppState>, year: i32) -> Result<StatsView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let (s, shelves) = sinephile_taste::stats::gather(&db, me, i64::from(year))
         .await

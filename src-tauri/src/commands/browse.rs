@@ -149,7 +149,7 @@ pub async fn browse(
     let Some(index) = index(&app) else {
         return Ok(None);
     };
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let within = if ask.on_this_pc {
         Some(
             LibraryRepository::new(&db)

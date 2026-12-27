@@ -179,7 +179,7 @@ pub async fn quit_choice(
 ) -> Result<(), String> {
     let picked = OnClose::parse(Some(&choice));
     if remember && choice != "cancel" {
-        let db = state.db().ok_or("the library is still opening")?;
+        let db = state.db().ok_or("the library is not open")?;
         ProfileRepository::new(&db)
             .set_setting(ON_CLOSE, picked.as_str())
             .await
@@ -197,7 +197,7 @@ pub async fn quit_choice(
 #[tauri::command]
 #[specta::specta]
 pub async fn set_on_close(state: State<'_, AppState>, choice: String) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     ProfileRepository::new(&db)
         .set_setting(ON_CLOSE, OnClose::parse(Some(&choice)).as_str())
         .await

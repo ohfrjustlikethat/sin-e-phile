@@ -77,7 +77,7 @@ async fn keyless_on(db: &sinephile_persistence::Db, me: i64) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub async fn artwork_settings(state: State<'_, AppState>) -> Result<ArtworkView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let tmdb = matches!(
         CredentialRepository::new(&db).tmdb_access(me).await,
@@ -104,7 +104,7 @@ async fn previews_on(db: &sinephile_persistence::Db, me: i64) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub async fn set_show_previews(state: State<'_, AppState>, on: bool) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     CredentialRepository::new(&db)
         .set(me, SHOW_PREVIEWS, if on { "on" } else { "off" })
@@ -123,7 +123,7 @@ pub async fn preview_frame(
     index: u32,
 ) -> Result<Option<String>, String> {
     use sinephile_player::preview;
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     if !previews_on(&db, me).await {
         return Ok(None);
@@ -168,7 +168,7 @@ pub async fn preview_frame(
 #[tauri::command]
 #[specta::specta]
 pub async fn set_show_posters(state: State<'_, AppState>, on: bool) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     CredentialRepository::new(&db)
         .set(me, SHOW_POSTERS, if on { "on" } else { "off" })
@@ -192,7 +192,7 @@ pub async fn backdrop(state: State<'_, AppState>, id: i32) -> Result<Option<Stri
 }
 
 async fn image(state: &State<'_, AppState>, id: i32, art: Art) -> Result<Option<String>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     // Appendix F, I24: a library title's own chosen picture first, whatever the profile chose about artwork (it
     // asks no one anything); a frame from the film only when nothing better is found.

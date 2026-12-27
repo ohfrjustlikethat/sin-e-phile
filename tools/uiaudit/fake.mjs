@@ -286,6 +286,7 @@ export const FAKE = `(() => {
     },
     downloads_storage: () => ({ used_bytes: 0, free_bytes: 200 * 1024 ** 3, budget_bytes: null, items: [] }),
     home_ready: () => null,
+    library_open: () => null,
     search_warm: () => null,
     on_close: () => "ask",
     library_health: () => ({ duplicates: [], gaps: [], unplayable: [], unprobed: 0 }),

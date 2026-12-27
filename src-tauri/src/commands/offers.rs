@@ -149,7 +149,7 @@ pub async fn from_sources(
     id: i32,
     language: Option<String>,
 ) -> Result<FromSources, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     if let Some(language) = &language {
         ProfileRepository::new(&db)
@@ -216,7 +216,7 @@ pub async fn take_part(
     work: i32,
     part: PartKey,
 ) -> Result<i32, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let numbers = Numbers {
         volume: part.volume,
         chapter: part.chapter,
@@ -265,7 +265,7 @@ pub struct BookComing {
 pub(super) async fn bring(app: &AppHandle, work: &Work, part: &Part) -> Result<PathBuf, String> {
     const GONE: &str = "The file is not here any more.";
     let state = app.state::<AppState>();
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let _turn = bringing().take(part.id).await;
     // Fetched while this waited its turn.
@@ -339,7 +339,7 @@ pub async fn book_around(
     state: State<'_, AppState>,
     part: i32,
 ) -> Result<Around, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let works = WorkRepository::new(&db);
     let id = i64::from(part);

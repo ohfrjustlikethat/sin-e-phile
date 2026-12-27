@@ -48,7 +48,7 @@ pub async fn item_detail(
     state: State<'_, AppState>,
     id: i32,
 ) -> Result<Option<ItemDetail>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let media = MediaRepository::new(&db);
     if !allowed(&state, &db, i64::from(id)).await? {
         return Ok(None);
@@ -242,7 +242,7 @@ pub(crate) async fn resolver(
     ),
     String,
 > {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let (ctx, _) = overview::context_from(&db, state.http.clone(), state.untrusted_http.clone())
         .await
         .map_err(|e| e.to_string())?;
@@ -318,7 +318,7 @@ async fn plan(
     quality: Option<String>,
     preferred: Option<String>,
 ) -> Result<(Planned, PlayPlanView), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     if !allowed(state, &db, i64::from(id)).await? {
         return Err("This isn't available on a kids profile.".into());
     }
@@ -500,7 +500,7 @@ pub async fn save_position(
     position: f64,
     duration: Option<f64>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profiles = ProfileRepository::new(&db);
     let profile = state.profile().await?;
     // A private session keeps no place (I59).
@@ -535,7 +535,7 @@ pub async fn end_viewing(
     duration: Option<f64>,
 ) -> Result<(), String> {
     use sinephile_taste::signals::{outcome, Outcome};
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let completed = match outcome(played, position, duration) {
         Outcome::Skimmed => return Ok(()),
         Outcome::Completed => true,
@@ -584,7 +584,7 @@ pub async fn record_signal(
     id: i32,
     kind: String,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     if kind != "search" {
         return Err("only search signals come from the page".into());
     }

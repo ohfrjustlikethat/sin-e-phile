@@ -66,7 +66,7 @@ pub struct TasteInputView {
 #[tauri::command]
 #[specta::specta]
 pub async fn taste_input(state: State<'_, AppState>) -> Result<TasteInputView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let creds = CredentialRepository::new(&db);
     let raw = creds.get(me, STATEMENTS).await.map_err(|e| e.to_string())?;
@@ -84,7 +84,7 @@ pub async fn set_taste_input(
     statements: StatementsView,
     love: Option<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let creds = CredentialRepository::new(&db);
     let s: Statements = statements.into();
@@ -113,7 +113,7 @@ pub async fn taste_preview(
     state: State<'_, AppState>,
     limit: Option<i32>,
 ) -> Result<Vec<TastePick>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let Some(engine) = state.engine() else {
         return Ok(Vec::new());
     };
@@ -169,7 +169,7 @@ pub async fn taste_round(
     shown: Vec<i32>,
     size: Option<i32>,
 ) -> Result<Vec<TastePick>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let kids = crate::commands::profiles::kids(&state).await;
     let shown: HashSet<i64> = shown.into_iter().map(i64::from).collect();
@@ -225,7 +225,7 @@ pub struct TasteProfileView {
 #[specta::specta]
 pub async fn taste_profile(state: State<'_, AppState>) -> Result<TasteProfileView, String> {
     use sinephile_taste::{axes, describe, model, modes};
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let today = model::day_of(&sinephile_downloads::now_iso()).unwrap_or(0.0);
     let found = match state.engine() {
@@ -302,7 +302,7 @@ pub async fn correct_taste(
     anchor: i32,
     correction: Option<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     sinephile_taste::describe::correct(&db, me, i64::from(anchor), correction.as_deref())
         .await

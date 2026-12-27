@@ -34,7 +34,7 @@ pub async fn rate_title(
     id: i32,
     halves: Option<i32>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     ProfileRepository::new(&db)
         .rate(profile, i64::from(id), halves.map(i64::from))
@@ -48,7 +48,7 @@ pub async fn rate_title(
 #[tauri::command]
 #[specta::specta]
 pub async fn title_rating(state: State<'_, AppState>, id: i32) -> Result<Option<i32>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     Ok(ProfileRepository::new(&db)
         .rating(profile, i64::from(id))
@@ -66,7 +66,7 @@ pub async fn rate_season(
     season: i32,
     halves: Option<i32>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     ProfileRepository::new(&db)
         .rate_season(
@@ -85,7 +85,7 @@ pub async fn rate_season(
 #[tauri::command]
 #[specta::specta]
 pub async fn show_ratings(state: State<'_, AppState>, series: i32) -> Result<ShowRatings, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let seasons: Vec<SeasonRating> = ProfileRepository::new(&db)
         .season_ratings(profile, i64::from(series))
@@ -106,7 +106,7 @@ pub async fn show_ratings(state: State<'_, AppState>, series: i32) -> Result<Sho
 #[tauri::command]
 #[specta::specta]
 pub async fn rated_count(state: State<'_, AppState>) -> Result<i32, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     Ok(ProfileRepository::new(&db)
         .rated_count(profile)
@@ -118,7 +118,7 @@ pub async fn rated_count(state: State<'_, AppState>) -> Result<i32, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn to_rate(state: State<'_, AppState>, n: u32) -> Result<Vec<HomeCard>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let kids = crate::commands::profiles::kids(&state).await;
     let ids = sinephile_taste::rate::batch(&db, profile, kids, n as usize)
@@ -131,7 +131,7 @@ pub async fn to_rate(state: State<'_, AppState>, n: u32) -> Result<Vec<HomeCard>
 #[tauri::command]
 #[specta::specta]
 pub async fn skip_rating(state: State<'_, AppState>, id: i32) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     ProfileRepository::new(&db)
         .skip_rating(profile, i64::from(id))
@@ -144,7 +144,7 @@ pub async fn skip_rating(state: State<'_, AppState>, id: i32) -> Result<(), Stri
 #[tauri::command]
 #[specta::specta]
 pub async fn in_continue_watching(state: State<'_, AppState>, id: i32) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     Ok(sinephile_taste::continuing::continuing(&db, profile, 100)
         .await
@@ -158,7 +158,7 @@ pub async fn in_continue_watching(state: State<'_, AppState>, id: i32) -> Result
 #[tauri::command]
 #[specta::specta]
 pub async fn remove_from_continue(state: State<'_, AppState>, id: i32) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     ProfileRepository::new(&db)
         .hide_from_continue(profile, i64::from(id))

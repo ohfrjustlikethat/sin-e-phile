@@ -71,7 +71,7 @@ pub struct DeviceCodeView {
 #[tauri::command]
 #[specta::specta]
 pub async fn trakt_status(state: State<'_, AppState>) -> Result<TraktStatus, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let repo = SyncRepository::new(&db);
     let st = repo.state(me, SERVICE).await.map_err(|e| e.to_string())?;
@@ -133,7 +133,7 @@ pub async fn set_trakt_client_id(
     state: State<'_, AppState>,
     client_id: String,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     CredentialRepository::new(&db)
         .set(me, auth::CLIENT_ID, client_id.trim())
@@ -145,7 +145,7 @@ pub async fn set_trakt_client_id(
 #[tauri::command]
 #[specta::specta]
 pub async fn trakt_sign_in(state: State<'_, AppState>) -> Result<DeviceCodeView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let client_id = auth::client_id(&db, me)
         .await
@@ -172,7 +172,7 @@ pub async fn trakt_sign_in(state: State<'_, AppState>) -> Result<DeviceCodeView,
 #[tauri::command]
 #[specta::specta]
 pub async fn trakt_poll(state: State<'_, AppState>) -> Result<String, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let client_id = auth::client_id(&db, me)
         .await
@@ -220,7 +220,7 @@ pub async fn trakt_poll(state: State<'_, AppState>) -> Result<String, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn trakt_sync_now(state: State<'_, AppState>) -> Result<TraktStatus, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let http = state.http.clone();
     let _ = sinephile_sync::sync(&db, http.as_ref(), me, now(), Duration::from_secs(1)).await;
@@ -232,7 +232,7 @@ pub async fn trakt_sync_now(state: State<'_, AppState>) -> Result<TraktStatus, S
 #[tauri::command]
 #[specta::specta]
 pub async fn trakt_sign_out(state: State<'_, AppState>, forget: bool) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     if let (Some(cid), Some(tokens)) = (
         auth::client_id(&db, me).await.map_err(|e| e.to_string())?,
@@ -255,7 +255,7 @@ pub async fn trakt_sign_out(state: State<'_, AppState>, forget: bool) -> Result<
 #[tauri::command]
 #[specta::specta]
 pub async fn trakt_use_other(state: State<'_, AppState>, conflict: i32) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let repo = SyncRepository::new(&db);
     let c = repo
@@ -279,7 +279,7 @@ pub async fn trakt_use_other(state: State<'_, AppState>, conflict: i32) -> Resul
 #[tauri::command]
 #[specta::specta]
 pub async fn trakt_keep(state: State<'_, AppState>, conflict: i32) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     SyncRepository::new(&db)
         .resolve_conflict(me, i64::from(conflict))

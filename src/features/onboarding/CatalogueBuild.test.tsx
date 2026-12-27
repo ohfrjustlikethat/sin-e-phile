@@ -40,7 +40,7 @@ describe("The first run's catalogue (Phase 16)", () => {
   });
 
   it("never keeps anyone out when the status cannot be read", async () => {
-    next = () => Promise.resolve({ status: "error", error: "the library is still opening" });
+    next = () => Promise.resolve({ status: "error", error: "the library is not open" });
     show(<Probe />);
     await waitFor(() => expect(commands.catalogueStatus).toHaveBeenCalled());
     expect(await screen.findByText("Home")).toBeInTheDocument();

@@ -28,6 +28,7 @@ import { useFirstRunAgain } from "@/features/onboarding/again";
 import { GettingReady, useCatalogueBuild } from "@/features/onboarding/CatalogueBuild";
 import { PersonScreen } from "@/features/detail/PersonScreen";
 import { AmbientScreen } from "./AmbientScreen";
+import { LibraryOpening } from "./LibraryOpening";
 import { ResumeOffer } from "./ResumeOffer";
 import { RoomKeeper, RoomOffer, useRoom } from "@/features/together";
 import { recordPlaying, startSession, watchForClose } from "@/lib/continuity";
@@ -450,6 +451,7 @@ export function App() {
           <div id="panel-slot" className="pointer-events-none absolute inset-x-0 top-14 bottom-0 z-40" />
           <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
             <BackBar />
+            <LibraryOpening />
             <ResumeOffer film={resumed.film} />
             <RoomOffer />
             <AmbientScreen />

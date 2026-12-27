@@ -263,6 +263,11 @@ export const commands = {
 	 */
 	frontendReady: () => __TAURI_INVOKE<number>("frontend_ready"),
 	/**
+	 *  Answered once the library is open, as every command but a few is (`sinephile_desktop::held`): while there is no answer
+	 *  the page says it is being got ready, and an error is why it cannot be opened.
+	 */
+	libraryOpen: () => typedError<null, string>(__TAURI_INVOKE("library_open")),
+	/**
 	 *  Phase 22: Home's rails have painted with their titles, the first time this run: §2.3's "cold start to interactive
 	 *  home screen", logged as `home_interactive_ms` beside `cold_start_ms` (the first painted frame). The page calls it
 	 *  once; later calls log nothing.

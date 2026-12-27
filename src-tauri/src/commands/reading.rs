@@ -258,7 +258,7 @@ pub struct ReadingHome {
 
 /// What this profile is reading, a card each. Home shows it too, so it does not ask for the list of every work.
 async fn going(state: &AppState, me: i64, children: bool) -> Result<Vec<WorkCard>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let going = places::being_read(&db, me, 20).await.map_err(text)?;
     let ids: Vec<i64> = going.iter().map(|g| g.work).collect();
     let works = WorkRepository::new(&db).works(&ids).await.map_err(text)?;
@@ -307,7 +307,7 @@ pub struct ReadingOnHome {
 #[tauri::command]
 #[specta::specta]
 pub async fn reading_on_home(state: State<'_, AppState>) -> Result<ReadingOnHome, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let (repo, profiles) = (WorkRepository::new(&db), ProfileRepository::new(&db));
     let rated = profiles.ratings_stored(me).await.map_err(text)?;
@@ -355,7 +355,7 @@ pub async fn reading_on_home(state: State<'_, AppState>) -> Result<ReadingOnHome
 #[tauri::command]
 #[specta::specta]
 pub async fn reading_home(state: State<'_, AppState>) -> Result<ReadingHome, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let children = crate::commands::profiles::kids(&state).await;
     let shelves = shelves(&db).await?;
@@ -391,7 +391,7 @@ async fn rails(
     me: i64,
     children: bool,
 ) -> Result<Vec<WorkRail>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let today = sinephile_taste::model::day_of(&sinephile_downloads::now_iso()).unwrap_or(0.0);
     let signals = sinephile_taste::model::signals(&db, me, today)
         .await
@@ -494,7 +494,7 @@ pub struct WorkList {
 #[tauri::command]
 #[specta::specta]
 pub async fn browse_works(state: State<'_, AppState>, ask: WorkAsk) -> Result<WorkList, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let shelves = shelves(&db).await?;
     let ask_for = Ask {
         forms: ask.forms.into_iter().map(Form::from).collect(),
@@ -548,7 +548,7 @@ pub struct WorksFound {
 #[tauri::command]
 #[specta::specta]
 pub async fn search_works(state: State<'_, AppState>, query: String) -> Result<WorksFound, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let shelves = shelves(&db).await?;
     let children = crate::commands::profiles::kids(&state).await;
     let asked = sinephile_works::index::asked(&query);
@@ -699,7 +699,7 @@ fn makers(work: &Work) -> Vec<MakerView> {
 #[tauri::command]
 #[specta::specta]
 pub async fn work(state: State<'_, AppState>, id: i32) -> Result<Option<WorkView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let id = i64::from(id);
     let repo = WorkRepository::new(&db);
@@ -829,7 +829,7 @@ pub async fn like_it(state: State<'_, AppState>, id: i32) -> Result<LikeIt, Stri
 #[tauri::command]
 #[specta::specta]
 pub async fn made_from(state: State<'_, AppState>, id: i32) -> Result<Vec<WorkCard>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let shelves = shelves(&db).await?;
     let children = crate::commands::profiles::kids(&state).await;
     let id = i64::from(id);
@@ -853,7 +853,7 @@ pub async fn mark_read(
     read: bool,
 ) -> Result<(), String> {
     use sinephile_persistence::repositories::WatchScope;
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let scope = if whole {
         if read {
@@ -888,7 +888,7 @@ pub async fn choose_work(
     from: i32,
     to: Option<i32>,
 ) -> Result<i32, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let to = books::choose(&db, i64::from(from), to.map(i64::from))
         .await
         .map_err(text)?;
@@ -992,7 +992,7 @@ pub async fn open_book(
     state: State<'_, AppState>,
     part: i32,
 ) -> Result<BookView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let id = i64::from(part);
     let repo = WorkRepository::new(&db);
@@ -1176,7 +1176,7 @@ pub async fn keep_book_place(
     at: u32,
     of: u32,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     if is_private(me) {
         return Ok(());
@@ -1197,7 +1197,7 @@ pub async fn put_book_down(
     of: u32,
     seconds: u32,
 ) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let place = Place {
         at: i64::from(at),
@@ -1275,7 +1275,7 @@ async fn kept<T: for<'a> Deserialize<'a> + Default>(
     state: &AppState,
     key: &str,
 ) -> Result<T, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let kept = CredentialRepository::new(&db)
         .get(me, key)
@@ -1287,7 +1287,7 @@ async fn kept<T: for<'a> Deserialize<'a> + Default>(
 }
 
 async fn keep(state: &AppState, key: &str, value: &impl Serialize) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let json = serde_json::to_string(value).map_err(text)?;
     CredentialRepository::new(&db)

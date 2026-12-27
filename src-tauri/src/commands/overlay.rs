@@ -113,7 +113,7 @@ pub async fn billed(db: &Db, id: i64) -> Result<(i64, Vec<Credit>), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn pause_details(state: State<'_, AppState>, id: i32) -> Result<PauseDetails, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let media = MediaRepository::new(&db);
     let mut item_id = i64::from(id);
     let (_, credits) = credits_of(&db, item_id).await?;
@@ -207,7 +207,7 @@ pub async fn filmography(
     state: State<'_, AppState>,
     person_id: i32,
 ) -> Result<Vec<TitleView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     Ok(MediaRepository::new(&db)
         .filmography(i64::from(person_id), 40)
         .await

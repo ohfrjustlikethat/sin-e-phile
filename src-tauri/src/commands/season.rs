@@ -58,7 +58,7 @@ pub async fn download_season(
             return Ok(now.clone());
         }
     }
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let run = EpisodeRepository::new(&db)
         .run(me, i64::from(series))
@@ -145,7 +145,7 @@ async fn queue(
 ) -> Result<Fetched, String> {
     let _turn = TURN.lock().await;
     let state = app.state::<AppState>();
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let (resolver, _) = crate::commands::playback::resolver(&state).await?;
     let ctx = crate::commands::playback::choice(&state, audio, None, preferred);
     let (used, budget) = crate::commands::downloads::kept(&state, &db).await?;
@@ -171,7 +171,7 @@ pub async fn keep_next(
     audio: Option<String>,
     preferred: Option<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ProfileRepository::new(&db)
         .keep_next(
@@ -246,7 +246,7 @@ pub async fn random_episode(
     after: Option<i32>,
     here: bool,
 ) -> Result<Option<crate::commands::series::EpisodeView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let episodes = EpisodeRepository::new(&db);
     let run = episodes.run(me, i64::from(series)).await.map_err(err)?;

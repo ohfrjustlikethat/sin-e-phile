@@ -200,7 +200,7 @@ pub async fn set_shell(
         if choices.thumbnails {
             let dll = extension_beside()
                 .ok_or("the Explorer extension (sinephile_shell_ext.dll) is not beside the app")?;
-            let index = index_path(&state).ok_or("the library is still opening")?;
+            let index = index_path(&state).ok_or("the library is not open")?;
             let chain: Vec<(String, String)> = VIDEO_TYPES
                 .iter()
                 .filter_map(|ext| current_thumbnailer(ext).map(|clsid| (ext.to_string(), clsid)))

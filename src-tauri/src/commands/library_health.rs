@@ -70,7 +70,7 @@ async fn title(db: &Db, id: i64) -> String {
 #[tauri::command]
 #[specta::specta]
 pub async fn library_health(state: State<'_, AppState>) -> Result<HealthView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let h = check(&db).await.map_err(|e| e.to_string())?;
     let mut duplicates = Vec::new();
     for d in &h.duplicates {
@@ -113,7 +113,7 @@ pub async fn library_check_files(app: AppHandle) -> Result<i32, String> {
     let db = app
         .state::<AppState>()
         .db()
-        .ok_or("the library is still opening")?;
+        .ok_or("the library is not open")?;
     if ffprobe_version().is_none() {
         return Err(
             "FFmpeg is not set up, so files cannot be checked. Settings, About says how to add it."
@@ -143,7 +143,7 @@ pub async fn library_remove_copy(app: AppHandle, id: i32) -> Result<(), String> 
     let db = app
         .state::<AppState>()
         .db()
-        .ok_or("the library is still opening")?;
+        .ok_or("the library is not open")?;
     let h = check(&db).await.map_err(|e| e.to_string())?;
     let copy = second_copy(&h, i64::from(id))
         .cloned()

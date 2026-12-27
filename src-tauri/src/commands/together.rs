@@ -290,7 +290,7 @@ async fn may(state: &AppState) -> Result<Arc<Db>, String> {
             "This is playing on {screen}, which cannot be kept in step with a friend. Play it here first."
         ));
     }
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = ProfileRepository::new(&db)
         .get(state.profile().await?)
         .await
@@ -446,7 +446,7 @@ pub struct TogetherSettings {
 #[tauri::command]
 #[specta::specta]
 pub async fn together_settings(state: State<'_, AppState>) -> Result<TogetherSettings, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profiles = ProfileRepository::new(&db);
     let id = state.profile().await?;
     let name = match profiles.setting(&name_key(id)).await.map_err(err)? {
@@ -470,7 +470,7 @@ pub async fn together_settings(state: State<'_, AppState>) -> Result<TogetherSet
 #[tauri::command]
 #[specta::specta]
 pub async fn set_together_relay(state: State<'_, AppState>, address: String) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let kept = match address.trim() {
         "" => String::new(),
         given => {

@@ -58,7 +58,7 @@ fn second(t: i64) -> u32 {
 fn db(state: &AppState) -> Result<Arc<Db>, String> {
     state
         .db()
-        .ok_or_else(|| "the library is still opening".to_string())
+        .ok_or_else(|| "the library is not open".to_string())
 }
 
 // ------------------------------------------------------------------------------------------------ what the page sees

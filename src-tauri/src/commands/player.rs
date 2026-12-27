@@ -505,7 +505,7 @@ pub async fn night_mode(state: State<'_, AppState>) -> Result<bool, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn set_night_mode(state: State<'_, AppState>, on: bool) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     sinephile_persistence::repositories::CredentialRepository::new(&db)
         .set(profile, NIGHT, if on { "on" } else { "off" })
@@ -630,7 +630,7 @@ pub async fn set_audio_settings(
     device: Option<String>,
     passthrough: bool,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let settings = sinephile_persistence::repositories::ProfileRepository::new(&db);
     settings
         .set_setting(AUDIO_DEVICE, device.as_deref().unwrap_or(""))

@@ -44,7 +44,7 @@ fn which(list: Option<i32>) -> ListRef {
 #[tauri::command]
 #[specta::specta]
 pub async fn lists(state: State<'_, AppState>) -> Result<Vec<ListView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     Ok(ListRepository::new(&db)
         .lists(me)
@@ -71,7 +71,7 @@ pub async fn create_list(
     if name.trim().is_empty() {
         return Err("A list needs a name.".into());
     }
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ListRepository::new(&db)
         .create_list(me, &name, description.as_deref())
@@ -92,7 +92,7 @@ pub async fn rename_list(
     if name.trim().is_empty() {
         return Err("A list needs a name.".into());
     }
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ListRepository::new(&db)
         .rename_list(me, i64::from(id), &name, description.as_deref())
@@ -105,7 +105,7 @@ pub async fn rename_list(
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_list(state: State<'_, AppState>, id: i32) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ListRepository::new(&db)
         .delete_list(me, i64::from(id))
@@ -121,7 +121,7 @@ pub async fn list_entries(
     state: State<'_, AppState>,
     list: Option<i32>,
 ) -> Result<Vec<ListEntryView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let entries = ListRepository::new(&db)
         .entries(me, which(list))
@@ -152,7 +152,7 @@ pub async fn list_entries(
 #[tauri::command]
 #[specta::specta]
 pub async fn add_to_list(state: State<'_, AppState>, list: i32, id: i32) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ListRepository::new(&db)
         .add_to_list(me, i64::from(list), i64::from(id))
@@ -168,7 +168,7 @@ pub async fn remove_from_list(
     list: i32,
     id: i32,
 ) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ListRepository::new(&db)
         .remove_from_list(me, i64::from(list), i64::from(id))
@@ -185,7 +185,7 @@ pub async fn move_in_list(
     id: i32,
     to: i32,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ListRepository::new(&db)
         .move_entry(me, which(list), i64::from(id), to.max(0) as usize)
@@ -204,7 +204,7 @@ pub async fn set_list_entry(
     priority: i32,
     note: Option<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ListRepository::new(&db)
         .set_entry(
@@ -227,7 +227,7 @@ pub async fn set_title_tags(
     id: i32,
     tags: Vec<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     ListRepository::new(&db)
         .set_tags(me, i64::from(id), &tags)
@@ -239,7 +239,7 @@ pub async fn set_title_tags(
 #[tauri::command]
 #[specta::specta]
 pub async fn all_tags(state: State<'_, AppState>) -> Result<Vec<TagCount>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     Ok(ListRepository::new(&db)
         .all_tags(me)
@@ -257,7 +257,7 @@ pub async fn all_tags(state: State<'_, AppState>) -> Result<Vec<TagCount>, Strin
 #[tauri::command]
 #[specta::specta]
 pub async fn title_lists(state: State<'_, AppState>, id: i32) -> Result<Vec<i32>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     Ok(ListRepository::new(&db)
         .lists_with(me, i64::from(id))
@@ -372,7 +372,7 @@ pub async fn list_views(
 ) -> Result<ListViews, String> {
     use sinephile_persistence::repositories::CredentialRepository;
     use sinephile_taste::views;
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let which = which(list);
     let tonight_ends = CredentialRepository::new(&db)
@@ -447,7 +447,7 @@ pub async fn set_tonight_ends(state: State<'_, AppState>, minutes: i32) -> Resul
     if !(0..24 * 60).contains(&minutes) {
         return Err("A time of day, please.".into());
     }
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     CredentialRepository::new(&db)
         .set(me, TONIGHT_ENDS, &minutes.to_string())
@@ -466,7 +466,7 @@ pub struct ListCheck {
 #[specta::specta]
 pub async fn list_check(state: State<'_, AppState>) -> Result<ListCheck, String> {
     use sinephile_persistence::repositories::ProfileRepository;
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let settings = ProfileRepository::new(&db);
     let off = settings
         .setting(sinephile_playback::CHECK_SETTING)
@@ -488,7 +488,7 @@ pub async fn list_check(state: State<'_, AppState>) -> Result<ListCheck, String>
 #[specta::specta]
 pub async fn set_list_check(state: State<'_, AppState>, on: bool) -> Result<(), String> {
     use sinephile_persistence::repositories::ProfileRepository;
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     ProfileRepository::new(&db)
         .set_setting(
             sinephile_playback::CHECK_SETTING,

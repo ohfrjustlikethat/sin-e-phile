@@ -91,7 +91,7 @@ async fn manager(app: &AppHandle) -> Result<Arc<Manager>, String> {
         return Ok(m.clone());
     }
     let state = app.state::<AppState>();
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let runtime = state.torrent().await?;
     let dir = crate::logging::data_dir().join("Downloads");
     let mut backends: Vec<Arc<dyn Backend>> = Vec::new();
@@ -138,7 +138,7 @@ async fn manager(app: &AppHandle) -> Result<Arc<Manager>, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn download_show(state: State<'_, AppState>, id: i32) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let d = DownloadRepository::new(&db)
         .get(i64::from(id))
         .await
@@ -296,7 +296,7 @@ pub struct DownloadRow {
 #[tauri::command]
 #[specta::specta]
 pub async fn downloads(state: State<'_, AppState>) -> Result<Vec<DownloadRow>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let live = match MANAGER.lock().await.as_ref() {
         Some(m) => m.live(),
         None => Default::default(),
@@ -439,7 +439,7 @@ pub async fn download_advice(
     state: State<'_, AppState>,
     id: i32,
 ) -> Result<Option<AdviceView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let id = i64::from(id);
     let download = existing(&db, id).await.map(DownloadView::from);
     let Some(chosen) = planned_for(id) else {
@@ -556,7 +556,7 @@ pub async fn download_title(
     reason: Option<String>,
     candidate: Option<u32>,
 ) -> Result<DownloadView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let id = i64::from(id);
     if let Some(d) = existing(&db, id).await {
         return Ok(d.into());
@@ -600,7 +600,7 @@ pub async fn download_seeding(
     id: i32,
     rule: Option<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let repo = DownloadRepository::new(&db);
     repo.set_seeding(i64::from(id), rule.as_deref())
         .await
@@ -625,7 +625,7 @@ pub async fn download_priority(
     id: i32,
     priority: i32,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     DownloadRepository::new(&db)
         .set_priority(i64::from(id), i64::from(priority))
         .await
@@ -671,7 +671,7 @@ pub struct DownloadsSettingsView {
 pub async fn downloads_settings(
     state: State<'_, AppState>,
 ) -> Result<DownloadsSettingsView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let creds = CredentialRepository::new(&db);
     let plain = |v: Option<String>| v.filter(|s| !s.is_empty());
@@ -705,7 +705,7 @@ pub async fn set_downloads_settings(
     budget_gib: Option<f64>,
     auto_clear: bool,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     if !(1..=10).contains(&max_active) {
         return Err("between 1 and 10 at once".into());
     }
@@ -738,7 +738,7 @@ pub async fn set_qbittorrent(
     user: String,
     password: Option<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let address = address.trim();
     if !address.is_empty() {
         let ok = url::Url::parse(address)
@@ -806,7 +806,7 @@ pub struct StorageView {
 #[tauri::command]
 #[specta::specta]
 pub async fn downloads_storage(state: State<'_, AppState>) -> Result<StorageView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     let kept = storage::stored(&db, profile, unix_now())
         .await
@@ -836,7 +836,7 @@ pub async fn download_clear(
     id: i32,
 ) -> Result<(), String> {
     // Through the manager: the torrent leaves its backend before its files go (2026-11-21).
-    let _ = state.db().ok_or("the library is still opening")?;
+    let _ = state.db().ok_or("the library is not open")?;
     manager(&app)
         .await?
         .clear(i64::from(id))

@@ -57,6 +57,8 @@ pub struct AppState {
     /// The player and its video window, created on the first play (Phase 8).
     player: RwLock<Option<Arc<crate::commands::player::PlayerRuntime>>>,
     /// Who is watching (Phase 14): every personal read and write is this profile's.
+    /// Why the database could not be opened, if it could not.
+    unopened: RwLock<Option<String>>,
     /// `None` until first asked, then the default profile until someone switches.
     profile: RwLock<Option<i64>>,
     /// The Films and TV Shows index (Phase 19), once built in the background.
@@ -90,6 +92,7 @@ impl AppState {
                 override_tier: dev_tier(),
             }),
             db: RwLock::new(None),
+            unopened: RwLock::new(None),
             engine: RwLock::new(None),
             http: Arc::new(HttpTransport::new()),
             untrusted_http: Arc::new(HttpTransport::untrusted()),
@@ -100,6 +103,18 @@ impl AppState {
             profile: RwLock::new(None),
             browse: RwLock::new(None),
         }
+    }
+
+    /// The database will not open, and why.
+    pub fn set_unopened(&self, why: String) {
+        *self.unopened.write().expect("unopened lock poisoned") = Some(why);
+    }
+
+    pub fn unopened(&self) -> Option<String> {
+        self.unopened
+            .read()
+            .expect("unopened lock poisoned")
+            .clone()
     }
 
     /// Install the database handle once it has opened.
@@ -141,7 +156,8 @@ impl AppState {
     ///
     /// A caller that arrives first gets `None` rather than a stall. On this machine the
     /// open takes single-digit milliseconds, so the window is small — but "small" is not
-    /// "never", and a UI thread waiting on a disk is how a splash screen becomes a hang.
+    /// "never", and a UI thread waiting on a disk is how a splash screen becomes a hang. What the page asks is kept
+    /// until then (`sinephile_desktop::held`), so for a command `None` means it could not be opened at all.
     pub fn db(&self) -> Option<Arc<Db>> {
         self.db.read().expect("db lock poisoned").clone()
     }
@@ -151,7 +167,7 @@ impl AppState {
         if let Some(id) = *self.profile.read().expect("profile lock poisoned") {
             return Ok(id);
         }
-        let db = self.db().ok_or("the library is still opening")?;
+        let db = self.db().ok_or("the library is not open")?;
         let id = sinephile_persistence::repositories::ProfileRepository::new(&db)
             .ensure_default()
             .await
@@ -195,7 +211,7 @@ impl AppState {
                     .expect("data dir lock poisoned")
                     .clone()
                     .ok_or("the data folder is not ready yet")?;
-                let db = self.db().ok_or("the library is still opening")?;
+                let db = self.db().ok_or("the library is not open")?;
                 let stored = sinephile_persistence::repositories::ProfileRepository::new(&db)
                     .setting(sinephile_torrent::settings::SETTINGS_KEY)
                     .await

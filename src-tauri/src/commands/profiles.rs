@@ -48,7 +48,7 @@ fn friendly(e: sinephile_persistence::DbError) -> String {
 #[tauri::command]
 #[specta::specta]
 pub async fn profiles(state: State<'_, AppState>) -> Result<Vec<ProfileView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let active = state.profile().await?;
     let all = ProfileRepository::new(&db)
         .all()
@@ -66,7 +66,7 @@ pub async fn create_profile(
     is_kids: bool,
     pin: Option<String>,
 ) -> Result<ProfileView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     if name.trim().is_empty() {
         return Err("a profile needs a name".into());
     }
@@ -107,7 +107,7 @@ pub async fn update_profile(
     avatar_colour: Option<String>,
     is_kids: bool,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     if name.trim().is_empty() {
         return Err("a profile needs a name".into());
     }
@@ -139,7 +139,7 @@ pub async fn delete_profile(
     state: State<'_, AppState>,
     id: i32,
 ) -> Result<bool, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let repo = ProfileRepository::new(&db);
     let active = state.profile().await?;
     if repo
@@ -176,7 +176,7 @@ pub async fn switch_profile(
     id: i32,
     pin: Option<String>,
 ) -> Result<ProfileView, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let id = i64::from(id);
     let repo = ProfileRepository::new(&db);
     let p = repo
@@ -206,7 +206,7 @@ pub async fn set_profile_pin(
     state: State<'_, AppState>,
     pin: Option<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let creds = CredentialRepository::new(&db);
     match pin.filter(|p| !p.is_empty()) {
@@ -272,7 +272,7 @@ pub async fn set_private_session(state: State<'_, AppState>, on: bool) -> Result
 #[tauri::command]
 #[specta::specta]
 pub async fn hide_from_history(state: State<'_, AppState>, id: i32) -> Result<i32, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let me = state.profile().await?;
     let gone = sinephile_persistence::repositories::ProfileRepository::new(&db)
         .hide_from_history(me, i64::from(id))

@@ -161,7 +161,7 @@ pub async fn back_up_now(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Option<String>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let owner = owner(&app);
     let Some(folder) = tauri::async_runtime::spawn_blocking(move || {
         std::thread::spawn(move || crate::commands::library::picker::folder(owner))
@@ -190,7 +190,7 @@ pub async fn restore_backup(
     state: State<'_, AppState>,
     path: Option<String>,
 ) -> Result<Vec<RestoredView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let path = match path {
         Some(p) => p,
         None => {

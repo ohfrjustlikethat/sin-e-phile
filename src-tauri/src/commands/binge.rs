@@ -475,7 +475,7 @@ async fn known(state: &AppState) -> Result<Vec<SegmentRow>, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn player_parts(state: State<'_, AppState>) -> Result<Vec<PartView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let repo = SegmentRepository::new(&db);
     let profile = state.profile().await?;
     let mut out = Vec::new();
@@ -516,7 +516,7 @@ pub async fn note_skip(
     kind: String,
     taken: bool,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let profile = state.profile().await?;
     if crate::commands::profiles::is_private(profile) {
         return Ok(());
@@ -535,7 +535,7 @@ pub async fn choose_skip(
     kind: String,
     chosen: Option<String>,
 ) -> Result<(), String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     SegmentRepository::new(&db)
         .choose_skip(state.profile().await?, &kind, chosen.as_deref())
         .await
@@ -555,7 +555,7 @@ pub struct SkipChoiceView {
 #[tauri::command]
 #[specta::specta]
 pub async fn skip_choices(state: State<'_, AppState>) -> Result<Vec<SkipChoiceView>, String> {
-    let db = state.db().ok_or("the library is still opening")?;
+    let db = state.db().ok_or("the library is not open")?;
     let (repo, profile) = (SegmentRepository::new(&db), state.profile().await?);
     let mut out = Vec::new();
     for kind in ["opening", "recap", "credits"] {
