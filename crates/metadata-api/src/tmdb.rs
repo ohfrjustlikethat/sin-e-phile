@@ -92,6 +92,42 @@ struct Credits {
     cast: Vec<Cast>,
 }
 
+/// Who shows a title in one country, as TMDB passes on JustWatch's list (ADR-0069).
+#[derive(Debug, Default, Deserialize)]
+struct Offered {
+    #[serde(default)]
+    link: String,
+    #[serde(default)]
+    flatrate: Vec<Provider>,
+    #[serde(default)]
+    free: Vec<Provider>,
+    #[serde(default)]
+    ads: Vec<Provider>,
+    #[serde(default)]
+    rent: Vec<Provider>,
+    #[serde(default)]
+    buy: Vec<Provider>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Provider {
+    provider_name: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Offers {
+    #[serde(default)]
+    results: std::collections::HashMap<String, Offered>,
+}
+
+/// One service showing a title: its name, on what terms, and the page that leads to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Showing {
+    pub name: String,
+    pub terms: String,
+    pub url: String,
+}
+
 /// A still across the top of a title's page (round 9, ADR-0052): wide enough for the page at 150%.
 pub const BACKDROP_BASE: &str = "https://image.tmdb.org/t/p/w1280";
 
@@ -294,6 +330,46 @@ impl Tmdb {
             .collect())
     }
 
+    /// The services showing a title in `country` (two letters, as Windows gives it), the ones already paid for first,
+    /// each once with everything it offers (ADR-0069). TMDB gives one page for them all, which leads to each. The list
+    /// is JustWatch's, and must be shown as theirs.
+    pub async fn showing(&self, imdb_id: &str, country: &str) -> Result<Vec<Showing>, TmdbError> {
+        let Some((what, id)) = self.find(imdb_id).await? else {
+            return Ok(Vec::new());
+        };
+        let kind = match what {
+            Now::Films => "movie",
+            Now::Series => "tv",
+        };
+        let body = self.get(&format!("/{kind}/{id}/watch/providers")).await?;
+        let mut all: Offers = serde_json::from_str(&body)
+            .map_err(|e| TmdbError::Unavailable(format!("watch providers: {e}")))?;
+        let here = all.results.remove(country).unwrap_or_default();
+        if !here.link.starts_with("https://www.themoviedb.org/") {
+            return Ok(Vec::new());
+        }
+        let mut out: Vec<Showing> = Vec::new();
+        for (terms, providers) in [
+            ("Subscription", here.flatrate),
+            ("Free", here.free),
+            ("Free with ads", here.ads),
+            ("Rent", here.rent),
+            ("Buy", here.buy),
+        ] {
+            for p in providers {
+                match out.iter_mut().find(|s| s.name == p.provider_name) {
+                    Some(s) => s.terms = format!("{}, {}", s.terms, terms.to_lowercase()),
+                    None => out.push(Showing {
+                        name: p.provider_name,
+                        terms: terms.to_string(),
+                        url: here.link.clone(),
+                    }),
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// What TMDB recommends beside a title (ADR-0054 step 3, the profile's own key): its
     /// first page, best first, as TMDB ids of the same kind.
     pub async fn recommendations(&self, what: Now, tmdb_id: i64) -> Result<Vec<i64>, TmdbError> {
@@ -426,6 +502,41 @@ mod tests {
             None,
             "not an IMDb id"
         );
+    }
+
+    #[tokio::test]
+    async fn a_titles_services_are_this_countrys_each_once_paid_for_first() {
+        const OFFERS: &str = r#"{"id":77,"results":{
+            "MY":{"link":"https://www.themoviedb.org/tv/77/watch?locale=MY",
+                  "buy":[{"provider_name":"Shop","provider_id":1}],
+                  "rent":[{"provider_name":"Shop"},{"provider_name":"Kiosk"}],
+                  "flatrate":[{"provider_name":"Example Plus","logo_path":"/x.jpg"}]},
+            "US":{"link":"https://www.themoviedb.org/tv/77/watch?locale=US","ads":[{"provider_name":"Elsewhere"}]},
+            "XX":{"link":"https://evil.example/","flatrate":[{"provider_name":"Odd"}]}}}"#;
+        const FOUND: &str = r#"{"movie_results":[],"tv_results":[{"id":77}]}"#;
+        let ask = |country: &'static str| async move {
+            let fake = Arc::new(FakeTransport::new());
+            fake.push(Response::new(200, OFFERS));
+            fake.push(Response::new(200, FOUND));
+            let said = client(&fake).showing("tt0000001", country).await.unwrap();
+            let url = fake.requests.lock().unwrap()[1].url.clone();
+            assert!(url.starts_with("https://api.themoviedb.org/3/tv/77/watch/providers?api_key="));
+            said.into_iter()
+                .map(|s| (s.name, s.terms))
+                .collect::<Vec<_>>()
+        };
+        let two = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(
+            ask("MY").await,
+            [
+                two("Example Plus", "Subscription"),
+                two("Shop", "Rent, buy"),
+                two("Kiosk", "Rent"),
+            ]
+        );
+        assert_eq!(ask("US").await, [two("Elsewhere", "Free with ads")]);
+        assert!(ask("FR").await.is_empty(), "nowhere in France");
+        assert!(ask("XX").await.is_empty(), "a page that is not TMDB's");
     }
 
     #[tokio::test]

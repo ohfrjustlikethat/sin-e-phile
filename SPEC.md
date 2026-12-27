@@ -1799,6 +1799,14 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 
 Every change to this document is recorded here: date, section, what changed, ADR.
 
+### spec_version 4.15.0 — 2026-12-27 (where else to watch)
+
+Minor: one section on a title's page; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A55 | §2.1 | **A title's page says where else it can be watched**: the services showing it in this country, from TMDB with the profile's own key and named as JustWatch's list, and any page a person's own Stremio add-on names (`externalUrl`, left out until now). Each opens in the browser; the app names no service itself. | [0069](docs/adr/0069-where-else-to-watch.md) |
+
 ### spec_version 4.14.0 — 2026-12-27 (reading)
 
 Minor: where Phase 26's catalogue comes from, and the sixth surface §15 already called for; no exit criterion changes.

@@ -73,6 +73,7 @@ never be empty: if nothing was genuinely rejected, there was no decision.
 | [0066](0066-how-live-television-plays.md) | How a channel is played, paused, recorded and kept | Accepted | 2026-12-26 |
 | [0067](0067-what-there-is-to-read.md) | What there is to read is Wikidata's list, and a person's reading is one taste with their films | Accepted | 2026-12-27 |
 | [0068](0068-how-a-book-is-opened.md) | How a book is opened, drawn and fetched | Accepted | 2026-12-27 |
+| [0069](0069-where-else-to-watch.md) | Where else a title can be watched | Accepted | 2026-12-27 |
 
 **0002–0008 record decisions that were already locked in `SPEC.md` §5 before this
 repository existed.** They were written in session 0b, after 0009–0015, which is why

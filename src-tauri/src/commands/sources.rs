@@ -8,7 +8,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use sinephile_persistence::repositories::{DirectLinkRepository, SourceRepository};
+use sinephile_persistence::repositories::{
+    CredentialRepository, DirectLinkRepository, MediaRepository, SourceRepository, TmdbAccess,
+};
 use sinephile_persistence::Db;
 use sinephile_sources::backends::{all, Context};
 use sinephile_sources::{addons, links, overview};
@@ -214,6 +216,67 @@ pub async fn addon_configure(state: State<'_, AppState>, id: String) -> Result<(
         .and_then(|(_, m)| m.configure_url())
         .ok_or("this add-on has no settings page of its own")?;
     crate::shell::open_in_browser(url.as_str())
+}
+
+/// Somewhere else a title can be watched, as TMDB (with the profile's own key) or one of the person's add-ons says
+/// (ADR-0069).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct Place {
+    pub name: String,
+    pub terms: String,
+    pub url: String,
+    /// Whose list it is, when it must be named: JustWatch's, through TMDB.
+    pub by: Option<String>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn title_elsewhere(state: State<'_, AppState>, id: i32) -> Result<Vec<Place>, String> {
+    let db = db(&state)?;
+    let (ctx, _) = context(&state, &db).await?;
+    let places = sinephile_playback::elsewhere(&db, &ctx, i64::from(id))
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut out = showing(&state, &db, i64::from(id)).await?;
+    out.extend(places.into_iter().map(|p| Place {
+        name: p.name,
+        terms: p.terms,
+        url: p.url,
+        by: None,
+    }));
+    Ok(out)
+}
+
+/// TMDB's list for the country set in Windows. None without the profile's own key, or when TMDB is not answering.
+async fn showing(state: &AppState, db: &Db, id: i64) -> Result<Vec<Place>, String> {
+    let me = state.profile().await?;
+    let Ok(TmdbAccess::Configured(key)) = CredentialRepository::new(db).tmdb_access(me).await
+    else {
+        return Ok(Vec::new());
+    };
+    let Ok(Some(imdb)) = MediaRepository::new(db).external_id(id, "imdb").await else {
+        return Ok(Vec::new());
+    };
+    let services = sinephile_metadata_api::tmdb::Tmdb::new(state.http.clone(), key)
+        .showing(&imdb, &crate::shell::country())
+        .await
+        .unwrap_or_default();
+    Ok(services
+        .into_iter()
+        .map(|s| Place {
+            name: s.name,
+            terms: s.terms,
+            url: s.url,
+            by: Some("JustWatch".to_string()),
+        })
+        .collect())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn open_elsewhere(url: String) -> Result<(), String> {
+    let page = source_protocol::stremio::web_page(&url).ok_or("that is not a web page")?;
+    crate::shell::open_in_browser(page.as_str())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]

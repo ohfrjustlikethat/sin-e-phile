@@ -4,7 +4,7 @@
 standing rules. `SPEC.md` is the constitution, but you do *not* re-read it end to
 end — see the session start ritual below.**
 
-*Synced against `SPEC.md` spec_version **4.14.0**. When `SPEC.md` is amended, resync
+*Synced against `SPEC.md` spec_version **4.15.0**. When `SPEC.md` is amended, resync
 this file in the same commit; a stale line here is worse than a stale line anywhere
 else, because this one loads into every session.*
 
@@ -349,6 +349,9 @@ the films' model and is one taste with them. Chapters come from the person's fil
 into a 4 GB cache that is not theirs; how far a list elsewhere says they read counts for both. Files are strangers': one
 crate opens them, by first bytes and within bounds, passes on no markup of a book's own, and refuses DRM by name. No cover
 is fetched. MyAnimeList's list is a file read in; AniList is kept in step both ways, and nothing is lowered on either side.
+
+**Where else to watch** (ADR-0069): a title's page lists the services showing it in this country, from TMDB with the profile's
+own key (named as JustWatch's list), and pages a person's own add-on names. Opened in the browser; the app names none.
 
 **TMDB is optional, and no key ever ships** (ADR-0013, ADR-0027). The app is fully
 functional on the offline IMDb + MovieLens catalogue with no key. Each user supplies

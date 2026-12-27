@@ -4,7 +4,7 @@
 > `python tools/state/validate_state.py --progress` (`SPEC.md` §10.1, so the two
 > can never disagree). Edit the state file, then regenerate.
 
-**Spec version 4.14.0** · 23 session(s) completed · last updated 2026-12-27
+**Spec version 4.15.0** · 23 session(s) completed · last updated 2026-12-27
 
 ---
 

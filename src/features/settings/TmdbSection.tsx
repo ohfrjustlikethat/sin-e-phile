@@ -49,7 +49,8 @@ export function TmdbSection() {
     <section aria-label="TMDB" className="mb-12">
       <h2 className={SETTINGS_HEADING}>TMDB</h2>
       <p className="mb-3 max-w-[62ch] text-[13px] text-ink-muted">
-        Optional. With your own free TMDB key, New releases starts with what is in cinemas and on the air this week.
+        Optional. With your own free TMDB key, New releases starts with what is in cinemas and on the air this week,
+        and a title&apos;s page says which services show it in your country.
         No key comes with the app; yours is kept on this PC, for this profile only.
       </p>
       {status.data?.has_key ? (

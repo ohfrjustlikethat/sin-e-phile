@@ -91,7 +91,8 @@ The catalogue knows each film's year; TMDB knows what is in cinemas and on the a
 - **Get it:** a free account at TMDB, then **Settings → API** on its site. In the app, **Get a free
   key** opens that page. Paste the **API Key** (32 characters).
 - **Add it to the app:** first run, step 6, or **Settings → TMDB**. It is checked as you save it.
-  Then Home's **New releases** starts with what is showing now, refreshed daily. Removing the key
+  Then Home's **New releases** starts with what is showing now, refreshed daily, and a title's page says which services
+  show it in your country (**Where to watch**). Removing the key
   removes what it fetched.
 - No key comes with the app; yours is kept on this PC, for your profile only.
 

@@ -27,7 +27,7 @@ pub use addon::AddonManifest;
 pub use backend::{SourceBackend, SourceError};
 pub use catalogue::{Catalogue, CatalogueEntry};
 pub use manifest::{parse_manifest_url, Endpoints, Manifest, ManifestError};
-pub use stremio::StremioManifest;
+pub use stremio::{Elsewhere, StremioManifest};
 pub use types::{
     BackendCapabilities, ExternalIds, Form, Health, MediaKind, MediaQuery, PartNumbers,
     PlayableStream, Provenance, Quality, Resolution, SourceCandidate, Transport, VideoCodec,

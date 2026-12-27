@@ -319,6 +319,8 @@ export const commands = {
 	 *  the profile has chosen artwork; `None` then, or without a logo, and the card's monogram stands in.
 	 */
 	addonLogo: (id: string) => typedError<string | null, string>(__TAURI_INVOKE("addon_logo", { id })),
+	titleElsewhere: (id: number) => typedError<Place[], string>(__TAURI_INVOKE("title_elsewhere", { id })),
+	openElsewhere: (url: string) => typedError<null, string>(__TAURI_INVOKE("open_elsewhere", { url })),
 	/**
 	 *  `section`: "subtitles" (languages and look; the OpenSubtitles key stays), "network" (limits and the adapter;
 	 *  the streamed-films cache size stays, it is set under Downloads) or "downloads" (how many at once, the space).
@@ -2033,6 +2035,18 @@ export type PicturePreview = {
 	width: number,
 	height: number,
 	crop: CropView,
+};
+
+/**
+ *  Somewhere else a title can be watched, as TMDB (with the profile's own key) or one of the person's add-ons says
+ *  (ADR-0069).
+ */
+export type Place = {
+	name: string,
+	terms: string,
+	url: string,
+	/**  Whose list it is, when it must be named: JustWatch's, through TMDB. */
+	by: string | null,
 };
 
 /**  What Play will open, decided now (see `sinephile_playback::plan`). */

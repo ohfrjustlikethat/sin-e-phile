@@ -118,6 +118,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::sources::addon_remove,
             commands::sources::addon_configure,
             commands::sources::addon_logo,
+            commands::sources::title_elsewhere,
+            commands::sources::open_elsewhere,
             commands::reset::reset_settings,
             commands::system::system_tools,
             commands::title::cast_photos,

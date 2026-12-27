@@ -24,7 +24,7 @@ pub use sinephile_selection::{Context, Machine, Offers, Score};
 use sinephile_sources::{registry, Resolver};
 use sinephile_torrent::play::{target, Target};
 use sinephile_torrent::{Engine, StreamServer, Wanted};
-use source_protocol::{ExternalIds, MediaKind as Kind, MediaQuery, SourceCandidate};
+use source_protocol::{Elsewhere, ExternalIds, MediaKind as Kind, MediaQuery, SourceCandidate};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayError {
@@ -119,6 +119,24 @@ pub async fn query_for(db: &Db, media_item_id: i64) -> Result<Option<MediaQuery>
         season: None,
         episode: None,
     }))
+}
+
+/// Where else a title can be watched, as the person's add-ons say (ADR-0069). A show is asked about by its first
+/// episode, which is how add-ons know shows; the page they name is the show's.
+pub async fn elsewhere(
+    db: &Db,
+    ctx: &sinephile_sources::backends::Context,
+    media_item_id: i64,
+) -> Result<Vec<Elsewhere>, DbError> {
+    let Some(mut query) = query_for(db, media_item_id).await? else {
+        return Ok(Vec::new());
+    };
+    let item = MediaRepository::new(db).by_id(media_item_id).await?;
+    if item.is_some_and(|m| matches!(m.kind, MediaKind::Series | MediaKind::AnimeSeries)) {
+        query.kind = Kind::Episode;
+        (query.season, query.episode) = (Some(1), Some(1));
+    }
+    sinephile_sources::elsewhere::ask(db, ctx.untrusted_http.clone(), &ctx.addons, &query).await
 }
 
 async fn ids_of(media: &MediaRepository<'_>, id: i64) -> Result<ExternalIds, DbError> {

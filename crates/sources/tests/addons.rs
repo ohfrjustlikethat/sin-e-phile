@@ -4,6 +4,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -13,6 +14,7 @@ use sinephile_persistence::repositories::SourceRepository;
 use sinephile_persistence::Db;
 use sinephile_sources::addons::{describe, fetch_manifest, install, installed, InstallError};
 use sinephile_sources::backends::{all, Context};
+use sinephile_sources::elsewhere;
 use sinephile_sources::registry::resolver_from;
 use source_protocol::{MediaQuery, PlayableStream, SourceError};
 
@@ -186,7 +188,10 @@ const STREMIO_STREAMS: &str = r#"{"streams":[
      "infoHash":"HASH40","fileIdx":2,
      "sources":["tracker:udp://tracker.example:6969/announce"]},
     {"name":"Loopback 480p","url":"https://cdn.example/nosferatu-480.mp4"},
+    {"name":"Example Plus","title":"Subscription","externalUrl":"https://plus.example/title/1"},
     {"name":"Trailer","ytId":"abc123"}]}"#;
+/// Questions the Stremio add-on below was asked.
+static SEEN: AtomicUsize = AtomicUsize::new(0);
 
 /// A made-up info hash, built at run time: the posture guard refuses a literal one.
 fn hash40() -> String {
@@ -210,6 +215,7 @@ async fn a_stremio_add_on_installs_and_answers_by_imdb_id() {
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             let routes = routes.clone();
+            SEEN.fetch_add(1, Ordering::SeqCst);
             thread::spawn(move || answer(stream, &routes));
         }
     });
@@ -266,7 +272,11 @@ async fn a_stremio_add_on_installs_and_answers_by_imdb_id() {
         .iter()
         .filter(|c| c.provenance.backend == "addon:org.example.loopback")
         .collect();
-    assert_eq!(ours.len(), 2, "the video-site id is left out");
+    assert_eq!(
+        ours.len(),
+        2,
+        "the video-site id and the page elsewhere are left out"
+    );
     let torrent = ours
         .iter()
         .find(|c| c.title.starts_with("Nosferatu.1922"))
@@ -279,6 +289,28 @@ async fn a_stremio_add_on_installs_and_answers_by_imdb_id() {
             trackers: vec!["udp://tracker.example:6969/announce".into()],
         }
     );
+
+    // The page it named came with the streams, and is kept: the add-on is not asked again (ADR-0069).
+    let asked = SEEN.load(Ordering::SeqCst);
+    let places = elsewhere::ask(&db, untrusted(), &ctx.addons, &query)
+        .await
+        .unwrap();
+    let said: Vec<_> = places.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(said, ["Example Plus"]);
+    assert_eq!(SEEN.load(Ordering::SeqCst), asked, "answered from memory");
+    // A title not searched for yet is asked about; one the add-on does not know is nowhere.
+    let mut other = MediaQuery::film("Unheard Of", Some(1923));
+    other.ids.imdb = Some("tt0000009".into());
+    let none = elsewhere::ask(&db, untrusted(), &ctx.addons, &other).await;
+    assert!(none.unwrap().is_empty());
+    assert_eq!(SEEN.load(Ordering::SeqCst), asked + 1);
+    // Switched off, it is not asked, and what it said is not shown.
+    SourceRepository::new(&db)
+        .set_enabled("addon:org.example.loopback", false)
+        .await
+        .unwrap();
+    let off = elsewhere::ask(&db, untrusted(), &ctx.addons, &query).await;
+    assert!(off.unwrap().is_empty());
 
     // A title without an IMDb id is not asked about at all.
     let unknown = resolver
