@@ -4996,3 +4996,54 @@ A list of twenty written as MyAnimeList exports it (its own spellings of the nam
 "Yotsuba to!"), brought into the whole catalogue: 18 of 20 found at first, **20 of 20** once a long vowel is found however it is
 spelt ("Zunousen", "Zunōsen") and a Japanese, Korean or Chinese novel is told from a light novel by its language. 19 stars,
 one waiting to be read, and how far each was read.
+
+### Page sizes (E4 of Phase 22, 2026-12-27)
+
+`tools/bench/baseline.json` was raised on purpose for two costs: every script together 779,839 to 883,095 bytes and every
+style sheet 58,932 to 65,061. The reader is new code, and is fetched when a book is first opened (84 kB of script, 27 kB
+packed, and 4 kB of styles). What the window loads to start grew 2.8% (690,406 to 709,480), within the gate, and its baseline stays.
+Nothing else tracked moved by more than 0.4%.
+
+### Regression check before merging Phase 26 (rule 13), 2026-12-27
+
+Every harness, release build of the branch (`11d05cc`; what follows it is tests and two fixes in reading alone), the same copy of the
+development data, against Phase 25's; and the ones that touch the catalogue again on a copy with this phase's 18,000 works in it:
+
+| Harness | Phase 25 | Now | With the works |
+|---|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 13.5 ms, 0.3276; meaning queries p95 16.6 ms | 43/43, 11.5 ms, 0.3276; 16.7 ms | 43/43, 10.2 ms, 0.3276; 15.4 ms (20.9 and 24.8 ms the first time, its files not yet read) |
+| `search` typos | 24 of 26 | 24 of 26 | 24 of 26 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | the same | |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same | the same |
+| `browse` slowest question | 1.87 ms | 1.63 ms | the same answers |
+| `switch` p95, empty / 650 films | 1.8 / 1.1 ms | 0.9 / 1.4 ms | |
+| `surprise` slowest press | 2.7 ms | 1.8 ms | 2.1 ms |
+| `taste` as shipped | lift 98x, 1.17x over popularity | the same | |
+| `update` slowest | 87.2 ms | 83.4 ms | |
+| `import` 600 films | 598 right, 0 wrong | the same | |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same | |
+| `advise` | 10/10 | the same | |
+| `modes` | E1 met, purity 96.6% | the same | |
+| `recommend` Recall@20 | +74.1% over popularity | the same | |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same | |
+| `views --from 1150 --ask` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same | |
+| `voice` | titles first 26/43, word accuracy 58.5% | the same | |
+| `voice --whisper <folder>` | titles first 33/43, word accuracy 72.9% | the same | |
+
+No regression.
+
+### Breaking the rules on purpose (26.8, 2026-12-27)
+
+One line of a rule changed at a time (a comparison turned round, a number changed, a condition dropped) and the crate's own tests
+run: 397 changes over twelve crates, then 241 others over seven of them once the first round's gaps were closed.
+
+| Round | Noticed | Not noticed |
+|---|---|---|
+| First, 397 | 283 | 114 |
+| Second, 241 | 183 | 58 |
+
+What went unnoticed was read line by line: most are chosen numbers, what only makes a thing quicker, or rules another crate's
+tests hold. The rest got a test. Writing those found three faults in the app itself, now fixed: a maker renamed on
+Wikidata kept the old name here for good; a chapter half fetched when the app closed stayed on the disk; an EPUB 2 that calls its
+contents file by the wrong kind had no contents.
