@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use sinephile_library::books::{adopt, choose, index, set_reading_folder};
+use sinephile_library::books::{adopt, choose, index, reading_folders, set_reading_folder};
 use sinephile_library::covers::Covers;
 use sinephile_library::identify::Cache;
 use sinephile_library::reading::{being_read, put_down, to_open};
@@ -212,6 +212,65 @@ async fn books_among_films_go_on_shelves_of_their_own() {
     std::fs::remove_file(s.at("x_final.cbz")).unwrap();
     s.scan().await;
     assert_eq!(s.shelves().await.len(), 4);
+}
+
+#[tokio::test]
+async fn a_novel_of_a_series_is_the_work_the_catalogue_has_or_a_volume_of_its_series() {
+    let s = Shelf::new().await;
+    let works = WorkRepository::new(&s.db);
+    works
+        .add(&[
+            listed(Form::Book, "The Lamp", "Ada Novelist"),
+            listed(Form::Book, "The Coast", "Ada Novelist"),
+        ])
+        .await
+        .unwrap();
+    let second = "<meta name=\"calibre:series\" content=\"The Coast\"/><meta name=\"calibre:series_index\" content=\"2\"/>";
+    let third = "<meta name=\"calibre:series\" content=\"The Coast\"/><meta name=\"calibre:series_index\" content=\"3\"/>";
+    novel(&s.at("a.epub"), "The Lamp", "Ada Novelist", second);
+    novel(&s.at("b.epub"), "Low Water", "Ada Novelist", third);
+    comic(&s.at("Harbour Lights c010.5.cbz"), "");
+    s.scan().await;
+    let mut found = Vec::new();
+    for on in works.shelf().await.unwrap() {
+        let work = works.work(on.work).await.unwrap().unwrap();
+        for part in works.parts(s.me, on.work).await.unwrap() {
+            found.push((
+                work.title.clone(),
+                part.name,
+                part.numbers.volume,
+                part.numbers.chapter,
+            ));
+        }
+    }
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    let of = |title: &str, part: &str, volume, chapter| {
+        (title.to_owned(), part.to_owned(), volume, chapter)
+    };
+    assert_eq!(
+        found,
+        [
+            of("Harbour Lights", "Chapter 10.5", None, Some(10.5)),
+            of("The Coast", "Low Water", Some(3.0), None),
+            of("The Lamp", "The Lamp", None, None),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_folder_is_one_of_books_until_somebody_says_it_is_not() {
+    let db = Db::in_memory().await.unwrap();
+    for (folder, reading, left) in [
+        (3, true, vec![3]),
+        (5, true, vec![3, 5]),
+        (3, true, vec![5, 3]),
+        (5, false, vec![3]),
+        (9, false, vec![3]),
+        (3, false, vec![]),
+    ] {
+        set_reading_folder(&db, folder, reading).await.unwrap();
+        assert_eq!(reading_folders(&db).await.unwrap(), left);
+    }
 }
 
 #[tokio::test]
