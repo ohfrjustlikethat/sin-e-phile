@@ -340,7 +340,18 @@ mod tests {
             offered("Night Ferry", Form::Comic, found.clone(), &[]).len(),
             2
         );
-        assert_eq!(offered("Night Ferry", Form::Manga, found, &[]).len(), 1);
+        assert_eq!(
+            offered("Night Ferry", Form::Manga, found.clone(), &[]).len(),
+            1
+        );
+        // The first issue of the second volume is that one, and not the first volume's.
+        let some = offered("Night Ferry", Form::Comic, found, &[]);
+        let second = part(7, at(Some(2.0), Some(1.0)), "Volume 2, Issue 1", false);
+        assert_eq!(
+            of(&some, &second, Some("en")).map(|o| o.numbers),
+            Some(second.numbers)
+        );
+        assert_eq!(together(vec![second], &some, Some("en")).len(), 2);
     }
 
     #[test]

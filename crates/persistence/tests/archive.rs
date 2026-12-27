@@ -434,6 +434,17 @@ async fn what_was_read_survives_a_different_installation() {
                 .await;
             assert_eq!(now.unwrap().as_deref(), Some(kept));
         }
+        // Rated since the archive was made: that stands. Rated before it: the archive's does.
+        for (halves, when, stands) in [(3, "2999-01-01", 3), (4, "2001-01-01", 9)] {
+            profiles.rate(me, known, Some(halves)).await.unwrap();
+            sqlx::query("UPDATE ratings SET rated_at = ?")
+                .bind(format!("{when}T00:00:00Z"))
+                .execute(new.pool())
+                .await
+                .unwrap();
+            Archiver::new(&new).import(me, &archive).await.unwrap();
+            assert_eq!(profiles.ratings_stored(me).await.unwrap()[0].1, stands);
+        }
         assert_eq!(profiles.setting("works.on_screen").await.unwrap(), None);
     }
 }
