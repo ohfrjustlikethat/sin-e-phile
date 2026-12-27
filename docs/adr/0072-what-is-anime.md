@@ -46,7 +46,7 @@ things were wrong with it:
 |---|---|---|
 | Time | 785 s | 23 s the first time, 13 s after |
 | Anime in the catalogue | 7,445 | 8,167 (6,245 of the list, 1,922 kept as drawn) |
-| Hand-checked mappings (E5) | 64 of 67 | 67 of 67, after three rows were judged again and three added (below) |
+| Hand-checked mappings (E5) | 61 of 67 | 67 of 67, after three rows were judged again and three added (below) |
 | Films filed as series | 1,062 | 0 |
 
 Three rows of `fixtures/anime/e5-hand-checked.tsv` changed, each because the question did. *Tokyo Ghoul* and *Initial D* were
