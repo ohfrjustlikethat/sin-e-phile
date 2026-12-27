@@ -105,3 +105,54 @@ async fn homes_most_voted_films_are_read_by_their_votes_whatever_is_thought_of_t
     let left = plan("kind").await;
     assert!(!left.contains("idx_media_items_votes"), "{left}");
 }
+
+#[tokio::test]
+async fn deleting_a_title_reads_no_table_that_grows_with_the_catalogue() {
+    // Migration 0054. SQLite asks every table that points at a title whether it points at the one that goes, and reads all
+    // of a table whose column has no index. These hold what people did, some thousands of rows at most; anything else that
+    // points at a title needs an index, or is written here with a reason.
+    let small = [
+        "playback_positions",
+        "watchlist_items",
+        "collection_items",
+        "review_candidates",
+        "match_memory",
+        "downloads",
+        "signals",
+        "dismissals",
+        "discovery_shown",
+        "ratings",
+        "season_ratings",
+        "continue_hidden",
+        "rate_skipped",
+        "title_tags",
+        "sync_links",
+        "sync_queue",
+        "sync_conflicts",
+        "followed_shows",
+        "series_playback",
+        "live_recordings",
+    ];
+    let db = Db::in_memory().await.expect("database");
+    let pointing: Vec<(String, String)> = sqlx::query_as(
+        "SELECT t.name, f.\"from\" FROM sqlite_master t JOIN pragma_foreign_key_list(t.name) f
+          WHERE t.type = 'table' AND f.\"table\" = 'media_items'",
+    )
+    .fetch_all(db.pool())
+    .await
+    .unwrap();
+    assert!(pointing.len() > 30, "{}", pointing.len());
+    let mut read_whole = Vec::new();
+    for (table, column) in pointing {
+        let ask = format!("EXPLAIN QUERY PLAN SELECT 1 FROM {table} WHERE {column} = ?");
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sinephile_persistence::fixed(ask))
+            .bind(1)
+            .fetch_all(db.pool())
+            .await
+            .unwrap();
+        if plan.iter().any(|step| step.3.starts_with("SCAN")) && !small.contains(&table.as_str()) {
+            read_whole.push(format!("{table}.{column}"));
+        }
+    }
+    assert!(read_whole.is_empty(), "{read_whole:?}");
+}

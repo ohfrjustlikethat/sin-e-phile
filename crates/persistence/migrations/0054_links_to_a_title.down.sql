@@ -1,0 +1,2 @@
+DROP INDEX idx_episode_numbering_series;
+DROP INDEX idx_item_neighbours_neighbour;
