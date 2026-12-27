@@ -4,7 +4,7 @@
 > `python tools/state/validate_state.py --progress` (`SPEC.md` §10.1, so the two
 > can never disagree). Edit the state file, then regenerate.
 
-**Spec version 4.13.0** · 23 session(s) completed · last updated 2026-12-27
+**Spec version 4.14.0** · 23 session(s) completed · last updated 2026-12-27
 
 ---
 
@@ -12,11 +12,11 @@
 
 **Phase 26 — Manga and Comics** (`in_progress`, branch `phase/26-manga`)
 
-1 of 8 exit criteria met with evidence.
+7 of 8 exit criteria met with evidence.
 
 > The author's instruction (2026-12-26): finish this phase, then report. Built ahead on phase/26-manga in a worktree while Phase 25's checks ran. The one author batch is carried here: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7; asked for together when the phase closes.
 
-### Subtasks — 7/10 complete
+### Subtasks — 10/10 complete
 
 - [x] **26.0** crates/reading: the book engine. CBZ, CBR, CB7, folders, PDF, EPUB, MOBI and AZW3, each opened, listed, drawn at a size and said why when it cannot be; a page's panels found. · `ba04595`
 - [x] **26.1** The catalogue of works: manga, webtoons, comics, light novels and the books the screen was made from, from Wikidata and Wikipedia, kept current; their meaning. · `362842c`
@@ -25,27 +25,34 @@
 - [x] **26.4** The Reading screen, a work's page, and reading in search, on Home, on a film's page, in the stats and in a profile's archive. · `c39fee7`
 - [x] **26.5** What to read from what was watched, and what to watch from what was read, measured on what was really made of what. · `c1ca581`
 - [x] **26.6** Reading progress to AniList and back, through the person's own access. · `4337d1f`
-- [ ] **26.7** Works from the person's own add-ons: a chapter asked for as an episode is.
-- [ ] **26.8** The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.
-- [ ] **26.9** docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close.
+- [x] **26.7** Works from the person's own add-ons: a chapter asked for as an episode is. · `9030f7b`
+- [x] **26.8** The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window. · `12d82a6`
+- [x] **26.9** docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close. · `12d82a6`
 
 ### Exit criteria
 
-- [ ] **E1** All listed formats open correctly, including malformed archives, without crashing.
-- [ ] **E2** Webtoon continuous scroll is smooth at 60 fps on Tier 0.
-- [ ] **E3** No database migration was required — proving the Phase 3 design was right.
+- [x] **E1** All listed formats open correctly, including malformed archives, without crashing.
+      - *Evidence:* cargo test -p sinephile-reading --test files (19 tests, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash.
+- [x] **E2** Webtoon continuous scroll is smooth at 60 fps on Tier 0.
+      - *Evidence:* docs/eval-results.md, 'A strip on the constrained test configuration' (2026-12-27, release build of c9018fb in its real window under python tools/tier0/launch.py: 4 GB, 2 CPUs, no hardware decode): 48 pictures of 800 by 2,400 scrolled at 3,000 and at 700 px a second for six seconds each: 0 of 2,819 frames over 16.7 ms, worst 14.8 ms, never a frame without the picture in the middle of the screen. node tools/uiaudit/controller.mjs --reading keeps watch: 0 of 359 frames over 25 ms on 19,000 px of sixty pages.
+- [x] **E3** No database migration was required — proving the Phase 3 design was right.
+      - *Evidence:* git diff --stat phase-25..HEAD -- crates/persistence/migrations is empty (f164989, 2026-12-27): the last migration is still 0052_live, Phase 25's. A work is a media_items row of a kind migration 0001 allowed, a volume or chapter an episodes row, a page a playback_positions row, a finished part a watch_events row; crates/persistence/tests/repository_surface.rs runs every repository method for them on that schema.
 - [x] **E4** Cross-media recommendations work and are demonstrably sensible.
       - *Evidence:* cargo run --release -p eval -- reading (c1ca581, 2026-12-27): of 3,178 films and shows made from a work, that work is the first of 14,891 for 44.0% and in the first ten for 65.0% (MRR 0.515; 0.461 where the names differ); of 268 manga, their film or show is first for 48.5% (MRR 0.527). Judged by hand over 18 titles named beforehand: 77 of 90 sensible to read, 71 of 90 to watch from works, 54 of 90 to read from films. docs/eval-results.md, Phase 26.
 - [ ] **E5** Reading progress syncs to AniList.
-- [ ] **E6** EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.
-- [ ] **E7** Guided View steps through panels on a fixture set with its detection accuracy measured and recorded, and falls back to page view where unsure.
-- [ ] **E8** Every reading surface and mode is usable with an Xbox controller alone.
+      - *Evidence:* Built and tested, not yet done with a real account. cargo test -p sinephile-sync --test anilist (16 tests: the_first_sync_adds_both_ways_and_the_second_changes_nothing, the_furthest_place_wins_on_either_side_and_what_ends_is_finished and others) runs it whole against a stand-in; the real server takes every question it asks as well formed (2026-12-27, without a sign-in: the reads answered, the writes refused only with 'Unauthorized.', where a deliberately broken one gets 'Unknown argument').
+- [x] **E6** EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.
+      - *Evidence:* cargo test -p sinephile-reading --test files (f164989, 2026-12-27): a_book_of_words_in_every_kind (EPUB, MOBI 6, AZW3), a_kindle_book_is_the_same_however_it_is_packed (unpacked, PalmDOC, HUFF/CDIC), a_comic_bound_as_a_book_is_a_comic (fixed-layout EPUB), what_is_sold_with_drm_is_refused_and_named (Adobe, Readium, Apple and Kindle protection, before anything else is read; nothing in the crate decrypts). Twenty real files of five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 and MOBI 6, all open with the same chapters at the same places (docs/eval-results.md, Phase 26).
+- [x] **E7** Guided View steps through panels on a fixture set with its detection accuracy measured and recorded, and falls back to page view where unsure.
+      - *Evidence:* docs/eval-results.md, Phase 26, Guided View: of 60 pages labelled by hand, the 29 held out from tuning are right on 26 (135 of 144 panels), all 60 on 52 with 1 shown whole; of 60 pages drawn by code, 52 right and 2 whole. cargo test -p sinephile-reading --test panels holds the numbers on fixtures/reading/panels, and a_page_with_no_panels_is_shown_whole the fallback.
+- [x] **E8** Every reading surface and mode is usable with an Xbox controller alone.
+      - *Evidence:* node tools/uiaudit/controller.mjs (f164989, 2026-12-27): the whole flow works with only a pad, 51 checks of it in Reading: the shelves, the list of every work, a work's page, one page, two, Guided View, a strip, set words, the options, the contents, a chapter from an add-on. The same by a pad in the real window, in TV mode.
 
 ---
 
 ## What's next
 
-Phase 26 (Reading) is being built on phase/26-manga. Done there and seen in the real window: the engine, the catalogue of works, the library, the reader, the Reading screen, search, Home and a film's page. Next: AniList progress (26.6), add-on chapters (26.7), then the audits (26.8): a panel fixture set in fixtures/reading, a strip at 60 fps and a pad pass in tools/uiaudit/controller.mjs. ADR-0067 and the SPEC amendment (six surfaces) go in with them.
+Close Phase 26 (merge phase/26-manga, tag phase-26, check CI), then report to the author: they asked to be involved after Phase 26. Phase 27 (Connected Playback) starts after their answer: read SPEC §15's entry and D112 first (2.9 MB left of the 200 MB installed).
 
 ---
 
@@ -87,7 +94,7 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
 | [x] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 2/4 |
 | [x] | 25 | Live Channels | D | 19 | 2 | 5/5 |
-| [~] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 1/8 |
+| [~] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 7/8 |
 | [ ] | 27 | Connected Playback | D | 11 | 2 | 0/5 |
 | [ ] | 28 | Hardening, Packaging, and Portfolio Finalisation | B | everything | 2–3 | 0/6 |
 
@@ -202,6 +209,10 @@ Legend: `[x]` complete · `[~]` in progress · `[!]` blocked · `[?]` awaiting r
 - **D106** (raised in Phase 23) WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there. DECIDED in Phase 24 (2026-12-26): not built there, because keeping face numbers taken from the film's own frames, even in memory, changes what ADR-0064 promises the author; it is on the author's list, with the choice of keeping the promise and the low recall, or allowing it for one sitting.
 - **D107** (raised in Phase 23) SEARCH WITHOUT THE MEANING FILES IS SLOW FOR A SENTENCE (found by Phase 23's regression check; older than it). A copy with no meaning files (a plain build before ADR-0050's download) answers a descriptive query from the words alone: the keyword half wants every word, finds nothing, and the typo tier (crates/persistence/src/repositories/search.rs, `fuzzy`) ORs every trigram of the sentence over the whole catalogue: p50 872 ms, p95 1,283 ms against E1's 80 ms, and the answers are noise. Plan (Phase 24): the typo tier only for what could be a title (few words), and for a longer query the rarest words by themselves (FTS5 vocabulary counts), so it is fast and says something sensible; measured by `eval search` with the meaning files moved away.
 - **D108** (raised in Phase 24) WASAPI UNDER-RUN 0.8 S AFTER THE SOUND DEVICE WAKES (seen while measuring Phase 24's E3, mpv's log at `v`): once a film, with files on this PC too, not every time, and with nothing being read or written meanwhile. Nobody has heard it: whether it is audible needs ears (docs/MANUAL_TESTS.md). If it is, the lever is a longer first buffer (`audio-buffer`) while the device wakes (ADR-0063).
+- **D109** (raised in Phase 26) KEEPING A WHOLE SERIES FROM AN ADD-ON IS NOT OFFERED (Phase 26, ADR-0068). A chapter is fetched to be read, into a cache of 4 GB (crates/downloads/src/chapters.rs), with the next one fetched while it is read; there is no tray of chapters to keep and no setting for the size. Films have both (Phase 24's season in one press). Wants: a keep button on a work's page that writes chapters into a folder of books, and the cache's size beside the streams' in Downloads, Settings.
+- **D110** (raised in Phase 26) GUIDED VIEW'S KNOWN MISSES (Phase 26 E7, docs/eval-results.md): leaning gutters with a balloon or a screen of dots against them (6 of 60 drawn pages), and newspaper pages whose panels touch (1 of 5 of 1908's right). A small detection model would do better; the open ones were trained on scans whose licence is not known. Shown whole where unsure, so the cost is a wrong step now and then.
+- **D111** (raised in Phase 26) READING, SMALL THINGS NOT BUILT (Phase 26): finding a word in an open book; opening a book by dropping its file on the window or from Explorer (video files have both); MyAnimeList's manga list can be read in and not written out (AniList takes the same file, and is kept in step); no Wikipedia article, no work, unless a file of it is here or it is on the person's AniList.
+- **D112** (raised in Phase 26) THE INSTALLED SIZE HAS 2.9 MB LEFT (Phase 26, tools/bundle/check_size.py): 197.1 MB of the 200 MB of ADR-0062, 115.5 of them the player. The exe went from 70.6 MB (Phase 22) to 81.6: code, spread over every crate (cargo-bloat: std 7.0, tokio 5.7, the commands 4.3, tauri 3.3 MB; the readers of books about 1.5), not one thing to take out. The build refuses past 200. Before the release (Phase 27 or 28), in this order: opt-level 2 for what is not measured, or "s" for the shell; an mpv build without the encoders and filters the app never uses; the budget itself is the author's.
 
 ---
 

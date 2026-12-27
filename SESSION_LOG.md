@@ -3168,3 +3168,41 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   and then removed.
 - **Next time**: the author's own list, on the author's own line, is still the only real test. It is in the batch of
   manual checks (docs/MANUAL_TESTS.md, Live).
+
+---
+
+## 2026-12-27 (later) — Phase 26: Manga and Comics, closed
+
+- **Built**: Reading, the app's sixth surface. A catalogue of 18,277 works from Wikidata (manga, webtoons, light novels,
+  comics, and the books the screen was made from), each described and placed by meaning; books on this PC in CBZ, CBR, CB7,
+  folders, PDF, EPUB, MOBI and AZW3, found, named and shelved; a reader for one page, two, a strip, Guided View panel by panel
+  and set words on five papers; chapters from the person's own add-ons; progress kept the same on AniList, and
+  MyAnimeList's list read in; what to read from what was watched and back, measured; reading in search, on Home and on a film's page.
+- **Numbers**: a strip on 4 GB and two CPUs drops no frame (worst 14.8 ms); Guided View right on 26 of 29 pages it was not
+  tuned on; twenty real Gutenberg files open in 4 to 25 ms; a MyAnimeList list of twenty matched 20 of 20.
+- **Spec amendments**: A52 to A54, SPEC 4.14.0 (ADR-0067: where the catalogue of works comes from, and that nothing is a
+  content source; ADR-0068: how books are kept, read and fetched). No migration was needed (E3): a work is a title, a
+  volume or chapter an episode, a page a place.
+- **Decisions**: in the two ADRs, and in docs/specs/reading.md. The ones worth knowing: DRM is refused, never removed; no cover is
+  fetched from anywhere; a chapter from an add-on is a 4 GB cache, not a collection; the furthest place wins and is never lowered,
+  here and on AniList; adult works stay on the list there; hate literature is never suggested and always findable.
+- **Found by using it**: "Go on: Chapter 1" to somebody 120 chapters in on their list elsewhere; a profile's archive carried
+  settings that belong to one copy of the catalogue; a private session's reading was kept; the keys list melted into the dark paper.
+  A last look at the finished build found chapters on this PC listed after
+  an add-on's issue 120, and covers with their titles cut off. All fixed.
+- **Carried**: E5 (AniList with a real account) to Phase 28: only the author's sign-in is missing.
+- **Regression**: none, against every harness of Phase 25, and again with the 18,000 works in the catalogue (docs/eval-results.md). 1,653 Rust tests
+  and 645 of the interface.
+
+### Phase 26 retrospective
+
+- **What worked**: labelling sixty comic pages by hand before writing the panel finder, and holding half back. Drawing pages in code
+  as well found a fault (a panel's border read as a gutter) that the scans had not.
+- **What did not**: suggestions of works were judged by eye for too long before there was a number. What knows the
+  answer (which film a work became) was there from the first day and should have been the first harness.
+- **What was learned**: a book is an episode. Fitting reading into the tables that were there, rather than beside them, gave search,
+  taste, history, the archive and the calendar for nothing, and one real cost: every query about "titles" had to be asked
+  whether it meant films.
+- **From breaking it on purpose**: 638 rules changed one at a time, in two rounds: 466 noticed. Of the rest most are chosen numbers; the others got a test,
+  and writing those found three faults in the app (a maker renamed at its source, a chapter half fetched at close, an old EPUB's contents).
+- **Next time**: the author's own shelf and their own AniList are the real tests; both are in docs/MANUAL_TESTS.md.

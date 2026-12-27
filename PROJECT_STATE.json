@@ -64,13 +64,13 @@
         "id": "26.8",
         "text": "The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.",
         "status": "complete",
-        "commit": null
+        "commit": "12d82a6"
       },
       {
         "id": "26.9",
         "text": "docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "12d82a6"
       }
     ],
     "exit_criteria": [
@@ -2973,13 +2973,13 @@
           "id": "26.8",
           "text": "The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.",
           "status": "complete",
-          "commit": null
+          "commit": "12d82a6"
         },
         {
           "id": "26.9",
           "text": "docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "12d82a6"
         }
       ],
       "note": "The author's instruction (2026-12-26): finish this phase, then report. Built ahead on phase/26-manga in a worktree while Phase 25's checks ran. The one author batch is carried here: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7; asked for together when the phase closes."
