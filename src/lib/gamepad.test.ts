@@ -520,6 +520,16 @@ describe("focus and the right stick, on a page (Phase 16)", () => {
     }
   });
 
+  it("a dialog's own heading is part of it, and Up reaches what is in it", () => {
+    document.body.innerHTML =
+      '<main><div role="dialog"><header><button id="close">Close</button></header><button id="copy">Copy</button></div></main>';
+    place(byId("close"), 300, 100, 60, 30);
+    place(byId("copy"), 280, 200, 80, 40);
+    byId("copy").focus();
+    expect(moveFocus("up")).toBe(true);
+    expect(document.activeElement?.id).toBe("close");
+  });
+
   it("a card unmounted under focus gives focus back to a card in view, only within the grace", () => {
     document.body.innerHTML =
       '<main><div id="rail"><button id="gone">a</button><button id="near">b</button>' +

@@ -34,6 +34,8 @@ const commands = {
   facesStatus: vi.fn(() => Promise.resolve({ allowed: false, ready: false, bytes: 0 })),
   titleRating: vi.fn(() => ok(null)),
   voiceStatus: vi.fn(() => ok({ available: false })),
+  castDevices: vi.fn(() => ok([] as object[])),
+  castStart: vi.fn(() => ok(null)),
 };
 vi.mock("@/lib/ipc", () => ({ commands }));
 const events = vi.hoisted(() => ({ on: {} as Record<string, (e: { payload: unknown }) => void> }));
@@ -138,6 +140,18 @@ describe("a room, over a page", () => {
     expect(screen.queryByText(/would not open a door/)).not.toBeInTheDocument();
   });
 
+  it("gives the focus back to whatever opened it", async () => {
+    await show("page");
+    say(MINE);
+    const chip = screen.getByRole("button", { name: "Watch together, 1 here" });
+    chip.focus();
+    fireEvent.click(chip);
+    const panel = await screen.findByRole("dialog", { name: "Watch together" });
+    await waitFor(() => expect(panel).toContainElement(document.activeElement as HTMLElement));
+    act(() => useUi.getState().panelBack?.());
+    expect(chip).toHaveFocus();
+  });
+
   it("is come into by a code, and what is wrong with one is said", async () => {
     commands.togetherJoin.mockImplementationOnce(() => no("A letter of the code is wrong or missing. Copy the whole of it."));
     await show("page");
@@ -145,6 +159,8 @@ describe("a room, over a page", () => {
     const code = await screen.findByLabelText("A friend's code");
     await waitFor(() => expect(screen.getByLabelText("Your name")).toHaveValue("Sam"));
     expect(screen.getByRole("button", { name: "Join them" })).toBeDisabled();
+    fireEvent.submit(screen.getByRole("form", { name: "Join a friend" }));
+    expect(commands.togetherJoin).not.toHaveBeenCalled();
     fireEvent.change(code, { target: { value: "ABCD-EFGX" } });
     fireEvent.click(screen.getByRole("button", { name: "Join them" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("A letter of the code is wrong");
@@ -161,7 +177,11 @@ describe("a room, over a page", () => {
     say({ ...THEIRS, film: { ...FILM, item: null } });
     expect(screen.getByRole("region", { name: "In a friend's room" })).toHaveTextContent("which your catalogue does not have");
     expect(screen.queryByRole("button", { name: "Watch it too" })).toBeNull();
-    // The host is offered nothing: it is their film.
+    // Nor is one who is watching something, and the host is offered nothing: it is their film.
+    say(THEIRS);
+    act(() => useUi.setState({ playing: { target: "C:/films/a.mkv", title: "Sunrise", mediaItemId: 7, start: null } }));
+    expect(screen.queryByRole("region", { name: "In a friend's room" })).toBeNull();
+    act(() => useUi.setState({ playing: null }));
     say(MINE);
     expect(screen.queryByRole("region", { name: "In a friend's room" })).toBeNull();
   });
@@ -212,6 +232,38 @@ describe("the player in a room", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Paused" })).toBeNull(), { timeout: 2000 });
     expect(commands.playerResumeVideo).toHaveBeenCalledWith(true);
     expect(commands.playerAction).not.toHaveBeenCalled();
+  });
+
+  it("does not flicker for a pause that is over at once, nor for a press on its way", async () => {
+    await show("player");
+    say(MINE);
+    film({ paused: true });
+    await new Promise((r) => setTimeout(r, 200));
+    film({ paused: false });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(commands.playerPauseStill).not.toHaveBeenCalled();
+  });
+
+  it("has its panel in the player, and not a page's over it", async () => {
+    act(() => useRoom.getState().show());
+    await show("player");
+    say(MINE);
+    expect(screen.queryByRole("dialog", { name: "Watch together" })).toBeNull();
+    say({ ...MINE, people: [ALEX, { ...SAM, watching: true }], waiting_for: ["Sam"] });
+    fireEvent.keyDown(window, { key: "w" });
+    const panel = await screen.findByRole("dialog", { name: "Watch together" });
+    expect(within(panel).getByText("loading")).toBeInTheDocument();
+  });
+
+  it("is not sent to a television while a friend is here, nor paused to be", async () => {
+    commands.castDevices.mockImplementation(() => ok([{ id: "tv", name: "Sitting room", model: null, chromecast: false }]));
+    await show("player");
+    say(MINE);
+    fireEvent.click(screen.getByRole("button", { name: "Play on" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Sitting room/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Leave the room first");
+    expect(commands.playerPauseStill).not.toHaveBeenCalled();
+    expect(commands.castStart).not.toHaveBeenCalled();
   });
 
   it("leaves the page alone when there is no room", async () => {
@@ -297,6 +349,7 @@ describe("what a room is said to be", () => {
     const third = { ...THEIRS, film: { title: "Dark", year: 2017, season: 1, episode: 3, length: null, item: null } };
     expect(news(THEIRS, third)).toEqual(["Alex is watching Dark, season 1 episode 3."]);
     expect(news(THEIRS, { ...THEIRS, film: { ...FILM, length: 5401 } })).toEqual([]);
+    expect(news(THEIRS, { ...THEIRS, said: [{ name: "Sam", text: "hello", mine: true }] })).toEqual([]);
   });
 
   it("finds the new lines when the oldest have been let go of", () => {

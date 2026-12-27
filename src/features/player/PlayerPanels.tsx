@@ -97,7 +97,9 @@ const small = "h-8 w-8 rounded-sm border border-line-strong text-[15px] text-ink
 
 export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerMenu(p, ref) {
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  const off = useRef<HTMLButtonElement>(null);
+  // On another screen there may be nothing to choose of the sound: a remote still has to begin somewhere.
+  useEffect(() => (first.current && !first.current.disabled ? first : off).current?.focus(), []);
   const [seconds, setSeconds] = useState(false);
   const audio = p.tracks.filter((t) => t.kind === "audio");
   const subs = p.tracks.filter((t) => t.kind === "sub");
@@ -160,7 +162,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
       </section>
       <section aria-label="Subtitles">
         <h2 className="label mb-1.5">Subtitles</h2>
-        <button type="button" className={row} onClick={() => p.onSubtitles(null)}>
+        <button type="button" ref={off} className={row} onClick={() => p.onSubtitles(null)}>
           <span className="text-ink">Off</span>
           {!subs.some((t) => t.selected) && <span className="label text-ink-faint">Now</span>}
         </button>

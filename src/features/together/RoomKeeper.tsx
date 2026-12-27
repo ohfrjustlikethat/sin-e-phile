@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/design-system";
 import { onEvent } from "@/lib/events";
@@ -33,14 +33,15 @@ export function RoomKeeper() {
 function RoomSide() {
   const box = useRef<HTMLDivElement>(null);
   const hide = useRoom((s) => s.hide);
+  // As it opens, not in the effect: by then what is in the panel has taken the focus.
+  const [from] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
-    const from = document.activeElement as HTMLElement | null;
     useUi.setState({ panelBack: () => useRoom.getState().hide() });
     return () => {
       useUi.setState({ panelBack: null });
       from?.focus();
     };
-  }, []);
+  }, [from]);
   return createPortal(
     <div className="fixed inset-0 z-40" style={{ background: "var(--scrim)" }} onClick={(e) => e.target === e.currentTarget && hide()}>
       <div

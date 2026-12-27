@@ -14,8 +14,9 @@
  * on-screen keyboard, A on the result, A on Play, A to pause, RT to seek, B to leave.
  * Each step asserts what the app did, and a screenshot of it is written to --out.
  *
- * Usage:  node tools/uiaudit/controller.mjs [--out <dir>] [--live | --reading]
- *         --live runs only Live Channels (live.mjs), --reading only Reading (reading.mjs), for working on them.
+ * Usage:  node tools/uiaudit/controller.mjs [--out <dir>] [--live | --reading | --connected]
+ *         --live runs only Live Channels (live.mjs), --reading only Reading (reading.mjs), --connected only another
+ *         screen and a friend (connected.mjs), for working on them.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
@@ -26,11 +27,12 @@ import { extname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { FAKE } from "./fake.mjs";
 import { servedPage } from "./fakeReading.mjs";
+import { connectedByPad } from "./connected.mjs";
 import { liveByPad } from "./live.mjs";
 import { readingByPad } from "./reading.mjs";
 
 const ARGS = process.argv.slice(2);
-const ONLY = ARGS.includes("--live") ? "Live" : ARGS.includes("--reading") ? "Reading" : null;
+const ONLY = ARGS.includes("--live") ? "Live" : ARGS.includes("--reading") ? "Reading" : ARGS.includes("--connected") ? "Films" : null;
 const OUT = ARGS.includes("--out") ? ARGS[ARGS.indexOf("--out") + 1] : "tools/uiaudit/out/controller";
 
 const freePort = () =>
@@ -375,7 +377,8 @@ const steerToButton = async (label) => {
 
 /** A page expression for the form control whose <label> reads `label`. */
 const fieldByLabel = (label) => `(() => { const l = [...document.querySelectorAll("label")]
-  .find((x) => x.textContent.trim() === ${JSON.stringify(label)}); return l ? document.getElementById(l.htmlFor) : null; })`;
+  .find((x) => x.textContent.trim() === ${JSON.stringify(label)}); return l ? document.getElementById(l.htmlFor)
+  : [...document.querySelectorAll("input")].find((x) => x.getAttribute("aria-label") === ${JSON.stringify(label)}); })`;
 
 /** Steer the D-pad to whatever the page expression `find` returns. */
 const steerToEl = async (find, what) => {
@@ -417,11 +420,12 @@ const typeOnPad = async (text) => {
 };
 
 /** Phase 16 E7: a field filled by pad: the D-pad to it, A for the keyboard, the keys, Menu. */
-const fillByPad = async (label, text) => {
+const fillByPad = async (label, text, typed) => {
   await steerToEl(fieldByLabel(label), `the "${label}" field`);
   await press(B.A);
   await waitFor(() => evalJs(`!!document.querySelector('[aria-label="On-screen keyboard"]')`), "the keyboard", 20);
   await typeOnPad(text);
+  await typed?.();
   await press(B.MENU);
   await waitFor(() => evalJs(`!document.querySelector('[aria-label="On-screen keyboard"]')`), "the keyboard to close", 20);
   return evalJs(`${fieldByLabel(label)}()?.value`);
@@ -455,6 +459,15 @@ flow: try {
     await press(B.A);
     if (ONLY === "Reading") {
       await readingByPad(KIT);
+      break flow;
+    }
+    if (ONLY === "Films") {
+      const card = `[...document.querySelectorAll("[data-pad-grid] button")].find((b) => (b.getAttribute("aria-label") ?? "").startsWith("Sunrise"))`;
+      await waitFor(() => evalJs(`!!${card}`), "the Films index", 25);
+      await evalJs(`${card}.focus()`);
+      await press(B.A);
+      await waitFor(() => evalJs(`!!document.querySelector("main article h1")`), "a film's page", 25);
+      await connectedByPad(KIT);
       break flow;
     }
     await waitFor(() => evalJs(`!!document.querySelector('section[aria-label="Live Channels"]')`), "Live", 25);
@@ -1358,6 +1371,7 @@ flow: try {
   check(((await active())?.text ?? "").startsWith("Sunrise"), `the D-pad reaches a title in the Films index (${(await active())?.text})`);
   await press(B.A);
   await waitFor(titleShown, "the film's page from the index", 25);
+  await connectedByPad(KIT);
   await steerToButton("F. W. Murnau");
   check((await active())?.text === "F. W. Murnau", "the D-pad reaches the director under Directed by");
   await press(B.A);

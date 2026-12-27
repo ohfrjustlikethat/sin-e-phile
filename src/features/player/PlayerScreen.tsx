@@ -516,6 +516,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   useEffect(() => setStill(null), [playing]);
   const castTo = useCallback(
     async (to: ScreenView): Promise<string | null> => {
+      // Said before the frame is taken, which would pause the film for the friend too.
+      if (room) return "You are watching with a friend, and another screen cannot be kept in step. Leave the room first.";
       const seen = still || awayNow.current ? null : await commands.playerPauseStill("pause").catch(() => null);
       const frame = still ?? (seen?.status === "ok" ? seen.data : null);
       const sent = await commands.castStart(to.id, filmId, barTitle);
@@ -526,7 +528,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       setPanel(null);
       return null;
     },
-    [still, filmId, barTitle],
+    [room, still, filmId, barTitle],
   );
   const playHere = useCallback(async () => {
     setPanel(null);
