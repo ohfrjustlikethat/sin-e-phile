@@ -70,6 +70,59 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 
+# Phase 27 (D112): 0.2 MB were left of the 200. What waits for a window, a network or a person is made small and not fast;
+# what is measured (search, the database, the taste model, the player, books' pages) keeps its speed.
+[profile.release.package.sin-e-phile]
+opt-level = "s"
+
+[profile.release.package.tauri]
+opt-level = "s"
+
+[profile.release.package.tauri-runtime]
+opt-level = "s"
+
+[profile.release.package.tauri-runtime-wry]
+opt-level = "s"
+
+[profile.release.package.tauri-utils]
+opt-level = "s"
+
+[profile.release.package.wry]
+opt-level = "s"
+
+[profile.release.package.tao]
+opt-level = "s"
+
+[profile.release.package.sinephile-cast]
+opt-level = "s"
+
+[profile.release.package.sinephile-together]
+opt-level = "s"
+
+[profile.release.package.sinephile-metadata-api]
+opt-level = "s"
+
+[profile.release.package.sinephile-sync]
+opt-level = "s"
+
+[profile.release.package.sinephile-desktop]
+opt-level = "s"
+
+[profile.release.package.sinephile-downloads]
+opt-level = "s"
+
+[profile.release.package.sinephile-imports]
+opt-level = "s"
+
+[profile.release.package.sinephile-live]
+opt-level = "s"
+
+[profile.release.package.sinephile-sources]
+opt-level = "s"
+
+[profile.release.package.source-protocol]
+opt-level = "s"
+
 [profile.dev]
 debug = "line-tables-only"
 
