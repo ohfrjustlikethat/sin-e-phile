@@ -77,6 +77,7 @@ async fn one_device_is_answered_and_no_other() {
     assert!(
         got.contains("Access-Control-Allow-Origin: *")
             && got.contains("transferMode.dlna.org: Streaming")
+            && got.contains("contentFeatures.dlna.org: DLNA.ORG_OP=01;")
     );
     assert!(server.was_asked());
     // The player's own server says none of that to anybody.
@@ -103,7 +104,9 @@ async fn a_film_being_made_is_sent_as_it_comes() {
     let url = server.publish_flow("made", made.clone());
     let head = ask(TV, &url, &GET.replace("GET", "HEAD")).await.unwrap();
     assert!(
-        head.starts_with("HTTP/1.1 200") && head.contains("Accept-Ranges: none"),
+        head.starts_with("HTTP/1.1 200")
+            && head.contains("Accept-Ranges: none")
+            && head.contains("contentFeatures.dlna.org: DLNA.ORG_OP=00;"),
         "{head}"
     );
     assert_eq!(

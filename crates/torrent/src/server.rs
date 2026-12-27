@@ -335,6 +335,13 @@ pub fn byte_range(header: Option<&str>, len: u64) -> Result<Option<(u64, u64)>, 
     Ok(Some(span))
 }
 
+/// What a television reads before it lets anybody seek: whether any part may be asked for (`OP`), and whether this is
+/// the file itself (`CI`).
+const ANY_PART: &str =
+    "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000";
+const FROM_THE_START: &str =
+    "DLNA.ORG_OP=00;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000";
+
 async fn serve(mut socket: TcpStream, host: &Host) -> io::Result<()> {
     let mut buf = Vec::with_capacity(1024);
     let read_head = async {
@@ -402,6 +409,9 @@ async fn serve(mut socket: TcpStream, host: &Host) -> io::Result<()> {
     let content_range = format!("bytes {start}-{end}/{len}");
     let mut headers = vec![("Content-Type", ctype.as_str()), ("Accept-Ranges", "bytes")];
     headers.extend(guest);
+    if host.guest.is_some() {
+        headers.push(("contentFeatures.dlna.org", ANY_PART));
+    }
     if status == 206 {
         headers.push(("Content-Range", content_range.as_str()));
     }
@@ -442,6 +452,9 @@ async fn pour(
     );
     for (k, v) in guest {
         head.push_str(&format!("{k}: {v}\r\n"));
+    }
+    if !guest.is_empty() {
+        head.push_str(&format!("contentFeatures.dlna.org: {FROM_THE_START}\r\n"));
     }
     if !request.old {
         head.push_str("Transfer-Encoding: chunked\r\n");
