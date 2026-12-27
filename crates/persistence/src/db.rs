@@ -64,6 +64,46 @@ impl std::fmt::Debug for Db {
 /// and the schema it expects travel together, always.
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
+/// How often a connection that waits to write looks whether it may, and how many times at that pace: some 4 seconds.
+const LOOK_EVERY: std::time::Duration = std::time::Duration::from_millis(2);
+const QUICK_LOOKS: std::ffi::c_int = 2_000;
+/// After that every 50 ms, 200 times: it gives up after some 15 seconds.
+const SLOW_LOOK: std::time::Duration = std::time::Duration::from_millis(50);
+const LOOKS: std::ffi::c_int = QUICK_LOOKS + 200;
+
+/// SQLite asks this while somebody else writes: 1 to look again, 0 to give up. Its own way of waiting looks ten times a
+/// second, and a background job lets go for less than that between two batches: a person's write saw none of the gaps, and
+/// failed after five seconds.
+unsafe extern "C" fn look_again(
+    _: *mut std::ffi::c_void,
+    looks: std::ffi::c_int,
+) -> std::ffi::c_int {
+    if looks >= LOOKS {
+        return 0;
+    }
+    std::thread::sleep(if looks < QUICK_LOOKS {
+        LOOK_EVERY
+    } else {
+        SLOW_LOOK
+    });
+    1
+}
+
+/// Have a connection wait its turn to write as [`look_again`] does, on sqlx's own thread for it.
+async fn patient(connection: &mut sqlx::SqliteConnection) -> Result<(), sqlx::Error> {
+    let mut handle = connection.lock_handle().await?;
+    // SAFETY: the handle is open and locked for as long as `handle` lives, and the function keeps and reads nothing, so it
+    // may be called on any thread for as long as the connection does.
+    unsafe {
+        libsqlite3_sys::sqlite3_busy_handler(
+            handle.as_raw_handle().as_ptr(),
+            Some(look_again),
+            std::ptr::null_mut(),
+        );
+    }
+    Ok(())
+}
+
 impl Db {
     /// Open (creating if absent), apply PRAGMAs, and migrate to the latest version.
     pub async fn open(path: &Path) -> Result<Self, DbError> {
@@ -88,7 +128,7 @@ impl Db {
             // magnitude on bulk insert for durability nobody here needs.
             .synchronous(SqliteSynchronous::Normal)
             // Without this, concurrent writers fail instantly with SQLITE_BUSY
-            // instead of waiting their turn.
+            // instead of waiting their turn. While a connection opens; `patient` after.
             .busy_timeout(std::time::Duration::from_secs(5))
             // SQLite does NOT enforce foreign keys unless asked, per connection.
             // Every schema constraint below is decorative without it.
@@ -98,6 +138,7 @@ impl Db {
             // SQLite serialises writes regardless of pool size, but readers do run
             // concurrently under WAL, so a small pool is genuinely useful.
             .max_connections(8)
+            .after_connect(|connection, _| Box::pin(patient(connection)))
             .connect_with(options)
             .await?;
 
@@ -141,17 +182,42 @@ impl Db {
         Ok(db)
     }
 
-    /// Appendix F, I65: SQLite's own upkeep, at exit: `PRAGMA optimize` (statistics for the queries this run made, a
-    /// bounded amount of analysis), then the write-ahead log folded into the database and truncated, so the next launch
-    /// opens a file with nothing to replay.
+    /// Appendix F, I65: SQLite's own upkeep, at exit: the write-ahead log folded into the database and truncated, so the
+    /// next launch opens a file with nothing to replay. What its planner goes by is [`Db::count_for_plans`]'s, never a
+    /// sample taken here.
     pub async fn care_at_exit(&self) -> Result<(), DbError> {
-        sqlx::query("PRAGMA analysis_limit = 400")
-            .execute(&self.pool)
-            .await?;
-        sqlx::query("PRAGMA optimize").execute(&self.pool).await?;
         sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
             .execute(&self.pool)
             .await?;
+        Ok(())
+    }
+
+    /// What SQLite's planner chooses its indexes by, counted in full (when: [`crate::care::count_due`]).
+    ///
+    /// `PRAGMA optimize` stops at a sample, and a sample of a column with five values in three million rows says a
+    /// thousand rows have each. It then reads 600,000 films to find the 200 most voted, 2 to 6 s, on Home, where the index
+    /// by votes has them first. The whole of it is 5.4 s for the development catalogue, and one index at a time holds
+    /// up a write for 0.7 s at the most.
+    pub async fn count_for_plans(&self) -> Result<(), DbError> {
+        let names: Vec<String> = sqlx::query_scalar(
+            "SELECT COALESCE(i.name, t.name) FROM pragma_table_list t
+               LEFT JOIN sqlite_master i ON i.type = 'index' AND i.tbl_name = t.name
+              WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT LIKE 'sqlite_%'",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        let mut connection = self.pool.acquire().await?;
+        sqlx::query("PRAGMA analysis_limit = 0")
+            .execute(&mut *connection)
+            .await?;
+        for name in names {
+            let statement = format!("ANALYZE \"{}\"", name.replace('"', "\"\""));
+            let since = std::time::Instant::now();
+            sqlx::query(crate::fixed(statement))
+                .execute(&mut *connection)
+                .await?;
+            self.make_way(since).await;
+        }
         Ok(())
     }
 
@@ -166,6 +232,15 @@ impl Db {
         } else {
             rows
         })
+    }
+
+    /// After a background job's write, begun at `since`: a gap for whoever else waits to write, if it kept them long enough to
+    /// be worth one. A job that takes the lock again at once is never seen to have let go of it, and a person's own small
+    /// write then waits for the whole job, or gives up.
+    pub async fn make_way(&self, since: std::time::Instant) {
+        if since.elapsed() > std::time::Duration::from_millis(20) {
+            tokio::time::sleep(std::time::Duration::from_millis(8)).await;
+        }
     }
 
     /// A transaction that writes, holding the write lock from its start: another writer is waited for, up to the busy

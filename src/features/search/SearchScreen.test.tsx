@@ -125,6 +125,16 @@ describe("SearchScreen backfill", () => {
     expect(useUi.getState().detail).toBe(10);
   });
 
+  it("keeps titles of the very name best known first, whatever kind they are", () => {
+    const found = [
+      hit(1, "One Piece", "anime_series", "exact_title"),
+      hit(2, "One Piece", "film", "exact_title"),
+      hit(3, "One Piece: Strong World", "series"),
+      hit(4, "One Piece Film: Red", "film"),
+    ];
+    expect(filmsFirst(found).map((h) => h.id)).toEqual([1, 2, 4, 3]);
+  });
+
   it("shows one grid, films first, each other kind marked (round 9)", async () => {
     commands.search.mockReturnValue(
       ok({

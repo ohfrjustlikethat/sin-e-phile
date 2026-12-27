@@ -571,6 +571,37 @@ async fn descriptions_come_back_as_plain_text_by_id() {
 }
 
 #[tokio::test]
+async fn when_the_next_episodes_air_comes_back_for_those_that_have_one() {
+    // ADR-0072: every season of every followed show in one question.
+    let transport = FakeTransport::new();
+    // The last pushed is the first answered.
+    transport.push(Response::new(
+        200,
+        r#"{"data":null,"errors":[{"message":"Too Many Requests."}]}"#,
+    ));
+    transport.push(Response::new(
+        200,
+        r#"{"data":{"Page":{"media":[
+            {"id":21,"nextAiringEpisode":{"airingAt":1806840000,"timeUntilAiring":8490979,"episode":1181}},
+            {"id":22,"nextAiringEpisode":null}
+        ]}}}"#,
+    ));
+    let client = AniList::new(&transport).await;
+    let got = client.next_airings(&[21, 22]).await.unwrap();
+    assert_eq!(got.len(), 1);
+    assert_eq!(
+        (got[0].0, got[0].1.episode, got[0].1.airing_at),
+        (21, 1181, 1_806_840_000)
+    );
+    assert!(
+        client.next_airings(&[21]).await.is_err(),
+        "what went wrong is no empty answer"
+    );
+    assert!(client.next_airings(&[]).await.unwrap().is_empty());
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
 async fn recommendations_come_back_best_first_without_the_voted_down() {
     // ADR-0054 step 3: what AniList's people recommend beside an anime, no key.
     let transport = FakeTransport::new();

@@ -1,0 +1,31 @@
+[package]
+name = "sinephile-together"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Watching with a friend: a room by code, two players kept in step, and a word between them (Phase 27, ADR-0071)."
+
+# The timing rules (`step`) are pure, so a test plays a 90-minute film through them in a moment. The film itself is never
+# sent: each person plays their own.
+
+[dependencies]
+# Noise's own handshake, keyed by the room's code. Only the one suite used is built.
+snow = { version = "=0.10.3", default-features = false, features = ["use-curve25519", "use-chacha20poly1305", "use-sha2", "use-getrandom", "std"] }
+rand = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+socket2 = "0.6"
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
+tracing = "0.1"
+
+[dev-dependencies]
+# The friend in examples/ plays for real.
+sinephile-player = { path = "../player" }
+tokio = { version = "1", features = ["rt-multi-thread", "test-util"] }
+
+[[bin]]
+name = "sinephile-relay"
+path = "src/bin/relay.rs"

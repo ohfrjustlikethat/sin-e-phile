@@ -18,6 +18,8 @@ struct Desktop {
     display: Option<win::KeepAwake>,
     /// The PC itself, while a channel is recorded; and what wakes it for the next recording.
     recording: Option<win::KeepAwake>,
+    /// The PC itself, while a film is on another screen: this one may sleep.
+    away: Option<win::KeepAwake>,
     alarm: Option<win::Alarm>,
     awake: Awake,
     status: Option<win::Status>,
@@ -54,6 +56,9 @@ pub fn setup(app: &AppHandle) {
     let recording = win::KeepAwake::system()
         .inspect_err(|error| tracing::warn!(%error, "system request unavailable"))
         .ok();
+    let away = win::KeepAwake::system()
+        .inspect_err(|error| tracing::warn!(%error, "system request unavailable"))
+        .ok();
     let alarm = win::Alarm::new()
         .inspect_err(
             |error| tracing::warn!(%error, "no timer; this PC is not woken for a recording"),
@@ -63,6 +68,7 @@ pub fn setup(app: &AppHandle) {
         media,
         display,
         recording,
+        away,
         alarm,
         awake: Awake::default(),
         status: None,
@@ -77,7 +83,7 @@ fn on_button(app: &AppHandle, button: win::Button) {
     let paused = app
         .state::<AppState>()
         .player()
-        .map(|rt| rt.player.state().paused);
+        .map(|rt| super::cast::paused().unwrap_or_else(|| rt.player.state().paused));
     let intent = match button {
         B::Play if paused == Some(true) => json!({ "kind": "toggle_pause" }),
         B::Pause if paused == Some(false) => json!({ "kind": "toggle_pause" }),
@@ -110,13 +116,19 @@ fn now_seconds() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// The player's state, a few times a second: the display kept awake or not (I18), the flyout's play state.
-pub fn player_tick(app: &AppHandle, open: bool, paused: bool) {
+/// The player's state, a few times a second: the display kept awake or not (I18), the flyout's play state. With the film
+/// on another screen (`away`) it is the PC that is kept awake, and not its display.
+pub fn player_tick(app: &AppHandle, open: bool, paused: bool, away: bool) {
     let mut guard = DESKTOP.lock().expect("desktop");
     let Some(d) = guard.as_mut() else {
         return;
     };
-    let awake = d.awake.update(open, paused, now_seconds());
+    let awake = d.awake.update(open && !away, paused, now_seconds());
+    if let Some(r) = d.away.as_mut() {
+        if let Err(error) = r.keep_awake(away) {
+            tracing::warn!(%error, "system request");
+        }
+    }
     if let Some(r) = d.display.as_mut() {
         if let Err(error) = r.keep_awake(awake) {
             tracing::warn!(%error, "display request");

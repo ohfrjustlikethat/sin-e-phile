@@ -19,9 +19,15 @@
 # Recorded because a fixture whose failures are quietly edited away until it passes is
 # worth nothing, and the next person needs to know which rows were revised and why.
 #
+# THREE ROWS WERE JUDGED AGAIN on 2026-12-27, when the mapping came to be by number (Wikidata, ADR-0072) and no longer by
+# name. Tokyo Ghoul and Initial D had been refusals, because two titles carry each name; by number nothing is ambiguous,
+# and tt3741634 and tt0385426 are the 2014 series and First Stage. Attack on Titan Season 2 had been IMDb's nearly empty
+# record of that name (tt6450560); its number belongs to the show, as the numbers of its other seasons do.
+# Three were added, of what names had matched wrongly until then: each is a famous film's name on something else.
+#
 # `expect` is what the pipeline must produce:
 #   match       - the AniList entry must map to exactly this IMDb id
-#   ambiguous   - the matcher must REFUSE; several catalogue entries are equally good
+#   ambiguous   - nothing may be mapped: a title here has its name, or several have, and is not it
 #   claimed     - resolves correctly, but an earlier entry of the same series holds
 #                 the mapping (AniList lists seasons separately, IMDb often does not)
 #   conflict    - refused because the years disagree by more than the tolerance
@@ -89,10 +95,13 @@ anilist_id	imdb_id	expect	title	why_it_is_here
 112151	tt11032374	match	Demon Slayer: Mugen Train	film tied to a series — an E5-named case
 113415	tt12343534	match	Jujutsu Kaisen	split-cour shonen
 131573	tt14331144	match	Jujutsu Kaisen 0	film tied to a series — an E5-named case
-20605	-	ambiguous	Tokyo Ghoul	2014 series and 2015 Root A both carry "Tokyo Ghoul"
+20605	tt3741634	match	Tokyo Ghoul	2014 series and 2015 Root A both carry "Tokyo Ghoul"
 21355	tt5607616	match	Re:Zero	the 2016 Re-Edit shares the title; a later form resolves it
-20958	tt6450560	match	Attack on Titan Season 2	IMDb DOES hold a separate, sparse season-2 record
+20958	-	claimed	Attack on Titan Season 2	a season of the show, though IMDb holds a sparse record of its name
 108632	-	conflict	Re:Zero 2nd Season	season 2 is 2020, the catalogue series is 2016
-185	-	ambiguous	Initial D	First Stage 1998 and Second Stage 1999 both carry the title
+185	tt0385426	match	Initial D	First Stage 1998 and Second Stage 1999 both carry the title
 112641	-	claimed	Kaguya-sama season 3	split-cour: resolves to the series season 1 already holds
 99147	-	claimed	Shingeki no Kyojin Season 3	split-cour, and season 2 has its own IMDb record while 3 does not
+8939	-	ambiguous	Bohemian Rhapsody	a drawn music video; the 2018 film was called a series for it
+98437	-	claimed	Overlord II	the second season; without the II it is "Overlord", 2018, a film
+7296	-	ambiguous	La Strada	a drawn music video called that in English; Fellini's film was called a series for it

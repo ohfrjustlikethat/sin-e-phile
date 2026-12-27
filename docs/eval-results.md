@@ -5047,3 +5047,158 @@ What went unnoticed was read line by line: most are chosen numbers, what only ma
 tests hold. The rest got a test. Writing those found three faults in the app itself, now fixed: a maker renamed on
 Wikidata kept the old name here for good; a chapter half fetched when the app closed stayed on the disk; an EPUB 2 that calls its
 contents file by the wrong kind had no contents.
+
+---
+
+## Phase 27 — Connected Playback
+
+### Converting for another screen (E2, 2026-12-27, release build, development machine)
+
+The shipped libmpv, writing Matroska or fragmented MP4 to a pipe (`cargo run --release -p sinephile-player --example make`); times are
+from asking to the first byte, and for twenty seconds of film.
+
+| What | First byte | 20 s of film | Encoder |
+|---|---|---|---|
+| 1080p H.265 in 10 bits, to H.264 | 0.04–0.21 s | 1.1 s | libx264 |
+| the same | | 0.8 s | the processor's, through Windows |
+| the same | | 0.9 s | the graphics card's |
+| 4K HDR to 1080p SDR | | 3 s of film in 0.7 s (1.8 s when it is tone mapped before it is made smaller) | the graphics card's |
+
+Nothing is written to the disk. A film goes as it is whenever the screen takes it: `crates/cast/src/plan.rs` has the whole of the
+decision as one table, and `docs/specs/connected.md` 1 the reasons it can give.
+
+### Two players kept together (E3, 2026-12-27)
+
+By the rules alone, with made clocks and a made network, ninety minutes in under a second (`cargo test -p sinephile-together --test evening`):
+
+| Evening | Worst apart |
+|---|---|
+| two sound cards 0.02% apart, 5 to 60 ms each way with jitter | under 0.15 s |
+| the same with pauses, skips and films slow to load, six seeds | under 0.5 s |
+
+And with real players: each with its own libmpv and its own copy of one 94-minute film, the shipped code on both sides, every packet between
+them held 30 to 110 ms by a proxy that changes its mind. Both write where they are by the same clock; what is compared, once a second, is
+the film's time on each at the same moment. "While playing" leaves out the pauses and the three seconds around a skip.
+
+| Evening, while playing | Compared | Worst apart | 99 in 100 under | Median |
+|---|---|---|---|---|
+| **ninety minutes, two `crates/together/examples/friend.rs`**, five things done on the way: two pauses, two skips, one leaves and comes back | 5,337 times over 90.2 min | **0.139 s** | 0.027 s | 0.016 s |
+| fifty-five minutes, the app's own window and a friend | 1,077 times | 0.170 s | 0.058 s | 0.027 s |
+
+Of all 5,409 comparisons of the ninety minutes, nothing left out, four were over half a second: at the start, and in the one second of each skip,
+when one of the two had moved and the other not yet. The PC was compiling and testing
+during much of the ninety minutes. The window's evening ended at minute 55 because somebody used the PC; the friend was told, and their film
+went on.
+
+### The catalogue refreshed as the app does it (2026-12-27)
+
+A copy of the author's catalogue last refreshed on 2026-11-16, with IMDb's files of 2026-12-27: 20,919 titles and 2,953 episodes added in
+126 s, and 33 s to make the file small again. *Avengers: Doomsday* (243,709 votes) and *Dune: Part Three* (111,189) were in it.
+
+### What is anime (ADR-0072, 2026-12-27)
+
+On the same copy (`ingest anime`, `ingest verify-anime`):
+
+| | AniList's list, by name | Wikidata's, by number |
+|---|---|---|
+| Time | 785 s | 23 s the first time, 13 s after |
+| Films filed as series | 1,062 (88 with 1,000 votes and more) | 0 |
+| Called anime and are not | 234, *Bohemian Rhapsody* the best known | 0 found |
+| Anime it did not know | 956, *Hunter x Hunter* (2011) the best known | see ADR-0072 |
+| Hand-checked mappings (Phase 4's E5) | 61 of 67 | **67 of 67** |
+
+### A question that read the whole catalogue (2026-12-27)
+
+What of a profile has no name outside this copy, asked twice for each daily copy: 31.3 s to 0.002 s, by starting from what was
+touched (`archive.rs`, `NOT_CARRIED`). Found in the log of the ninety-minute evening.
+
+### Home's most voted films, and what SQLite was told (2026-12-27)
+
+`PRAGMA optimize` on exit took its statistics from a sample, and the sample said 1,070 titles have each kind where 662,166 do on
+average. SQLite then read every film to find the 200 most voted, for Home, twice a launch. On the evening's copy of the catalogue:
+
+| | Time |
+|---|---|
+| The question, by the sampled statistics | 1.98 s warm, 2.9 to 6.6 s cold |
+| The same, counted in full or held to the votes (`+kind`) | under 0.001 s |
+| Counting everything, 117 indexes and tables | 5.4 s, 0.74 s for the longest |
+
+No harness had shown it: they run on copies of a catalogue whose statistics had once been counted in full.
+
+### How long a person waits while the catalogue works (2026-12-27)
+
+A small write ten times a second beside each background job, on a copy of 4.1 GB (`python tools/bench/waits.py <copy> target/release/ingest
+<job>`; the tool's own VACUUM at the end, which the app never runs, left out). Before, the app's connections looked ten times a second and
+gave up after five; the "before" waits were taken with sixty seconds of patience, so some of them were refusals.
+
+| Job | Before | After |
+|---|---|---|
+| the refresh, nothing new, 1.1 million ratings | p95 1.31 s, worst 9.13 s | p95 0.11 s, worst 0.17 s |
+| the refresh, with 20,000 titles to add | | p95 0.11 s, worst 0.53 s |
+| the list of anime, first time | worst 7.81 s | worst 0.05 s |
+| MovieLens' neighbours, 989,600 rows | worst 9.62 s | worst 0.08 s |
+| the search index, 92,000 titles | | p95 0.08 s, worst 0.81 s |
+| episodes and their seasons | | worst 0.52 s |
+| countries, and what there is to read | | worst 0.01 s |
+| counting for the plans, in the app | 5.58 s for one write | a gap after each of the 117 |
+
+The refresh takes longer for it: 174 s with 20,000 titles to add, where the first run above took 126 for as many, on a quieter PC. It writes ten
+times as often and stands aside each time, and nobody waits for the refresh itself.
+
+Deleting a title (migration 0054, two indexes, 28 MB): 146 ms to 0.17 ms. The 20,000 were deleted from the copy in 6 s; without the indexes the
+same had not finished after 16 minutes.
+
+### A title of the very name, below films nobody knows (2026-12-27)
+
+Searching "one piece" put the series (375,235 votes) seventh: the engine had it first, and the page then moved every film of that name before
+it, down to one with no votes. Seen in the real window; `eval search` asks the engine and could not. Now the page keeps the engine's order among
+titles of the name that was typed (`SearchScreen.test.tsx`, "keeps titles of the very name best known first").
+
+### Breaking the rules on purpose (27.3, 2026-12-27)
+
+One rule taken out at a time and the tests run; whatever was not noticed got a test, and was taken out again.
+
+| Rules of | First round | After the tests it asked for |
+|---|---|---|
+| casting (`crates/cast`) | 36 of 40 noticed | three of the other four; the last is asked twice (a server that gives no part of a file says so in two ways) |
+| the room (`crates/together`) | 24 of 38 | all 20 of those worth holding |
+| the interface, by mouse, keyboard and pad | 25 of 36 | all 14 of those worth holding |
+| what is anime, and the two slow questions | 26 of 28 | the year a show is asked about by; the other only saves reading a file again |
+| the statistics | 3 of 4 | the other only makes one index at a time of one table |
+
+Left alone on purpose: chosen numbers (how long a panel waits before it hides, how many may queue at a relay), and what only saves work.
+
+### Regression check before merging Phase 27 (rule 13), 2026-12-27
+
+Every harness, release build of the branch (`480beb9`; what follows it is documents and one label), a fresh copy of the development data, against
+Phase 26's; and what touches the catalogue again after `ingest anime` had put this phase's list on it:
+
+| Harness | Phase 26 | Now | With the list of anime |
+|---|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 11.5 ms, 0.3276; meaning queries p95 16.7 ms | 43/43, 13.4 ms, 0.3276; 16.9 ms (30.3 and 36.0 the first time, its files not yet read) | 43/43, 14.5 ms, 0.3276; 18.1 ms |
+| `search` typos | 24 of 26 | 24 of 26 | 24 of 26 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 | |
+| `subs` | 80/80, false accepts 0/10 | the same | |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same | the same, after one label was put right (below); 0.58% before it |
+| `browse` slowest question | 1.63 ms | 1.62 ms | 1.87 ms |
+| `switch` p95, empty / 650 films | 0.9 / 1.4 ms | 1.3 / 1.5 ms | |
+| `surprise` slowest press | 1.8 ms | 2.1 to 4.2 ms in four runs | 4.5 ms |
+| `taste` as shipped | lift 98x, 1.17x over popularity | the same | |
+| `update` slowest | 83.4 ms | 102.4 to 103.9 ms in four runs (83 to 105 since Phase 19; under 2,000) | |
+| `import` 600 films | 598 right, 0 wrong | the same | |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same | |
+| `advise` | 10/10 | 9/10 twice (at least 8): the swarm of four at 0.88 MB/s for a film that needs 0.8, as in Phases 19 to 22 | |
+| `modes` | E1 met, purity 96.6% | the same | |
+| `recommend` Recall@20 | +74.1% over popularity | the same | |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same | |
+| `views --from 1150 --ask` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same | |
+| `voice` | titles first 26/43, word accuracy 58.5% | the same | |
+| `voice --whisper <folder>` | titles first 33/43, word accuracy 72.9% | not run: nothing it uses changed (`crates/whisper`, `crates/voice`, `tools/eval`) | |
+
+No regression.
+
+**One label put right.** `[Hikari Example] Mushoku Tensei - 23` was labelled `?`, "cannot honestly be identified", and asked about. Wikidata's list gives
+the show that short name, so it is now recognised at once: the only work of the name, and its first season has 23 episodes. Counted by the old label
+that is a third false-confident answer in 513 (0.58%); it is the right one, and the label now says so, as nine others were put right in Phase 12.
+
+Tests: 1,734 in Rust, 687 of the page.

@@ -20,7 +20,7 @@ use crate::job::JobError;
 pub enum Expect {
     /// Must map to exactly this IMDb id.
     Match,
-    /// The matcher must refuse: several catalogue entries are equally good.
+    /// Nothing may be mapped: a title has its name, or several have, and is not it.
     Ambiguous,
     /// Resolves correctly, but an earlier entry of the same series holds the mapping.
     Claimed,

@@ -4,7 +4,7 @@
 > `python tools/state/validate_state.py --progress` (`SPEC.md` §10.1, so the two
 > can never disagree). Edit the state file, then regenerate.
 
-**Spec version 4.15.0** · 23 session(s) completed · last updated 2026-12-27
+**Spec version 4.16.0** · 23 session(s) completed · last updated 2026-12-27
 
 ---
 
@@ -14,13 +14,13 @@
 
 0 of 5 exit criteria met with evidence.
 
-> The author asked to be involved after Phase 26, so their answers to that report come first. 2.9 MB is left of the 200 MB an installed copy may take (D112): FFmpeg is not in the installer, and transcoding for a Chromecast has to come from what is there or be fetched on request.
+> The author's answer to the report after Phase 26 was "your call on all of it"; the calls are in SESSION_LOG.md. The shipped libmpv converts (ADR-0070), so nothing is added to the installer for it. No real television or Chromecast is at hand: made ones in the tests, and E1 waits for the author.
 
 ### Subtasks — 0/5 complete
 
-- [ ] **27.0** Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.
-- [ ] **27.1** Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.
-- [ ] **27.2** Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.
+- [~] **27.0** Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.
+- [~] **27.1** Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.
+- [~] **27.2** Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.
 - [ ] **27.3** All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on this PC, every rule seen to fail; judged in the real window.
 - [ ] **27.4** docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.
 
@@ -36,7 +36,7 @@
 
 ## What's next
 
-First act on the author's answers to the report after Phase 26 (what was asked: docs/MANUAL_TESTS.md, "The batch after Phase 26"). Then 27.0 on branch phase/27-connected-playback, from docs/phases/phase-27-connected-playback.md: create crates/cast/src/lib.rs with DLNA discovery (SSDP) and AVTransport control, tested against a renderer made in its own tests; measure what libmpv's FFmpeg can encode before planning the Chromecast, since the installer has 2.9 MB of room (D112).
+Phase 27, branch phase/27-connected-playback: the engines are in crates/cast, crates/together and crates/player/src/make.rs. Wire them: src-tauri/src/commands/cast.rs (cast_devices, cast_start, cast_stop; while casting, state_loop reports the other screen and player_action goes to it), then src-tauri/src/commands/together.rs, then src/features/cast and src/features/together, by docs/adr/0070-another-screen.md and 0071-watching-together.md.
 
 ---
 

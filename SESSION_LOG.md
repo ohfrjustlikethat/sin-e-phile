@@ -3206,3 +3206,50 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
 - **From breaking it on purpose**: 638 rules changed one at a time, in two rounds: 466 noticed. Of the rest most are chosen numbers; the others got a test,
   and writing those found three faults in the app (a maker renamed at its source, a chapter half fetched at close, an old EPUB's contents).
 - **Next time**: the author's own shelf and their own AniList are the real tests; both are in docs/MANUAL_TESTS.md.
+
+---
+
+## 2026-12-27 (evening) — Phase 27: Connected Playback, closed
+
+- **Built**: a film sent to a DLNA television or a Chromecast and driven from here with the player's own controls, as it is
+  whenever the screen takes it and otherwise converted as it is watched by the libmpv the app already ships, with the reason
+  shown; Watch Together, two to eight people each with their own copy, met by a code over a sealed line with no server, and an
+  optional relay of 300 lines; where else a title can be watched, on its page; what is anime from Wikidata, by number, every week.
+- **Numbers**: two players over ninety minutes and a slow line, at most 0.139 s apart while playing, 0.016 typically (the app's own window 0.170 s over fifty-five); converting
+  twenty seconds of 1080p takes about one; a daily copy's slowest question from 31 seconds to 2 milliseconds.
+- **Spec amendments**: A55 (ADR-0069, a title says where else it can be watched), A56 and A57 (ADR-0070 and ADR-0071, how a film is
+  converted and how two PCs meet), A58 (ADR-0072, what is anime). SPEC 4.17.0.
+- **The author**: "your call on all of it", to the four questions of the report after Phase 26. The calls: (1) AniList is no longer
+  read whole, only asked about what a person opens or follows; built (ADR-0072). (2) D106: a film's own faces may be used for
+  naming who is on screen, held in memory for one sitting; allowed, not built here, Phase 28's to take or leave. (3) No real
+  screen was assumed: everything was built against made ones, and E1 is carried. (4) Phase 27 at once.
+- **Asked and not done**: a list of add-ons that stream copyrighted films, shows and comics. The document in the author's Videos folder
+  holds free and licensed places only. Nothing of it is in the repository, and nothing in it may be (§2.1).
+- **Asked and answered**: whether new films keep arriving. Yes: at every launch and every hour the app looks for IMDb's new files. A copy
+  six weeks behind took in 20,919 titles and 2,953 episodes in 126 seconds.
+- **Found by using it**: the window closed itself when WebView2 made scrolling a promise and an effect returned it; the
+  wrong person named for a skip a slow film made; "Resume" offered for what had just played; a pad with nowhere to go in the
+  player's panels; films filed as series, *Bohemian Rhapsody* and *La Strada* among 1,062; the daily copy's 31 seconds. All fixed.
+- **Carried**: E1 (a real television and a real Chromecast) to Phase 28. A Samsung Smart Monitor on the author's network answers as a
+  screen and said what it plays; nothing was put on it, because it is somebody's screen.
+- **Found by measuring**: while the catalogue refreshed, a person's own small write waited up to nine seconds and was refused after five: a job
+  held the database's one place for a writer while it read its files. Now a job asks for it last and lets go often: 0.17 s at worst. Home's most
+  voted films took 2 to 6.6 seconds, for statistics SQLite had sampled (A59). Deleting a title read 1.5 million rows (migration 0054).
+- **Found by looking**: "one piece" put the series of 375,000 votes seventh, behind films of ten votes and none; fixed.
+- **The installed size**: 199.8 of 200 MB with this phase in it, 189.5 after compiling the shell for size (D112).
+- **Improvements**: Phase 27 had none of its own. I31 (rename and organise, Phase 21's) was found neither done nor carried at that phase's close; it
+  is Phase 28's now, to be built or declined there.
+- **Somebody used the test window** at about 13:56 for two minutes: a test copy with a profile called "probe". Nothing they did there is in their
+  own app, and it could not be opened meanwhile, because only one runs at a time.
+- **Regression**: none in quality; every harness on a fresh copy, and again with the list of anime on it (docs/eval-results.md). 1,734 tests in Rust, 687 of the page.
+
+### Phase 27 retrospective
+
+- **What worked**: rules with no clock of their own. Ninety minutes of two drifting players run in a second as a test, so the
+  long evening in the real window only had to confirm them. And a proxy that holds packets back, instead of trusting one PC's own speed.
+- **What did not**: following what the player was told rather than what it did. The first version named the wrong person whenever
+  a film was slow to load; the fix was to remember each order until the player is seen to have obeyed.
+- **What was learned**: read an app's log after a long run even when nothing went wrong. The 31-second question had been
+  there since Phase 3 and no test was ever slow enough to show it.
+- **From breaking it on purpose**: of the room's 38 rules only 24 were held by a test the first time, and of the interface's 36 only 25; all that are worth holding now are.
+- **Next time**: ask what a service's terms allow before the first version, not twenty-three phases later (ADR-0072).

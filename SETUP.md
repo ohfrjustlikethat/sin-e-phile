@@ -145,6 +145,21 @@ own tuner's software. **The app comes with none and suggests none.**
   In a book, **A** goes on, **LB / RB** turn whole pages, **LT / RT** change chapter, the **right stick** looks closer, **X** is
   Guided View and **Y** lists the pages.
 
+### 14. A television or a Chromecast (optional)
+
+- **Have it on the same network** as this PC, and switched on. In the player, **Play on** lists what answers.
+- **Windows' firewall asks once** whether to let sin·e·phile be reached on private networks: say yes, or the television cannot
+  fetch the film. If you said no, change it under **Windows Security → Firewall → Allow an app**.
+- Your network must be marked **private** in Windows (**Settings → Network → its properties**).
+
+### 15. Watching with a friend (optional)
+
+- You both need sin·e·phile and **your own copy** of the film. **Watch together** is on a film's page and in the player (**W**).
+  One opens a room and sends the code; the other pastes it.
+- It goes through your router, which is asked to open a door for as long as the room is open (**UPnP**; most routers have it on).
+  The app says when that did not work. Then either the friend opens the room instead, or one of you runs the relay
+  (`docs/specs/connected.md`, section 3) and writes its address under **Settings → Network → Watch together**.
+
 ---
 
 ## Checking it all

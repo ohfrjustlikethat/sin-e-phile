@@ -34,8 +34,10 @@ time = { version = "0.3", features = ["formatting", "parsing", "macros", "serde"
 tracing = "0.1"
 windows-sys = { version = "0.61.2", features = ["Win32_Security_Cryptography", "Win32_Foundation"] }
 unicode-normalization = "0.1"
+# How a connection waits its turn to write (`db::patient`). sqlx's own version of it, and pinned with it.
+libsqlite3-sys = { version = "=0.40.0", default-features = false }
 # Already in the tree through sqlx's runtime; `try_join!` runs the browse index's four reads at once (Phase 19).
-tokio = { version = "1", features = ["macros"] }
+tokio = { version = "1", features = ["macros", "time"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

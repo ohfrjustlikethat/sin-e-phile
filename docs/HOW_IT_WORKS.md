@@ -312,24 +312,24 @@ me." And who notices when you did not like it.
 
 ### The catalogue ✅ `Phase 4`
 
-**2,702,737 titles**, ingested from the IMDb datasets and AniList on this machine, with
+**2,702,737 titles**, ingested from the IMDb datasets on this machine, with
 **no API key of any kind** — 855,703 of them in a "core tier" that also carries cast,
-crew and alternative titles, plus 539,817 episodes and 7,391 anime cross-mapped to
-AniList and MyAnimeList.
+crew and alternative titles, plus 539,817 episodes and 6,245 anime, by Wikidata's list, with
+their numbers at AniList and MyAnimeList.
 
 The interesting part is not the size, it is what the pipeline refuses to do.
 
-**It refuses to guess.** Matching AniList to IMDb has no shared identifier — only
-titles and years — and the catalogue contains 568 items called `home` and 486 called
-`alone`. So when two candidates are equally good the matcher **reports the ambiguity
-rather than picking one**: a missed anime is a mildly worse listing, but a wrong one
-attaches *Fullmetal Alchemist*'s episodes to *Brotherhood* and nothing downstream ever
-notices. 187 entries are refused on those grounds and every refusal is written to a
-file for a human to check.
+**It refuses to guess.** The catalogue contains 568 items called `home` and 486 called
+`alone`, so what is anime is not decided by a name. Wikidata holds each title's number at
+IMDb beside its number at AniList, and those two are joined and nothing else (ADR-0072).
+It began otherwise: until Phase 27 AniList's list was matched by title and year, which
+made *Bohemian Rhapsody* a series, for a drawn music video of that name.
 
 **It refuses to be interrupted destructively.** Every stage is resumable, and a
 checkpoint is committed *in the same transaction as the work it describes* — so a
-process killed mid-run resumes exactly, never duplicating and never skipping.
+process killed mid-run resumes exactly, never duplicating and never skipping. A step also gives way:
+only one thing can write to the database at a time, so it works out what to write first, writes a
+little, and lets whoever is waiting in before it goes on.
 
 **Every scope decision was measured rather than predicted.** Four size predictions
 early in the phase were wrong in both directions, so the practice changed: load a
@@ -510,6 +510,17 @@ pages near the one looked at, through an address only the app answers, and finds
 between them (`panels.rs`). A story is turned into numbers by the films' model, so what to read comes from what was
 watched, and the other way (`crates/taste/src/reading.rs`). A chapter can come from an add-on the person installed, into a
 cache; AniList is kept in step both ways (`docs/specs/reading.md`, `docs/specs/sync.md` 6, ADR-0067, ADR-0068).
+
+### Another screen, and a friend ✅ `Phase 27`
+
+**A television or a Chromecast** is asked for on the home network when "Play on" is opened (`crates/cast`). The film goes to it
+from a small server on this PC that answers only that device, as it is whenever the screen can play it, and otherwise
+converted as it is watched by the same libmpv that plays it here, with the reason shown (`plan.rs`,
+`crates/player/src/make.rs`). While it is there, what the page hears of the player is that screen, so every control is the
+one there was. **Watching together** is a sealed line between two PCs, opened by a code that says where the other is and holds
+the key (`crates/together`): one player leads, the others measure how far off they are and walk it off a few per cent
+faster or slower, and the film itself is never sent. There is no server; a relay anybody can run is there for two homes whose
+routers let nobody in. How it all fits: `docs/specs/connected.md`, ADR-0070, ADR-0071.
 
 ### Windows itself ✅ `Phase 21`
 

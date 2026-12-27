@@ -5,10 +5,12 @@ import { useUi } from "@/lib/store";
 
 /**
  * The film that was playing when the app last closed (ADR-0044, E12), offered once at the top of the page: Resume opens
- * it and plays from its place; Not now lets it go (it is still in Continue watching).
+ * it and plays from its place; Not now lets it go (it is still in Continue watching). Playing anything answers it too.
  */
 export function ResumeOffer({ film }: { film: Film | null }) {
   const [shown, setShown] = useState(film !== null);
+  const playing = useUi((s) => s.playing !== null);
+  if (playing && shown) setShown(false);
   if (!film || !shown) return null;
   const done = () => {
     forgetFilm();

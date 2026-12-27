@@ -24,11 +24,11 @@ ingest — offline dataset ingestion (SPEC.md Phase 4)
                            core-tier titles. Needs `ingest imdb` first.
   ingest normalise         backfill titles.normalised, which anime matching and
                            Phase 5's exact-title search both need
-  ingest anime [--pages N] match the AniList catalogue onto ours and promote what
-                           matches to anime_film/anime_series. Needs `ingest
-                           normalise` first. --pages bounds the run; pages come
-                           most-popular-first, so a bounded run is the useful
-                           part of the catalogue rather than an arbitrary slice.
+  ingest anime             what is anime, from Wikidata's list (ADR-0072): marks it
+                           anime_film/anime_series, with its numbers at AniList and
+                           MyAnimeList and those of its seasons (what the app does
+                           weekly). `ingest normalise` and `search-index` afterwards
+                           make its new names searchable.
   ingest episodes          load episodes: media_items, episodes, seasons and
                            episode_numbering. --measure reports what the dataset
                            holds and writes nothing. --min-votes N also loads
@@ -150,14 +150,7 @@ async fn main() -> Result<(), JobError> {
         "credits" => credits(&db, &dir.join("datasets")).await,
         "akas" => akas(&db, &dir.join("datasets")).await,
         "normalise" => normalise(&db).await,
-        "anime" => {
-            let pages = args
-                .iter()
-                .position(|a| a == "--pages")
-                .and_then(|i| args.get(i + 1))
-                .and_then(|n| n.parse::<i64>().ok());
-            anime(&db, pages).await
-        }
+        "anime" => anime(&db, &dir.join("datasets")).await,
         "episodes" => {
             let min_votes = args
                 .iter()
@@ -547,94 +540,21 @@ async fn akas(db: &Db, datasets: &Path) -> Result<(), JobError> {
     Ok(())
 }
 
-/// Match the AniList catalogue onto ours (subtask 4.4).
-async fn anime(db: &Db, max_pages: Option<i64>) -> Result<(), JobError> {
-    use std::sync::Arc;
-    use std::time::Instant;
-
-    let unnormalised = sinephile_catalogue::normalise::remaining(db).await?;
-    if unnormalised > 0 {
-        // Failing loudly beats matching against a catalogue that is only partly
-        // searchable: a NULL normalised form is invisible to the matcher, so the run
-        // would "succeed" with a silently depressed match rate.
-        eprintln!(
-            "ingest: {unnormalised} titles have no normalised form. Run `ingest normalise` first."
-        );
-        std::process::exit(2);
-    }
-
-    let unmatched = db
-        .path()
-        .parent()
-        .unwrap_or(std::path::Path::new("."))
-        .join("anilist-unmatched.tsv");
-
-    let started = Instant::now();
-    let transport: Arc<dyn sinephile_metadata_api::Transport> =
-        Arc::new(sinephile_metadata_api::HttpTransport::new());
-    let client = Arc::new(sinephile_metadata_api::AniList::owned(transport).await);
-
-    let mut job = Job::begin(db, "anilist").await?;
-    if job.is_resuming().await? {
-        tracing::info!("resuming a previous run");
-    }
-    let report =
-        sinephile_catalogue::anime::ingest(&mut job, client, max_pages, Some(&unmatched)).await?;
-    job.finish().await?;
-
+/// What is anime, from Wikidata's list (ADR-0072), whether or not it is due.
+async fn anime(db: &Db, datasets: &Path) -> Result<(), JobError> {
+    let started = std::time::Instant::now();
+    let transport = sinephile_metadata_api::HttpTransport::new();
+    let wiki = sinephile_metadata_api::Wikipedia::new(&transport).await;
+    let today = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| (d.as_secs() / 86_400) as i64);
+    let did = sinephile_catalogue::anime::list(db, datasets, &wiki, today).await?;
     println!();
-    println!("  {} AniList entries seen", report.seen);
-    println!(
-        "  {} matched ({:.1}%)",
-        report.matched,
-        report.match_rate() * 100.0
-    );
-    println!("      {} exact title and year", report.exact_title_and_year);
-    println!(
-        "      {} title only, year unknown",
-        report.exact_title_year_unknown
-    );
-    println!("      {} season-aware", report.season_aware);
-    println!(
-        "  {} already claimed by an earlier entry",
-        report.already_claimed
-    );
-    println!("  {} not in catalogue", report.not_in_catalogue);
-    println!("  {} ambiguous (refused)", report.ambiguous);
-    println!("  {} year conflict", report.year_conflict);
+    println!("  {} anime of the list are in the catalogue", did.held);
+    println!("  {} have a number at AniList", did.numbered);
+    println!("  {} were not called anime before", did.gained);
+    println!("  {} were, and are not", did.lost);
     println!("  {:.0}s", started.elapsed().as_secs_f64());
-
-    // The unmatched list is the deliverable for exit criterion E5, which hand-checks
-    // fifty. The file is the real artefact; this is a legible summary of it.
-    //
-    // SPREAD, not the first twenty-five. The sweep is year-ascending, so the first
-    // unmatched entries are all obscure shorts from the 1950s — a sample of the sweep
-    // order rather than of the catalogue, and useless for the cases E5 actually names.
-    println!(
-        "
-  what did NOT match, spread across the whole sweep:"
-    );
-    for entry in report.unmatched_spread(25) {
-        let name = if entry.romaji.is_empty() {
-            &entry.english
-        } else {
-            &entry.romaji
-        };
-        println!("    {name:<48}  {}", entry.reason);
-    }
-    println!(
-        "
-  all {} written to {}",
-        report.unmatched.len(),
-        unmatched.display()
-    );
-    println!(
-        "
-  a sample of what DID match:"
-    );
-    for (title, form, id) in report.matched_samples.iter().take(25) {
-        println!("    {title:<48}  on {form:?} -> item {id}");
-    }
     println!();
     Ok(())
 }

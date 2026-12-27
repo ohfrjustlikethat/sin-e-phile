@@ -388,7 +388,7 @@ pub async fn load(
     job: &mut Job<'_>,
     links: std::sync::Arc<Vec<(i64, i64)>>,
 ) -> Result<(), JobError> {
-    job.run_step("movielens.links", move |tx, cursor| {
+    job.run_step("movielens.links", move |turn, cursor| {
         let links = std::sync::Arc::clone(&links);
         Box::pin(async move {
             let from: usize = cursor.as_deref().and_then(|c| c.parse().ok()).unwrap_or(0);
@@ -396,7 +396,7 @@ pub async fn load(
                 return Ok(Batch::finished(0));
             }
             let end = (from + 5_000).min(links.len());
-            insert(tx, &links[from..end]).await?;
+            insert(turn.tx().await?, &links[from..end]).await?;
 
             Ok(if end >= links.len() {
                 Batch::finished((end - from) as i64)
@@ -472,10 +472,11 @@ pub async fn load_children(
     job: &mut Job<'_>,
     ids: std::sync::Arc<Vec<i64>>,
 ) -> Result<(), JobError> {
-    job.run_step("movielens.children", move |tx, cursor| {
+    job.run_step("movielens.children", move |turn, cursor| {
         let ids = std::sync::Arc::clone(&ids);
         Box::pin(async move {
             let from: usize = cursor.as_deref().and_then(|c| c.parse().ok()).unwrap_or(0);
+            let tx = turn.tx().await?;
             if from == 0 {
                 sqlx::query("INSERT INTO genres (name) VALUES ('Children') ON CONFLICT DO NOTHING")
                     .execute(&mut **tx)

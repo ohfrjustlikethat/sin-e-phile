@@ -14,6 +14,7 @@ import { SeriesSection, UpNext } from "./SeriesSection";
 import { useSetWatched } from "./Watched";
 import { ICONS, RoundAction } from "./RoundAction";
 import { ListsAction } from "./ListsAction";
+import { TogetherAction } from "@/features/together";
 import { FollowAction } from "./FollowAction";
 import { RandomEpisode } from "./RandomEpisode";
 import { StreamsPanel } from "./StreamsPanel";
@@ -271,6 +272,7 @@ export function DetailScreen() {
             <WatchlistAction id={d.id} />
             <ListsAction id={d.id} />
             <FollowAction id={d.id} />
+            <TogetherAction />
             <RandomEpisode id={d.id} show={d.title} />
           </div>
           <WhereToWatch id={d.id} ready />
@@ -606,6 +608,7 @@ function TitleActions({
         aria-haspopup="dialog"
         onClick={onStreams}
       />
+      <TogetherAction />
       {get.isError && (
         <p className="basis-full text-sm text-danger" role="alert">
           {get.error.message}

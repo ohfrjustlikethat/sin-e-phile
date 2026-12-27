@@ -14,12 +14,17 @@
 //!    `Content-Range`; a range past the end is `416`. Phase 7 E5 compares every byte.
 //! 4. **One request per connection** (`Connection: close`). mpv's HTTP client opens a
 //!    new connection per seek anyway, and it keeps the server free of keep-alive state.
+//!
+//! Phase 27 (ADR-0070) adds the one exception to the first rule: [`StreamServer::start_for`], a server of its own for a
+//! film sent to another screen. It listens on the home network and **answers that one device**: a connection from any
+//! other address is closed without a word. It lives as long as the film is on that screen.
 
 use std::collections::HashMap;
 use std::future::Future;
 use std::io::{self, SeekFrom};
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -32,7 +37,8 @@ use tokio::net::{TcpListener, TcpStream};
 pub trait ReadSeek: AsyncRead + AsyncSeek + Send + Unpin {}
 impl<T: AsyncRead + AsyncSeek + Send + Unpin> ReadSeek for T {}
 
-pub type OpenFuture<'a> = Pin<Box<dyn Future<Output = io::Result<Box<dyn ReadSeek>>> + Send + 'a>>;
+pub type OpenFuture<'a> =
+    Pin<Box<dyn Future<Output = io::Result<Box<dyn AsyncRead + Send + Unpin>>> + Send + 'a>>;
 
 /// What the server serves at one address.
 pub trait Source: Send + Sync + 'static {
@@ -41,8 +47,21 @@ pub trait Source: Send + Sync + 'static {
         self.len() == 0
     }
     fn content_type(&self) -> &str;
-    /// A fresh reader per request: two seeks in flight must not share a position.
+    /// A fresh reader per request, standing at `from`: two seeks in flight must not share a position.
+    fn open(&self, from: u64) -> OpenFuture<'_>;
+}
+
+/// Something made as it is sent (a film being converted, Phase 27): it has no length, no part of it can be asked for,
+/// and each request has it from its beginning.
+pub trait Flow: Send + Sync + 'static {
+    fn content_type(&self) -> &str;
     fn open(&self) -> OpenFuture<'_>;
+}
+
+#[derive(Clone)]
+enum Route {
+    Whole(Arc<dyn Source>),
+    Flow(Arc<dyn Flow>),
 }
 
 /// A file on disk — what a finished torrent is served from (see `Engine`).
@@ -58,10 +77,11 @@ impl Source for DiskFile {
     fn content_type(&self) -> &str {
         content_type_for(&self.path.to_string_lossy())
     }
-    fn open(&self) -> OpenFuture<'_> {
+    fn open(&self, from: u64) -> OpenFuture<'_> {
         Box::pin(async move {
-            let f = tokio::fs::File::open(&self.path).await?;
-            Ok(Box::new(f) as Box<dyn ReadSeek>)
+            let mut f = tokio::fs::File::open(&self.path).await?;
+            f.seek(SeekFrom::Start(from)).await?;
+            Ok(Box::new(f) as _)
         })
     }
 }
@@ -80,6 +100,7 @@ pub fn content_type_for(name: &str) -> &'static str {
         Some("ts" | "m2ts") => "video/mp2t",
         Some("mpg" | "mpeg") => "video/mpeg",
         Some("ogv") => "video/ogg",
+        Some("vtt") => "text/vtt",
         _ => "application/octet-stream",
     }
 }
@@ -88,19 +109,44 @@ pub fn content_type_for(name: &str) -> &'static str {
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const HEADER_TIMEOUT: Duration = Duration::from_secs(10);
 
-type Routes = Arc<Mutex<HashMap<String, Arc<dyn Source>>>>;
+type Routes = Arc<Mutex<HashMap<String, Route>>>;
+
+/// What every connection is answered from.
+#[derive(Clone)]
+struct Host {
+    token: String,
+    routes: Routes,
+    /// The only device answered, when the server is on the home network.
+    guest: Option<IpAddr>,
+    /// Whether anything here was ever asked for.
+    asked: Arc<AtomicBool>,
+}
 
 pub struct StreamServer {
     addr: SocketAddr,
     token: String,
     routes: Routes,
+    asked: Arc<AtomicBool>,
     task: tokio::task::JoinHandle<()>,
 }
 
 impl StreamServer {
     /// Bind a free loopback port and start serving.
     pub async fn start() -> io::Result<Self> {
-        let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
+        Self::on(Ipv4Addr::LOCALHOST, None).await
+    }
+
+    /// A server for one device on the home network: at `here`, the address the device sees this PC at (never every
+    /// address this PC has), answering `guest` alone.
+    pub async fn start_for(here: Ipv4Addr, guest: Ipv4Addr) -> io::Result<Self> {
+        if here.is_unspecified() {
+            return Err(io::Error::other("a film is served at one address"));
+        }
+        Self::on(here, Some(IpAddr::V4(guest))).await
+    }
+
+    async fn on(here: Ipv4Addr, guest: Option<IpAddr>) -> io::Result<Self> {
+        let listener = TcpListener::bind((here, 0)).await?;
         let addr = listener.local_addr()?;
         let token: String = rand::thread_rng()
             .sample_iter(&Alphanumeric)
@@ -108,17 +154,49 @@ impl StreamServer {
             .map(char::from)
             .collect();
         let routes: Routes = Arc::default();
-        let task = tokio::spawn(accept(listener, token.clone(), routes.clone()));
+        let asked = Arc::new(AtomicBool::new(false));
+        let host = Host {
+            token: token.clone(),
+            routes: routes.clone(),
+            guest,
+            asked: asked.clone(),
+        };
+        let task = tokio::spawn(accept(listener, host));
         Ok(Self {
             addr,
             token,
             routes,
+            asked,
             task,
         })
     }
 
     /// Serve `source` and return the address the player should open.
     pub fn publish(&self, id: &str, source: Arc<dyn Source>) -> String {
+        self.put(id, Route::Whole(source))
+    }
+
+    /// Serve something made as it is sent.
+    pub fn publish_flow(&self, id: &str, flow: Arc<dyn Flow>) -> String {
+        self.put(id, Route::Flow(flow))
+    }
+
+    /// Whether anything served here was ever asked for. A screen told to play a film that never asks for it was most
+    /// likely kept from asking, by a firewall.
+    pub fn was_asked(&self) -> bool {
+        self.asked.load(Ordering::SeqCst)
+    }
+
+    /// What this server serves at one of its own addresses, to be served elsewhere too.
+    pub fn source_at(&self, url: &str) -> Option<Arc<dyn Source>> {
+        let route = self.route_of(url)?;
+        match self.routes.lock().expect("routes").get(&route)? {
+            Route::Whole(source) => Some(source.clone()),
+            Route::Flow(_) => None,
+        }
+    }
+
+    fn put(&self, id: &str, route: Route) -> String {
         let id: String = id
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
@@ -126,7 +204,7 @@ impl StreamServer {
         self.routes
             .lock()
             .expect("routes")
-            .insert(id.clone(), source);
+            .insert(id.clone(), route);
         format!("http://{}/{}/{}", self.addr, self.token, id)
     }
 
@@ -153,14 +231,21 @@ impl Drop for StreamServer {
     }
 }
 
-async fn accept(listener: TcpListener, token: String, routes: Routes) {
+async fn accept(listener: TcpListener, host: Host) {
+    // Everything being sent stops with the server: a film taken off a screen is not converted any further.
+    let mut sending = tokio::task::JoinSet::new();
     loop {
-        let Ok((socket, _)) = listener.accept().await else {
+        while sending.try_join_next().is_some() {}
+        let Ok((socket, who)) = listener.accept().await else {
             continue;
         };
-        let (token, routes) = (token.clone(), routes.clone());
-        tokio::spawn(async move {
-            if let Err(e) = serve(socket, &token, &routes).await {
+        if host.guest.is_some_and(|guest| guest != who.ip()) {
+            tracing::info!("a device other than the screen asked for the film: not answered");
+            continue;
+        }
+        let host = host.clone();
+        sending.spawn(async move {
+            if let Err(e) = serve(socket, &host).await {
                 // A player closing the connection mid-body on a seek is normal.
                 tracing::debug!(error = %e, "stream request ended");
             }
@@ -171,6 +256,8 @@ async fn accept(listener: TcpListener, token: String, routes: Routes) {
 #[derive(Debug, PartialEq, Eq)]
 struct Request {
     head: bool,
+    /// Asked in HTTP/1.0, which has no way to say how much is coming but to stop.
+    old: bool,
     path: String,
     range: Option<String>,
 }
@@ -180,6 +267,7 @@ fn parse_request(text: &str) -> Result<Request, u16> {
     let mut first = lines.next().ok_or(400u16)?.split(' ');
     let method = first.next().ok_or(400u16)?;
     let path = first.next().ok_or(400u16)?.to_string();
+    let old = first.next() == Some("HTTP/1.0");
     let head = match method {
         "GET" => false,
         "HEAD" => true,
@@ -190,7 +278,12 @@ fn parse_request(text: &str) -> Result<Request, u16> {
         .filter_map(|l| l.split_once(':'))
         .find(|(k, _)| k.trim().eq_ignore_ascii_case("range"))
         .map(|(_, v)| v.trim().to_string());
-    Ok(Request { head, path, range })
+    Ok(Request {
+        head,
+        old,
+        path,
+        range,
+    })
 }
 
 /// A range that cannot be served: answered with 416.
@@ -242,7 +335,14 @@ pub fn byte_range(header: Option<&str>, len: u64) -> Result<Option<(u64, u64)>, 
     Ok(Some(span))
 }
 
-async fn serve(mut socket: TcpStream, token: &str, routes: &Routes) -> io::Result<()> {
+/// What a television reads before it lets anybody seek: whether any part may be asked for (`OP`), and whether this is
+/// the file itself (`CI`).
+const ANY_PART: &str =
+    "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000";
+const FROM_THE_START: &str =
+    "DLNA.ORG_OP=00;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000";
+
+async fn serve(mut socket: TcpStream, host: &Host) -> io::Result<()> {
     let mut buf = Vec::with_capacity(1024);
     let read_head = async {
         let mut chunk = [0u8; 1024];
@@ -274,11 +374,25 @@ async fn serve(mut socket: TcpStream, token: &str, routes: &Routes) -> io::Resul
     // not say which part was wrong.
     let mut parts = request.path.trim_start_matches('/').splitn(2, '/');
     let (given, id) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-    let source = (constant_time_eq(given.as_bytes(), token.as_bytes()))
-        .then(|| routes.lock().expect("routes").get(id).cloned())
+    let route = (constant_time_eq(given.as_bytes(), host.token.as_bytes()))
+        .then(|| host.routes.lock().expect("routes").get(id).cloned())
         .flatten();
-    let Some(source) = source else {
-        return reply(&mut socket, 404, &[], None).await;
+    // A Chromecast plays through a web page, which may read only what says it may be read; a television asks how it is
+    // being sent.
+    let guest: &[(&str, &str)] = match host.guest {
+        Some(_) => &[
+            ("Access-Control-Allow-Origin", "*"),
+            ("transferMode.dlna.org", "Streaming"),
+        ],
+        None => &[],
+    };
+    if route.is_some() {
+        host.asked.store(true, Ordering::SeqCst);
+    }
+    let source = match route {
+        None => return reply(&mut socket, 404, &[], None).await,
+        Some(Route::Flow(flow)) => return pour(socket, &request, &*flow, guest).await,
+        Some(Route::Whole(source)) => source,
     };
 
     let len = source.len();
@@ -294,6 +408,10 @@ async fn serve(mut socket: TcpStream, token: &str, routes: &Routes) -> io::Resul
     let body_len = if len == 0 { 0 } else { end - start + 1 };
     let content_range = format!("bytes {start}-{end}/{len}");
     let mut headers = vec![("Content-Type", ctype.as_str()), ("Accept-Ranges", "bytes")];
+    headers.extend(guest);
+    if host.guest.is_some() {
+        headers.push(("contentFeatures.dlna.org", ANY_PART));
+    }
     if status == 206 {
         headers.push(("Content-Range", content_range.as_str()));
     }
@@ -304,12 +422,7 @@ async fn serve(mut socket: TcpStream, token: &str, routes: &Routes) -> io::Resul
     let reader = if request.head || body_len == 0 {
         None
     } else {
-        let opened = async {
-            let mut r = source.open().await?;
-            r.seek(SeekFrom::Start(start)).await?;
-            Ok::<_, io::Error>(r)
-        };
-        match opened.await {
+        match source.open(start).await {
             Ok(r) => Some(r),
             Err(e) => {
                 tracing::warn!(error = %e, "stream could not be opened");
@@ -324,6 +437,56 @@ async fn serve(mut socket: TcpStream, token: &str, routes: &Routes) -> io::Resul
     let mut limited = reader.take(body_len);
     tokio::io::copy(&mut limited, &mut socket).await?;
     socket.shutdown().await
+}
+
+/// Send something as it is made, in chunks, since nobody knows yet how long it is.
+async fn pour(
+    mut socket: TcpStream,
+    request: &Request,
+    flow: &dyn Flow,
+    guest: &[(&str, &str)],
+) -> io::Result<()> {
+    let mut head = format!(
+        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: {}\r\nAccept-Ranges: none\r\n",
+        flow.content_type()
+    );
+    for (k, v) in guest {
+        head.push_str(&format!("{k}: {v}\r\n"));
+    }
+    if !guest.is_empty() {
+        head.push_str(&format!("contentFeatures.dlna.org: {FROM_THE_START}\r\n"));
+    }
+    if !request.old {
+        head.push_str("Transfer-Encoding: chunked\r\n");
+    }
+    head.push_str("\r\n");
+    // A question about it is answered without making any of it.
+    if request.head {
+        socket.write_all(head.as_bytes()).await?;
+        return socket.shutdown().await;
+    }
+    let mut from = match flow.open().await {
+        Ok(f) => f,
+        Err(e) => {
+            tracing::warn!(error = %e, "the film could not be made");
+            return reply(&mut socket, 503, &[], None).await;
+        }
+    };
+    socket.write_all(head.as_bytes()).await?;
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = from.read(&mut buf).await?;
+        if !request.old {
+            socket.write_all(format!("{n:x}\r\n").as_bytes()).await?;
+        }
+        socket.write_all(&buf[..n]).await?;
+        if !request.old {
+            socket.write_all(b"\r\n").await?;
+        }
+        if n == 0 {
+            return socket.shutdown().await;
+        }
+    }
 }
 
 async fn reply(
@@ -406,11 +569,13 @@ mod tests {
             r,
             Request {
                 head: false,
+                old: false,
                 path: "/t/x".into(),
                 range: Some("bytes=0-9".into())
             }
         );
         assert!(parse_request("HEAD /t/x HTTP/1.1\r\n\r\n").unwrap().head);
+        assert!(parse_request("GET /t/x HTTP/1.0\r\n\r\n").unwrap().old);
         assert_eq!(parse_request("POST /t/x HTTP/1.1\r\n\r\n"), Err(405));
     }
 }

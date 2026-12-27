@@ -9,6 +9,8 @@ mod ffi;
 #[cfg(windows)]
 pub mod host;
 pub mod live;
+#[cfg(windows)]
+pub mod make;
 mod patience;
 pub mod player;
 pub mod preview;
@@ -21,7 +23,7 @@ pub mod thumbs;
 pub use host::{Cutout, Placement, VideoHost};
 pub use live::{Channel, Recorder, Window};
 pub use player::{
-    hdr_options, Chapter, Options, Player, PlayerError, Stall, State, SubtitleStyle, Track,
+    hdr_options, Chapter, Facts, Options, Player, PlayerError, Stall, State, SubtitleStyle, Track,
     ASPECTS, NIGHT,
 };
 

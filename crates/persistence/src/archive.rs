@@ -198,6 +198,17 @@ pub struct ImportSummary {
     pub unmatched: Vec<ItemRef>,
 }
 
+/// What a profile watched, saved or began that has no name outside this copy. It starts from what was touched, which is
+/// little: started from the catalogue, it read all 2.7 million titles, in 31 seconds, twice for each daily copy.
+const NOT_CARRIED: &str = "SELECT DISTINCT m.primary_title
+     FROM (SELECT media_item_id AS id FROM watch_events WHERE profile_id = ?1
+           UNION SELECT media_item_id FROM watchlist_items WHERE profile_id = ?1
+           UNION SELECT media_item_id FROM playback_positions WHERE profile_id = ?1) touched
+     JOIN media_items m ON m.id = touched.id
+     WHERE NOT EXISTS (SELECT 1 FROM external_ids e WHERE e.media_item_id = m.id)
+       AND m.kind NOT IN ('manga_chapter', 'comic_issue')
+     ORDER BY m.primary_title";
+
 pub struct Archiver<'a> {
     db: &'a Db,
 }
@@ -427,23 +438,10 @@ impl<'a> Archiver<'a> {
 
         // Anything the user cared about that cannot be carried. Honest reporting
         // rather than a silently short file.
-        let unreferenceable_items: Vec<String> = sqlx::query_scalar(
-            "SELECT DISTINCT m.primary_title
-             FROM media_items m
-             WHERE NOT EXISTS (SELECT 1 FROM external_ids e WHERE e.media_item_id = m.id)
-               AND m.kind NOT IN ('manga_chapter', 'comic_issue')
-               AND (
-                   EXISTS (SELECT 1 FROM watch_events w
-                           WHERE w.media_item_id = m.id AND w.profile_id = ?1)
-                OR EXISTS (SELECT 1 FROM watchlist_items i
-                           WHERE i.media_item_id = m.id AND i.profile_id = ?1)
-                OR EXISTS (SELECT 1 FROM playback_positions p
-                           WHERE p.media_item_id = m.id AND p.profile_id = ?1)
-               )",
-        )
-        .bind(profile_id)
-        .fetch_all(self.db.pool())
-        .await?;
+        let unreferenceable_items: Vec<String> = sqlx::query_scalar(NOT_CARRIED)
+            .bind(profile_id)
+            .fetch_all(self.db.pool())
+            .await?;
 
         Ok(ProfileArchive {
             version: ARCHIVE_VERSION,
@@ -751,4 +749,28 @@ pub fn preferred_sources() -> [IdSource; 5] {
         IdSource::Tvdb,
         IdSource::Mal,
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn what_cannot_be_carried_is_found_without_reading_the_catalogue() {
+        let db = Db::in_memory().await.unwrap();
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as(crate::fixed(format!("EXPLAIN QUERY PLAN {NOT_CARRIED}")))
+                .bind(1_i64)
+                .fetch_all(db.pool())
+                .await
+                .unwrap();
+        let steps: Vec<&str> = plan.iter().map(|(.., step)| step.as_str()).collect();
+        assert!(
+            steps
+                .iter()
+                .any(|s| s.starts_with("SEARCH m USING INTEGER PRIMARY KEY")),
+            "{steps:?}"
+        );
+        assert!(!steps.iter().any(|s| s.starts_with("SCAN m")), "{steps:?}");
+    }
 }

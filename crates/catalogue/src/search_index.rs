@@ -71,7 +71,7 @@ pub async fn build_main(job: &mut Job<'_>, db: &Db) -> Result<i64, JobError> {
     let sink = std::sync::Arc::clone(&indexed);
     let db = db.clone();
 
-    job.run_step("search.main", move |tx, cursor| {
+    job.run_step("search.main", move |turn, cursor| {
         let db = db.clone();
         let sink = std::sync::Arc::clone(&sink);
         Box::pin(async move {
@@ -83,7 +83,7 @@ pub async fn build_main(job: &mut Job<'_>, db: &Db) -> Result<i64, JobError> {
 
             let last = rows.last().map(|r| r.0).unwrap_or(after);
             let count = rows.len() as i64;
-            insert_main(tx, &rows).await?;
+            insert_main(turn.tx().await?, &rows).await?;
             *sink.lock().expect("count") += count;
 
             Ok(if count < BATCH {
@@ -160,7 +160,7 @@ pub async fn build_trigram(job: &mut Job<'_>, db: &Db, core_only: bool) -> Resul
     let sink = std::sync::Arc::clone(&indexed);
     let db = db.clone();
 
-    job.run_step("search.trigram", move |tx, cursor| {
+    job.run_step("search.trigram", move |turn, cursor| {
         let db = db.clone();
         let sink = std::sync::Arc::clone(&sink);
         Box::pin(async move {
@@ -193,6 +193,7 @@ pub async fn build_trigram(job: &mut Job<'_>, db: &Db, core_only: bool) -> Resul
             let last = rows.last().map(|r| r.0).unwrap_or(after);
             let count = rows.len() as i64;
 
+            let tx = turn.tx().await?;
             for chunk in rows.chunks(200) {
                 let placeholders = vec!["?"; chunk.len()].join(", ");
                 let delete_sql =

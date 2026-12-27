@@ -16,9 +16,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tracing = "0.1"
+# A film converted for another screen comes through a Windows pipe with an unguessable name (`make.rs`, Phase 27).
+rand = "0.9"
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
 
 [dev-dependencies]
 tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = [

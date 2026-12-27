@@ -9,6 +9,7 @@
 //! rate-limited is to return "no enrichment", never to fail the operation that asked.
 
 pub mod anilist;
+pub mod anime;
 pub mod backoff;
 pub mod cache;
 pub mod limiter;
@@ -21,7 +22,7 @@ pub mod wikipedia;
 pub mod wikitext;
 pub mod works;
 
-pub use anilist::{AniList, AniListError, Media, Page, Titles};
+pub use anilist::{AiringEpisode, AniList, AniListError, Media, Titles};
 pub use backoff::{classify, Backoff, Retryable};
 pub use cache::{cache_key, freshness, serveable, Freshness, Resource};
 pub use limiter::{Limit, RateLimiter};

@@ -210,6 +210,15 @@ export const FAKE = `(() => {
         downloadable: true })) })),
     play_candidate: (a) => "https://films.example/sunrise-" + a.index + ".mp4",
     player_pause_still: () => "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+    // Phase 27: a television and a Chromecast in the house, and a room to watch in with a friend.
+    cast_devices: () => [{ id: "tv", name: "Sitting room", model: null, chromecast: false },
+      { id: "cc", name: "Kitchen", model: "Chromecast", chromecast: true }],
+    together_settings: () => ({ name: "Jon", relay: "" }),
+    together_join: () => { throw "A letter of the code is wrong or missing. Copy the whole of it."; },
+    together_open: (a) => { window.__room({ leading: true, phase: "in", why: null, me: 0, people: [{ id: 0, name: a.name, watching: false }],
+      film: null, waiting_for: [], said: [], apart: null, code: "ABCD-EFGH-JKMN-PQRS-TVWX", outside: null }); return null; },
+    together_say: (a) => { window.__room({ said: [...window.__inRoom.said, { name: "Jon", text: a.text, mine: true }] }); return null; },
+    together_leave: () => { window.__room({ phase: "over", why: "You closed the room." }); return null; },
     dev_autoplay: () => null,
     // Phase 16 E7: a fresh install, then what the first run sets up by pad, remembered for the
     // rest of the flow (and read by Appendix F I38's "Finish setting up" card).
@@ -360,6 +369,8 @@ export const FAKE = `(() => {
   window.__on = {};
   window.__cbs = {};
   window.__emit = (event, payload) => (window.__on[event] ?? []).forEach((h) => window.__cbs[h]?.({ event, id: h, payload }));
+  /** What the backend says of the room, a part of it at a time. */
+  window.__room = (part) => window.__emit("together", (window.__inRoom = { ...window.__inRoom, ...part }));
   // A page that goes away stops listening, as in the shell.
   const heard = {};
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {

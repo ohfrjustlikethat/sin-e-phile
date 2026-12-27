@@ -448,7 +448,7 @@ fn in_step(
     let Ok(bytes) = std::fs::read(path) else {
         return original("could not be read; loaded as it is");
     };
-    let text = decode(&bytes);
+    let text = cue::decode(&bytes);
     let Some(format) = cue::detect(&text) else {
         return original("format not recognised; loaded as it is");
     };
@@ -519,28 +519,6 @@ fn in_step(
         Err(e) => original(&format!(
             "could not save the aligned copy ({e}); loaded as it is"
         )),
-    }
-}
-
-/// Subtitle files are UTF-8 (with or without a BOM), UTF-16 from some editors, or an old
-/// single-byte code page; the last is read as Windows-1252's Latin-1 subset, which is right
-/// for most Western files and never fails.
-fn decode(bytes: &[u8]) -> String {
-    if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-        return String::from_utf8_lossy(rest).into_owned();
-    }
-    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
-        let units: Vec<u16> = rest
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|c| u16::from_le_bytes(*c))
-            .collect();
-        return String::from_utf16_lossy(&units);
-    }
-    match std::str::from_utf8(bytes) {
-        Ok(s) => s.to_string(),
-        Err(_) => bytes.iter().map(|&b| b as char).collect(),
     }
 }
 
@@ -637,14 +615,6 @@ impl Speech for Ffmpeg<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn text_is_read_whatever_its_encoding() {
-        assert_eq!(decode(b"\xEF\xBB\xBFhi"), "hi");
-        assert_eq!(decode(&[0xFF, 0xFE, b'h', 0, b'i', 0]), "hi");
-        assert_eq!(decode(b"caf\xE9"), "café", "Latin-1 never fails");
-        assert_eq!(decode("café".as_bytes()), "café");
-    }
 
     #[test]
     fn mpv_languages_meet_file_languages() {

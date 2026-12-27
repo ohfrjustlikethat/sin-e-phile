@@ -174,7 +174,7 @@ fn about_query(items: &str) -> String {
 }
 
 impl Wikipedia<'_> {
-    async fn ask(&self, query: &str) -> Result<Vec<serde_json::Value>, WikiError> {
+    pub(crate) async fn ask(&self, query: &str) -> Result<Vec<serde_json::Value>, WikiError> {
         let url = format!("{WDQS_ENDPOINT}?query={}", encode(query));
         let request = Request::get(url)
             .header("accept", "application/sparql-results+json")
@@ -230,7 +230,7 @@ fn rows(body: &str) -> Result<Vec<serde_json::Value>, WikiError> {
     }
 }
 
-fn said<'a>(row: &'a serde_json::Value, name: &str) -> Option<&'a str> {
+pub(crate) fn said<'a>(row: &'a serde_json::Value, name: &str) -> Option<&'a str> {
     let text = row[name]["value"].as_str()?.trim();
     (!text.is_empty()).then_some(text)
 }

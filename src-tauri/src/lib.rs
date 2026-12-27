@@ -140,6 +140,15 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::torrent::torrent_remove,
             commands::player::player_open,
             commands::player::player_sound_retry,
+            commands::cast::cast_devices,
+            commands::cast::cast_start,
+            commands::cast::cast_stop,
+            commands::together::together_open,
+            commands::together::together_join,
+            commands::together::together_say,
+            commands::together::together_leave,
+            commands::together::together_settings,
+            commands::together::set_together_relay,
             commands::player::player_cursor,
             commands::player::player_layout,
             commands::player::player_action,
@@ -361,6 +370,8 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::assets::AssetProgress>()
         .typ::<commands::torrent::TorrentProgress>()
         .typ::<commands::player::PlayerStateView>()
+        .typ::<commands::cast::OverView>()
+        .typ::<commands::together::RoomView>()
         .typ::<commands::library::LibraryScanEvent>()
         .typ::<commands::library_health::HealthProgress>()
         .typ::<commands::voice::VoiceModelProgress>()
@@ -536,6 +547,9 @@ pub fn run() {
         .run(|app, event| {
             // Appendix F, I65: the database's upkeep as the app closes (statistics, the log folded in).
             if let tauri::RunEvent::Exit = event {
+                // A film on another screen stops with the app that serves it.
+                tauri::async_runtime::block_on(commands::cast::let_go());
+                tauri::async_runtime::block_on(commands::together::let_go());
                 commands::live::close();
                 if let Some(db) = app.state::<state::AppState>().db() {
                     match tauri::async_runtime::block_on(db.care_at_exit()) {

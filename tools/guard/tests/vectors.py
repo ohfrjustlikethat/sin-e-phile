@@ -42,6 +42,9 @@ DENYLIST_VECTORS: list[str] = [
 PINNED_PLACEHOLDERS: frozenset[str] = frozenset({
     "some-metadata-site.io",  # undeclared-domain vector
     "profile.dev",            # TOML table header vector - a section name, not a host
+    # A real domain, and the reason XML_NAMES lets three whole strings through instead of it (ADR-0070): the vector
+    # proves that any other address there is still a finding.
+    "purl.org",
 })
 
 # ── Vectors that MUST be caught. (label, content, expected rule) ──────────────
@@ -127,6 +130,11 @@ SHOULD_FIRE: list[tuple[str, str, str]] = [
         "let api = \"https://some-metadata-site.io/v1/films\";",
         "undeclared-domain",
     ),
+    (
+        "an address beside an XML name that is let through",
+        "xmlns:dc=\"http://purl.org/dc/elements/1.1/film\"",
+        "undeclared-domain",
+    ),
 ]
 
 # ── Vectors that MUST NOT fire. These are the false positives that would make
@@ -162,5 +170,6 @@ SHOULD_PASS: list[tuple[str, str]] = [
     # Lockfiles are committed (R8) and are full of registry and funding URLs.
     ("npm lockfile resolved URL", '"resolved": "https://registry.npmjs.org/react/-/react-19.2.8.tgz"'),
     ("funding URL in package metadata", '"url": "https://opencollective.com/eslint"'),
+    ("XML names DLNA requires", "<s:Envelope xmlns:s=\\\"http://schemas.xmlsoap.org/soap/envelope/\\\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"),
     ("the app's own bundle identifier", '"identifier": "dev.sinephile.app",'),
 ]

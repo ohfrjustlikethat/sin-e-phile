@@ -21,6 +21,28 @@ pub struct Cue {
     pub end: i64,
 }
 
+/// Subtitle files are UTF-8 (with or without a BOM), UTF-16 from some editors, or an old
+/// single-byte code page; the last is read as Windows-1252's Latin-1 subset, which is right
+/// for most Western files and never fails.
+pub fn decode(bytes: &[u8]) -> String {
+    if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
+        return String::from_utf8_lossy(rest).into_owned();
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
+        let units: Vec<u16> = rest
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        return String::from_utf16_lossy(&units);
+    }
+    match std::str::from_utf8(bytes) {
+        Ok(s) => s.to_string(),
+        Err(_) => bytes.iter().map(|&b| b as char).collect(),
+    }
+}
+
 /// Which format `text` is, from its content rather than a file name.
 pub fn detect(text: &str) -> Option<Format> {
     let head = text.trim_start_matches('\u{feff}').trim_start();
@@ -48,6 +70,93 @@ pub fn cues(text: &str, format: Format) -> Vec<Cue> {
 /// The same file with every time `t` replaced by `f(t)`, clamped at zero.
 pub fn retime(text: &str, format: Format, f: impl Fn(i64) -> i64) -> String {
     retime_with(text, format, |s, e| (f(s).max(0), f(e).max(0)))
+}
+
+/// The same subtitles as WebVTT, every time moved by `shift` milliseconds: what a Chromecast draws (Phase 27). Words and
+/// their italics are kept; typesetting is not, since a screen that draws its own subtitles has no use for it.
+pub fn to_vtt(text: &str, format: Format, shift: i64) -> String {
+    let mut out: Vec<(i64, i64, String)> = Vec::new();
+    match format {
+        Format::Ass => {
+            for line in text.lines() {
+                let Some(rest) = line.strip_prefix("Dialogue:") else {
+                    continue;
+                };
+                let mut fields = rest.splitn(10, ',').skip(1);
+                let times = (fields.next(), fields.next());
+                let (Some(start), Some(end)) = times else {
+                    continue;
+                };
+                let times = (ass_clock(start.trim()), ass_clock(end.trim()));
+                let (Some(start), Some(end), Some(said)) = (times.0, times.1, fields.nth(6)) else {
+                    continue;
+                };
+                // A shape drawn with letters and numbers is not something said.
+                if !said.contains("\\p1") {
+                    let said = said.replace("\\N", "\n").replace("\\n", "\n");
+                    out.push((start, end, plain(&said.replace("\\h", " "))));
+                }
+            }
+        }
+        Format::Srt | Format::Vtt => {
+            let sep = if format == Format::Srt { ',' } else { '.' };
+            let mut lines = text.lines();
+            while let Some(line) = lines.next() {
+                let Some((start, end, _, _)) = arrow(line, sep) else {
+                    continue;
+                };
+                let said: Vec<&str> = lines
+                    .by_ref()
+                    .take_while(|l| !l.trim().is_empty())
+                    .collect();
+                out.push((start, end, plain(&said.join("\n"))));
+            }
+        }
+    }
+    out.sort_by_key(|c| c.0);
+    let mut vtt = String::from("WEBVTT\n");
+    for (start, end, said) in out {
+        let (start, end) = ((start + shift).max(0), end + shift);
+        if end <= start || said.is_empty() {
+            continue;
+        }
+        let (from, to) = (write_clock(start, '.', true), write_clock(end, '.', true));
+        vtt.push_str(&format!("\n{from} --> {to}\n{said}\n"));
+    }
+    vtt
+}
+
+/// What is said, with italics, bold and underlining and nothing else, safe between WebVTT's own marks.
+fn plain(said: &str) -> String {
+    let mut out = String::with_capacity(said.len());
+    let mut rest = said;
+    while let Some(c) = rest.chars().next() {
+        let closed = match c {
+            '{' if rest.starts_with("{\\") => rest.find('}'),
+            '<' => rest.find('>'),
+            _ => None,
+        };
+        if let Some(end) = closed {
+            let tag = &rest[..=end];
+            if matches!(tag, "<i>" | "</i>" | "<b>" | "</b>" | "<u>" | "</u>") {
+                out.push_str(tag);
+            }
+            rest = &rest[end + 1..];
+            continue;
+        }
+        match c {
+            '&' if rest.starts_with("&amp;") || rest.starts_with("&lt;") => out.push('&'),
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '\r' => {}
+            c => out.push(c),
+        }
+        rest = &rest[c.len_utf8()..];
+    }
+    // An empty line would end it there.
+    let lines = out.lines().map(str::trim).filter(|l| !l.is_empty());
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 fn retime_with(text: &str, format: Format, mut f: impl FnMut(i64, i64) -> (i64, i64)) -> String {
@@ -180,6 +289,14 @@ mod tests {
     const ASS: &str = "[Script Info]\nTitle: x\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.50,0:00:03.00,Default,,0,0,0,,{\\an8\\pos(320,50)}Hello, world\n";
 
     #[test]
+    fn text_is_read_whatever_its_encoding() {
+        assert_eq!(decode(b"\xEF\xBB\xBFhi"), "hi");
+        assert_eq!(decode(&[0xFF, 0xFE, b'h', 0, b'i', 0]), "hi");
+        assert_eq!(decode(b"caf\xE9"), "café", "Latin-1 never fails");
+        assert_eq!(decode("café".as_bytes()), "café");
+    }
+
+    #[test]
     fn formats_are_told_apart_by_content() {
         assert_eq!(detect(SRT), Some(Format::Srt));
         assert_eq!(detect(VTT), Some(Format::Vtt));
@@ -241,6 +358,38 @@ mod tests {
     fn a_shift_before_zero_stops_at_zero() {
         let srt = retime(SRT, Format::Srt, |t| t - 2000);
         assert!(srt.contains("00:00:00,000 --> 00:00:01,000"), "{srt}");
+    }
+
+    #[test]
+    fn any_of_them_becomes_what_a_chromecast_draws() {
+        assert_eq!(
+            to_vtt(SRT, Format::Srt, 0),
+            "WEBVTT\n\n00:00:01.500 --> 00:00:03.000\n<i>Hello</i>\n\n00:01:02.345 --> 01:00:04.005\nThere\n"
+        );
+        assert_eq!(
+            to_vtt(VTT, Format::Vtt, -2000),
+            "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n",
+            "moved, and never before the beginning"
+        );
+        assert_eq!(
+            to_vtt(VTT, Format::Vtt, -9000),
+            "WEBVTT\n",
+            "over before the film"
+        );
+        let ass = format!(
+            "{ASS}Dialogue: 0,0:00:00.50,0:00:01.00,Sign,,0,0,0,,{{\\p1}}m 0 0 l 9 9\nDialogue: 0,0:00:00.50,0:00:01.00,Default,,0,0,0,,One\\NTwo\n"
+        );
+        assert_eq!(
+            to_vtt(&ass, Format::Ass, 0),
+            "WEBVTT\n\n00:00:00.500 --> 00:00:01.000\nOne\nTwo\n\n00:00:01.500 --> 00:00:03.000\nHello, world\n",
+            "in order, a drawing left out, commas kept"
+        );
+        let odd =
+            "1\n00:00:01,000 --> 00:00:02,000\n<font color=\"#fff\">Q & A</font> 1 --> 2 < 3\n";
+        assert_eq!(
+            to_vtt(odd, Format::Srt, 0),
+            "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nQ &amp; A 1 --&gt; 2 &lt; 3\n"
+        );
     }
 
     #[test]

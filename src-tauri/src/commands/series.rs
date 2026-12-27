@@ -7,12 +7,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use sinephile_metadata_api::{AniList, Transport};
 use sinephile_persistence::repositories::{
-    EpisodeRepository, EpisodeRow, LibraryRepository, MediaRepository, ProfileRepository,
-    WatchScope,
+    EpisodeRepository, EpisodeRow, LibraryRepository, ProfileRepository, WatchScope,
 };
 use sinephile_taste::continuing;
 
@@ -116,17 +115,16 @@ const ASK_EVERY: Duration = Duration::from_secs(3600);
 
 #[tauri::command]
 #[specta::specta]
-pub async fn series_detail(state: State<'_, AppState>, id: i32) -> Result<SeriesView, String> {
+pub async fn series_detail(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: i32,
+) -> Result<SeriesView, String> {
     let db = state.db().ok_or("the library is still opening")?;
     let series = i64::from(id);
     let episodes = EpisodeRepository::new(&db);
 
-    // An anime with an AniList id: refresh its schedule in the background (ADR-0030).
-    let anilist = MediaRepository::new(&db)
-        .external_id(series, "anilist")
-        .await
-        .map_err(err)?
-        .and_then(|v| v.parse::<i64>().ok());
+    // When its next episode airs, if it is anime, asked in the background (ADR-0030, ADR-0072).
     let due = {
         let mut asked = ASKED.lock().expect("asked");
         let map = asked.get_or_insert_with(HashMap::new);
@@ -136,17 +134,22 @@ pub async fn series_detail(state: State<'_, AppState>, id: i32) -> Result<Series
         }
         due
     };
-    if let (Some(anilist_id), true) = (anilist, due) {
+    if due {
         let http: Arc<dyn Transport> = state.http.clone();
         let db = db.clone();
         tauri::async_runtime::spawn(async move {
             let client = AniList::owned(http).await;
-            if let Ok(Some(media)) = client.media(anilist_id).await {
-                if let Some(next) = media.next_airing {
-                    let _ = EpisodeRepository::new(&db)
-                        .set_next_airing(series, next.episode, next.airing_at)
-                        .await;
+            let asked = async {
+                sinephile_catalogue::anime::meet(&db, &client, series).await?;
+                sinephile_catalogue::anime::airing(&db, &client, &[series]).await
+            };
+            match asked.await {
+                Ok(0) => {}
+                // The page is open: it says when as soon as it is known.
+                Ok(_) => {
+                    let _ = app.emit("series-airing", id);
                 }
+                Err(error) => tracing::info!(%error, "when a show airs was not learnt"),
             }
         });
     }

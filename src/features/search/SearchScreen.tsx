@@ -38,7 +38,8 @@ import { useUi } from "@/lib/store";
  *
  * "Films first" is among results that matched equally well, not over the whole page: sorted strictly, "peaks"
  * put the Twin Peaks series after forty films that only matched in meaning, off the screen again, which was
- * the complaint (seen in the real window on a copy of the author's catalogue).
+ * the complaint (seen in the real window on a copy of the author's catalogue). Nor over titles of the very name that
+ * was typed, which stay best known first: "one piece" put a show of 375,000 votes after a film of ten (Phase 27).
  */
 const DEBOUNCE_MS = 120;
 /** A row of cards on a wide window, and the two rows before what else was found. */
@@ -108,12 +109,13 @@ const TIER: Record<Why, number> = {
 };
 
 /**
- * Films first among results that matched equally well; the engine's rank decides everything else (see above).
+ * Films first among results that matched equally well; the engine's rank decides everything else (see above), and all of
+ * it among titles of the name that was typed.
  * Within a tier and a kind the rank is kept, and an unknown kind goes last in its tier.
  */
 export function filmsFirst(hits: SearchHit[]): SearchHit[] {
-  const place = (kind: string) => KIND_GROUP[kind] ?? 3;
-  return [...hits].sort((a, b) => TIER[a.why] - TIER[b.why] || place(a.kind) - place(b.kind));
+  const place = (h: SearchHit) => (h.why === "exact_title" ? 0 : (KIND_GROUP[h.kind] ?? 3));
+  return [...hits].sort((a, b) => TIER[a.why] - TIER[b.why] || place(a) - place(b));
 }
 
 const ARROWS: Record<string, Direction> = {

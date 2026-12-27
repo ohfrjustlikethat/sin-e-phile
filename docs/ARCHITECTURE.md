@@ -114,6 +114,12 @@ discards that permanently, and storage is trivial by comparison.
 - **WAL**, so a background library scan does not block the UI's reads. Paired with
   `synchronous = NORMAL`: fsync at checkpoints rather than every commit, which
   risks the last few transactions on power loss but never a corrupt database.
+- **One writer at a time, so whoever writes a lot asks last and lets go often** (Phase 27). WAL frees the readers,
+  not the writers: while the catalogue refreshed, "Add to watchlist" waited up to nine seconds, and was refused after
+  five. So a step of a background job is given a `Turn` and not a transaction (`crates/catalogue/src/job.rs`): it reads
+  first, and the transaction begins when it has something to write. It writes about a tenth of a second at a time and
+  leaves a gap after it (`Db::make_way`), and a connection that waits looks every 2 ms instead of SQLite's ten times a
+  second (`db.rs`, `look_again`), so that it sees the gap. `python tools/bench/waits.py` measures it on a copy.
 - **`foreign_keys = ON`, per connection.** SQLite ignores every `REFERENCES` clause
   without it, so the whole schema's referential integrity depends on one PRAGMA.
 - **Migrations are embedded in the binary**, not loose `.sql` files beside the

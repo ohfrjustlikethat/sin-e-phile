@@ -4,6 +4,7 @@
 //! `persistence/`." Every statement in the application is in one of these
 //! modules, and `tools/guard` enforces that none appears under `src-tauri/`.
 
+pub mod anime;
 pub mod artwork;
 pub mod availability;
 pub mod backfill;
@@ -29,6 +30,7 @@ pub mod subtitles;
 pub mod sync;
 pub mod works;
 
+pub use anime::{AnimeEntry, AnimeRepository, ListedAnime, MarkedAnime, Unmet};
 pub use artwork::{Address, ArtworkRepository};
 pub use availability::{Answer, AvailabilityRepository};
 pub use backfill::{BackfillRepository, BackfilledRow};

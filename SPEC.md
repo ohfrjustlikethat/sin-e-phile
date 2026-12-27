@@ -909,7 +909,7 @@ All free. Phase 0 verifies current terms for each and records them in `docs/SETU
 | Service | Needed for | Cost | Notes |
 |---|---|---|---|
 | **TMDB** | Artwork, rich detail, cast headshots | **The user's own free key**, instant, non-commercial | Register at themoviedb.org → Settings → API. **Optional** — offered in onboarding as ~30 seconds of work, with a "later" that is not a dead end (ADR-0013). **No key ever ships with the application** (ADR-0027): each user supplies their own, per profile, in settings, under their own acceptance of TMDB's terms, and may remove it at any time. Every TMDB-dependent surface degrades to the §9.4 typographic treatment rather than breaking. |
-| **AniList** | Anime metadata, relations, **per-entry** episode numbering and airing schedules | Free, public GraphQL, no key | Required for anime. **Publishes no absolute episode number** (ADR-0031) — an entry is one cour, so its numbering restarts each season. Paginates only to 5,000 entries, so the catalogue is swept per `seasonYear`. |
+| **AniList** | Anime metadata, relations, **per-entry** episode numbering and airing schedules | Free, public GraphQL, no key | Required for anime. **Publishes no absolute episode number** (ADR-0031) — an entry is one cour, so its numbering restarts each season. **Its list is never copied** (its terms; ADR-0072): it is asked about the shows a person opened or follows, and Wikidata says what is anime. |
 | **Wikidata** and **Wikipedia** | Countries and movements (ADR-0055), the cast's photos (ADR-0064), and everything there is to read: which works exist, which film was made from which, what each is about (ADR-0067) | Free, no key; Wikidata's facts are in the public domain, Wikipedia's words are named where they are shown | Asked on each PC, never shipped. |
 | **Jikan** | MyAnimeList mirror, supplementary anime data | Free, no key, rate-limited | Optional fallback. |
 | **IMDb datasets** | Offline title/rating/crew index | Free download, no account | `datasets.imdbws.com`. Non-commercial use. |
@@ -1044,7 +1044,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 
 **Goal.** A local catalogue of hundreds of thousands of titles that works offline, enriched live on demand.
 
-**Deliverables.** `tools/ingest/`: a pipeline that downloads IMDb datasets, normalises them, joins TMDB data, ingests AniList's anime catalogue, and populates the database. Resumable — it must survive interruption. Progress reporting. A first-run flow that either ships a prebuilt index or builds it in the background with a good progress UI (the app is usable during the build, searching what's ingested so far). Live API clients for TMDB, AniList, Jikan, Fanart.tv with: a shared rate limiter, exponential backoff, a persistent response cache with sensible TTLs per resource type, and graceful offline behaviour. Image handling: lazy fetch, disk cache with a size budget, WebP re-encoding, blurhash placeholders. External-ID cross-mapping (TMDB ↔ IMDb ↔ AniList ↔ MAL) with conflict resolution rules.
+**Deliverables.** `tools/ingest/`: a pipeline that downloads IMDb datasets, normalises them, joins TMDB data, marks what is anime from Wikidata's list (ADR-0072), and populates the database. Resumable — it must survive interruption. Progress reporting. A first-run flow that either ships a prebuilt index or builds it in the background with a good progress UI (the app is usable during the build, searching what's ingested so far). Live API clients for TMDB, AniList, Jikan, Fanart.tv with: a shared rate limiter, exponential backoff, a persistent response cache with sensible TTLs per resource type, and graceful offline behaviour. Image handling: lazy fetch, disk cache with a size budget, WebP re-encoding, blurhash placeholders. External-ID cross-mapping (TMDB ↔ IMDb ↔ AniList ↔ MAL) with conflict resolution rules.
 
 **Exit criteria.**
 - [ ] Full ingestion completes on the dev machine and the resulting database is under a documented size budget.
@@ -1055,7 +1055,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 - [ ] **The catalogue is fully usable with no TMDB key** (ADR-0013): titles, years, runtimes, genres, cast, crew and ratings all present from IMDb + MovieLens alone. TMDB enrichment adds artwork and rich detail and is verified to be additive, never load-bearing.
 - [ ] **The embedding artefact is produced and published** (ADR-0014) by a reproducible script in `tools/ingest/`, run on the author's machine. It is deterministic, checksummed, resumable, and records model identity, quantisation, embedding dimension, document-builder version and catalogue snapshot date. The application refuses to load an artefact whose model identity does not match its own, and degrades to FTS5-only search when the artefact is absent.
 
-**Catalogue freshness** (ADR-0030, `docs/specs/catalogue-freshness.md`). The datasets are a snapshot and IMDb republishes daily, so the catalogue is stale the moment it is built. **Incremental refresh**: re-download, scan, and insert only titles whose numeric id is above the highest already held. **IMDb's files sort as TEXT, not as numbers** (ADR-0032) — `"tt10001008" < "tt1000101"` — so a newly issued id lands mid-file and there is no position to seek to. The saving is real regardless: the expensive half is the 2.7-million-row insert, not the read. Measured at **71 s** against 219 s for a full re-ingest. `title.episode` refreshes daily on its own. **AniList airing schedules**, which are public and need no key, give exact air times for anime.
+**Catalogue freshness** (ADR-0030, `docs/specs/catalogue-freshness.md`). The datasets are a snapshot and IMDb republishes daily, so the catalogue is stale the moment it is built. **Incremental refresh**: re-download, scan, and insert only titles whose numeric id is above the highest already held. **IMDb's files sort as TEXT, not as numbers** (ADR-0032) — `"tt10001008" < "tt1000101"` — so a newly issued id lands mid-file and there is no position to seek to. The saving is real regardless: the expensive half is the 2.7-million-row insert, not the read. Measured at **71 s** against 219 s for a full re-ingest. `title.episode` refreshes daily on its own. **AniList airing schedules**, which are public and need no key, give exact air times for anime, asked for over all the seasons of the shows a person opened or follows (ADR-0072).
 
 **Learning note.** ETL pipelines; why offline-first beats API-first here; rate limiting and backoff; caching strategy and TTL choice; the anime metadata problem specifically.
 
@@ -1507,7 +1507,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 
 **Goal.** Playback leaves the desktop.
 
-**Deliverables.** **DLNA/UPnP renderer discovery** and casting, with the app as a full remote (transport controls, seek, track selection). **Chromecast** support via the Cast protocol, with transcoding through FFmpeg where the receiver doesn't support the source codec. A local HTTP serving layer so a cast device can pull from the torrent stream. **Watch Together**: synchronised playback with a friend, via a minimal relay (WebRTC data channel with a public signalling fallback, or a tiny optional self-hosted relay — no mandatory server), with play/pause/seek sync, drift correction, and text chat. A join-by-link or join-by-code flow.
+**Deliverables.** **DLNA/UPnP renderer discovery** and casting, with the app as a full remote (transport controls, seek, track selection). **Chromecast** support via the Cast protocol, with conversion by the shipped libmpv where the receiver doesn't support the source (ADR-0070), and only then. A local HTTP serving layer so a cast device can pull from the torrent stream. **Watch Together**: synchronised playback with a friend, directly between the two PCs, or by a tiny optional self-hosted relay when no way between them is open (ADR-0071; no mandatory server), with play/pause/seek sync, drift correction, and text chat. A join-by-link or join-by-code flow.
 
 **Exit criteria.**
 - [ ] Casting works to at least one real DLNA renderer and one Chromecast.
@@ -1516,7 +1516,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 - [ ] Watch Together degrades gracefully when a peer disconnects.
 - [ ] No mandatory server component was introduced.
 
-**Learning note.** DLNA/UPnP discovery; the Cast protocol; transcoding versus remuxing; WebRTC data channels; clock synchronisation and drift correction.
+**Learning note.** DLNA/UPnP discovery; the Cast protocol; transcoding versus remuxing; a sealed connection from a shared secret; clock synchronisation and drift correction.
 
 ---
 
@@ -1707,7 +1707,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I28 | A drive that is not connected shows its films as "drive not connected", not gone; missing files purged after a quiet period (D74) | 21 | S | 6fb7470 |
 | I29 | A file holding two episodes is offered for both (D73) | 21 | S | 691ce89 |
 | I30 | A show IMDb splits where others do not (D85), mapped with TMDB's numbering when a key is present | 21 | M | a84c65f |
-| I31 | Optional rename-and-organise: off by default, a preview first, an undo log | 21 | L | |
+| I31 | Optional rename-and-organise: off by default, a preview first, an undo log | 28 | L | |
 | I32 | Library statistics: hours, size by resolution and codec | 20 | S | 8d3cea1 |
 
 **Search**
@@ -1761,7 +1761,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I62 | Remap keys and pad buttons | 21 | M | 5e5f95e |
 | I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | b299c83 |
 | I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | 57d0d6c |
-| I65 | Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check | 22 | S | 640c595 |
+| I65 | Database care: the planner's statistics counted in full, weekly and when the catalogue grows (`PRAGMA optimize` on exit until Phase 27: its sample misled the planner, A59), a WAL checkpoint on exit, a weekly integrity check | 22 | S | 640c595 |
 | I66 | Text size (90–150%) independent of TV mode; a high-contrast option | 28 | M | |
 | I67 | Copy a diagnostic report (versions, tier, what was found, last errors, no file names); open the log folder | 28 | S | |
 | I68 | An opt-in notice that a newer version exists, off by default | 28 | S | |
@@ -1798,6 +1798,24 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 ## Amendments
 
 Every change to this document is recorded here: date, section, what changed, ADR.
+
+### spec_version 4.17.0 — 2026-12-27 (what is anime)
+
+Minor: a source is replaced by one that may be used this way; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A58 | §11, §15 Phase 4 | **What is anime is Wikidata's to say, by number, every week**, not AniList's by name, once. AniList's terms forbid copying its list, and names had made *Bohemian Rhapsody* a series. AniList is asked only about what a person opened or follows: when it airs, over all its seasons. | [0072](docs/adr/0072-what-is-anime.md) |
+| A59 | Appendix F, I65 | **SQLite's statistics are counted in full, in the background**, weekly, after an update and when the catalogue has grown, not sampled on exit. The sample said a thousand titles are films where 660,000 are, and Home then took 2 to 6 seconds to find the most voted. The whole count is 5.4 s, no index holding up a write for more than 0.75 s. | none |
+
+### spec_version 4.16.0 — 2026-12-27 (another screen, and a friend)
+
+Minor: how two deliverables are built; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A56 | §15 Phase 27 | **The shipped libmpv converts what a screen cannot play**, not a separate FFmpeg: its encoders are already in the installer, and 2.9 MB is all the room there is. The file is sent as it is whenever the device takes it, and the page says why when it is not. | [0070](docs/adr/0070-another-screen.md) |
+| A57 | §15 Phase 27 | **Watch Together is a direct, sealed connection between the two PCs**, with the router asked to open the door, or a tiny relay anybody can run. No WebRTC: it adds megabytes and servers run by others, and a code can carry the addresses itself. | [0071](docs/adr/0071-watching-together.md) |
 
 ### spec_version 4.15.0 — 2026-12-27 (where else to watch)
 

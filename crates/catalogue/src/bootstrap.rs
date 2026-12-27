@@ -18,10 +18,10 @@
 //!   all (the author: "catalogues are not updated").
 //!
 //! - **Enrichment** follows, also in the background: cast and crew (title pages, the pause
-//!   panel, a person's films; 44 minutes on the development copy) and AniList's anime (what
-//!   is anime, and when the next episode airs; 13 minutes). Both change what the index should
-//!   say (people's names are indexed; AniList adds titles), so each is followed by a
-//!   catch-up. MovieLens is not fetched: nothing in the app reads it.
+//!   panel, a person's films; 44 minutes on the development copy). It changes what the index
+//!   should say (people's names are indexed), so a catch-up follows it.
+//! - **What is anime** is asked of Wikidata once a week (ADR-0072, seconds): it adds names, so
+//!   a catch-up follows it too. MovieLens is not fetched: nothing in the app reads it.
 //!
 //! Each step is a resumable job, done once, and skipped where it is already complete; the
 //! `ingest` CLI's `akas`, `credits`, `anime`, `normalise` and `search-index --trigram-core`
@@ -30,7 +30,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use sinephile_metadata_api::Transport;
+use sinephile_metadata_api::{Transport, Wikipedia};
 use sinephile_persistence::Db;
 
 use crate::imdb::Dataset;
@@ -48,8 +48,8 @@ pub const CATCH_UP: &str = "catalogue-catch-up";
 /// Cast and crew's job: after alternate titles, in the background.
 pub const CREDITS: &str = "imdb-credits";
 
-/// AniList's anime: last, in the background.
-pub const ANIME: &str = "anilist";
+/// What is anime (ADR-0072): not a job done once but a list asked for every week.
+pub const ANIME: &str = "anime";
 
 /// The item-item matrix from MovieLens' newest release (Phase 17, ADR-0054): not a job done
 /// once but a check on every run, which builds only when GroupLens has published anew.
@@ -76,7 +76,7 @@ pub fn label(step: &str) -> &'static str {
         AKAS => "Adding alternate titles",
         CATCH_UP => "Making new titles searchable",
         CREDITS => "Adding cast and crew",
-        ANIME => "Adding anime from AniList",
+        ANIME => "Learning what is anime",
         NEIGHBOURS => "Learning which films are loved together",
         _ => "Getting ready",
     }
@@ -257,16 +257,6 @@ pub async fn unmark_credited(db: &Db) -> Result<u64, JobError> {
     .rows_affected())
 }
 
-/// AniList's catalogue matched onto ours: what is anime, and the AniList ids that airing
-/// schedules need. Needs every title normalised, which stage A and the catch-up see to.
-pub async fn anime(db: &Db, transport: Arc<dyn Transport>) -> Result<(), JobError> {
-    let client = Arc::new(sinephile_metadata_api::AniList::owned(transport).await);
-    let mut job = Job::begin(db, ANIME).await?;
-    crate::anime::ingest(&mut job, client, None, None).await?;
-    job.finish().await?;
-    Ok(())
-}
-
 /// The enrichment archives and the job that must have finished before each is spare:
 /// 1.5 GB read once. A file whose loader never finished is kept, or a resumable run would
 /// become a fresh download. The refresh's own files (titles, ratings, episodes) stay.
@@ -327,6 +317,13 @@ async fn index_into(
     Ok((main, trigrams))
 }
 
+/// Days since 1970.
+fn today() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| (d.as_secs() / 86_400) as i64)
+}
+
 /// Normalise and index what is missing; returns how many titles reached the word index.
 ///
 /// A title that gained a name since it was indexed (its new name has no normalised form
@@ -356,7 +353,7 @@ pub struct Report {
     pub akas: bool,
     /// Cast and crew loaded.
     pub credits: bool,
-    /// AniList's anime matched.
+    /// The list of what is anime was asked for.
     pub anime: bool,
     /// Titles that reached the word index in the catch-ups.
     pub indexed: i64,
@@ -365,8 +362,8 @@ pub struct Report {
 }
 
 /// After every refresh: whatever is left of stage A; then, each only if it never finished,
-/// alternate titles, cast and crew, and AniList's anime, each followed by the catch-up it
-/// owes. `on_step` hears each step's name as it starts. Nothing happens until a catalogue
+/// alternate titles, and cast and crew; and once a week what is anime; each followed by the
+/// catch-up it owes. `on_step` hears each step's name as it starts. Nothing happens until a catalogue
 /// has loaded: the refresh loads it first.
 pub async fn run(
     db: &Db,
@@ -388,18 +385,35 @@ pub async fn run(
         }
         report.built = true;
     }
-    for step in [AKAS, CREDITS, ANIME] {
-        if !done(db, step).await? {
+    // What is anime comes before cast and crew, which take the longest: it is seconds. Wikidata not answering stops
+    // nothing, and is asked again at the next check.
+    for step in [AKAS, ANIME, CREDITS] {
+        if step == ANIME {
+            let today = today();
+            if crate::anime::due(db, today).await? {
+                on_step(ANIME);
+                let wiki = Wikipedia::new(transport.as_ref()).await;
+                match crate::anime::keep_current(db, datasets, &wiki, today).await {
+                    Ok(did) => {
+                        tracing::info!(?did, "what is anime");
+                        report.anime = did.is_some();
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "what is anime was not learnt; asked again at the next check");
+                    }
+                }
+            }
+        } else if !done(db, step).await? {
             on_step(step);
             match step {
-                AKAS => akas(db, datasets).await?,
-                CREDITS => credits(db, datasets).await?,
-                _ => anime(db, transport.clone()).await?,
-            }
-            match step {
-                AKAS => report.akas = true,
-                CREDITS => report.credits = true,
-                _ => report.anime = true,
+                AKAS => {
+                    akas(db, datasets).await?;
+                    report.akas = true;
+                }
+                _ => {
+                    credits(db, datasets).await?;
+                    report.credits = true;
+                }
             }
         }
         // Each step's titles (or names) searchable before the next, longer, one starts.

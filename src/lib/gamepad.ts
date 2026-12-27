@@ -324,9 +324,9 @@ function visibleFocusables(): HTMLElement[] {
   });
 }
 
-/** The part of the screen an element belongs to: a dialog, the masthead, the page. */
+/** The part of the screen an element belongs to: a dialog (its own heading is part of it), the masthead, the page. */
 function region(el: Element): Element | null {
-  return el.closest('[role="dialog"], [aria-label="On-screen keyboard"], header, main');
+  return el.closest('[role="dialog"], [aria-label="On-screen keyboard"]') ?? el.closest("header, main");
 }
 
 function box(el: Element): Box {

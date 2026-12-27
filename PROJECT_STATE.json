@@ -1,5 +1,5 @@
 {
-  "spec_version": "4.15.0",
+  "spec_version": "4.17.0",
   "project": "sin-e-phile",
   "last_updated": "2026-12-27",
   "sessions_completed": 23,
@@ -10,36 +10,36 @@
     "status": "in_progress",
     "branch": "phase/27-connected-playback",
     "started_at": "2026-12-27",
-    "note": "The author asked to be involved after Phase 26, so their answers to that report come first. 2.9 MB is left of the 200 MB an installed copy may take (D112): FFmpeg is not in the installer, and transcoding for a Chromecast has to come from what is there or be fetched on request.",
+    "note": "The author's answer to the report after Phase 26 was \"your call on all of it\"; the calls are in SESSION_LOG.md. The shipped libmpv converts (ADR-0070), so nothing is added to the installer for it. A Samsung Smart Monitor on the author's network answers as a DLNA screen: asked what it plays, and nothing put on it. E1 waits for the author.",
     "subtasks": [
       {
         "id": "27.0",
         "text": "Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "40eb388"
       },
       {
         "id": "27.1",
         "text": "Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "e0bb08f"
       },
       {
         "id": "27.2",
         "text": "Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "16d8bfa"
       },
       {
         "id": "27.3",
         "text": "All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on this PC, every rule seen to fail; judged in the real window.",
-        "status": "not_started",
-        "commit": null
+        "status": "complete",
+        "commit": "ca2faa9"
       },
       {
         "id": "27.4",
         "text": "docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       }
     ],
@@ -2978,35 +2978,35 @@
         {
           "id": "27.0",
           "text": "Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "40eb388"
         },
         {
           "id": "27.1",
           "text": "Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "e0bb08f"
         },
         {
           "id": "27.2",
           "text": "Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "16d8bfa"
         },
         {
           "id": "27.3",
           "text": "All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on this PC, every rule seen to fail; judged in the real window.",
-          "status": "not_started",
-          "commit": null
+          "status": "complete",
+          "commit": "ca2faa9"
         },
         {
           "id": "27.4",
           "text": "docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         }
       ],
-      "note": "The author asked to be involved after Phase 26, so their answers to that report come first. 2.9 MB is left of the 200 MB an installed copy may take (D112): FFmpeg is not in the installer, and transcoding for a Chromecast has to come from what is there or be fetched on request."
+      "note": "The author's answer to the report after Phase 26 was \"your call on all of it\"; the calls are in SESSION_LOG.md. The shipped libmpv converts (ADR-0070), so nothing is added to the installer for it. A Samsung Smart Monitor on the author's network answers as a DLNA screen: asked what it plays, and nothing put on it. E1 waits for the author."
     },
     {
       "number": 28,
@@ -3056,7 +3056,7 @@
       ]
     }
   ],
-  "next_action": "First act on the author's answers to the report after Phase 26 (what was asked: docs/MANUAL_TESTS.md, \"The batch after Phase 26\"). Then 27.0 on branch phase/27-connected-playback, from docs/phases/phase-27-connected-playback.md: create crates/cast/src/lib.rs with DLNA discovery (SSDP) and AVTransport control, tested against a renderer made in its own tests; measure what libmpv's FFmpeg can encode before planning the Chromecast, since the installer has 2.9 MB of room (D112).",
+  "next_action": "Finish 27.4: the 90-minute evening's result into docs/eval-results.md and E3; the regression check of every harness on a fresh copy of the data with migration 0053 and `ingest anime`; then the session log, merge, tag phase-27 and push through tools/prepush/run.py; then the installer (`npm run release`).",
   "blockers": [],
   "decisions_pending": [
     {
@@ -3441,6 +3441,21 @@
       "id": "0069",
       "title": "Where else a title can be watched",
       "date": "2026-12-27"
+    },
+    {
+      "id": "0070",
+      "title": "A film on another screen",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "0071",
+      "title": "Watching together, with no server",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "0072",
+      "title": "What is anime comes from Wikidata, and AniList is asked about what is opened",
+      "date": "2026-12-27"
     }
   ],
   "environment": {
@@ -3546,7 +3561,7 @@
     {
       "id": "D18",
       "phase_raised": 4,
-      "text": "AniList refuses to paginate past 5,000 entries, so the catalogue is swept per seasonYear. Entries with NO seasonYear are reachable only through the unfiltered popularity pass, which hits the same 5,000 cap - so an undated AniList entry outside the 5,000 most popular is never ingested. Acceptable because the matcher needs a year as half its evidence, but it is a real coverage gap and should be stated rather than discovered later."
+      "text": "RESOLVED 2026-12-27 (ADR-0072): AniList's list is no longer read, so neither its 5,000-entry limit nor what it dates matters. What is anime is Wikidata's to say, by number."
     },
     {
       "id": "D19",
@@ -3556,7 +3571,7 @@
     {
       "id": "D20",
       "phase_raised": 4,
-      "text": "data/sinephile.db holds the UNION of three AniList sweeps - 7,383 items carry an anilist id where a single clean sweep produces 7,328. Every mapping was made by the same matcher under the same rules, so none is wrong, but the database is not byte-reproducible from one run. Clearing the anilist/mal rows in external_ids and reverting anime_* kinds before a final sweep would fix it; not worth 13 minutes until the catalogue is being frozen for Phase 27."
+      "text": "RESOLVED 2026-12-27 (ADR-0072): the first list from Wikidata clears every AniList and MyAnimeList number the sweeps left and writes its own, so two copies that asked the same day hold the same."
     },
     {
       "id": "D21",
@@ -3566,7 +3581,7 @@
     {
       "id": "D22",
       "phase_raised": 4,
-      "text": "PHASE 12 INHERITS THIS. episode_numbering.absolute_number is NULL on all 539,817 episodes and no free source publishes one (ADR-0031). A filename reading 'Series - 59' cannot be resolved from the catalogue for anime, so Phase 12's matcher must route it to the review queue rather than assume a lookup succeeds - a correct outcome, not a wrong answer, so the <1% false-confident budget is unaffected. The fix, when Phase 12 wants it: stop collapsing AniList seasons onto one catalogue item, give each its own episode_numbering rows, and the absolute number becomes derivable from stored facts instead of computed from guesses. NEVER derive it by cumulating counts across seasons."
+      "text": "PHASE 12 INHERITS THIS. episode_numbering.absolute_number is NULL on all 539,817 episodes and no free source publishes one (ADR-0031). A filename reading 'Series - 59' cannot be resolved from the catalogue for anime, so Phase 12's matcher must route it to the review queue rather than assume a lookup succeeds - a correct outcome, not a wrong answer, so the <1% false-confident budget is unaffected. The fix, when Phase 12 wants it: stop collapsing AniList seasons onto one catalogue item, give each its own episode_numbering rows, and the absolute number becomes derivable from stored facts instead of computed from guesses. NEVER derive it by cumulating counts across seasons. SINCE ADR-0072 (2026-12-27) the seasons of a show as AniList lists them are kept (anime_entries, with which season each is); their episodes' numbering rows still are not."
     },
     {
       "id": "D23",
@@ -3971,7 +3986,7 @@
     {
       "id": "D106",
       "phase_raised": 23,
-      "text": "WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there. DECIDED in Phase 24 (2026-12-26): not built there, because keeping face numbers taken from the film's own frames, even in memory, changes what ADR-0064 promises the author; it is on the author's list, with the choice of keeping the promise and the low recall, or allowing it for one sitting."
+      "text": "WHO IS ON SCREEN NAMES ABOUT ONE PERSON IN THREE (docs/eval-results.md Phase 23): right when it speaks (1 wrong in 94) but usually silent, because the only photo of a cast member is one portrait, often from another decade. The lever most likely to lift it: the film's own faces as extra references. While a film plays, look at a keyframe every so often; a face surely named (0.5 or more) becomes one more photo of that person for this film only, in memory, so the same person at the same age and in the same light is then compared with themselves. Needs ADR-0064 amended (numbers from frames held in memory until the film closes) and a labelled set with several stills a film to measure it. Phase 24's background passes over a film's picture are the natural place to sample frames; decided there. DECIDED in Phase 24 (2026-12-26): not built there, because keeping face numbers taken from the film's own frames, even in memory, changes what ADR-0064 promises the author; it is on the author's list, with the choice of keeping the promise and the low recall, or allowing it for one sitting. THE AUTHOR LEFT IT TO THIS (2026-12-27, \"your call on all of it\"): allowed, in memory for one sitting and erased when the film closes. Not built in Phase 27, which is another thing; it is Phase 28's to build or to leave, with ADR-0064 amended and a labelled set of stills first."
     },
     {
       "id": "D107",
@@ -4001,7 +4016,17 @@
     {
       "id": "D112",
       "phase_raised": 26,
-      "text": "THE INSTALLED SIZE HAS 2.9 MB LEFT (Phase 26, tools/bundle/check_size.py): 197.1 MB of the 200 MB of ADR-0062, 115.5 of them the player. The exe went from 70.6 MB (Phase 22) to 81.6: code, spread over every crate (cargo-bloat: std 7.0, tokio 5.7, the commands 4.3, tauri 3.3 MB; the readers of books about 1.5), not one thing to take out. The build refuses past 200. Before the release (Phase 27 or 28), in this order: opt-level 2 for what is not measured, or \"s\" for the shell; an mpv build without the encoders and filters the app never uses; the budget itself is the author's."
+      "text": "THE INSTALLED SIZE HAS 10.5 MB LEFT (tools/bundle/check_size.py): 189.5 MB of the 200 MB of ADR-0062, 115.5 of them the player. It had 2.9 left at Phase 26 and 0.2 when casting and Watch Together were in; Phase 27 builds the shell, the network's protocols and what waits for a person with opt-level \"s\" (Cargo.toml, [profile.release.package]), and what is measured as fast as before: the exe went from 88.2 to 77.4 MB. If it is ever needed again: an mpv build without the encoders and filters the app never uses; the budget itself is the author's."
+    },
+    {
+      "id": "D113",
+      "phase_raised": 27,
+      "text": "A FILM MADE FOR ANOTHER SCREEN IS ALWAYS ENCODED (Phase 27, docs/specs/connected.md 1): a Chromecast that would take the picture and only not the container or the sound gets a picture made again, because the player's encoder cannot copy a stream. FFmpeg's own muxers are in the shipped libmpv but not reachable through its interface. It costs a graphics card's encoder and some quality, never the film. A remux by hand (Matroska read in Rust, fragmented MP4 written) is about a week's work and would serve H.264 films in Matroska on older Chromecasts, which is the common case there; the televisions met open Matroska themselves."
+    },
+    {
+      "id": "D114",
+      "phase_raised": 27,
+      "text": "WHAT PHASE 27 COULD NOT BE SHOWN ON: a real television and a real Chromecast (27 E1), a router's own door opening (made routers only), two homes. In the batch of manual checks. If the Samsung Smart Monitor on the author's network refuses something, its answer is in the app's log under `cast`."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."

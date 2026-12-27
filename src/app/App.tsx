@@ -29,6 +29,7 @@ import { GettingReady, useCatalogueBuild } from "@/features/onboarding/Catalogue
 import { PersonScreen } from "@/features/detail/PersonScreen";
 import { AmbientScreen } from "./AmbientScreen";
 import { ResumeOffer } from "./ResumeOffer";
+import { RoomKeeper, RoomOffer, useRoom } from "@/features/together";
 import { recordPlaying, startSession, watchForClose } from "@/lib/continuity";
 import { toast } from "@/lib/toast";
 import { useMadeNotice } from "@/lib/madeSubtitles";
@@ -393,6 +394,12 @@ export function App() {
       run: () => useUi.getState().setTasteOpen(true),
     },
     {
+      id: "together",
+      label: "Watch together",
+      group: "Navigate",
+      run: () => useRoom.getState().show(),
+    },
+    {
       id: "settings",
       label: "Open settings",
       group: "Settings",
@@ -444,6 +451,7 @@ export function App() {
           <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
             <BackBar />
             <ResumeOffer film={resumed.film} />
+            <RoomOffer />
             <AmbientScreen />
             {/* A page change fades the new page in over 180 ms (Phase 19); switching Settings' sections is not one. */}
             <div key={pageKey.startsWith("settings|") ? "settings" : pageKey} className="page-in">
@@ -492,6 +500,7 @@ export function App() {
           <FocusLayer />
         </div>
       )}
+      <RoomKeeper />
       <DownloadNotices />
       <LiveNotices />
       <MadeNotices />

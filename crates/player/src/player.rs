@@ -9,7 +9,7 @@
 //! - Seeks are exact (`hr-seek`), so "seeking is frame-accurate" (E3) is a property of
 //!   every seek, not a mode.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -78,7 +78,7 @@ struct Seen {
 }
 
 /// A track as the UI lists it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Track {
     pub id: i64,
     /// `video`, `audio` or `sub`.
@@ -99,6 +99,24 @@ pub struct Track {
     /// Loaded from a separate file rather than inside the media.
     #[serde(default)]
     pub external: bool,
+    /// That file.
+    #[serde(default)]
+    pub file: Option<PathBuf>,
+}
+
+/// What a file is made of.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Facts {
+    /// `mov,mp4,m4a,3gp,3g2,mj2`, `mkv`, `mpegts`.
+    pub container: String,
+    /// `h264`, `hevc`; empty without a picture.
+    pub video: String,
+    /// Of each colour.
+    pub bits: u8,
+    pub hdr: bool,
+    pub height: u32,
+    /// The sound playing: `aac`, `ac3`; empty without one.
+    pub audio: String,
 }
 
 /// A chapter mark.
@@ -790,6 +808,29 @@ impl Player {
             .is_some_and(|g| g == "pq" || g == "hlg")
     }
 
+    /// What the file playing is made of, as its own words say (Phase 27: what another screen can play of it).
+    pub fn facts(&self) -> Facts {
+        let word = |key: &str| self.get(key).unwrap_or_default().to_ascii_lowercase();
+        // Decoded by the graphics card, a picture's own format is told apart from the card's.
+        let format = match word("video-params/hw-pixelformat") {
+            f if f.is_empty() => word("video-params/pixelformat"),
+            f => f,
+        };
+        Facts {
+            container: word("file-format"),
+            video: word("current-tracks/video/codec"),
+            bits: match format.as_str() {
+                f if f.contains("p010") || f.contains("10") => 10,
+                f if f.contains("p012") || f.contains("12") => 12,
+                f if f.contains("p016") || f.contains("16") => 16,
+                _ => 8,
+            },
+            hdr: self.video_hdr(),
+            height: self.num("video-params/h").unwrap_or(0.0) as u32,
+            audio: word("current-tracks/audio/codec"),
+        }
+    }
+
     /// The file's chapters, in order (Phase 11: the scrub bar's marks and the overlay's
     /// "current chapter").
     pub fn chapters(&self) -> Vec<Chapter> {
@@ -838,6 +879,7 @@ impl Player {
                     forced: p("forced").as_deref() == Some("yes"),
                     sdh: p("hearing-impaired").as_deref() == Some("yes"),
                     external: p("external").as_deref() == Some("yes"),
+                    file: p("external-filename").map(PathBuf::from),
                 }
             })
             .collect()

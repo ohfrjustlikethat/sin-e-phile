@@ -153,6 +153,31 @@ pub struct StepProgress {
     pub cursor: Option<String>,
 }
 
+/// A batch's turn to write.
+///
+/// The transaction begins when the batch first asks for it. One writer at a time is all SQLite has, and a step used to
+/// hold that place while it read through a file: nine seconds for `title.basics`, with whoever pressed "Add to watchlist"
+/// meanwhile waiting behind it, and refused after five. So: read first, work it out, and ask last.
+pub struct Turn {
+    db: Db,
+    tx: Option<(SqliteTx<'static>, std::time::Instant)>,
+}
+
+impl Turn {
+    /// The batch's transaction, begun now if it was not.
+    pub async fn tx(&mut self) -> Result<&mut SqliteTx<'static>, JobError> {
+        if self.tx.is_none() {
+            self.tx = Some((self.db.write().await?, std::time::Instant::now()));
+        }
+        Ok(&mut self.tx.as_mut().expect("just begun").0)
+    }
+
+    /// For what is read before writing: nobody waits for it.
+    pub fn db(&self) -> &Db {
+        &self.db
+    }
+}
+
 /// One run of one ingestion job.
 pub struct Job<'a> {
     db: &'a Db,
@@ -245,7 +270,7 @@ impl<'a> Job<'a> {
     /// does not apply to it.
     pub async fn run_step<F>(&mut self, name: &str, mut batch: F) -> Result<StepOutcome, JobError>
     where
-        F: for<'t> FnMut(&'t mut SqliteTx<'_>, Option<String>) -> BatchFuture<'t>,
+        F: for<'t> FnMut(&'t mut Turn, Option<String>) -> BatchFuture<'t>,
     {
         self.ordinal += 1;
         let ordinal = self.ordinal;
@@ -286,21 +311,28 @@ impl<'a> Job<'a> {
         .await?;
 
         loop {
-            let mut tx = self.db.write().await?;
+            let mut turn = Turn {
+                db: self.db.clone(),
+                tx: None,
+            };
 
-            let result = batch(&mut tx, cursor.clone()).await;
+            let result = batch(&mut turn, cursor.clone()).await;
             let outcome = match result {
                 Ok(outcome) => outcome,
                 Err(error) => {
                     // Roll back this batch and leave the checkpoint where it was, so
                     // a retry starts from the last batch that fully succeeded.
-                    drop(tx);
+                    drop(turn);
                     self.fail_step(name, &error.to_string()).await?;
                     return Err(error);
                 }
             };
 
             done += outcome.items;
+            turn.tx().await?;
+            let Some((mut tx, since)) = turn.tx else {
+                unreachable!("begun above");
+            };
 
             // THE CHECKPOINT, in the same transaction as the work above.
             sqlx::query(
@@ -323,6 +355,7 @@ impl<'a> Job<'a> {
             .await?;
 
             tx.commit().await?;
+            self.db.make_way(since).await;
 
             if outcome.finished {
                 self.touch().await?;

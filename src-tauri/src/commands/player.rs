@@ -107,6 +107,8 @@ pub async fn player_open(
     // secret as a password (Phase 25).
     let kept = super::live::archived(&state, &target).await?;
     let target = kept.as_ref().map_or(target, |p| p.address.clone());
+    super::cast::opening(kept.is_some()).await;
+    super::together::closed();
     let t0 = std::time::Instant::now();
     let rt = runtime(&app, &state)
         .inspect_err(|e| tracing::error!(error = %e, "player could not start"))?;
@@ -115,6 +117,12 @@ pub async fn player_open(
     let _ = app.emit("player-sound-busy", sound_busy);
     let ready_ms = t0.elapsed().as_millis();
     let generation = OPENS.fetch_add(1, Ordering::SeqCst) + 1;
+    // For another screen (Phase 27): it is opened here first, for what it is made of, and not a word of it is heard.
+    let elsewhere = super::cast::is_on();
+    let was_muted = rt.player.state().muted;
+    if elsewhere {
+        rt.player.set_muted(true).map_err(err)?;
+    }
     // The video window stays hidden until there is a picture to show: until then the
     // page underneath says what is opening, instead of a black rectangle.
     rt.host.lock().expect("host").hide();
@@ -159,6 +167,10 @@ pub async fn player_open(
         .await;
         match started {
             Ok(s) => {
+                if elsewhere {
+                    let _ = screen.rt.player.set_paused(true);
+                    let _ = screen.rt.player.set_muted(was_muted);
+                }
                 // Not over a pause overlay, if Pause came first.
                 if !screen.superseded() && !screen.rt.player.state().paused {
                     screen.rt.host.lock().expect("host").show();
@@ -179,24 +191,44 @@ pub async fn player_open(
                     crate::commands::binge::opened(&state, media_item_id.map(i64::from), &s.open)
                         .await;
                     let _ = app.emit("player-parts", ());
+                    // Phase 27: and what a friend is told is playing.
+                    let length = screen.rt.player.state().duration;
+                    super::together::opened(&state, media_item_id.map(i64::from), length).await;
                 }
                 // Then the subtitles (SPEC.md Phase 10), never delaying the picture.
                 let still_this_film = move || OPENS.load(Ordering::SeqCst) == generation;
-                if let Err(e) = crate::commands::subtitles::open_for(
-                    &state,
-                    screen.rt.clone(),
-                    s.open,
-                    &screen.memory,
-                    still_this_film,
-                )
-                .await
-                {
-                    tracing::warn!(error = %e, "subtitles could not be prepared");
-                }
+                let ready = tokio::sync::Notify::new();
+                let subtitles = async {
+                    let done = crate::commands::subtitles::open_for(
+                        &state,
+                        screen.rt.clone(),
+                        s.open,
+                        &screen.memory,
+                        still_this_film,
+                    )
+                    .await;
+                    ready.notify_one();
+                    if let Err(e) = done {
+                        tracing::warn!(error = %e, "subtitles could not be prepared");
+                    }
+                };
+                // They go with the film to another screen, unless they are long in coming: then it is sent again.
+                let away = async {
+                    if elsewhere && still_this_film() {
+                        let _ = tokio::time::timeout(SUBTITLES_FIRST, ready.notified()).await;
+                        let at = start.unwrap_or(0.0);
+                        super::cast::go_on(&app, &screen.rt, media_item_id, at).await;
+                    }
+                };
+                tokio::join!(subtitles, away);
             }
             Err(FallbackError::Superseded) => {}
             Err(e) => {
                 tracing::warn!(error = %e, "no first frame");
+                if elsewhere {
+                    let _ = screen.rt.player.set_muted(was_muted);
+                    super::cast::let_go().await;
+                }
                 let _ = app.emit("player-failed", e.to_string());
             }
         }
@@ -204,11 +236,16 @@ pub async fn player_open(
     Ok(())
 }
 
+/// How long a film for another screen waits for its subtitles to be ready.
+const SUBTITLES_FIRST: std::time::Duration = std::time::Duration::from_secs(6);
+
 /// The player for a television channel (Phase 25), in place of whatever it was playing: which opening it is.
 pub(crate) async fn begin_channel(
     app: &AppHandle,
     state: &AppState,
 ) -> Result<(Arc<PlayerRuntime>, u64), String> {
+    super::cast::opening(true).await;
+    super::together::closed();
     let rt = runtime(app, state)?;
     let sound_busy = apply_audio(state, &rt).await;
     let _ = app.emit("player-sound-busy", sound_busy);
@@ -392,6 +429,9 @@ pub async fn player_action(state: State<'_, AppState>, action: PlayerAction) -> 
     let rt = state.player().ok_or("nothing is playing")?;
     let p = &rt.player;
     tracing::debug!(?action, "player action");
+    if let Some(done) = super::cast::act(&action).await {
+        return done;
+    }
     match &action {
         // What a person chooses for one episode is what the next opens with (Appendix F, I05).
         PlayerAction::Audio { id } => {
@@ -633,8 +673,22 @@ pub async fn player_screenshot(
 /// it while the video window is hidden (ADR-0021). Returns a `data:` URI.
 #[tauri::command]
 #[specta::specta]
-pub async fn player_pause_still(state: State<'_, AppState>) -> Result<String, String> {
+pub async fn player_pause_still(
+    state: State<'_, AppState>,
+    still: StillFor,
+) -> Result<String, String> {
     let rt = state.player().ok_or("nothing is playing")?;
+    if super::cast::is_on() {
+        return Err("the film is on another screen".into());
+    }
+    match still {
+        StillFor::Pause => {}
+        // Whoever goes does not stop the film for those who stay.
+        StillFor::Leaving => super::together::closed(),
+        // Played again since the page heard of it: it stays playing.
+        StillFor::Friend if !rt.player.state().paused => return Err("it is playing".into()),
+        StillFor::Friend => {}
+    }
     rt.player.set_paused(true).map_err(err)?;
     // The video window first, so the page (and the pause overlay) shows at once (Phase
     // 11: the overlay in < 200 ms). mpv captures the decoded frame, not the window, so
@@ -646,6 +700,16 @@ pub async fn player_pause_still(state: State<'_, AppState>) -> Result<String, St
         .capture_still(&path, std::time::Duration::from_millis(500))
         .map_err(err)?;
     Ok(sinephile_player::still::data_uri(&jpeg))
+}
+
+/// What the still frame is for.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum StillFor {
+    Pause,
+    Leaving,
+    /// A friend paused the film (Phase 27), and the page shows it as paused.
+    Friend,
 }
 
 /// One line of the stats overlay (Phase 11: "statistics for nerds").
@@ -717,9 +781,16 @@ pub async fn player_chapters(state: State<'_, AppState>) -> Result<Vec<ChapterVi
 /// Show the video again after the pause overlay.
 #[tauri::command]
 #[specta::specta]
-pub async fn player_resume_video(state: State<'_, AppState>) -> Result<(), String> {
+pub async fn player_resume_video(state: State<'_, AppState>, friend: bool) -> Result<(), String> {
     let rt = state.player().ok_or("nothing is playing")?;
+    if let Some(done) = super::cast::act(&PlayerAction::Pause { paused: false }).await {
+        return done;
+    }
     rt.host.lock().expect("host").show();
+    // A friend played it (Phase 27): it plays already, or was paused again since, and that stands.
+    if friend {
+        return Ok(());
+    }
     rt.player.set_paused(false).map_err(err)
 }
 
@@ -730,6 +801,8 @@ pub async fn player_close(state: State<'_, AppState>) -> Result<(), String> {
     OPENS.fetch_add(1, Ordering::SeqCst);
     super::faces::let_go();
     super::binge::closed();
+    super::cast::let_go().await;
+    super::together::closed();
     if let Some(rt) = state.player() {
         rt.host.lock().expect("host").hide();
         rt.player.stop().map_err(err)?;
@@ -775,6 +848,8 @@ pub struct PlayerStateView {
     /// It stopped to wait for more of the film, and why (Appendix F, I07).
     pub stall: Option<StallView>,
     pub tracks: Vec<TrackView>,
+    /// It is on another screen, and all of the above is that screen's (Phase 27).
+    pub elsewhere: Option<super::cast::ElsewhereView>,
 }
 
 /// Why a stream stopped: what comes against what is needed, in bytes a second, and who sends it.
@@ -806,7 +881,7 @@ fn stall_of(state: &AppState, stall: sinephile_player::Stall) -> StallView {
 
 fn view(state: &AppState, rt: &PlayerRuntime) -> PlayerStateView {
     let s = rt.player.state();
-    PlayerStateView {
+    let mut view = PlayerStateView {
         open: LOADED.load(Ordering::SeqCst) as u32,
         position: s.position,
         duration: s.duration,
@@ -836,7 +911,10 @@ fn view(state: &AppState, rt: &PlayerRuntime) -> PlayerStateView {
                 sdh: t.sdh,
             })
             .collect(),
-    }
+        elsewhere: None,
+    };
+    super::cast::shown(&mut view);
+    view
 }
 
 #[tauri::command]
@@ -853,12 +931,19 @@ pub async fn state_loop(app: AppHandle) {
         match app.state::<AppState>().player() {
             Some(rt) => {
                 // Phase 21: the display kept awake while playing (I18), the media flyout's play state.
+                super::cast::tick(&app, &rt).await;
                 let s = rt.player.state();
-                crate::commands::desktop::player_tick(&app, !s.idle, s.paused);
+                let away = super::cast::paused();
+                crate::commands::desktop::player_tick(
+                    &app,
+                    !s.idle,
+                    away.unwrap_or(s.paused),
+                    away.is_some(),
+                );
                 crate::commands::binge::tick(&rt.player, &s);
                 let _ = app.emit("player-state", view(&app.state::<AppState>(), &rt));
             }
-            None => crate::commands::desktop::player_tick(&app, false, false),
+            None => crate::commands::desktop::player_tick(&app, false, false, false),
         }
     }
 }

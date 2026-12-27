@@ -6,6 +6,7 @@ import { Backups } from "./Backups";
 import { WindowsIntegration } from "./WindowsIntegration";
 import { Settings as DownloadsSettings } from "@/features/downloads/DownloadsScreen";
 import { NetworkSection } from "./NetworkSection";
+import { TogetherSection } from "./TogetherSection";
 import { ControllerSection } from "./ControllerSection";
 import { SourcesSection } from "./SourcesSection";
 import { PlaybackSection } from "./PlaybackSection";
@@ -107,7 +108,12 @@ export function SettingsScreen() {
         {section === "playback" && <PlaybackSection />}
         {section === "subtitles" && <SubtitlesSection />}
         {section === "downloads" && <DownloadsSettings />}
-        {section === "network" && <NetworkSection />}
+        {section === "network" && (
+          <>
+            <NetworkSection />
+            <TogetherSection />
+          </>
+        )}
         {section === "controller" && <ControllerSection />}
         {section === "about" && <AboutSection />}
         <ResetSection key={section} section={section} name={NAMES[section]} />

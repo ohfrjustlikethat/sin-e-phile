@@ -32,40 +32,81 @@ pub struct NeighbourRepository<'a> {
 /// Where [`NeighbourRepository::typical_scores`] are kept.
 const TYPICAL: &str = "neighbours.typical";
 
+/// Titles written of in one go, some fifty rows each: about a tenth of a second.
+const TITLES: usize = 200;
+
 /// Rows per INSERT: three values each, well inside SQLite's limit on bound values.
 const CHUNK: usize = 300;
+
+/// Take away what MovieLens said of `titles`.
+async fn forget(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    titles: impl Iterator<Item = i64>,
+) -> Result<(), DbError> {
+    for item in titles {
+        sqlx::query("DELETE FROM item_neighbours WHERE media_item_id = ? AND source = 'movielens'")
+            .bind(item)
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(())
+}
 
 impl<'a> NeighbourRepository<'a> {
     pub fn new(db: &'a Db) -> Self {
         Self { db }
     }
 
-    /// Replace MovieLens' whole matrix with `rows` (title, neighbour, score), in one
-    /// transaction: a reader sees the old matrix or the new one, never half of each. The live
-    /// sources' rows stay. Returns the rows written.
+    /// Replace MovieLens' whole matrix with `rows` (title, neighbour, score). The live sources' rows stay. Returns the rows
+    /// written.
+    ///
+    /// Some titles at a time, each title's neighbours whole: a reader sees a title's old ones or its new ones. In one
+    /// transaction it was all or nothing, and for the ten seconds of it nobody else could write. Stopped half way, it is
+    /// built again: a release is only remembered once this is done (`neighbours::current`).
     pub async fn replace_all(&self, rows: &[(i64, i64, f32)]) -> Result<u64, DbError> {
-        let mut tx = self.db.write().await?;
-        sqlx::query("DELETE FROM item_neighbours WHERE source = 'movielens'")
-            .execute(&mut *tx)
-            .await?;
+        let mut rows = rows.to_vec();
+        rows.sort_by_key(|(item, ..)| *item);
+        let titles: Vec<&[(i64, i64, f32)]> = rows.chunk_by(|a, b| a.0 == b.0).collect();
+        let had: Vec<i64> = sqlx::query_scalar(
+            "SELECT DISTINCT media_item_id FROM item_neighbours WHERE source = 'movielens'",
+        )
+        .fetch_all(self.db.pool())
+        .await?;
+        let mut written = 0;
+        for some in titles.chunks(TITLES) {
+            let since = std::time::Instant::now();
+            let mut tx = self.db.write().await?;
+            forget(&mut tx, some.iter().map(|title| title[0].0)).await?;
+            for chunk in some.concat().chunks(CHUNK) {
+                let marks = vec!["(?, 'movielens', ?, ?)"; chunk.len()].join(", ");
+                let sql = format!(
+                    "INSERT INTO item_neighbours (media_item_id, source, neighbour_id, score) \
+                     VALUES {marks}"
+                );
+                let mut query = sqlx::query(crate::fixed(&sql));
+                for &(item, neighbour, score) in chunk {
+                    query = query.bind(item).bind(neighbour).bind(f64::from(score));
+                }
+                written += query.execute(&mut *tx).await?.rows_affected();
+            }
+            tx.commit().await?;
+            self.db.make_way(since).await;
+        }
+        // A title the new matrix says nothing of has no neighbours by it.
+        let has: HashSet<i64> = titles.iter().map(|title| title[0].0).collect();
+        let gone: Vec<i64> = had.into_iter().filter(|id| !has.contains(id)).collect();
+        for some in gone.chunks(TITLES) {
+            let since = std::time::Instant::now();
+            let mut tx = self.db.write().await?;
+            forget(&mut tx, some.iter().copied()).await?;
+            tx.commit().await?;
+            self.db.make_way(since).await;
+        }
+        // Worked out again from the whole of the new one when it is next asked for.
         sqlx::query("DELETE FROM settings WHERE key = ?")
             .bind(TYPICAL)
-            .execute(&mut *tx)
+            .execute(self.db.pool())
             .await?;
-        let mut written = 0;
-        for chunk in rows.chunks(CHUNK) {
-            let marks = vec!["(?, 'movielens', ?, ?)"; chunk.len()].join(", ");
-            let sql = format!(
-                "INSERT INTO item_neighbours (media_item_id, source, neighbour_id, score) \
-                 VALUES {marks}"
-            );
-            let mut query = sqlx::query(crate::fixed(&sql));
-            for &(item, neighbour, score) in chunk {
-                query = query.bind(item).bind(neighbour).bind(f64::from(score));
-            }
-            written += query.execute(&mut *tx).await?.rows_affected();
-        }
-        tx.commit().await?;
         Ok(written)
     }
 

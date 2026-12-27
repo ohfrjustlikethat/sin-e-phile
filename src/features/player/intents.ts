@@ -35,6 +35,10 @@ export type Intent =
   | { kind: "subtitle_next" }
   /** Appendix F, I09: this part over and over: pressed at its start, at its end, and to stop. */
   | { kind: "repeat" }
+  /** Phase 27: which screen it plays on. */
+  | { kind: "screens" }
+  /** Phase 27: the room it is watched in with a friend. */
+  | { kind: "together" }
   | { kind: "back" };
 
 /**
@@ -111,6 +115,13 @@ export function keyIntent(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" 
     case "r":
     case "R":
       return { kind: "repeat" };
+    // Phase 27: D for the devices it can play on.
+    case "d":
+    case "D":
+      return { kind: "screens" };
+    case "w":
+    case "W":
+      return { kind: "together" };
     // Phase 11: N and P for the next and previous episode.
     case "n":
     case "N":
@@ -202,6 +213,8 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "N / P", pad: "RB / LB", does: "Next or previous episode", sample: k("n"), intent: { kind: "episode", next: true } },
   { keys: "Enter", pad: "A", does: "Skip the intro, recap or credits, or play the next episode, when offered", sample: k("Enter"), intent: { kind: "skip" } },
   { keys: "R", pad: null, does: "Repeat a part: at its start, at its end, and to stop (on the pad: Menu)", sample: k("r"), intent: { kind: "repeat" } },
+  { keys: "D", pad: null, does: "Play on a television or a Chromecast (on the pad: Menu)", sample: k("d"), intent: { kind: "screens" } },
+  { keys: "W", pad: null, does: "Watch together with a friend (on the pad: Menu)", sample: k("w"), intent: { kind: "together" } },
   { keys: "I", pad: null, does: "Statistics", sample: k("i"), intent: { kind: "stats" } },
   { keys: "Ctrl + M", pad: null, does: "Keep watching in a corner while you browse", sample: k("m", { ctrlKey: true }), intent: { kind: "mini" } },
   { keys: "Ctrl + P", pad: null, does: "Picture in picture, over other windows", sample: k("p", { ctrlKey: true }), intent: { kind: "pip" } },
