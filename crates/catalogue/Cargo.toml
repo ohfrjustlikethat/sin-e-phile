@@ -68,6 +68,7 @@ unicode-normalization = "0.1"
 
 [dev-dependencies]
 tempfile = "3"
+url = "=2.5.9"
 # E7's end-to-end test reaches Home's taste rail (no cycle: taste does not depend on this).
 sinephile-taste = { path = "../taste" }
 flate2 = "=1.1.4"

@@ -442,6 +442,44 @@ mod tests {
     }
 
     #[test]
+    fn whole_volumes_are_told_apart_and_so_is_what_has_no_number() {
+        let found = vec![
+            one("a", "", Some(1.0), None, "en"),
+            one("a", "", Some(2.0), None, "en"),
+            one("a", "Side Story", None, None, "en"),
+        ];
+        let some = offered("Harbour Lights", Form::Manga, found, &[]);
+        let known = vec![
+            part(1, at(Some(2.0), None), "Volume 2", false),
+            part(2, Numbers::default(), "Afterword", false),
+        ];
+        let got = together(known, &some, Some("en"));
+        let had: Vec<(&str, Option<&str>)> = got
+            .iter()
+            .map(|t| {
+                (
+                    t.part.name.as_str(),
+                    t.offered.as_ref().map(|o| o.name.as_str()),
+                )
+            })
+            .collect();
+        assert_eq!(
+            had,
+            [
+                ("Volume 1", Some("Volume 1")),
+                ("Volume 2", Some("Volume 2")),
+                ("Afterword", None),
+                ("Side Story", Some("Side Story")),
+            ]
+        );
+        // A chapter that is here is no volume of it: the others of that volume are offered.
+        let here = vec![part(3, at(Some(1.0), Some(1.0)), "Chapter 1", true)];
+        let found = vec![one("a", "", Some(1.0), Some(2.0), "en")];
+        let some = offered("Harbour Lights", Form::Manga, found, &[]);
+        assert_eq!(together(here, &some, Some("en")).len(), 2);
+    }
+
+    #[test]
     fn a_book_that_is_one_file_is_found_by_its_name() {
         let found = vec![one("a", "The Lamp", None, None, "en")];
         let some = offered("The Lamp", Form::Book, found, &[]);

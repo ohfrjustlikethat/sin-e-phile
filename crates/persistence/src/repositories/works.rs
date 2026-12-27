@@ -1200,11 +1200,16 @@ async fn facts(tx: &mut Tx, id: i64, work: &NewWork) -> Result<(), DbError> {
 /// name alone does not say it is the one in the films.
 async fn person(tx: &mut Tx, maker: &Maker) -> Result<i64, DbError> {
     if let Some(id) = maker.person_id {
-        sqlx::query("INSERT INTO people (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING")
-            .bind(id)
-            .bind(&maker.name)
-            .execute(&mut **tx)
-            .await?;
+        // Somebody IMDb knows is called what it calls them; the rest, what Wikidata calls them now.
+        sqlx::query(
+            "INSERT INTO people (id, name) VALUES (?1, ?2) ON CONFLICT (id) DO UPDATE
+                SET name = excluded.name WHERE people.id >= ?3 AND people.name <> excluded.name",
+        )
+        .bind(id)
+        .bind(&maker.name)
+        .bind(MAKERS_FROM)
+        .execute(&mut **tx)
+        .await?;
         return Ok(id);
     }
     let known: Option<i64> = sqlx::query_scalar(crate::fixed(format!(

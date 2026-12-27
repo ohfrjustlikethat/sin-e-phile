@@ -3999,6 +3999,11 @@
       "id": "D111",
       "phase_raised": 26,
       "text": "READING, SMALL THINGS NOT BUILT (Phase 26): finding a word in an open book; opening a book by dropping its file on the window or from Explorer (video files have both); MyAnimeList's manga list can be read in and not written out (AniList takes the same file, and is kept in step); no Wikipedia article, no work, unless a file of it is here or it is on the person's AniList."
+    },
+    {
+      "id": "D112",
+      "phase_raised": 26,
+      "text": "THE INSTALLED SIZE HAS 2.9 MB LEFT (Phase 26, tools/bundle/check_size.py): 197.1 MB of the 200 MB of ADR-0062, 115.5 of them the player. The exe went from 70.6 MB (Phase 22) to 81.6: code, spread over every crate (cargo-bloat: std 7.0, tokio 5.7, the commands 4.3, tauri 3.3 MB; the readers of books about 1.5), not one thing to take out. The build refuses past 200. Before the release (Phase 27 or 28), in this order: opt-level 2 for what is not measured, or \"s\" for the shell; an mpv build without the encoders and filters the app never uses; the budget itself is the author's."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."

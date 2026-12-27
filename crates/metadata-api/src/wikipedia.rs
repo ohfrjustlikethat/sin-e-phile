@@ -209,6 +209,16 @@ impl<'a> Wikipedia<'a> {
         }
     }
 
+    /// With no pause between questions: for a test, where nobody's server is asked.
+    #[doc(hidden)]
+    pub fn unhurried(transport: &'a dyn Transport) -> Wikipedia<'a> {
+        Self {
+            transport,
+            limiter: RateLimiter::new(),
+            backoff: Backoff::default(),
+        }
+    }
+
     /// Every IMDb id beginning with `prefix` that has an English Wikipedia article.
     ///
     /// Chunked by prefix because **WDQS times out at 60 seconds** and the unfiltered
