@@ -106,8 +106,7 @@ impl Watch {
         when.is_some_and(|w| now - w < SETTLE)
     }
 
-    /// The person's own doing, if any, and what the player is doing is remembered.
-    /// It is where it was last sent, and has not been there before.
+    /// Whether it is now where it was last sent, for the first time.
     fn arrived(&mut self, now: f64, deck: Deck) -> bool {
         let there = self.sent.is_some_and(|(when, to)| {
             let since = now - when;
@@ -120,6 +119,7 @@ impl Watch {
         there
     }
 
+    /// The person's own doing, if any, and what the player is doing is remembered.
     fn did(&mut self, now: f64, deck: Deck) -> Option<Want> {
         let was = self.last.replace((now, deck));
         let (then, was) = was?;
@@ -708,6 +708,19 @@ mod tests {
         let p = place(500.0, 5.0, true);
         let (acts, _) = f.look(5.0, deck(104.2, false), 5.0, &p, 0);
         assert!(jumped(&acts, 500.95), "{acts:?}");
+    }
+
+    #[test]
+    fn being_sent_somewhere_long_ago_does_not_explain_a_skip_there() {
+        let sent = || Watch {
+            sent: Some((0.0, 100.0)),
+            ..Watch::default()
+        };
+        let mut w = sent();
+        assert!(w.arrived(20.0, deck(110.0, false)));
+        assert!(!w.arrived(20.2, deck(110.2, false)), "it lands once");
+        assert!(!sent().arrived(LANDS + 1.0, deck(110.0, false)));
+        assert!(!sent().arrived(20.0, deck(200.0, false)));
     }
 
     #[test]

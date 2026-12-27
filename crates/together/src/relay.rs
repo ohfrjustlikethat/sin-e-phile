@@ -256,7 +256,8 @@ mod tests {
         drop(held.pop());
         tokio::time::sleep(Duration::from_millis(100)).await;
         let there = held.pop().unwrap();
-        let (guest, host) = tokio::join!(reach(&at, &place), there.guest());
+        let met = async { tokio::join!(reach(&at, &place), there.guest()) };
+        let (guest, host) = timeout(Duration::from_secs(2), met).await.expect("met");
         guest.unwrap().write_all(b"hello").await.unwrap();
         let mut heard = [0u8; 5];
         host.unwrap().read_exact(&mut heard).await.unwrap();

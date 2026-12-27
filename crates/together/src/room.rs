@@ -833,7 +833,10 @@ mod tests {
         mouth.say(&Word::Stuck { stuck: true }).await.unwrap();
         until(&host, "waiting", |v| v.waiting_for == ["Eve"]).await;
         mouth.say(&watching(false)).await.unwrap();
-        until(&host, "on again", |v| v.waiting_for.is_empty()).await;
+        until(&host, "on again", |v| {
+            v.waiting_for.is_empty() && v.people.len() == 2
+        })
+        .await;
         until(&host, "gone when silent", |v| v.people.len() == 1).await;
     }
 
