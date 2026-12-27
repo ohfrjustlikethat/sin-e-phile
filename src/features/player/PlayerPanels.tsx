@@ -87,6 +87,9 @@ interface MenuProps {
   /** Which screen it plays on (Phase 27). */
   screen: string;
   onScreens: () => void;
+  /** How many are in the room (Phase 27); none, and there is no room. */
+  together: number | null;
+  onTogether: () => void;
 }
 
 const row = "flex w-full items-center justify-between gap-4 rounded-sm px-2 py-1.5 text-left text-[14px] hover:bg-raised";
@@ -258,6 +261,12 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
           <span className="text-ink">Play on</span>
           <span className="truncate text-[13px] text-ink-muted">{p.screen}</span>
         </button>
+        {!p.away && (
+          <button type="button" className={row} onClick={p.onTogether}>
+            <span className="text-ink">Watch together</span>
+            <span className="text-[13px] text-ink-muted">{p.together === null ? "With a friend" : `${p.together} here`}</span>
+          </button>
+        )}
         {p.chapters > 1 && (
           <button type="button" className={row} onClick={p.onChapters}>
             <span className="text-ink">Chapters</span>

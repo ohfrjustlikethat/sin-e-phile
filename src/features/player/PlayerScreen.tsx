@@ -14,6 +14,9 @@ import {
 import { useFaces } from "@/lib/onScreen";
 import { Elsewhere, useElsewhere } from "@/features/cast/Elsewhere";
 import { ScreensPanel } from "@/features/cast/ScreensPanel";
+import { PadKeyboard, closePadKeyboard } from "@/app/PadKeyboard";
+import { chosenSpeed, hostName, RoomPanel, useRoomNow } from "@/features/together";
+import { useRoomPause, WaitNote } from "@/features/together/inPlayer";
 import { useNightMode } from "@/lib/night";
 import { useUi, type Playing } from "@/lib/store";
 import { chapterTarget, clock, glide, keyIntent, nextSpeed, type Intent } from "./intents";
@@ -309,7 +312,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   // Phase 11's controls: the pad's menu, the shortcuts list, statistics, picture,
   // the sound's timing, picture-in-picture and the mini player.
   const setMini = useUi((s) => s.setMini);
-  const [panel, setPanel] = useState<"menu" | "shortcuts" | "chapters" | "screens" | null>(null);
+  const [panel, setPanel] = useState<"menu" | "shortcuts" | "chapters" | "screens" | "together" | null>(null);
   const [stats, setStats] = useState(false);
   const [picture, setPicture] = useState<Picture>(PICTURE_DEFAULT);
   const [audioDelayMs, setAudioDelayMs] = useState(0);
@@ -351,6 +354,9 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   // Paused, as the page shows it: true the moment pause is pressed, before the still
   // frame arrives (Phase 11: the overlay in < 200 ms).
   const [paused, setPaused] = useState(false);
+  // Phase 27: in a room, either of the two pauses and plays, and the page shows whichever it is.
+  const room = useRoomNow();
+  const inStep = !!room && !room.leading && room.people.some((p) => p.id === room.me && p.watching);
   /** Set by the pause screen: one step back inside it, if there is one. */
   const stepBack = useRef<(() => boolean) | null>(null);
   const [menu, setMenu] = useState<"audio" | "sub" | null>(null);
@@ -454,7 +460,9 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   );
 
   // Paused, the video window is hidden and needs no holes.
-  const shape = [chrome, paused, showNextCard, hover?.x, panel, stats, mini, menu, !!away].join(" ");
+  const waitingFor = room?.waiting_for ?? [];
+  const waits = waitingFor.length > 0 && !paused && !!state?.paused;
+  const shape = [chrome, paused, showNextCard, hover?.x, panel, stats, mini, menu, !!away, waits].join(" ");
   usePictureLayout(stage, bottom, paused || !!away, shape);
 
   const act = useCallback((a: Parameters<typeof commands.playerAction>[0]) => {
@@ -466,7 +474,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   const seekTo = useCallback((seconds: number) => act({ kind: "seek_to", seconds }), [act]);
   const skips = useSkips(playing, parts, showNextCard ? null : at, chrome, seekTo);
 
-  const pause = useCallback(async () => {
+  const pause = useCallback(async (friend = false) => {
     if (awayNow.current) {
       act({ kind: "pause", paused: true });
       return;
@@ -475,9 +483,11 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     setPaused(true);
     const asked = ++pauses.current;
     setOnScreen([]);
-    const r = await commands.playerPauseStill();
+    const r = await commands.playerPauseStill(friend ? "friend" : "pause");
     if (r.status !== "ok") {
-      act({ kind: "pause", paused: true });
+      // Played again since by whoever paused it.
+      if (friend) setPaused(false);
+      else act({ kind: "pause", paused: true });
       return;
     }
     setStill(r.data);
@@ -486,18 +496,27 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     if (seen.status === "ok" && pauses.current === asked) setOnScreen(seen.data);
   }, [act, namesFaces, filmId]);
 
-  const resume = useCallback(async () => {
+  const resume = useCallback(async (friend = false) => {
     pauses.current++;
     setStill(null);
     setPaused(false);
-    await commands.playerResumeVideo();
+    await commands.playerResumeVideo(friend);
   }, []);
+  useRoomPause({
+    on: !!room && !!state?.started && !state.ended && !away && !finished,
+    real: !!state?.paused,
+    shown: paused,
+    // Waited for, somebody is back in a moment: the picture stays, and a note says for whom.
+    waits: waitingFor.length > 0,
+    pause: () => void pause(true),
+    resume: () => void resume(true),
+  });
 
   // Phase 27: to another screen and back. The frame it leaves at stays behind the page that says where it went.
   useEffect(() => setStill(null), [playing]);
   const castTo = useCallback(
     async (to: ScreenView): Promise<string | null> => {
-      const seen = still || awayNow.current ? null : await commands.playerPauseStill().catch(() => null);
+      const seen = still || awayNow.current ? null : await commands.playerPauseStill("pause").catch(() => null);
       const frame = still ?? (seen?.status === "ok" ? seen.data : null);
       const sent = await commands.castStart(to.id, filmId, barTitle);
       setStill(frame);
@@ -550,7 +569,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
     const id = playing?.mediaItemId ?? null;
     let frame = still;
     if (!frame) {
-      const r = await commands.playerPauseStill().catch(() => null);
+      // Whoever goes does not stop it for those who stay.
+      const r = await commands.playerPauseStill("leaving").catch(() => null);
       frame = r && r.status === "ok" ? r.data : null;
     }
     stopPlaying();
@@ -569,6 +589,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
         return true;
       }
       if (panel) {
+        if (intent.kind === "back" && closePadKeyboard()) return true;
         if (intent.kind === "back" || intent.kind === "player_menu" || intent.kind === "shortcuts") {
           setPanel(null);
           return true;
@@ -612,6 +633,10 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
         case "screens":
           setMenu(null);
           setPanel((p) => (p === "screens" ? null : "screens"));
+          break;
+        case "together":
+          setMenu(null);
+          setPanel((p) => (p === "together" ? null : "together"));
           break;
         case "stats":
           setStats((v) => !v);
@@ -662,6 +687,10 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           act({ kind: "frame_step", forward: intent.forward });
           break;
         case "speed":
+          if (inStep && room) {
+            setNudge(`${hostName(room)} sets the speed`);
+            break;
+          }
           act({ kind: "speed", speed: nextSpeed(s?.speed ?? 1, intent.faster) });
           break;
         case "subtitle_next":
@@ -730,8 +759,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       return true;
     },
     [
-      act, audioDelayMs, away, chapters, fullscreen, goTo, leave, menu, mini, neighbours.data, next, panel, pause, paused,
-      repeat, resume, setFull, setMini, showNextCard, skips, state, togglePip, wake,
+      act, audioDelayMs, away, chapters, inStep, fullscreen, goTo, leave, menu, mini, neighbours.data, next, panel, pause,
+      paused, repeat, resume, room, setFull, setMini, showNextCard, skips, state, togglePip, wake,
     ],
   );
 
@@ -751,6 +780,8 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
   });
 
   usePlayerKeys((e) => {
+    // What is typed is typed; Escape still closes what it is typed in.
+    if (e.key !== "Escape" && e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
     const intent = keyIntent(e);
     if (!intent) return;
     // Enter is the button's that has focus, if one has.
@@ -873,11 +904,25 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
       {panel === "screens" && (
         <ScreensPanel on={away?.name ?? null} onPick={castTo} onHere={() => void playHere()} onClose={() => setPanel(null)} />
       )}
+      {panel === "together" && (
+        <div
+          data-cutout
+          role="dialog"
+          aria-label="Watch together"
+          className="absolute top-[68px] right-3 bottom-[var(--above-bar,96px)] w-[min(440px,42%)] overflow-y-auto rounded-sm bg-surface px-6 py-6"
+        >
+          <RoomPanel length={state?.duration ?? null} onClose={() => setPanel(null)} />
+        </div>
+      )}
+      {panel === "together" && <PadKeyboard over />}
+      {waits && !panel && <WaitNote names={waitingFor} />}
       {panel === "menu" && (
         <PlayerMenu
           away={!!away}
           screen={away?.name ?? "This PC"}
           onScreens={() => setPanel("screens")}
+          together={room ? room.people.length : null}
+          onTogether={() => setPanel("together")}
           ref={menuPanel}
           title={heading}
           tracks={tracks}
@@ -885,7 +930,7 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
           audioDelayMs={audioDelayMs}
           soundBusy={soundBusy}
           onRetrySound={retrySound}
-          speed={state?.speed ?? 1}
+          speed={chosenSpeed(state?.speed ?? 1, inStep)}
           onSpeed={(faster) => run({ kind: "speed", faster })}
           stats={stats}
           onAudio={(id) => act({ kind: "audio", id })}
@@ -1071,7 +1116,9 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
               ) : (
               <>
               {soundBusy && <span className="label text-ink-faint">No sound</span>}
-              {(state?.speed ?? 1) !== 1 && <span className="tabular-nums">{state?.speed}×</span>}
+              {chosenSpeed(state?.speed ?? 1, inStep) !== 1 && (
+                <span className="tabular-nums">{chosenSpeed(state?.speed ?? 1, inStep)}×</span>
+              )}
               {nudge && (
                 <span role="status" className="tabular-nums text-ink">
                   {nudge}
@@ -1088,6 +1135,11 @@ export function PlayerScreen({ mini = false }: { mini?: boolean } = {}) {
               <button type="button" onClick={() => run({ kind: "screens" })} aria-expanded={panel === "screens"} className="max-w-48 truncate px-2 py-1 text-ink-muted hover:text-ink">
                 {away ? `On ${away.name}` : "Play on"}
               </button>
+              {room && (
+                <button type="button" onClick={() => run({ kind: "together" })} aria-expanded={panel === "together"} className="px-2 py-1 whitespace-nowrap text-ink-muted hover:text-ink">
+                  Together · {room.people.length}
+                </button>
+              )}
               <button type="button" onClick={() => run({ kind: "mute" })} className="px-2 py-1 text-ink-muted hover:text-ink">
                 {/* What the button does. The level is said once, beside it, when it changes
                     (Phase 16: two volume readouts side by side). */}

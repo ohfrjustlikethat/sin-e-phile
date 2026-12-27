@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { commands } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import { toast } from "@/lib/toast";
+import { useRoom } from "@/features/together";
 
 /**
  * The pad's system menu (Appendix F, I64): Menu held, from anywhere. Switch profile (with two or more, as the picker
@@ -111,6 +112,9 @@ export function SystemMenu({ profiles }: { profiles: number }) {
             )}
             <button type="button" className={item} onClick={choose(() => useUi.getState().setSettingsOpen(true))}>
               Settings
+            </button>
+            <button type="button" className={item} onClick={choose(() => useRoom.getState().show())}>
+              Watch together
             </button>
             <button type="button" className={item} onClick={choose(() => void power("exit"))}>
               Exit sin·e·phile

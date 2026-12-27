@@ -60,6 +60,7 @@ export const SETTINGS_INDEX: IndexedSetting[] = [
   { section: "network", label: "Download limit, KB/s", says: "The most downloads may take of your connection." },
   { section: "network", label: "Upload limit, KB/s", says: "The most sharing may send." },
   { section: "network", label: "Peers per torrent", says: "How many others one download talks to." },
+  { section: "network", label: "Relay", says: "For watching together when neither router lets the other in." },
   { section: "profile", label: "Your Trakt app's client id", says: "Trakt through your own Trakt app: its client id, no secret." },
   { section: "profile", label: "Sign in with Trakt", says: "Approve a code on Trakt; your watches, ratings and watchlist then sync both ways." },
   { section: "profile", label: "Sync now", says: "Sync with Trakt now, and see what moved, what waits and what differs." },

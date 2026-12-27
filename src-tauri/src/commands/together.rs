@@ -59,7 +59,8 @@ impl Screen for Here {
         (s.started && !s.ended && !s.idle).then_some(Deck {
             at: s.position?,
             paused: s.paused,
-            stalled: s.stall.is_some(),
+            // Going somewhere is not playing either: over a slow line it takes a while.
+            stalled: s.stall.is_some() || s.seeking,
             speed: s.speed,
         })
     }
@@ -333,7 +334,13 @@ pub async fn together_open(
     let near = sinephile_cast::addresses()
         .first()
         .map(|ip| SocketAddrV4::new(*ip, port));
-    let (opening, outside) = match router::open(port).await {
+    // A trial on somebody's own network leaves their router alone.
+    let alone = cfg!(debug_assertions) && std::env::var_os("SINEPHILE_NO_ROUTER").is_some();
+    let opened = match alone {
+        true => Err(router::Shut::NoRouter),
+        false => router::open(port).await,
+    };
+    let (opening, outside) = match opened {
         Ok(opening) => (Some(opening), None),
         Err(why) => (None, Some(why.to_string())),
     };

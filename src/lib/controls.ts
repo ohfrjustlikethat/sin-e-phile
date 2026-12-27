@@ -30,6 +30,7 @@ export type KeyAction =
   | "next_subtitles"
   | "repeat"
   | "screens"
+  | "together"
   | "next_episode"
   | "previous_episode"
   | "stats"
@@ -51,6 +52,7 @@ export const KEY_ACTIONS: { id: KeyAction; does: string; key: string; intent: In
   { id: "next_subtitles", does: "Try the next subtitles", key: "t", intent: { kind: "subtitle_next" } },
   { id: "repeat", does: "Repeat a part", key: "r", intent: { kind: "repeat" } },
   { id: "screens", does: "Play on another screen", key: "d", intent: { kind: "screens" } },
+  { id: "together", does: "Watch together", key: "w", intent: { kind: "together" } },
   { id: "next_episode", does: "Next episode", key: "n", intent: { kind: "episode", next: true } },
   { id: "previous_episode", does: "Previous episode", key: "p", intent: { kind: "episode", next: false } },
   { id: "stats", does: "Statistics", key: "i", intent: { kind: "stats" } },

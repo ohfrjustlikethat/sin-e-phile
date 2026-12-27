@@ -66,7 +66,10 @@ interface Suggestion {
   year: number | null;
 }
 
-export function PadKeyboard() {
+export function PadKeyboard({ over = false }: {
+  /** Over a film: cut out of the picture, as everything there is (ADR-0020). */
+  over?: boolean;
+} = {}) {
   const [target, setTarget] = useState<HTMLInputElement | null>(null);
   const [text, setText] = useState<Text>({ value: "", cursor: 0 });
   const [page, setPage] = useState(0);
@@ -240,6 +243,7 @@ export function PadKeyboard() {
       ref={panel}
       role="group"
       aria-label="On-screen keyboard"
+      data-cutout={over ? "" : undefined}
       className="fixed top-0 bottom-0 left-0 z-50 flex w-[400px] flex-col gap-4 overflow-y-auto border-r border-line bg-surface px-6 py-8"
     >
       <p className="label">Typing into {target.getAttribute("aria-label") ?? "the field"}</p>
