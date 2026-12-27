@@ -82,6 +82,11 @@ interface MenuProps {
   onPip: () => void;
   onShortcuts: () => void;
   onClose: () => void;
+  /** The film is on another screen: what only the picture and sound here can do is not offered. */
+  away?: boolean;
+  /** Which screen it plays on (Phase 27). */
+  screen: string;
+  onScreens: () => void;
 }
 
 const row = "flex w-full items-center justify-between gap-4 rounded-sm px-2 py-1.5 text-left text-[14px] hover:bg-raised";
@@ -132,7 +137,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
               {t.selected && <span className="label text-ink-faint">Playing</span>}
             </button>
           ))}
-        <button
+        {!p.away && <button
           type="button"
           ref={audio.length > 1 || p.soundBusy ? undefined : first}
           className={row}
@@ -145,7 +150,10 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
             <span className="block text-[12px] text-ink-faint">Speech brought up, loud scenes held down</span>
           </span>
           <span className="label text-ink-faint">{p.night ? "On" : "Off"}</span>
-        </button>
+        </button>}
+        {p.away && audio.length < 2 && (
+          <p className="px-2 py-1.5 text-[13px] text-ink-muted">This film has one sound.</p>
+        )}
       </section>
       <section aria-label="Subtitles">
         <h2 className="label mb-1.5">Subtitles</h2>
@@ -164,7 +172,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
             <span className="text-ink-muted">Wrong ones? Try the next</span>
           </button>
         )}
-        {others.length > 0 && (
+        {!p.away && others.length > 0 && (
           <>
             <button type="button" className={row} aria-expanded={seconds} onClick={() => setSeconds((v) => !v)}>
               <span className="text-ink">A second language</span>
@@ -194,6 +202,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
         </div>
         <SubtitleTools title={p.title} />
       </section>
+      {!p.away && <>
       <section aria-label="Sound timing">
         <div className="flex items-center gap-2 px-2">
           <span className="flex-1 text-[13px] text-ink-muted">
@@ -243,7 +252,12 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
           <span className="text-ink-muted">Reset the picture</span>
         </button>
       </section>
+      </>}
       <section aria-label="More" className="flex flex-col">
+        <button type="button" className={row} aria-label={`Play on: ${p.screen}`} onClick={p.onScreens}>
+          <span className="text-ink">Play on</span>
+          <span className="truncate text-[13px] text-ink-muted">{p.screen}</span>
+        </button>
         {p.chapters > 1 && (
           <button type="button" className={row} onClick={p.onChapters}>
             <span className="text-ink">Chapters</span>
@@ -254,6 +268,7 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
           <span className="text-ink">Sleep timer</span>
           <span className="tabular-nums text-ink-muted">{p.sleep}</span>
         </button>
+        {!p.away && <>
         <button type="button" className={row} aria-label={`Repeat a part: ${p.repeat}`} onClick={p.onRepeat}>
           <span className="text-ink">Repeat a part</span>
           <span className="tabular-nums text-ink-muted">{p.repeat}</span>
@@ -262,12 +277,15 @@ export const PlayerMenu = forwardRef<HTMLDivElement, MenuProps>(function PlayerM
           <span className="text-ink">Statistics</span>
           {p.stats && <span className="label text-ink-faint">On</span>}
         </button>
+        </>}
         <button type="button" className={row} onClick={p.onMini}>
           <span className="text-ink">Keep watching while browsing</span>
         </button>
-        <button type="button" className={row} onClick={p.onPip}>
-          <span className="text-ink">Picture in picture</span>
-        </button>
+        {!p.away && (
+          <button type="button" className={row} onClick={p.onPip}>
+            <span className="text-ink">Picture in picture</span>
+          </button>
+        )}
         <button type="button" className={row} onClick={p.onShortcuts}>
           <span className="text-ink">Shortcuts</span>
         </button>

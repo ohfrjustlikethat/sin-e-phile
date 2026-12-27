@@ -384,6 +384,12 @@ export const commands = {
 	 *  the film has its sound back.
 	 */
 	playerSoundRetry: () => typedError<boolean, string>(__TAURI_INVOKE("player_sound_retry")),
+	/**  The other screens of this home. Takes about two and a half seconds: it waits for them to answer. */
+	castDevices: () => typedError<ScreenView[], string>(__TAURI_INVOKE("cast_devices")),
+	/**  Play what is playing on the screen `id`, from where it is. */
+	castStart: (id: string, mediaItemId: number | null, title: string) => typedError<null, string>(__TAURI_INVOKE("cast_start", { id, mediaItemId, title })),
+	/**  Bring the film back: it waits here, paused, where it was there. */
+	castStop: () => typedError<null, string>(__TAURI_INVOKE("cast_stop")),
 	/**
 	 *  Hide or show the pointer over the picture, with the player's bars (Phase 16: they hide
 	 *  after three seconds without movement, in a window and in full screen).
@@ -430,6 +436,8 @@ export const commands = {
 	/**  It stopped to wait for more of the film, and why (Appendix F, I07). */
 	stall: StallView | null,
 	tracks: TrackView[],
+	/**  It is on another screen, and all of the above is that screen's (Phase 27). */
+	elsewhere: ElsewhereView | null,
 } | null, string>(__TAURI_INVOKE("player_state")),
 	/**
 	 *  Debug builds only: `SINEPHILE_AUTOPLAY=<address or path>` plays it on launch, so the
@@ -1509,6 +1517,15 @@ export type DuplicateView = {
 	others: HealthFileView[],
 };
 
+/**  The other screen, as the page shows it. */
+export type ElsewhereView = {
+	name: string,
+	/**  Asked for, and not on the screen yet. */
+	loading: boolean,
+	/**  Why it is being converted, when it is. */
+	made: string | null,
+};
+
 export type EpisodeView = {
 	id: number,
 	season: number | null,
@@ -1972,6 +1989,12 @@ export type OptionalAsset = {
 	unusable_reason: string | null,
 };
 
+/**  Why a film left the other screen, when nobody here asked it to. */
+export type OverView = {
+	name: string,
+	why: string,
+};
+
 export type PageSize = {
 	/**  0 for a page that is not unpacked yet, or is damaged. */
 	width: number,
@@ -2110,6 +2133,8 @@ export type PlayerStateView = {
 	/**  It stopped to wait for more of the film, and why (Appendix F, I07). */
 	stall: StallView | null,
 	tracks: TrackView[],
+	/**  It is on another screen, and all of the above is that screen's (Phase 27). */
+	elsewhere: ElsewhereView | null,
 };
 
 export type ProfileView = {
@@ -2290,6 +2315,14 @@ export type ReviewOptionView = {
 	made_by: string | null,
 	/**  The first sentence, for a card. */
 	synopsis: string | null,
+};
+
+export type ScreenView = {
+	id: string,
+	name: string,
+	/**  What it calls itself, when that says more than its name. */
+	model: string | null,
+	chromecast: boolean,
 };
 
 /**

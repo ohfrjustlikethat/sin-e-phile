@@ -89,6 +89,8 @@ sinephile-faces = { path = "../crates/faces" }
 sinephile-segments = { path = "../crates/segments" }
 sinephile-binge = { path = "../crates/binge" }
 sinephile-live = { path = "../crates/live" }
+sinephile-cast = { path = "../crates/cast" }
+sinephile-together = { path = "../crates/together" }
 reqwest = { version = "=0.12.24", default-features = false }
 sinephile-taste = { path = "../crates/taste" }
 sinephile-reading = { path = "../crates/reading" }

@@ -10,6 +10,7 @@ pub mod assets;
 pub mod backup;
 pub mod binge;
 pub mod browse;
+pub mod cast;
 pub mod catalogue;
 pub mod closing;
 pub mod desktop;
