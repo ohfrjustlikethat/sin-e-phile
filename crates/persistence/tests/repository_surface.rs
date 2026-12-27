@@ -2780,6 +2780,16 @@ async fn neighbour_repository_surface() {
     // of_many: every row of each title asked for
     assert_eq!(repo.of_many(&[first, second]).await.unwrap().len(), 58);
 
+    // in any order, and a title's rows are kept whole: 30 films of 29 rows, more than one turn to write would split badly
+    let mut mixed = every.clone();
+    mixed.reverse();
+    mixed.sort_by_key(|&(_, neighbour, _)| neighbour);
+    assert_eq!(repo.replace_all(&mixed).await.unwrap(), 870);
+    assert_eq!(
+        repo.of(first, 2).await.unwrap(),
+        vec![(second, 0.5), (third, 1.0 / 3.0)]
+    );
+
     // replace_all again: the old matrix is gone whole
     assert_eq!(repo.replace_all(&[(third, first, 0.8)]).await.unwrap(), 1);
     assert_eq!(repo.titles().await.unwrap(), 1);
@@ -3242,6 +3252,12 @@ async fn neighbour_sources_surface() {
         repo.of(f[0], 10).await.unwrap(),
         vec![(f[1], 0.4), (f[4], 0.3), (f[2], 0.2)]
     );
+    // the matrix again, with that title in it and then without: TMDB's rows are not its to take
+    repo.replace_all(&matrix).await.unwrap();
+    assert_eq!(repo.of(f[0], 10).await.unwrap().len(), 3);
+    repo.replace_all(&[(f[1], f[0], 0.6)]).await.unwrap();
+    assert_eq!(repo.of(f[0], 10).await.unwrap(), vec![(f[4], 0.3)]);
+    repo.replace_all(&matrix).await.unwrap();
     // answered with nothing: recorded as asked all the same
     repo.replace_for(f[5], NeighbourSource::AniList, &[])
         .await
