@@ -714,6 +714,28 @@ mod tests {
             ..Guess::default()
         };
         assert_eq!(index.the_one(&second), Some(2));
+        // Of three by one name, the one whose maker the file says, wherever it stands; then the kind it says it is.
+        let three = [(1, "Ada One"), (2, "Bo Two"), (3, "Cy Three")];
+        let index = WorkIndex::new(
+            three
+                .map(|(id, by)| {
+                    let form = [Form::Comic, Form::Manga, Form::Webtoon][id as usize - 1];
+                    work(id, form, "The Ferry", &[], &[by])
+                })
+                .to_vec(),
+        );
+        for (id, by) in three {
+            assert_eq!(
+                index.the_one(&guess("The Ferry", &[by], false)),
+                Some(id),
+                "{by}"
+            );
+        }
+        let manga = Guess {
+            form: Some(Form::Manga),
+            ..guess("The Ferry", &[], false)
+        };
+        assert_eq!(index.the_one(&manga), Some(2));
     }
 
     #[test]

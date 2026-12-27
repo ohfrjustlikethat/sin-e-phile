@@ -581,6 +581,12 @@ mod tests {
     }
 
     #[test]
+    fn a_place_named_the_old_way_is_a_place() {
+        let c = cleaned("<p>One</p><a name='x'></a><p name='y'>Two</p><a name=''>.</a>");
+        assert_eq!(c.anchors, [("x".to_owned(), 3)]);
+    }
+
+    #[test]
     fn the_language_and_direction_of_a_passage_stay() {
         for (html, said) in [
             ("<p lang='ja'>猫</p>", " lang=\"ja\""),

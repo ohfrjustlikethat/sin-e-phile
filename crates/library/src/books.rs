@@ -655,6 +655,14 @@ mod tests {
             (at(Some(2.0), None), "Volume 2: The Ferry")
         );
         assert_eq!(p.guess.form, Some(Form::Manga));
+        // A volume and a chapter in it are both said; and a series named as the file is, once.
+        let issue = Info {
+            number: Some(9.0),
+            ..info.clone()
+        };
+        let p = told(&[], "Harbour Lights", issue, false);
+        assert_eq!(p.numbers, at(Some(2.0), Some(9.0)));
+        assert_eq!(p.guess.names, ["Harbour Lights"]);
         // The name's own number is this file's.
         let p = told(&[], "Harbour Lights v07", info, false);
         assert_eq!(p.numbers, at(Some(7.0), None));
