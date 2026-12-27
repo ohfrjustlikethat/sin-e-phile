@@ -15,6 +15,10 @@ export async function connectedByPad(kit) {
     volume: 100, muted: false, speed: 1, hwdec: null, ended: false, started: true, chapter: 0, dropped_frames: 0, stall: null,
     elsewhere: null, tracks: [], ...at })})`);
 
+  // The whole flow has films opened and closed before this part begins; alone, it has none.
+  const already = (await calls("player_close")).length;
+  const closed = async () => (await calls("player_close")).length - already;
+
   // The room, from the film's page.
   await steerToButton("Watch together");
   await press(B.A);
@@ -41,6 +45,7 @@ export async function connectedByPad(kit) {
   await press(B.B);
   await waitFor(async () => !(await open("Watch together")), "the panel to close", 25);
   check(await evalJs(`!!document.querySelector('header [aria-label="Watch together, 2 here"]')`), "the masthead says how many are here");
+  await crowded(kit);
 
   // Over the film.
   for (let i = 0; i < 4 && !/^(Play|Resume)/.test(await said()); i++) await press(B.UP);
@@ -72,7 +77,7 @@ export async function connectedByPad(kit) {
   const told = (await calls("together_say")).at(-1)?.text;
   check(told === "hello", `what is typed by pad is said to the friend ("${told}", from "${line}")`);
   check(withKeys > without, `the keyboard is cut out of the picture while it is up (${without} pieces, then ${withKeys})`);
-  check((await calls("player_pause_still")).length === pauses && (await calls("player_close")).length === 0, "and none of it paused the film or left it");
+  check((await calls("player_pause_still")).length === pauses && (await closed()) === 0, "and none of it paused the film or left it");
   // B with the keyboard up puts the keyboard away, not the room, nor the film.
   await steerToButton("Close");
   for (let i = 0; i < 12 && !(await evalJs(`document.activeElement?.getAttribute("aria-label") === "Say something"`)); i++) await press(B.DOWN);
@@ -81,7 +86,7 @@ export async function connectedByPad(kit) {
   await press(B.B);
   await waitFor(() => evalJs(`!document.querySelector('[aria-label="On-screen keyboard"]')`), "the keyboard to go", 25);
   await sleep(200);
-  check((await open("Watch together")) && (await calls("player_close")).length === 0, "B with the keyboard up closes only the keyboard");
+  check((await open("Watch together")) && (await closed()) === 0, "B with the keyboard up closes only the keyboard");
   await press(B.B);
   await waitFor(async () => !(await open("Watch together")), "the room to close", 25);
 
@@ -144,7 +149,46 @@ export async function connectedByPad(kit) {
   check(true, "and \"This PC\" brings it back");
   await film({ paused: false });
   await sleep(200);
-  for (let i = 0; i < 4 && (await calls("player_close")).length === 0; i++) await press(B.B);
-  await waitFor(async () => (await calls("player_close")).length === 1, "the player to close", 25);
+  for (let i = 0; i < 4 && (await closed()) === 0; i++) await press(B.B);
+  await waitFor(async () => (await closed()) === 1, "the player to close", 25);
   await waitFor(() => evalJs(`!!document.querySelector("main article h1")`), "the film's page", 25);
+}
+
+/**
+ * Everything that comes and goes in the masthead, there at once: a room, a library scan, downloads and a private session.
+ * It has to give way as they come, without the window changing size, and take its words back when they are gone.
+ */
+async function crowded({ B, press, evalJs, waitFor, check, layoutAtSizes, shoot, sleep }) {
+  const click = (find) => evalJs(`(${find}).click()`);
+  const words = () => evalJs(`document.querySelector("header").innerText.replace(/\\s+/g, " ").trim()`);
+  const over = () => evalJs(`(() => { const h = document.querySelector("header"); return h.scrollWidth - h.clientWidth; })()`);
+  const secret = async () => {
+    await click(`document.querySelector('header [aria-label="Settings"]')`);
+    // Settings opens where it was left.
+    const section = `[...document.querySelectorAll('nav[aria-label="Settings sections"] button')].find((b) => b.textContent.trim() === "Profile")`;
+    await waitFor(() => evalJs(`!!${section}`), "Settings", 25);
+    await click(section);
+    const toggle = `[...document.querySelectorAll('[role="switch"]')].find((b) => /Private session/.test(b.getAttribute("aria-label") ?? b.closest("label, div")?.textContent ?? ""))`;
+    await waitFor(() => evalJs(`!!${toggle}`), "the private session's switch", 25);
+    await click(toggle);
+    await sleep(200);
+    await press(B.B);
+    await waitFor(() => evalJs(`!!document.querySelector("main article h1")`), "the film's page again", 25);
+  };
+  const plain = await words();
+  const downloads = await evalJs(`JSON.stringify(window.__downloads)`);
+  await secret();
+  await evalJs(`(() => { window.__downloads = Array.from({ length: 12 }, (_, i) => ({ speed: 0, peers: 0, download: { id: i + 1, title: "Film " + i, state: "queued" } }));
+    __emit("downloads-changed", null); __emit("library-scan", { folder_id: 1, phase: "identifying", done: 412, total: 1000 }); })()`);
+  await waitFor(() => evalJs(`!!document.querySelector('header [aria-label^="Scanning your library"]') && !!document.querySelector('header [aria-label="Downloads, 12 in progress"]')
+    && !!document.querySelector('header [aria-label^="Private session"]')`), "all of it in the masthead", 25);
+  await sleep(200);
+  check((await over()) <= 0, `the masthead gives way as things come into it ("${await words()}")`);
+  await shoot("27-masthead");
+  await layoutAtSizes("the masthead with a room, a scan, downloads and a private session", "27-masthead-1280");
+  await evalJs(`(() => { window.__downloads = ${downloads}; __emit("downloads-changed", null); __emit("library-scan", { folder_id: 1, phase: "done", done: 1000, total: 1000 }); })()`);
+  await secret();
+  await evalJs(`[...document.querySelectorAll("main button")].find((b) => /^(Play|Resume)/.test(b.textContent.trim())).focus()`);
+  await waitFor(async () => (await words()) === plain, "the masthead as it was", 25).catch(() => {});
+  check((await words()) === plain, `and takes its words back when they are gone ("${await words()}")`);
 }

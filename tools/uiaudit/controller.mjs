@@ -217,6 +217,8 @@ const layoutProblems = () =>
       }\`,
     );
   }
+  const bar = document.querySelector("header[data-tauri-drag-region]");
+  if (bar && bar.scrollWidth > bar.clientWidth + 1) out.push(\`the masthead runs over its space by \${bar.scrollWidth - bar.clientWidth}px\`);
   const pages = [...document.querySelectorAll('main, [role="dialog"][aria-modal="true"]')];
   for (const pg of pages) {
     if (pg.scrollWidth <= pg.clientWidth + 1) continue;
@@ -250,13 +252,14 @@ const layoutProblems = () =>
   return [...new Set(out)].slice(0, 12);
 })()`);
 const SIZES = [[1280, 720], [1600, 900], [1920, 1080]];
-/** Check the layout at each size, then put the window back. */
-const layoutAtSizes = async (where) => {
+/** Check the layout at each size, then put the window back. `shot`: a picture of the narrowest, by this name. */
+const layoutAtSizes = async (where, shot = null) => {
   const found = [];
   for (const [width, height] of SIZES) {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     await sleep(250);
     for (const p of await layoutProblems()) found.push(`${width}x${height} ${p}`);
+    if (shot && width === SIZES[0][0]) await shoot(shot);
   }
   await send("Emulation.clearDeviceMetricsOverride");
   await sleep(200);

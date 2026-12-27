@@ -16,6 +16,8 @@ export function layoutProblems(): string[] {
       }`,
     );
   }
+  const bar = document.querySelector<HTMLElement>("header[data-tauri-drag-region]");
+  if (bar && bar.scrollWidth > bar.clientWidth + 1) out.push(`the masthead runs over its space by ${bar.scrollWidth - bar.clientWidth}px`);
   const pages = [...document.querySelectorAll<HTMLElement>('main, [role="dialog"][aria-modal="true"]')];
   for (const pg of pages) {
     if (pg.scrollWidth <= pg.clientWidth + 1) continue;

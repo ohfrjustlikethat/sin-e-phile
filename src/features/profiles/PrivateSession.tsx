@@ -30,7 +30,7 @@ function usePrivate() {
 }
 
 /** The masthead's mark: shown only while a private session is on; pressing it ends the session. */
-export function PrivateMark() {
+export function PrivateMark({ small = false }: { small?: boolean }) {
   const { on, set } = usePrivate();
   if (!on) return null;
   return (
@@ -39,9 +39,15 @@ export function PrivateMark() {
       onClick={() => set(false)}
       aria-label="Private session: on. End it"
       title="Private session: nothing watched is kept. Press to end it."
-      className="rounded-sm border border-oxblood-bright px-2 py-0.5 text-[11px] uppercase tracking-[0.08em] text-ink"
+      className={`rounded-sm border border-oxblood-bright ${small ? "px-1.5" : "px-2"} py-0.5 text-[11px] uppercase tracking-[0.08em] text-ink`}
     >
-      Private
+      {small ? (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM2.5 13.5l11-11" />
+        </svg>
+      ) : (
+        "Private"
+      )}
     </button>
   );
 }

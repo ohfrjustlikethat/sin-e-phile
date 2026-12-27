@@ -7,6 +7,7 @@ import { useUi } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { hostName, named, news, others, useRoom, useRoomNow } from "./room";
 import { RoomPanel, watchToo } from "./RoomPanel";
+import { TWO_PEOPLE } from "./twoPeople";
 
 /**
  * Listens to the room wherever in the app somebody is (Phase 27), and says what they would otherwise miss: who came
@@ -84,7 +85,7 @@ export function RoomOffer() {
 }
 
 /** In the masthead while there is a room: how many are in it, and the way back to it. */
-export function RoomChip({ compact }: { compact: boolean }) {
+export function RoomChip({ compact, small = false }: { compact: boolean; small?: boolean }) {
   const room = useRoomNow();
   const show = useRoom((s) => s.show);
   if (!room) return null;
@@ -94,11 +95,16 @@ export function RoomChip({ compact }: { compact: boolean }) {
       type="button"
       onClick={show}
       aria-label={room.phase === "in" ? `Watch together, ${count} here` : "Watch together, connecting"}
-      className={`flex h-8 items-center gap-2 whitespace-nowrap ${compact ? "px-2.5" : "px-3"} text-[13px] text-ink-muted transition-colors duration-[var(--dur-standard)] hover:text-ink`}
+      className={`flex h-8 items-center whitespace-nowrap ${small ? "gap-1 px-1.5" : compact ? "gap-2 px-2.5" : "gap-2 px-3"} text-[13px] text-ink-muted transition-colors duration-[var(--dur-standard)] hover:text-ink`}
     >
       {!compact && "Together"}
+      {small && (
+        <svg width="16" height="16" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          {TWO_PEOPLE}
+        </svg>
+      )}
       <span className="tabular-nums text-ink">{room.phase === "in" ? count : "…"}</span>
-      {compact && "here"}
+      {compact && !small && "here"}
     </button>
   );
 }

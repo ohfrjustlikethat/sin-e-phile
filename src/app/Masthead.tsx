@@ -38,6 +38,9 @@ export const LABELS: Record<Destination, string> = {
   reading: "Reading",
 };
 
+/** The last of the masthead's fits: 0 is all of it with room to spare. */
+const TIGHTEST = 4;
+
 /** True only inside the Tauri shell. See the note on `useWindowControls`. */
 function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -62,29 +65,40 @@ export function Masthead() {
   // edge). Measured rather than set by a breakpoint, because TV mode zooms the page without
   // changing what a media query sees. How wide each fit is, is learnt while it is showing;
   // the roomiest that the space holds is taken. With six destinations (Phase 26) a 1280 px
-  // window in TV mode needs a third: the mark without the name.
+  // window in TV mode needs a third, the mark without the name; with a room, a scan, downloads
+  // or a private session in it too, less space between things, and at last small pictures with
+  // their numbers (Phase 27). Words are the last to go, and the destinations keep theirs.
+  //
+  // What is in it comes and goes (a room, a scan, a download, a private session) and the bar's own size says nothing
+  // of that, so its parts are watched too; and one whose width is not as it was learnt makes every other fit's unknown.
   const bar = useRef<HTMLElement>(null);
   const widths = useRef<number[]>([]);
-  const [fit, setFit] = useState<0 | 1 | 2>(0);
+  const [fit, setFit] = useState(0);
   const compact = fit > 0;
+  const tight = fit > 2;
+  const small = fit === TIGHTEST;
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
+    const parts = [...el.children].filter((c) => !c.hasAttribute("data-masthead-space")) as HTMLElement[];
     const measure = () => {
-      widths.current[fit] = el.scrollWidth;
+      const needs = parts.reduce((all, part) => all + part.offsetWidth, 0);
+      if ((widths.current[fit] ?? needs) !== needs) widths.current = [];
+      widths.current[fit] = needs;
       const holds = (f: number) => (widths.current[f] ?? 0) <= el.clientWidth;
-      const want = holds(0) ? 0 : holds(1) ? 1 : 2;
+      let want = 0;
+      while (want < TIGHTEST && !holds(want)) want++;
       if (want !== fit) setFit(want);
     };
     measure();
     // Absent in the test DOM; the full masthead is then all there is.
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
+    for (const watched of [el, ...parts]) ro.observe(watched);
     return () => ro.disconnect();
   }, [fit]);
 
-  // Where the underline goes: under the active tab's label, its padding left out (px-4, or px-2 when compact).
+  // Where the underline goes: under the active tab's label, its padding left out (px-4, px-2 when compact, then px-1.5).
   const tabs = useRef<HTMLUListElement>(null);
   const [line, setLine] = useState({ left: 0, width: 0 });
   const nothingActive = searching || settingsOpen || downloadsOpen || rateOpen;
@@ -95,26 +109,27 @@ export function Masthead() {
         setLine((l) => ({ ...l, width: 0 }));
         return;
       }
-      const pad = compact ? 8 : 16;
+      const pad = tight ? 6 : compact ? 8 : 16;
       setLine({ left: active.offsetLeft + pad, width: Math.max(0, active.offsetWidth - pad * 2) });
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [destination, compact, nothingActive]);
+  }, [destination, compact, tight, nothingActive]);
 
   return (
     <header
       ref={bar}
       data-tauri-drag-region
-      data-compact={compact || undefined}
+      data-compact={(compact && !tight) || undefined}
+      data-tight={tight || undefined}
       className="group/bar flex h-14 shrink-0 select-none items-stretch border-b border-line-subtle bg-void"
     >
       <button
         type="button"
         onClick={() => go("home")}
         aria-label="sin·e·phile — Home"
-        className={`flex shrink-0 items-center gap-2.5 ${compact ? "pr-4 pl-5" : "pr-8 pl-6"}`}
+        className={`flex shrink-0 items-center gap-2.5 ${tight ? "px-3" : compact ? "pr-4 pl-5" : "pr-8 pl-6"}`}
       >
         <span className="h-3 w-3 rounded-sm bg-oxblood" aria-hidden />
         {fit < 2 && (
@@ -136,7 +151,7 @@ export function Masthead() {
                   type="button"
                   onClick={() => go(d)}
                   aria-current={active ? "page" : undefined}
-                  className={`relative whitespace-nowrap ${compact ? "px-2" : "px-4"} text-[13px] transition-colors duration-[var(--dur-standard)] ${
+                  className={`relative whitespace-nowrap ${tight ? "px-1.5" : compact ? "px-2" : "px-4"} text-[13px] transition-colors duration-[var(--dur-standard)] ${
                     active ? "text-ink" : "text-ink-muted hover:text-ink"
                   }`}
                 >
@@ -156,15 +171,15 @@ export function Masthead() {
         />
       </nav>
 
-      <div data-tauri-drag-region className="flex-1" />
+      <div data-tauri-drag-region data-masthead-space className="flex-1" />
 
-      <div className={`flex shrink-0 items-center pr-3 ${compact ? "gap-1.5" : "gap-2"}`}>
+      <div className={`flex shrink-0 items-center ${tight ? "gap-1 pr-2" : compact ? "gap-1.5 pr-3" : "gap-2 pr-3"}`}>
         <ScanProgress compact={compact} />
-        <RoomChip compact={compact} />
+        <RoomChip compact={compact} small={small} />
         <button
           type="button"
           onClick={() => void surpriseMe()}
-          className={`flex h-8 items-center whitespace-nowrap ${compact ? "px-2.5" : "px-3"} text-[13px] text-ink-muted transition-colors duration-[var(--dur-standard)] hover:text-ink`}
+          className={`flex h-8 items-center whitespace-nowrap ${tight ? "px-1.5" : compact ? "px-2.5" : "px-3"} text-[13px] text-ink-muted transition-colors duration-[var(--dur-standard)] hover:text-ink`}
         >
           Surprise me
         </button>
@@ -179,7 +194,7 @@ export function Masthead() {
               : "border-line text-ink-muted hover:border-line-strong hover:text-ink"
           }`}
         >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden className={tight ? "hidden" : ""}>
             <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.3" />
             <path d="M9.5 9.5L13 13" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
           </svg>
@@ -194,11 +209,17 @@ export function Masthead() {
           onClick={() => setDownloadsOpen(true)}
           aria-pressed={downloadsOpen}
           aria-label={busy > 0 ? `Downloads, ${busy} in progress` : "Downloads"}
-          className={`flex h-8 items-center gap-2 whitespace-nowrap ${compact ? "px-2.5" : "px-3"} text-[13px] transition-colors duration-[var(--dur-standard)] ${
+          className={`flex h-8 items-center gap-2 whitespace-nowrap ${tight ? "px-1.5" : compact ? "px-2.5" : "px-3"} text-[13px] transition-colors duration-[var(--dur-standard)] ${
             downloadsOpen ? "text-ink" : "text-ink-muted hover:text-ink"
           }`}
         >
-          Downloads
+          {small ? (
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M7 1.5v7M4 6l3 3 3-3M1.5 12h11" />
+            </svg>
+          ) : (
+            "Downloads"
+          )}
           {busy > 0 && (
             <span className="min-w-[18px] rounded-sm bg-oxblood px-1 text-center font-mono text-[11px] leading-[18px] text-ink">
               {busy}
@@ -206,7 +227,7 @@ export function Masthead() {
           )}
         </button>
 
-        <PrivateMark />
+        <PrivateMark small={small} />
         {active && (
           <button
             type="button"
@@ -349,7 +370,7 @@ function WindowButton({
       // has View for full screen, a keyboard Alt+F4.
       tabIndex={-1}
       className={[
-        "grid h-full w-12 place-items-center text-ink-muted transition-colors group-data-[compact]/bar:w-10",
+        "grid h-full w-12 place-items-center text-ink-muted transition-colors group-data-[compact]/bar:w-10 group-data-[tight]/bar:w-8",
         "disabled:cursor-default disabled:opacity-40",
         // §9.1: destructive actions use --danger, never oxblood, and the two are never
         // adjacent. Close is the only red thing in the masthead, and only on hover.

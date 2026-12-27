@@ -159,7 +159,8 @@ export const FAKE = `(() => {
     trakt_status: () => ({ client_id: null, signed_in: false, synced_at: null, moved: null, queued: 0, conflicts: [], unplaced: [], last_error: null }),
     trakt_scrobble: () => null,
     // Appendix F, I59: no private session.
-    private_session: () => false,
+    private_session: () => window.__private === true,
+    set_private_session: (a) => { window.__private = a.on; return null; },
     // Phase 21, ADR-0060: nothing registered, no launch request.
     launch_request: () => null,
     now_playing: () => null,
