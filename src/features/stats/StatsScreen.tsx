@@ -37,6 +37,8 @@ export function StatsScreen() {
     },
   });
   const s = stats.data;
+  // Somebody who only reads here is shown what they read, not a page of noughts above it.
+  const watched = !s?.read || s.films + s.episodes + (s.hours ?? 0) > 0;
   return (
     <article className="max-w-[960px] px-16 pt-6 pb-24">
       <h1 className="font-serif text-[56px] leading-none tracking-[-0.015em] text-ink">{name}&apos;s watching</h1>
@@ -45,38 +47,43 @@ export function StatsScreen() {
       {stats.isError && <p className="mt-10 text-sm text-danger">{stats.error.message}</p>}
       {s && (
         <>
-          <dl className="mt-10 grid grid-cols-3 gap-8 border-y border-line-subtle py-8">
-            <Figure label="Hours watched" value={Math.round(s.hours ?? 0).toLocaleString()} />
-            <Figure label="Films" value={s.films.toLocaleString()} />
-            <Figure label="Episodes" value={s.episodes.toLocaleString()} />
-          </dl>
-          <Year s={s} year={year} setYear={setYear} name={name} onCard={(lines, file) => save.mutate({ lines, file })} />
-          <section aria-label="Directors you return to" className="mt-14">
-            <h2 className="label mb-4">Directors you return to</h2>
-            {s.directors.length === 0 ? (
-              <p className="text-[15px] text-ink-muted">No director twice yet.</p>
-            ) : (
-              <ol className="flex flex-col">
-                {s.directors.map((d, i) => (
-                  <li key={d.person_id} className="flex items-baseline gap-4 border-b border-line-subtle py-2">
-                    <span className="w-8 text-right font-mono text-[13px] tabular-nums text-ink-faint">{String(i + 1).padStart(2, "0")}</span>
-                    <button type="button" onClick={() => openPerson(d.person_id, d.name)} className="font-serif text-[20px] text-ink hover:underline">
-                      {d.name}
-                    </button>
-                    <span className="text-[13px] text-ink-muted">{d.films} films</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-          <section aria-label="Decades" className="mt-14">
-            <h2 className="label mb-4">The decades you watch</h2>
-            <Bars items={s.decades.map((d) => [`${d.decade}s`, d.titles] as [string, number])} />
-          </section>
+          {watched && (
+            <>
+              <dl className="mt-10 grid grid-cols-3 gap-8 border-y border-line-subtle py-8">
+                <Figure label="Hours watched" value={Math.round(s.hours ?? 0).toLocaleString()} />
+                <Figure label="Films" value={s.films.toLocaleString()} />
+                <Figure label="Episodes" value={s.episodes.toLocaleString()} />
+              </dl>
+              <Year s={s} year={year} setYear={setYear} name={name} onCard={(lines, file) => save.mutate({ lines, file })} />
+              <section aria-label="Directors you return to" className="mt-14">
+                <h2 className="label mb-4">Directors you return to</h2>
+                {s.directors.length === 0 ? (
+                  <p className="text-[15px] text-ink-muted">No director twice yet.</p>
+                ) : (
+                  <ol className="flex flex-col">
+                    {s.directors.map((d, i) => (
+                      <li key={d.person_id} className="flex items-baseline gap-4 border-b border-line-subtle py-2">
+                        <span className="w-8 text-right font-mono text-[13px] tabular-nums text-ink-faint">{String(i + 1).padStart(2, "0")}</span>
+                        <button type="button" onClick={() => openPerson(d.person_id, d.name)} className="font-serif text-[20px] text-ink hover:underline">
+                          {d.name}
+                        </button>
+                        <span className="text-[13px] text-ink-muted">{d.films} films</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+              <section aria-label="Decades" className="mt-14">
+                <h2 className="label mb-4">The decades you watch</h2>
+                <Bars items={s.decades.map((d) => [`${d.decade}s`, d.titles] as [string, number])} />
+              </section>
+            </>
+          )}
+          {s.read && <Read read={s.read} year={year} />}
           <section aria-label="On this PC" className="mt-14">
             <h2 className="label mb-4">On this PC</h2>
             {s.shelves.length === 0 ? (
-              <p className="text-[15px] text-ink-muted">No library folders yet: Settings, Library.</p>
+              <p className="text-[15px] text-ink-muted">No films or episodes on it yet. Settings, Library adds a folder of them.</p>
             ) : (
               <table className="w-full text-left text-[14px]">
                 <thead className="text-ink-muted">
@@ -114,6 +121,24 @@ export function StatsScreen() {
       )}
       {save.isError && <p role="alert" className="mt-6 text-[13px] text-danger">{save.error.message}</p>}
     </article>
+  );
+}
+
+/** What was read (Phase 26), for somebody who reads here. */
+function Read({ read, year }: { read: NonNullable<StatsView["read"]>; year: number }) {
+  return (
+    <section aria-label="Reading" className="mt-14">
+      <h2 className="font-serif text-[34px] text-ink">Reading</h2>
+      <dl className="mt-6 grid grid-cols-3 gap-8 border-y border-line-subtle py-8">
+        <Figure label="Hours read" value={Math.round(read.hours ?? 0).toLocaleString()} />
+        <Figure label="Manga, comics and books" value={read.works.toLocaleString()} />
+        <Figure label="Volumes and chapters" value={read.parts.toLocaleString()} />
+      </dl>
+      <p className="mt-4 text-[15px] text-ink-muted">
+        {read.year_parts > 0 ? `${read.year_parts.toLocaleString()} finished in ${year}. ` : ""}
+        {read.makers.length > 0 ? `Most of it by ${read.makers.map((m) => `${m.name} (${m.works})`).join(", ")}.` : ""}
+      </p>
+    </section>
   );
 }
 

@@ -147,10 +147,9 @@ pub fn engine_for(dir: &std::path::Path) -> sinephile_search_engine::Engine {
                     memory_mb = sinephile_desktop::win::private_mb() as u32,
                     "search: hybrid"
                 );
-                sinephile_search_engine::Engine::hybrid(sinephile_search_engine::Semantic {
-                    index,
-                    embedder,
-                })
+                sinephile_search_engine::Engine::hybrid(sinephile_search_engine::Semantic::new(
+                    dir, index, embedder,
+                ))
             }
             Err(error) => {
                 tracing::info!(%error, "search: keyword only (no index)");

@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
 
+pub mod distance;
+
 mod tags;
 
 use tags::{Found, Kind};

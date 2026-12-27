@@ -34,6 +34,7 @@ export const LABELS: Record<Destination, string> = {
   tv: "TV Shows",
   watchlist: "Watchlist",
   live: "Live",
+  reading: "Reading",
 };
 
 /** True only inside the Tauri shell. See the note on `useWindowControls`. */
@@ -58,18 +59,21 @@ export function Masthead() {
   // Compact when the full masthead does not fit (Phase 16: at 1280 wide on a 150% display,
   // and in TV mode's 125% zoom, "TV Shows" wrapped and the window buttons went off the
   // edge). Measured rather than set by a breakpoint, because TV mode zooms the page without
-  // changing what a media query sees. The full width is learnt whenever the full masthead
-  // is showing; it goes compact when the space falls below it, and back when it returns.
+  // changing what a media query sees. How wide each fit is, is learnt while it is showing;
+  // the roomiest that the space holds is taken. With six destinations (Phase 26) a 1280 px
+  // window in TV mode needs a third: the mark without the name.
   const bar = useRef<HTMLElement>(null);
-  const full = useRef(0);
-  const [compact, setCompact] = useState(false);
+  const widths = useRef<number[]>([]);
+  const [fit, setFit] = useState<0 | 1 | 2>(0);
+  const compact = fit > 0;
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
     const measure = () => {
-      if (!compact) full.current = el.scrollWidth;
-      const fits = el.clientWidth >= full.current;
-      if (compact === fits) setCompact(!fits);
+      widths.current[fit] = el.scrollWidth;
+      const holds = (f: number) => (widths.current[f] ?? 0) <= el.clientWidth;
+      const want = holds(0) ? 0 : holds(1) ? 1 : 2;
+      if (want !== fit) setFit(want);
     };
     measure();
     // Absent in the test DOM; the full masthead is then all there is.
@@ -77,7 +81,7 @@ export function Masthead() {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [compact]);
+  }, [fit]);
 
   // Where the underline goes: under the active tab's label, its padding left out (px-4, or px-2 when compact).
   const tabs = useRef<HTMLUListElement>(null);
@@ -112,9 +116,11 @@ export function Masthead() {
         className={`flex shrink-0 items-center gap-2.5 ${compact ? "pr-4 pl-5" : "pr-8 pl-6"}`}
       >
         <span className="h-3 w-3 rounded-sm bg-oxblood" aria-hidden />
-        <span className="font-display text-[17px] font-extrabold tracking-[-0.035em] text-ink">
-          sin·e·phile
-        </span>
+        {fit < 2 && (
+          <span className="font-display text-[17px] font-extrabold tracking-[-0.035em] text-ink">
+            sin·e·phile
+          </span>
+        )}
       </button>
 
       <nav aria-label="Primary" className="relative flex">

@@ -75,7 +75,7 @@ pub async fn watermark(db: &Db) -> Result<Option<u32>, JobError> {
 /// How many titles the catalogue holds, for reporting what a refresh added.
 pub async fn title_count(db: &Db) -> Result<i64, JobError> {
     Ok(
-        sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE kind <> 'episode'")
+        sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE kind NOT IN ('episode', 'manga_chapter', 'comic_issue')")
             .fetch_one(db.pool())
             .await?,
     )

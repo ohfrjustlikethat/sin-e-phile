@@ -116,18 +116,33 @@ own tuner's software. **The app comes with none and suggests none.**
 - **Recordings** go to `Recordings` in the app's data folder and are in your library when they are over. The PC wakes
   for one; it cannot if it is switched off.
 
-### 11. A VPN (optional, recommended for torrents)
+### 11. Manga, comics and books (optional)
+
+- **Your own files:** **Settings → Library → Add a folder…**. A folder of manga, comics or books is told apart by what
+  is in it; if yours holds PDFs or scanned pages in folders, switch on **Folder of books** beside it. Name files as most
+  people do ("Series v03.cbz", "Series 12.5.cbz", "Series #4.cbz") and they land on the right shelf; a wrong one is
+  put right at the foot of its page.
+- **What is refused:** a book bought with copy protection (DRM). The app says so and does not open it.
+- **AniList (optional):** **Settings → Profiles**, under AniList, says how to make an access of your own, in about a minute. What you read,
+  finish and rate then goes both ways. Nothing on your list there is ever lowered.
+- **MyAnimeList (optional):** export your manga list on its site, and choose the file under
+  **Settings → Profiles → Import your history**. It can be the `.xml.gz` as it came.
+- Chapters can also come from an add-on **you** install, as films do. **The app comes with none and suggests none.**
+
+### 12. A VPN (optional, recommended for torrents)
 
 - **Add it to the app:** **Settings → Network**: choose your VPN's network adapter. Torrent
   traffic is then bound to it, and **stops if the VPN drops** rather than leaving by your ordinary
   connection.
 
-### 12. An Xbox controller (optional)
+### 13. An Xbox controller (optional)
 
 - **Add it:** connect it (USB or Bluetooth). The whole app works with it: the D-pad and left stick
   move, **A** chooses, **B** goes back, the **right stick scrolls**. In the player, **↑ ↓** volume,
   **← →** seek, **Y** subtitles, **X** sound, **LB / RB** previous and next episode, **Menu** the
   full panel. On a channel, **↑ ↓** and **LB / RB** change channel, **Y** lists the channels and **X** records.
+  In a book, **A** goes on, **LB / RB** turn whole pages, **LT / RT** change chapter, the **right stick** looks closer, **X** is
+  Guided View and **Y** lists the pages.
 
 ---
 

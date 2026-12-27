@@ -63,6 +63,7 @@ impl SourceBackend for DirectHttpBackend {
                     }
             })
             .map(|(_, link)| SourceCandidate {
+                part: Default::default(),
                 key: link.url.clone(),
                 title: link.title.clone(),
                 year: link.year,

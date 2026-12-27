@@ -1,0 +1,13 @@
+[package]
+name = "sinephile-works"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Finding something to read: by name, by who made it, by what it is about, and from what somebody watches (SPEC.md Phase 26)."
+
+[dependencies]
+sinephile-persistence = { path = "../persistence" }
+sinephile-vector-index = { path = "../vector-index" }
+filename-parser = { path = "../filename-parser" }
+unicode-normalization = "0.1"

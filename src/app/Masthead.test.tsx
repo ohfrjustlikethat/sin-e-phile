@@ -24,7 +24,7 @@ describe("Masthead", () => {
     useUi.setState({
       destination: "home",
       tab: "home",
-      trails: { home: [], films: [], tv: [], watchlist: [], live: [], search: [] },
+      trails: { home: [], films: [], tv: [], watchlist: [], live: [], reading: [], search: [] },
       detail: null,
       settingsOpen: false,
       downloadsOpen: false,
@@ -58,7 +58,7 @@ describe("Masthead", () => {
     render(<Masthead />);
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const labels = within(nav).getAllByRole("button").map((b) => b.textContent);
-    expect(labels).toEqual(["Home", "Films", "TV Shows", "Watchlist", "Live"]);
+    expect(labels).toEqual(["Home", "Films", "TV Shows", "Watchlist", "Live", "Reading"]);
   });
 
   it("has a visible, labelled Search button that shows its key", () => {

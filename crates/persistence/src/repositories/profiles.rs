@@ -615,14 +615,16 @@ impl<'a> ProfileRepository<'a> {
         .await?)
     }
 
-    /// How many titles the profile has rated (a show with rated seasons is one).
+    /// How many films and shows the profile has rated (a show with rated seasons is one). Books are not counted: this
+    /// is how far somebody is through the ratings Home asks for, which are of films.
     pub async fn rated_count(&self, profile_id: i64) -> Result<i64, DbError> {
-        Ok(
-            sqlx::query_scalar("SELECT COUNT(*) FROM title_ratings WHERE profile_id = ?1")
-                .bind(profile_id)
-                .fetch_one(self.db.pool())
-                .await?,
+        Ok(sqlx::query_scalar(
+            "SELECT COUNT(*) FROM title_ratings r JOIN media_items m ON m.id = r.media_item_id
+              WHERE r.profile_id = ?1 AND m.kind NOT IN ('manga_chapter', 'comic_issue')",
         )
+        .bind(profile_id)
+        .fetch_one(self.db.pool())
+        .await?)
     }
 
     /// Remove a film or a show from Continue watching (ADR-0056): hidden, its place kept,
@@ -838,12 +840,23 @@ impl<'a> ProfileRepository<'a> {
         .await?)
     }
 
-    /// Every viewing in the log, oldest first.
+    /// Every viewing in the log, oldest first. Of what is watched; [`Self::readings`] has what is read.
     pub async fn viewings(&self, profile_id: i64) -> Result<Vec<Viewing>, DbError> {
-        let rows: Vec<(i64, String, i64, i64, Option<i64>)> = sqlx::query_as(
-            "SELECT media_item_id, started_at, watched_seconds, completed, stopped_at_seconds
-             FROM watch_events WHERE profile_id = ? ORDER BY started_at, id",
-        )
+        self.log(profile_id, "NOT IN").await
+    }
+
+    /// Every sitting with a book, a comic or a manga, oldest first (Phase 26): of a part, as an episode's is.
+    pub async fn readings(&self, profile_id: i64) -> Result<Vec<Viewing>, DbError> {
+        self.log(profile_id, "IN").await
+    }
+
+    async fn log(&self, profile_id: i64, which: &'static str) -> Result<Vec<Viewing>, DbError> {
+        let rows: Vec<(i64, String, i64, i64, Option<i64>)> = sqlx::query_as(crate::fixed(format!(
+            "SELECT w.media_item_id, w.started_at, w.watched_seconds, w.completed, w.stopped_at_seconds
+             FROM watch_events w JOIN media_items m ON m.id = w.media_item_id
+             WHERE w.profile_id = ? AND m.kind {which} ('manga_chapter', 'comic_issue')
+             ORDER BY w.started_at, w.id"
+        )))
         .bind(profile_id)
         .fetch_all(self.db.pool())
         .await?;
@@ -1125,18 +1138,19 @@ impl<'a> ProfileRepository<'a> {
     }
 
     /// Every saved position, finished or not, most recent first (Phase 16: a finished
-    /// episode's show continues with the next episode, so finished ones are needed too).
+    /// episode's show continues with the next episode, so finished ones are needed too). Of
+    /// what is watched: a book's place is the Reading screen's.
     pub async fn recent_positions(
         &self,
         profile_id: i64,
         limit: i64,
     ) -> Result<Vec<PlaybackPosition>, DbError> {
         let rows = sqlx::query(
-            "SELECT media_item_id, position_seconds, duration_seconds,
-                    audio_language, subtitle_language
-             FROM playback_positions
-             WHERE profile_id = ?
-             ORDER BY updated_at DESC, rowid DESC
+            "SELECT p.media_item_id, p.position_seconds, p.duration_seconds,
+                    p.audio_language, p.subtitle_language
+             FROM playback_positions p JOIN media_items m ON m.id = p.media_item_id
+             WHERE p.profile_id = ? AND m.kind NOT IN ('manga_chapter', 'comic_issue')
+             ORDER BY p.updated_at DESC, p.rowid DESC
              LIMIT ?",
         )
         .bind(profile_id)
@@ -1175,15 +1189,15 @@ impl<'a> ProfileRepository<'a> {
         limit: i64,
     ) -> Result<Vec<PlaybackPosition>, DbError> {
         let rows = sqlx::query(
-            "SELECT media_item_id, position_seconds, duration_seconds,
-                    audio_language, subtitle_language
-             FROM playback_positions
-             WHERE profile_id = ?
+            "SELECT p.media_item_id, p.position_seconds, p.duration_seconds,
+                    p.audio_language, p.subtitle_language
+             FROM playback_positions p JOIN media_items m ON m.id = p.media_item_id
+             WHERE p.profile_id = ? AND m.kind NOT IN ('manga_chapter', 'comic_issue')
                -- Finished items are not 'continue watching'. 95% rather than 100%
                -- because credits mean almost nobody reaches the true end.
-               AND (duration_seconds IS NULL
-                    OR position_seconds < (duration_seconds * 95 / 100))
-             ORDER BY updated_at DESC
+               AND (p.duration_seconds IS NULL
+                    OR p.position_seconds < (p.duration_seconds * 95 / 100))
+             ORDER BY p.updated_at DESC
              LIMIT ?",
         )
         .bind(profile_id)
@@ -1269,11 +1283,21 @@ impl<'a> ProfileRepository<'a> {
     }
 
     pub async fn watchlist(&self, profile_id: i64) -> Result<Vec<i64>, DbError> {
-        Ok(sqlx::query_scalar(
+        self.saved(profile_id, "NOT IN").await
+    }
+
+    /// What is saved to read (Phase 26): kept as the watchlist is, and shown on the Reading screen.
+    pub async fn to_read(&self, profile_id: i64) -> Result<Vec<i64>, DbError> {
+        self.saved(profile_id, "IN").await
+    }
+
+    async fn saved(&self, profile_id: i64, which: &'static str) -> Result<Vec<i64>, DbError> {
+        Ok(sqlx::query_scalar(crate::fixed(format!(
             // The person's order (Phase 20): the newest at the top until they move something.
-            "SELECT media_item_id FROM watchlist_items
-             WHERE profile_id = ? ORDER BY position, added_at DESC, media_item_id",
-        )
+            "SELECT w.media_item_id FROM watchlist_items w JOIN media_items m ON m.id = w.media_item_id
+             WHERE w.profile_id = ? AND m.kind {which} ('manga_chapter', 'comic_issue')
+             ORDER BY w.position, w.added_at DESC, w.media_item_id"
+        )))
         .bind(profile_id)
         .fetch_all(self.db.pool())
         .await?)

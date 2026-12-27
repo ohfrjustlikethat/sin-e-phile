@@ -4,6 +4,8 @@
  * `window.__fakeOverrides`, set by an earlier script, replaces any of its answers; `window.__fakeDelayMs` makes every
  * answer that late (I74: the skeletons are seen).
  */
+import { READING_FAKE } from "./fakeReading.mjs";
+
 export const FAKE = `(() => {
   const SUNRISE = { id: 7, title: "Sunrise", year: 1927, kind: "film", why: "exact_title",
     made_by: "F. W. Murnau", runtime_minutes: 94, excerpt: null };
@@ -352,6 +354,7 @@ export const FAKE = `(() => {
     name: "Monster - " + String(i + 1).padStart(2, "0") + " [DVD].mkv", folders: "Anime", minutes: 24, height: 480,
     read_title: "Monster", read_year: null, read_episode: "Episode " + (i + 1), same_name: 0,
     options: [monster(10, "anime_series", 24), monster(11, "series", 45)] }));
+  ${READING_FAKE}
   // A page may set answers of its own before this runs (tools/uiaudit/home.mjs): they replace the fake's.
   Object.assign(answers, window.__fakeOverrides ?? {});
   window.__on = {};

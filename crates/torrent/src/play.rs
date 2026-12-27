@@ -154,6 +154,8 @@ pub async fn target(
     match stream {
         P::Http { url, .. } => Ok(Target::Url(url.clone())),
         P::File { path } => Ok(Target::File(path.into())),
+        // Something to read.
+        P::Pages { .. } => Err(TorrentError::NoVideo),
         P::Torrent {
             info_hash,
             file_index,

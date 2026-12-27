@@ -15,8 +15,7 @@
 pub const ONE_EDIT_UP_TO: usize = 5;
 /// Shorter words are never corrected: too many neighbours one edit away.
 pub const SHORTEST: usize = 4;
-/// Longer words are left alone (and the distance works in a fixed buffer).
-pub const LONGEST: usize = 24;
+pub use filename_parser::distance::{distance, LONGEST};
 /// The fewest titles or names a word must be in to be a correction.
 pub const COMMON: u32 = 20;
 /// A word the index knows is corrected only if this rare ("samuri" is in 2, "kurosowa" in 4) ...
@@ -233,42 +232,6 @@ pub fn words(query: &str) -> Vec<String> {
         .filter(|w| !w.is_empty())
         .map(str::to_string)
         .collect()
-}
-
-/// The optimal-string-alignment distance between two words (Damerau: two neighbours swapped is one edit), if at most
-/// `max`; `None` past it, or for a word longer than [`LONGEST`]. No allocation: three rows on the stack.
-pub fn distance(a: &[u8], b: &[u8], max: usize) -> Option<usize> {
-    if a.len().abs_diff(b.len()) > max || a.len() > LONGEST || b.len() > LONGEST {
-        return None;
-    }
-    let mut before = [0usize; LONGEST + 1];
-    let mut previous = [0usize; LONGEST + 1];
-    let mut row = [0usize; LONGEST + 1];
-    for (j, cell) in previous.iter_mut().enumerate().take(b.len() + 1) {
-        *cell = j;
-    }
-    for i in 1..=a.len() {
-        row[0] = i;
-        let mut least = i;
-        for j in 1..=b.len() {
-            let cost = usize::from(a[i - 1] != b[j - 1]);
-            let mut d = (previous[j] + 1)
-                .min(row[j - 1] + 1)
-                .min(previous[j - 1] + cost);
-            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
-                d = d.min(before[j - 2] + 1);
-            }
-            row[j] = d;
-            least = least.min(d);
-        }
-        if least > max {
-            return None;
-        }
-        before = previous;
-        previous = row;
-    }
-    let d = previous[b.len()];
-    (d <= max).then_some(d)
 }
 
 #[cfg(test)]

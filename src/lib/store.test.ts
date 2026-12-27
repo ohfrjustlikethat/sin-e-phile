@@ -7,7 +7,7 @@ describe("ui store", () => {
     useUi.setState({
       destination: "home",
       tab: "home",
-      trails: { home: [], films: [], tv: [], watchlist: [], live: [], search: [] },
+      trails: { home: [], films: [], tv: [], watchlist: [], live: [], reading: [], search: [] },
       detail: null,
       settingsOpen: false,
       downloadsOpen: false,
@@ -17,9 +17,9 @@ describe("ui store", () => {
     });
   });
 
-  it("exposes exactly the five destinations SPEC.md §3.1 requires, in order", () => {
+  it("exposes exactly the six destinations SPEC.md §3.1 requires, in order", () => {
     // Order matters: it is the order of the masthead tabs, and §3.1 fixes it.
-    expect(DESTINATIONS).toEqual(["home", "films", "tv", "watchlist", "live"]);
+    expect(DESTINATIONS).toEqual(["home", "films", "tv", "watchlist", "live", "reading"]);
   });
 
   it("changes destination", () => {

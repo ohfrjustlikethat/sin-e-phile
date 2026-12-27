@@ -22,6 +22,8 @@ pub struct ImportView {
     pub ratings: u32,
     pub watches: u32,
     pub watchlist: u32,
+    /// Works read, or read further.
+    pub read: u32,
     /// What could not be placed, in words (the first hundred).
     pub unmatched: Vec<UnmatchedView>,
     pub unmatched_total: u32,
@@ -88,6 +90,7 @@ async fn record(
         ratings: s.ratings as u32,
         watches: s.watches as u32,
         watchlist: s.watchlist as u32,
+        read: s.read as u32,
         unmatched_total: s.unmatched.len() as u32,
         unmatched: s
             .unmatched

@@ -1,8 +1,10 @@
 //! Phase 15: abandoning early and late mean different things (E2), and a taste that changes
 //! over time is followed (E4), from the database rows through the model.
 
-use sinephile_persistence::model::NewMediaItem;
-use sinephile_persistence::repositories::{MediaRepository, ProfileRepository};
+use sinephile_persistence::model::{Form, NewMediaItem};
+use sinephile_persistence::repositories::{
+    MediaRepository, NewWork, Numbers, ProfileRepository, WorkRepository,
+};
 use sinephile_persistence::Db;
 use sinephile_taste::axes::axes;
 use sinephile_taste::model::signals;
@@ -103,4 +105,84 @@ fn a_taste_that_moves_is_followed_and_the_old_one_fades() {
     // The other way round: the model follows time, not the genre.
     let then = run(30.0, 730.0);
     assert!(then[0].members.iter().all(|id| *id < 100));
+}
+
+/// A show, or a series of books, is followed once three of its parts are finished, or all it has: until then it is met.
+#[tokio::test]
+async fn parts_finished_say_something_of_the_whole() {
+    let db = Db::in_memory().await.unwrap();
+    let me = ProfileRepository::new(&db).ensure_default().await.unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let works = WorkRepository::new(&db);
+    let of = |title: &str, form| NewWork {
+        form,
+        title: title.into(),
+        names: vec![],
+        makers: vec![],
+        genres: vec![],
+        audience: None,
+        year: None,
+        ended: None,
+        volumes: None,
+        language: None,
+        known: None,
+        anilist: None,
+        article: None,
+        synopsis: None,
+        adult: false,
+    };
+    let ids = works
+        .add(&[
+            of("Harbour Lights", Form::Manga),
+            of("Night Ferry", Form::Manga),
+            of("The Lamp", Form::Book),
+            of("The Coast", Form::Book),
+        ])
+        .await
+        .unwrap();
+    let mut parts = Vec::new();
+    for (work, count) in ids.iter().zip([5, 5, 1, 1]) {
+        let mut of = Vec::new();
+        for n in 1..=count {
+            let numbers = Numbers {
+                volume: Some(f64::from(n)),
+                chapter: None,
+            };
+            of.push(works.part(*work, numbers, "A volume").await.unwrap());
+        }
+        parts.push(of);
+    }
+    // Three volumes, one of them twice; two volumes; a whole novel; a novel put down.
+    for part in parts[0][..3].iter().chain(&parts[0][..1]) {
+        profiles
+            .record_viewing(me, *part, 3_600, true, 200)
+            .await
+            .unwrap();
+    }
+    for part in &parts[1][..2] {
+        profiles
+            .record_viewing(me, *part, 3_600, true, 200)
+            .await
+            .unwrap();
+    }
+    profiles
+        .record_viewing(me, parts[2][0], 3_600, true, 200)
+        .await
+        .unwrap();
+    profiles
+        .record_viewing(me, parts[3][0], 60, false, 2)
+        .await
+        .unwrap();
+    let mut said = signals(&db, me, 1e9).await.unwrap();
+    said.sort_by_key(|s| s.0);
+    let said: Vec<(i64, Signal)> = said.into_iter().map(|(id, s, _)| (id, s)).collect();
+    assert_eq!(
+        said,
+        [
+            (ids[0], Signal::Completed),
+            (ids[1], Signal::AlreadySeen),
+            (ids[2], Signal::Completed),
+            (ids[3], Signal::AlreadySeen),
+        ]
+    );
 }

@@ -198,7 +198,8 @@ impl<'a> MediaRepository<'a> {
     /// Exact title match across every variant.
     ///
     /// Phase 5's exit criterion is a 100% exact-title top-1 rate, and this is the
-    /// short-circuit that guarantees it before any ranking runs. `COLLATE NOCASE`
+    /// short-circuit that guarantees it before any ranking runs. Of what is watched: a book by
+    /// the same name is no film. `COLLATE NOCASE`
     /// rather than `LOWER()` on both sides so the index is still usable.
     pub async fn by_exact_title(&self, title: &str) -> Result<Vec<MediaItem>, DbError> {
         let rows = sqlx::query(
@@ -207,7 +208,7 @@ impl<'a> MediaRepository<'a> {
                     m.countries, m.synopsis, m.rating, m.rating_votes, m.is_adult
              FROM media_items m
              JOIN titles t ON t.media_item_id = m.id
-             WHERE t.title = ? COLLATE NOCASE
+             WHERE t.title = ? COLLATE NOCASE AND m.kind NOT IN ('manga_chapter', 'comic_issue')
              ORDER BY m.rating_votes DESC NULLS LAST",
         )
         .bind(title)
@@ -430,7 +431,7 @@ impl<'a> MediaRepository<'a> {
                        FROM (SELECT DISTINCT person_id FROM makers) k
                        JOIN credits c ON c.person_id = k.person_id
                                      AND c.role IN ('director', 'creator')
-                       JOIN media_items m ON m.id = c.media_item_id AND m.kind <> 'episode')
+                       JOIN media_items m ON m.id = c.media_item_id AND m.kind NOT IN ('episode', 'manga_chapter', 'comic_issue'))
                  SELECT mk.loved, mk.person_id, p.name, w.title
                    FROM makers mk
                    JOIN works w ON w.person_id = mk.person_id AND w.newest <= ?
@@ -512,6 +513,26 @@ impl<'a> MediaRepository<'a> {
                 Some((id.parse().ok()?, gained.parse().ok()?))
             })
             .collect())
+    }
+
+    /// The genres of each of these; one with none is left out.
+    pub async fn genres_of(&self, ids: &[i64]) -> Result<HashMap<i64, Vec<String>>, DbError> {
+        let mut out: HashMap<i64, Vec<String>> = HashMap::new();
+        for chunk in ids.chunks(500) {
+            let marks = vec!["?"; chunk.len()].join(",");
+            let sql = format!(
+                "SELECT t.media_item_id, g.name FROM media_genres t JOIN genres g ON g.id = t.genre_id
+                  WHERE t.media_item_id IN ({marks}) ORDER BY t.media_item_id, g.name"
+            );
+            let mut q = sqlx::query_as::<_, (i64, String)>(crate::fixed(&sql));
+            for id in chunk {
+                q = q.bind(id);
+            }
+            for (id, genre) in q.fetch_all(self.db.pool()).await? {
+                out.entry(id).or_default().push(genre);
+            }
+        }
+        Ok(out)
     }
 
     /// How many IMDb votes each of `ids` has, those with any: how widely seen, for search by

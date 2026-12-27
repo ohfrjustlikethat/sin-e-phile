@@ -11,6 +11,7 @@
 //!   between a series' episodes. FFprobe runs only when the name alone was not enough.
 //! - Whatever is still missing at the end is gone, and is removed.
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -69,6 +70,9 @@ pub struct ScanReport {
     /// A release's extras given to their title (Appendix F, I15).
     pub extras: usize,
     pub elapsed_ms: u128,
+    /// Books and comics among the files, and those of them put on a shelf now (Phase 26).
+    pub books: usize,
+    pub shelved: usize,
     /// The folder's root was not there (a drive not connected): nothing was scanned, and nothing marked missing
     /// (Appendix F, I28).
     pub unreachable: bool,
@@ -103,17 +107,15 @@ pub fn on_disk(path: &Path) -> Option<OnDisk> {
     if !is_video(path) {
         return None;
     }
+    measured(path).filter(|f| !is_sample(path, f.size))
+}
+
+/// One file's size and time.
+pub fn measured(path: &Path) -> Option<OnDisk> {
     let meta = std::fs::metadata(path).ok()?;
-    if !meta.is_file() {
-        return None;
-    }
-    let size = meta.len() as i64;
-    if is_sample(path, size) {
-        return None;
-    }
-    Some(OnDisk {
+    meta.is_file().then(|| OnDisk {
         path: path.to_path_buf(),
-        size,
+        size: meta.len() as i64,
         modified: meta.modified().ok().and_then(modified_text),
     })
 }
@@ -143,44 +145,110 @@ fn skipped(entry: &walkdir::DirEntry) -> bool {
     }
 }
 
+/// What a folder holds.
+#[derive(Debug, Default)]
+pub struct Walked {
+    pub videos: Vec<OnDisk>,
+    /// The videos beside a film that are not films (Appendix F, I15), which `crate::extras` gives to their titles.
+    pub extras: Vec<PathBuf>,
+    /// Books and comics (Phase 26): files, and folders of pictures.
+    pub books: Vec<OnDisk>,
+}
+
 /// Every video under `root`. System and hidden folders are skipped; links are not
 /// followed (a loop would never end). A release's extras (featurettes, interviews, menus)
 /// are not the library's: left out, so none is ever searched for as a film (Phase 16).
 pub fn walk(root: &Path, progress: &(dyn Fn(Progress) + Sync)) -> Vec<OnDisk> {
-    walk_all(root, progress).0
+    walk_all(root, false, progress).videos
 }
 
-/// The videos under `root`, and apart from them the extras' paths (Appendix F, I15), which
-/// `crate::extras` gives to their titles.
-pub fn walk_all(
-    root: &Path,
-    progress: &(dyn Fn(Progress) + Sync),
-) -> (Vec<OnDisk>, Vec<std::path::PathBuf>) {
-    let mut out = Vec::new();
-    let mut extras = Vec::new();
+/// Everything under `root` a library holds. In a folder of books (`reading`) there are no videos, and more is a book.
+pub fn walk_all(root: &Path, reading: bool, progress: &(dyn Fn(Progress) + Sync)) -> Walked {
+    let mut out = Walked::default();
+    let mut pictures: HashMap<PathBuf, (usize, OnDisk)> = HashMap::new();
     let entries = walkdir::WalkDir::new(root)
         .follow_links(false)
         .into_iter()
         .filter_entry(|e| e.depth() == 0 || !skipped(e));
     for entry in entries.flatten() {
-        if entry.file_type().is_file() {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let path = entry.path();
+        if crate::books::is_book(path, reading) {
+            out.books.extend(measured(path));
+        } else if reading {
+            if sinephile_reading::pages::is_page(&entry.file_name().to_string_lossy()) {
+                gather(&mut pictures, path);
+            }
+        } else {
             let name = entry.file_name().to_string_lossy();
-            if crate::folders::is_extra(&folders_between(root, entry.path()), &name) {
-                if is_video(entry.path()) {
-                    extras.push(entry.path().to_path_buf());
+            if crate::folders::is_extra(&folders_between(root, path), &name) {
+                if is_video(path) {
+                    out.extras.push(path.to_path_buf());
                 }
                 continue;
             }
-            if let Some(f) = on_disk(entry.path()) {
-                out.push(f);
-                if out.len() % 500 == 0 {
-                    progress(Progress::Walking { found: out.len() });
-                }
-            }
+            out.videos.extend(on_disk(path));
+        }
+        let found = out.videos.len() + out.books.len();
+        if found % 500 == 0 && found > 0 {
+            progress(Progress::Walking { found });
         }
     }
-    progress(Progress::Walking { found: out.len() });
-    (out, extras)
+    // A folder of pictures is a book, unless they lie beside books, as covers do.
+    let beside: HashSet<PathBuf> = out
+        .books
+        .iter()
+        .filter_map(|b| b.path.parent().map(Path::to_path_buf))
+        .collect();
+    out.books.extend(
+        pictures
+            .into_iter()
+            .filter(|(dir, (pages, _))| {
+                *pages >= crate::books::FEWEST_PAGES && !beside.contains(dir) && dir != root
+            })
+            .map(|(_, (_, book))| book),
+    );
+    out.books.sort_by(|a, b| a.path.cmp(&b.path));
+    progress(Progress::Walking {
+        found: out.videos.len() + out.books.len(),
+    });
+    out
+}
+
+/// One more page of the folder it lies in: as large as all of them, and as new as the newest.
+fn gather(pictures: &mut HashMap<PathBuf, (usize, OnDisk)>, page: &Path) {
+    let (Some(dir), Some(page)) = (page.parent(), measured(page)) else {
+        return;
+    };
+    let (pages, book) = pictures.entry(dir.to_path_buf()).or_insert_with(|| {
+        let book = OnDisk {
+            path: dir.to_path_buf(),
+            size: 0,
+            modified: None,
+        };
+        (0, book)
+    });
+    *pages += 1;
+    book.size += page.size;
+    book.modified = std::mem::take(&mut book.modified).max(page.modified);
+}
+
+/// One folder of pictures as a book, if it is one.
+pub fn picture_folder(dir: &Path) -> Option<OnDisk> {
+    let mut pictures = HashMap::new();
+    for entry in std::fs::read_dir(dir).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if crate::books::is_book(&entry.path(), true) {
+            return None;
+        }
+        if sinephile_reading::pages::is_page(&name) {
+            gather(&mut pictures, &entry.path());
+        }
+    }
+    let (pages, book) = pictures.remove(dir)?;
+    (pages >= crate::books::FEWEST_PAGES).then_some(book)
 }
 
 /// The folders between `root` and the file, outermost first: what identification reads.
@@ -403,15 +471,26 @@ pub async fn scan(
             ..Default::default()
         });
     }
-    let (found, extras) = walk_all(root, progress);
+    let reading = crate::books::reading_folders(db)
+        .await?
+        .contains(&folder_id);
+    let Walked {
+        videos,
+        extras,
+        books,
+    } = walk_all(root, reading, progress);
     let mut report = ScanReport {
-        files: found.len(),
+        files: videos.len() + books.len(),
+        books: books.len(),
         ..Default::default()
     };
 
     // What vanished: missing until the end, in case it turns up elsewhere.
-    let here: std::collections::HashSet<String> =
-        found.iter().map(|f| path_text(&f.path)).collect();
+    let here: HashSet<String> = videos
+        .iter()
+        .chain(&books)
+        .map(|f| path_text(&f.path))
+        .collect();
     for known in repo.files_in_folder(folder_id).await? {
         if known.missing_since.is_none() && !here.contains(&known.path) {
             repo.mark_missing(known.id).await?;
@@ -419,7 +498,28 @@ pub async fn scan(
     }
 
     let mut to_identify: Vec<i64> = Vec::new();
-    for f in &found {
+    let mut to_shelve: Vec<i64> = Vec::new();
+    for f in &books {
+        let (up, moved) = record(db, folder_id, f).await?;
+        match (up, moved) {
+            (_, Some(_)) => report.moved += 1,
+            (Upserted::New(id), _) => {
+                report.new += 1;
+                to_shelve.push(id);
+            }
+            (Upserted::Changed(id), _) => {
+                report.changed += 1;
+                to_shelve.push(id);
+            }
+            (Upserted::Unchanged(id), _) => {
+                report.unchanged += 1;
+                if repo.match_of(id).await?.is_none() {
+                    to_shelve.push(id);
+                }
+            }
+        }
+    }
+    for f in &videos {
         let (up, moved) = record(db, folder_id, f).await?;
         match (up, moved) {
             (_, Some(_)) => report.moved += 1,
@@ -450,9 +550,11 @@ pub async fn scan(
     let quiet = sinephile_persistence::time::iso_of(now - QUIET_DAYS * 86_400);
     report.removed = repo.purge_missing(folder_id, &quiet).await?;
 
+    let cache = Cache::default();
+    report.shelved = shelve_all(db, root, &to_shelve, &cache, progress).await?;
+
     let total = to_identify.len();
     let done = AtomicUsize::new(0);
-    let cache = Cache::default();
     let results: Vec<Result<(bool, bool), DbError>> = stream::iter(to_identify)
         .map(|id| {
             let (done, cache) = (&done, &cache);
@@ -487,6 +589,51 @@ pub async fn scan(
     repo.mark_folder_scanned(folder_id).await?;
     report.elapsed_ms = started.elapsed().as_millis();
     Ok(report)
+}
+
+/// Put books on their shelves, several at once: each is opened for what it says of itself.
+async fn shelve_all(
+    db: &Db,
+    root: &Path,
+    books: &[i64],
+    cache: &Cache,
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Result<usize, DbError> {
+    if books.is_empty() {
+        return Ok(0);
+    }
+    let shelver = cache.shelver(db).await?;
+    let done = AtomicUsize::new(0);
+    let results: Vec<Result<bool, DbError>> = stream::iter(books.iter().copied())
+        .map(|id| {
+            let done = &done;
+            async move {
+                let shelved = match LibraryRepository::new(db).file(id).await? {
+                    Some(f) => shelver.shelve(db, root, &f).await?.is_some(),
+                    None => false,
+                };
+                let n = done.fetch_add(1, Ordering::Relaxed) + 1;
+                if n.is_multiple_of(50) || n == books.len() {
+                    progress(Progress::Identifying {
+                        done: n,
+                        total: books.len(),
+                    });
+                }
+                Ok(shelved)
+            }
+        })
+        .buffer_unordered(PARALLEL)
+        .collect()
+        .await;
+    let mut shelved = 0;
+    for r in results {
+        shelved += usize::from(r?);
+    }
+    // One placed anew may have left a work with nothing in it.
+    sinephile_persistence::repositories::WorkRepository::new(db)
+        .tidy()
+        .await?;
+    Ok(shelved)
 }
 
 /// Give each extra to its title (Appendix F, I15) and keep them, replacing this folder's: the titles are the folder's

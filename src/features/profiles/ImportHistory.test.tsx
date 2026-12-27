@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
 const VIEW = {
-  from: "Letterboxd", entries: 600, matched: 592, ratings: 345, watches: 543, watchlist: 49,
+  from: "Letterboxd", entries: 600, matched: 592, ratings: 345, watches: 543, watchlist: 49, read: 0,
   unmatched_total: 2,
   unmatched: [
     { title: "Daredevil", year: 2003, why: "more than one title by that name from 2003" },
@@ -22,6 +22,9 @@ describe("Import your history (Phase 14)", () => {
   it("says what came across in one line", () => {
     expect(summary(VIEW)).toBe(
       "Letterboxd: 592 of 600 found. 345 ratings, 543 watches and 49 on your watchlist.",
+    );
+    expect(summary({ ...VIEW, from: "MyAnimeList", watches: 0, read: 212 })).toBe(
+      "MyAnimeList: 592 of 600 found. 345 ratings, 212 read and 49 on your watchlist.",
     );
     expect(summary({ ...VIEW, ratings: 1, watches: 0, watchlist: 0 })).toBe("Letterboxd: 592 of 600 found. 1 rating.");
     expect(summary({ ...VIEW, ratings: 0, watches: 0, watchlist: 0 })).toBe("Letterboxd: 592 of 600 found. Nothing new to record.");

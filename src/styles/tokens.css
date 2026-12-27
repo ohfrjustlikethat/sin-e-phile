@@ -141,6 +141,22 @@
   --tone-film: #141210;
   --tone-series: #0f1316;
   --tone-anime: #150f13;
+  --tone-page: #11130f; /* what is read, whatever its form (Phase 26) */
+
+  /* ── Papers (Phase 26) ── what a book of words is read on, chosen by the reader. Night is for a dark room: the ink is
+   *    dimmed as well as the ground, or white letters glare. Each has its ink and a quieter one for what is not the book. */
+  --paper-dark: #141312;
+  --paper-dark-ink: #ded9d1;
+  --paper-dark-faint: #958d84;
+  --paper-night: #000000;
+  --paper-night-ink: #a89f93;
+  --paper-night-faint: #7d766d;
+  --paper-sepia: #efe4cf;
+  --paper-sepia-ink: #3a2f24;
+  --paper-sepia-faint: #6e5f4d;
+  --paper-paper: #faf8f4;
+  --paper-paper-ink: #1e1c19;
+  --paper-paper-faint: #6b655d;
   --content-max: 1680px;
   --hero-height: 74vh; /* Take A's hero, per the author's choice */
 }

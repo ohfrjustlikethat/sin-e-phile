@@ -3,33 +3,69 @@
 //! `series_title`, `series_type`, `my_score` (0 is unrated), `my_status` and
 //! `my_finish_date` (0000-00-00 when unknown). "Completed" is a watch on the finish date;
 //! "Plan to Watch" is the watchlist; watching, on hold and dropped carry only their score.
+//!
+//! Its manga are a file of their own, one `<manga>` per title with `manga_title`, `my_read_chapters` and
+//! `my_read_volumes` (Phase 26): each is read here as far, whatever its status.
 
 use quick_xml::events::Event;
 use quick_xml::Reader;
 
+use sinephile_works::elsewhere::Reached;
+
+use crate::reading::Read;
 use crate::{Entry, ImportError, Kind};
 
 #[derive(Default)]
-struct Anime {
+struct Listed {
+    /// To be read, not watched.
+    manga: bool,
     id: Option<i64>,
     title: String,
-    kind: String,
     score: Option<f64>,
     status: String,
     finished: Option<String>,
+    /// Chapters and volumes read, and how many there are.
+    chapter: i64,
+    volume: i64,
+    chapters: i64,
+    volumes: i64,
 }
 
-fn entry(a: Anime) -> Option<Entry> {
+fn entry(a: Listed) -> Option<Entry> {
     if a.title.is_empty() && a.id.is_none() {
         return None;
     }
     let status = a.status.to_ascii_lowercase();
-    let _ = a.kind;
+    let rating = a.score.filter(|s| *s > 0.0);
+    if a.manga {
+        let all = status == "completed" || status == "2";
+        let meant = status == "plan to read" || status == "6";
+        let dropped = status == "dropped" || status == "4";
+        let some = |n: i64| (n > 0).then_some(n);
+        return Some(Entry {
+            title: a.title,
+            kind: Some(Kind::Reading),
+            rating,
+            watchlist: meant,
+            read: (!meant).then(|| Read {
+                to: Reached {
+                    chapter: a.chapter,
+                    volume: a.volume,
+                    all,
+                    reading: !dropped,
+                },
+                on: a.finished,
+                chapters: some(a.chapters),
+                volumes: some(a.volumes),
+            }),
+            ..Default::default()
+        });
+    }
     Some(Entry {
         title: a.title,
         mal: a.id,
         kind: Some(Kind::Anime),
-        rating: a.score.filter(|s| *s > 0.0),
+        rating,
         watches: if status == "completed" || status == "2" {
             vec![a.finished]
         } else {
@@ -43,7 +79,7 @@ fn entry(a: Anime) -> Option<Entry> {
 pub fn read(xml: &str) -> Result<Vec<Entry>, ImportError> {
     let mut reader = Reader::from_str(xml);
     let mut out = Vec::new();
-    let mut current: Option<Anime> = None;
+    let mut current: Option<Listed> = None;
     // A field's text arrives in pieces (text, CDATA, and each entity on its own), so it
     // is collected and read when the field closes.
     let mut text = String::new();
@@ -54,8 +90,12 @@ pub fn read(xml: &str) -> Result<Vec<Entry>, ImportError> {
         match event {
             Event::Start(e) => {
                 text.clear();
-                if e.name().as_ref() == b"anime" {
-                    current = Some(Anime::default());
+                let name = e.name();
+                if matches!(name.as_ref(), b"anime" | b"manga") {
+                    current = Some(Listed {
+                        manga: name.as_ref() == b"manga",
+                        ..Listed::default()
+                    });
                 }
             }
             Event::Text(t) => text.push_str(&t.decode().unwrap_or_default()),
@@ -82,7 +122,7 @@ pub fn read(xml: &str) -> Result<Vec<Entry>, ImportError> {
             }
             Event::End(e) => {
                 let name = e.name();
-                if name.as_ref() == b"anime" {
+                if matches!(name.as_ref(), b"anime" | b"manga") {
                     if let Some(a) = current.take().and_then(entry) {
                         out.push(a);
                     }
@@ -90,8 +130,11 @@ pub fn read(xml: &str) -> Result<Vec<Entry>, ImportError> {
                     let value = text.trim();
                     match name.as_ref() {
                         b"series_animedb_id" => a.id = value.parse().ok(),
-                        b"series_title" => a.title = value.to_string(),
-                        b"series_type" => a.kind = value.to_string(),
+                        b"series_title" | b"manga_title" => a.title = value.to_string(),
+                        b"my_read_chapters" => a.chapter = value.parse().unwrap_or(0),
+                        b"my_read_volumes" => a.volume = value.parse().unwrap_or(0),
+                        b"manga_chapters" => a.chapters = value.parse().unwrap_or(0),
+                        b"manga_volumes" => a.volumes = value.parse().unwrap_or(0),
                         b"my_score" => a.score = value.parse().ok(),
                         b"my_status" => a.status = value.to_string(),
                         b"my_finish_date" => {
@@ -107,8 +150,10 @@ pub fn read(xml: &str) -> Result<Vec<Entry>, ImportError> {
             _ => {}
         }
     }
-    if out.is_empty() && !xml.contains("<anime>") {
-        return Err(ImportError::Unknown("no <anime> entries".into()));
+    if out.is_empty() && !xml.contains("<myanimelist>") {
+        return Err(ImportError::Unknown(
+            "it lists no anime and no manga".into(),
+        ));
     }
     Ok(out)
 }

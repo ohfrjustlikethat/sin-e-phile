@@ -39,7 +39,7 @@
       "type": "array",
       "minItems": 1,
       "maxItems": 8,
-      "items": { "type": "string", "enum": ["film", "episode"] }
+      "items": { "type": "string", "enum": ["film", "episode", "chapter"] }
     },
     "transports": {
       "description": "How its candidates' bytes travel.",

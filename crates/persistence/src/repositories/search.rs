@@ -351,7 +351,7 @@ impl<'a> SearchRepository<'a> {
             "SELECT DISTINCT m.id, m.primary_title, m.release_year, m.kind
                FROM titles t
                JOIN media_items m ON m.id = t.media_item_id
-              WHERE t.normalised = ?
+              WHERE t.normalised = ? AND m.kind NOT IN ('manga_chapter', 'comic_issue')
               ORDER BY m.rating_votes DESC NULLS LAST
               LIMIT ?",
         )
@@ -687,13 +687,13 @@ impl<'a> SearchRepository<'a> {
                        JOIN media_items m ON m.id = c.media_item_id
                       WHERE c.role = 'director'
                         AND c.person_id IN ({placeholders})
-                        AND m.kind <> 'episode'"
+                        AND m.kind NOT IN ('episode', 'manga_chapter', 'comic_issue')"
                 )
             }
             None => String::from(
                 "SELECT m.id, m.primary_title, m.release_year, m.kind
                    FROM media_items m
-                  WHERE m.kind <> 'episode'",
+                  WHERE m.kind NOT IN ('episode', 'manga_chapter', 'comic_issue')",
             ),
         };
         if years.is_some() {

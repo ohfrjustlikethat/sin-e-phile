@@ -21,6 +21,7 @@ export function summary(v: ImportView): string {
   const parts = [
     v.ratings ? `${v.ratings} rating${v.ratings === 1 ? "" : "s"}` : null,
     v.watches ? `${v.watches} watch${v.watches === 1 ? "" : "es"}` : null,
+    v.read ? `${v.read} read` : null,
     v.watchlist ? `${v.watchlist} on your watchlist` : null,
   ].filter(Boolean) as string[];
   const recorded =
@@ -59,8 +60,8 @@ export function ImportHistory({ onImported }: { onImported?: (v: ImportView) => 
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[13px] leading-relaxed text-ink-muted">
-        From Letterboxd (the export .zip), Trakt, IMDb (your ratings), MyAnimeList and AniList, Netflix (your viewing activity), Kodi (its exported library) or your own Jellyfin server. Your ratings,
-        what you have watched and when, and your watchlist come across; nothing leaves this PC.
+        From Letterboxd (the export .zip), Trakt, IMDb (your ratings), MyAnimeList and AniList (what you watched, or what you read), Netflix (your viewing activity), Kodi (its exported library) or your own Jellyfin server. Your ratings,
+        what you have watched and read, and your watchlist come across; nothing leaves this PC.
       </p>
       <div className="flex items-end gap-2">
         <Button onClick={() => void pick()} disabled={run.isPending}>

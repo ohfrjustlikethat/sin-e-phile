@@ -63,6 +63,19 @@ describe("Watch stats (Phase 20, ADR-0043; I32, I61)", () => {
     await waitFor(() => expect(commands.watchStats).toHaveBeenLastCalledWith(last));
   });
 
+  it("shows somebody who only reads what they read, and no page of noughts", async () => {
+    const read = { hours: 30.4, works: 4, parts: 41, year_parts: 12, makers: [{ name: "Junji Ito", works: 2 }] };
+    const none = { hours: 0, films: 0, episodes: 0, directors: [], decades: [], shelves: [] };
+    commands.watchStats.mockReturnValueOnce(ok({ ...STATS, ...none, read }) as never);
+    renderIt();
+    const reading = await screen.findByRole("region", { name: "Reading" });
+    expect(within(reading).getByText("41")).toBeInTheDocument();
+    expect(within(reading).getByText(/12 finished in \d{4}\. Most of it by Junji Ito \(2\)\./)).toBeInTheDocument();
+    expect(screen.queryByText("Hours watched")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Decades" })).toBeNull();
+    expect(screen.getByText(/No films or episodes on it yet/)).toBeInTheDocument();
+  });
+
   it("saves the year as a card, and says where", async () => {
     renderIt();
     fireEvent.click(await screen.findByRole("button", { name: /^Save \d+ as a card$/ }));

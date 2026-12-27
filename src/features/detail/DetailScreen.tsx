@@ -23,6 +23,8 @@ import { useImagesOn, useTitleImage } from "@/features/home/TitleCard";
 import { POSTER } from "@/design-system/focus/transition";
 import { FixMatch } from "./FixMatch";
 import { TitleRail } from "@/features/home/TitleRail";
+import { FORM_NAMES, useLikeIt, useMadeFrom } from "@/features/reading/data";
+import { WorkRail } from "@/features/reading/WorkRail";
 import { ContinueRemoval, RateRow, ShowAverage } from "@/features/ratings/TitleRating";
 
 /**
@@ -378,6 +380,7 @@ export function DetailScreen() {
           </ul>
         </section>
       )}
+      <MadeFrom id={d.id} />
       {cast.length > 0 && (
         <section className="mt-14" aria-label="Cast">
           <h2 className="label mb-4 border-t border-line-strong pt-3">Cast</h2>
@@ -393,6 +396,7 @@ export function DetailScreen() {
       </aside>
       </div>
       <MoreLikeThis id={d.id} />
+      <ToRead id={d.id} />
     </article>
   );
 }
@@ -473,6 +477,40 @@ function Facts({
         </div>
       ))}
     </dl>
+  );
+}
+
+/** The book, the manga or the comic it was made from (Phase 26), each a way to its page. */
+function MadeFrom({ id }: { id: number }) {
+  const from = useMadeFrom(id).data ?? [];
+  if (from.length === 0) return null;
+  return (
+    <section className="mt-14" aria-label="Made from">
+      <h2 className="label mb-4 border-t border-line-strong pt-3">Made from</h2>
+      <ul className="flex flex-wrap gap-x-10 gap-y-2.5 text-[15px]">
+        {from.map((w) => (
+          <li key={w.id}>
+            <button type="button" className="text-left text-ink hover:underline" onClick={() => useUi.getState().openDetail(w.id)}>
+              {w.title}
+            </button>
+            <span className="block text-[13px] text-ink-faint">
+              {[w.made_by, FORM_NAMES[w.form], w.year].filter(Boolean).join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** What is like it to read, as a rail; nothing without the meaning index or the list of works. */
+function ToRead({ id }: { id: number }) {
+  const works = useLikeIt(id).data?.to_read ?? [];
+  if (works.length === 0) return null;
+  return (
+    <div className="relative pb-16">
+      <WorkRail name="Like it, to read" why="By what it is about, and by who loves it" works={works} />
+    </div>
   );
 }
 

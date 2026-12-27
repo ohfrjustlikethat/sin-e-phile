@@ -10,6 +10,8 @@ description = "Viewing history imported from Letterboxd, Trakt, IMDb and MyAnime
 
 [dependencies]
 sinephile-persistence = { path = "../persistence" }
+# A reading list is matched to the works there are to read (Phase 26).
+sinephile-works = { path = "../works" }
 # Jellyfin's watched state is asked of the person's own server (Phase 20, I60), through the app's transport.
 sinephile-metadata-api = { path = "../metadata-api" }
 serde = { version = "1", features = ["derive"] }

@@ -4,7 +4,7 @@
 standing rules. `SPEC.md` is the constitution, but you do *not* re-read it end to
 end — see the session start ritual below.**
 
-*Synced against `SPEC.md` spec_version **4.13.0**. When `SPEC.md` is amended, resync
+*Synced against `SPEC.md` spec_version **4.14.0**. When `SPEC.md` is amended, resync
 this file in the same commit; a stale line here is worse than a stale line anywhere
 else, because this one loads into every session.*
 
@@ -342,6 +342,14 @@ in and none is named, because the free ones' terms forbid it. A channel's addres
 Windows account, never logged. The app chooses an HLS channel's size, bounds what a pause keeps (12 GB), gives up after
 ten seconds and says why; a recording is a player of its own and lands in the library.
 
+**What there is to read** (ADR-0067, ADR-0068): manga, webtoons, light novels, comics and the books films came from are
+listed from Wikidata and described by Wikipedia on each PC, never from AniList (its terms) or a site with chapters. A work
+is a `media_items` row and a volume or chapter an `episodes` row: no migration, and none may be needed. It is embedded by
+the films' model and is one taste with them. Chapters come from the person's files, or their own add-ons (`chapter` kind)
+into a 4 GB cache that is not theirs; how far a list elsewhere says they read counts for both. Files are strangers': one
+crate opens them, by first bytes and within bounds, passes on no markup of a book's own, and refuses DRM by name. No cover
+is fetched. MyAnimeList's list is a file read in; AniList is kept in step both ways, and nothing is lowered on either side.
+
 **TMDB is optional, and no key ever ships** (ADR-0013, ADR-0027). The app is fully
 functional on the offline IMDb + MovieLens catalogue with no key. Each user supplies
 their **own** key, per profile, in settings, under their own acceptance of TMDB's
@@ -469,8 +477,8 @@ src-tauri/src/           Rust application — thin
   persistence/           re-exports of crates/persistence — nothing else
 src/                     React frontend
   design-system/         tokens and primitives
-  features/              home, films, tv, watchlist, live, player, search,
-                         downloads, settings
+  features/              home, films, tv, watchlist, live, reading, player,
+                         search, downloads, settings
 crates/                  extracted, independently testable crates
   tiers/  persistence/  filename-parser/  subtitle-align/  source-protocol/
 tools/prepush/           every pre-push check; pushes only if all pass

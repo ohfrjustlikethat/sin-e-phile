@@ -183,7 +183,8 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     await waitFor(() => expect(commands.artworkSettings).toHaveBeenCalled());
     const aside = container.querySelector("[data-title-poster]")!;
     expect(aside).toHaveTextContent("Sunrise");
-    expect(aside).toHaveTextContent("F. W. Murnau · 1927");
+    expect(aside).toHaveTextContent("F. W. Murnau");
+    expect(aside).toHaveTextContent("1927");
     expect(aside.querySelector("img")).toBeNull();
     expect(container.querySelector("[data-backdrop]")).toBeNull();
     expect(commands.poster).not.toHaveBeenCalled();

@@ -21,6 +21,7 @@ mod identify;
 mod imports;
 mod intros;
 mod modes;
+mod reading;
 mod recommend;
 mod relevance;
 mod scan;
@@ -306,6 +307,20 @@ async fn main() {
             Some(folder) => intros::run(Path::new(folder), args.get(2).map(String::as_str)),
             None => Err(error::EvalError::Missing("the folder of episodes".into())),
         },
+        // Phase 26: from what is read to what is watched, and back.
+        "reading" => {
+            let like = args
+                .iter()
+                .position(|a| a == "--like")
+                .and_then(|i| args.get(i + 1));
+            match like {
+                Some(title) => reading::like(Path::new(&data_dir), title).await,
+                None => {
+                    let has = |flag: &str| args.iter().any(|a| a == flag);
+                    reading::run(Path::new(&data_dir), has("--sweep"), has("--unnamed")).await
+                }
+            }
+        }
         "modes" => modes::run(Path::new(&data_dir), args.iter().any(|a| a == "--prove")).await,
         "views" => {
             let from = args

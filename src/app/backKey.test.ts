@@ -14,7 +14,7 @@ describe("The one way back from the keyboard (Phase 16)", () => {
     useUi.setState({
       tab: "home",
       destination: "home",
-      trails: { home: [], films: [], tv: [], watchlist: [], live: [], search: [] },
+      trails: { home: [], films: [], tv: [], watchlist: [], live: [], reading: [], search: [] },
       detail: null,
       settingsOpen: false,
       downloadsOpen: false,

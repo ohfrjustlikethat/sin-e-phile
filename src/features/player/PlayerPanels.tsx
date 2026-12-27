@@ -359,7 +359,7 @@ export const ShortcutsPanel = forwardRef<
       data-cutout
       role="dialog"
       aria-label="Shortcuts"
-      className="absolute top-1/2 left-1/2 max-h-[80%] w-[min(720px,90%)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sm bg-surface px-6 py-5"
+      className="absolute top-1/2 left-1/2 max-h-[80%] w-[min(720px,90%)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sm border border-line-strong bg-surface px-6 py-5"
     >
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="font-display text-[20px] font-semibold">Shortcuts</h2>

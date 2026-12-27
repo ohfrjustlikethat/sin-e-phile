@@ -126,6 +126,7 @@ async fn an_episode_is_found_through_its_series_and_a_vanished_file_is_not() {
 
     let backend = LocalFileBackend::new(Some(db.clone()));
     let q = MediaQuery {
+        form: None,
         kind: Kind::Episode,
         title: "The Wire".into(),
         year: Some(2002),
@@ -138,6 +139,7 @@ async fn an_episode_is_found_through_its_series_and_a_vanished_file_is_not() {
     };
     assert_eq!(backend.find(&q).await.unwrap().len(), 1);
     let q2 = MediaQuery {
+        form: None,
         episode: Some(2),
         ..q.clone()
     };

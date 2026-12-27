@@ -186,6 +186,9 @@ async fn media_repository_surface() {
         vec!["Animation", "Children", "Comedy"]
     );
     assert!(repo.genres(film).await.unwrap().is_empty());
+    let of = repo.genres_of(&[film, toy]).await.unwrap();
+    assert_eq!(of.len(), 1);
+    assert_eq!(of[&toy], repo.genres(toy).await.unwrap());
 
     // titles_released_between — films and series only, every name, in the years given
     let near = repo
@@ -435,6 +438,12 @@ async fn episode_repository_surface() {
         None,
         "not an episode"
     );
+    // how_many_of: the episodes of each; one with none is not named
+    assert_eq!(
+        repo.how_many_of(&[series, s1e4]).await.unwrap(),
+        [(series, 3)]
+    );
+
     // series_of_many: each episode's series; what is not an episode is left out
     let mut of = repo.series_of_many(&[s2e1, series, s1e4]).await.unwrap();
     of.sort_unstable();
@@ -3191,21 +3200,25 @@ async fn neighbour_sources_surface() {
     let repo = NeighbourRepository::new(&db);
 
     // typical_scores: empty before the matrix; then MovieLens' mean at each rank
-    assert!(repo.typical_scores(3).await.unwrap().is_empty());
-    repo.replace_all(&[
+    assert!(repo.typical_scores().await.unwrap().is_empty());
+    let matrix = [
         (f[0], f[1], 0.4),
         (f[0], f[2], 0.2),
         (f[1], f[0], 0.6),
         (f[1], f[2], 0.4),
-    ])
-    .await
-    .unwrap();
-    let typical = repo.typical_scores(3).await.unwrap();
+    ];
+    repo.replace_all(&matrix).await.unwrap();
+    let typical = repo.typical_scores().await.unwrap();
     assert_eq!(typical.len(), 2);
     assert!(
         (typical[0] - 0.5).abs() < 1e-6 && (typical[1] - 0.3).abs() < 1e-6,
         "{typical:?}"
     );
+    // kept as they were, until the matrix is another
+    assert_eq!(repo.typical_scores().await.unwrap(), typical);
+    repo.replace_all(&[(f[0], f[1], 0.3)]).await.unwrap();
+    assert_eq!(repo.typical_scores().await.unwrap(), [0.3]);
+    repo.replace_all(&matrix).await.unwrap();
 
     // replace_for: one title's rows from one source; itself and repeats left out
     repo.replace_for(
@@ -5548,4 +5561,581 @@ async fn live_repository_surface() {
     let kept = repo.recording(over).await.unwrap().unwrap();
     assert_eq!((kept.channel_id, kept.channel.as_str()), (None, "Alpha"));
     assert_eq!(repo.channel_counts(me).await.unwrap().all, 0);
+}
+
+/// Every method of `WorkRepository` (Phase 26): what is read, in the tables made for what is watched.
+#[tokio::test]
+async fn work_repository_surface() {
+    use sinephile_persistence::repositories::{
+        LibraryRepository, Maker, MeaningRepository, NewLocalFile, NewWork, Numbers, Pair,
+        WorkRepository, MAKERS_FROM,
+    };
+    use sinephile_persistence::Form;
+
+    let db = Db::in_memory().await.expect("open");
+    let me = ProfileRepository::new(&db)
+        .create("Reader", true)
+        .await
+        .unwrap();
+    let repo = WorkRepository::new(&db);
+    let writer = Maker {
+        person_id: Some(175),
+        name: "A. Writer".into(),
+        drew: false,
+    };
+    let artist = Maker {
+        person_id: Some(MAKERS_FROM + 12),
+        name: "B. Artist".into(),
+        drew: true,
+    };
+    let manga = NewWork {
+        form: Form::Manga,
+        title: "Harbour Lights".into(),
+        names: vec![
+            (TitleVariant::Native, "港の灯".into()),
+            (TitleVariant::Alternative, "Minato no Akari".into()),
+            (TitleVariant::Alternative, "Lights of the Harbour".into()),
+        ],
+        makers: vec![writer.clone(), artist.clone()],
+        genres: vec!["Drama".into(), "Mystery".into()],
+        audience: Some("seinen".into()),
+        year: Some(1998),
+        ended: Some(2004),
+        volumes: Some(18),
+        language: Some("ja".into()),
+        known: Some(40),
+        anilist: Some(30_021),
+        article: Some("Harbour Lights (manga)".into()),
+        synopsis: None,
+        adult: false,
+    };
+    let novel = NewWork {
+        form: Form::Book,
+        title: "The Return".into(),
+        names: vec![],
+        makers: vec![Maker {
+            person_id: None,
+            name: "C. Novelist".into(),
+            drew: false,
+        }],
+        genres: vec![],
+        audience: None,
+        year: Some(1954),
+        ended: None,
+        volumes: None,
+        language: None,
+        known: None,
+        // Somebody else has this one already.
+        anilist: Some(30_021),
+        article: None,
+        synopsis: Some("x".repeat(80)),
+        adult: false,
+    };
+
+    // add, by_article, is_work, set_known, set_length, works, work
+    let ids = repo.add(&[manga.clone(), novel.clone()]).await.unwrap();
+    let (lights, back) = (ids[0], ids[1]);
+    assert_eq!(
+        repo.by_article().await.unwrap(),
+        [("Harbour Lights (manga)".to_owned(), lights)].into()
+    );
+    assert!(repo.is_work(lights).await.unwrap() && !repo.is_work(9_999).await.unwrap());
+    repo.set_known(&[(lights, 41)]).await.unwrap();
+    repo.set_length(lights, Some(120), Some("ended"))
+        .await
+        .unwrap();
+    let work = repo.work(lights).await.unwrap().unwrap();
+    assert_eq!(work.form, Form::Manga);
+    assert_eq!(work.makers, [writer.clone(), artist]);
+    assert_eq!(work.genres, ["Drama", "Mystery"]);
+    assert_eq!((work.known, work.anilist), (Some(41), Some(30_021)));
+    assert_eq!(
+        (work.chapters, work.status.as_deref()),
+        (Some(120), Some("ended"))
+    );
+    assert_eq!((work.ended, work.volumes), (Some(2004), Some(18)));
+    assert_eq!(work.audience.as_deref(), Some("seinen"));
+    let other = repo.works(&[back, 9_999]).await.unwrap();
+    assert_eq!((other.len(), other[0].anilist), (1, None));
+    // One only a file names is the same person the next time a file names them.
+    let again = repo.add(std::slice::from_ref(&novel)).await.unwrap()[0];
+    assert_eq!(
+        repo.work(again).await.unwrap().unwrap().makers,
+        other[0].makers
+    );
+    assert!(other[0].makers[0].person_id.unwrap() < MAKERS_FROM);
+
+    // names, counts, unread_articles, without_meaning, forget_meaning
+    let names = repo.names().await.unwrap();
+    let found = names.iter().find(|n| n.id == lights).unwrap();
+    assert_eq!((found.names.len(), found.makers.len()), (4, 2));
+    assert_eq!(found.audience.as_deref(), Some("seinen"));
+    assert_eq!(repo.counts().await.unwrap(), (3, 2, 0));
+    assert_eq!(
+        repo.unread_articles(9).await.unwrap(),
+        [(lights, "Harbour Lights (manga)".to_owned())]
+    );
+    assert_eq!(repo.without_meaning(9).await.unwrap(), [back, again]);
+    let film = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Harbour Lights", 2003))
+        .await
+        .unwrap();
+    let meaning = MeaningRepository::new(&db);
+    meaning.embedded(&[back, film]).await.unwrap();
+    assert_eq!(repo.without_meaning(9).await.unwrap(), [again]);
+    assert_eq!(repo.forget_meaning().await.unwrap(), 1);
+    assert_eq!(meaning.counts().await.unwrap().embedded, 1, "the film's");
+
+    // describe: read, and read again after a while if there was no story in it.
+    repo.describe(&[(lights, None)]).await.unwrap();
+    assert!(repo.unread_articles(9).await.unwrap().is_empty());
+    sqlx::query("UPDATE wikipedia_article SET fetched_at = datetime('now', '-91 days')")
+        .execute(db.pool())
+        .await
+        .unwrap();
+    assert_eq!(repo.unread_articles(9).await.unwrap().len(), 1);
+    let story = "A keeper of the last lamp. ".repeat(4);
+    repo.describe(&[(lights, Some(story.clone()))])
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.without_meaning(9).await.unwrap(),
+        [lights, back, again]
+    );
+
+    // of_screen: the neighbours of a manga are manga, and no film rail holds one.
+    use sinephile_persistence::repositories::{NeighbourRepository, NeighbourSource};
+    let beside = NeighbourRepository::new(&db);
+    let other = MediaRepository::new(&db)
+        .insert(&NewMediaItem::film("Night Ferry", 2005))
+        .await
+        .unwrap();
+    for (of, to) in [(lights, back), (film, other)] {
+        let row = [(to, 0.5)];
+        let kept = beside.replace_for(of, NeighbourSource::AniList, &row);
+        kept.await.unwrap();
+    }
+    assert_eq!(beside.of_many(&[lights, film]).await.unwrap().len(), 2);
+    let seen = beside.of_screen(&[lights, film]).await.unwrap();
+    assert_eq!(seen, [(film, other, 0.5)]);
+
+    // tell_again: what is told now is in the place of what was, and the story stays.
+    let longer = NewWork {
+        genres: vec!["Drama".into()],
+        ended: None,
+        volumes: Some(19),
+        makers: vec![writer.clone()],
+        audience: None,
+        ..manga.clone()
+    };
+    repo.tell_again(&[(lights, longer)]).await.unwrap();
+    let now = repo.work(lights).await.unwrap().unwrap();
+    assert_eq!((now.ended, now.volumes), (None, Some(19)));
+    assert_eq!((now.genres.len(), now.makers.len()), (1, 1));
+    assert_eq!((now.form, now.audience), (Form::Manga, None));
+    assert_eq!((now.synopsis, now.anilist), (Some(story), Some(30_021)));
+    let adult = NewWork {
+        adult: true,
+        ..manga.clone()
+    };
+    repo.tell_again(&[(lights, adult)]).await.unwrap();
+    assert_eq!(repo.names().await.unwrap().len(), 2, "not listed");
+    assert!(!repo.without_meaning(9).await.unwrap().contains(&lights));
+    repo.tell_again(&[(lights, manga)]).await.unwrap();
+
+    // keep_on_screen, on_screen
+    MediaRepository::new(&db)
+        .add_external_id(film, IdSource::Imdb, "tt0000001", 1.0)
+        .await
+        .unwrap();
+    let pairs = [
+        (lights, "tt0000001".to_owned()),
+        (lights, "tt0000001".to_owned()),
+        (lights, "tt0000002".to_owned()),
+    ];
+    assert_eq!(repo.keep_on_screen(&pairs).await.unwrap(), 1);
+    assert_eq!(
+        repo.on_screen().await.unwrap(),
+        [Pair {
+            work: lights,
+            title: film
+        }]
+    );
+    // The most seen of what was made of it first, whatever its number is.
+    let mut remade = NewMediaItem::film("Made Again", 2020);
+    remade.rating_votes = Some(9_000);
+    let media = MediaRepository::new(&db);
+    let remade = media.insert(&remade).await.unwrap();
+    media
+        .add_external_id(remade, IdSource::Imdb, "tt0000002", 1.0)
+        .await
+        .unwrap();
+    assert_eq!(repo.keep_on_screen(&pairs).await.unwrap(), 2);
+    let made = repo.on_screen().await.unwrap();
+    assert_eq!(
+        made.iter().map(|p| p.title).collect::<Vec<_>>(),
+        [remade, film]
+    );
+
+    // part, parts, work_of
+    let n = |volume, chapter| Numbers { volume, chapter };
+    let tenth = repo
+        .part(lights, n(None, Some(10.5)), "Chapter 10.5")
+        .await
+        .unwrap();
+    let first = repo
+        .part(lights, n(Some(1.0), None), "Volume 1")
+        .await
+        .unwrap();
+    let extra = repo
+        .part(lights, Numbers::default(), "Annual")
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.part(lights, n(None, Some(10.5)), "10.5")
+            .await
+            .unwrap(),
+        tenth
+    );
+    assert_ne!(
+        repo.part(lights, Numbers::default(), "Another extra")
+            .await
+            .unwrap(),
+        extra
+    );
+    let library = LibraryRepository::new(&db);
+    let folder = library.add_folder("C:\\Books").await.unwrap();
+    let file = library
+        .upsert_file(&NewLocalFile {
+            folder_id: folder,
+            path: "C:\\Books\\Harbour Lights v01.cbz",
+            size_bytes: 9,
+            modified_at: None,
+        })
+        .await
+        .unwrap()
+        .id();
+    let matched = |id| sinephile_persistence::repositories::FileMatch {
+        media_item_id: id,
+        confidence: 1.0,
+        method: sinephile_persistence::repositories::MatchMethod::Filename,
+        covers: 1,
+        confirmed: false,
+    };
+    library.set_match(file, &matched(first)).await.unwrap();
+    let profiles = ProfileRepository::new(&db);
+    let place = |part, at| PlaybackPosition {
+        media_item_id: part,
+        position_seconds: at,
+        duration_seconds: Some(200),
+        audio_language: None,
+        subtitle_language: None,
+    };
+    profiles.save_position(me, &place(first, 12)).await.unwrap();
+    let parts = repo.parts(me, lights).await.unwrap();
+    let list: Vec<_> = parts.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(
+        list,
+        ["Volume 1", "Chapter 10.5", "Annual", "Another extra"]
+    );
+    assert_eq!(parts[0].file.as_ref().map(|f| f.id), Some(file));
+    assert_eq!(
+        parts[0].place.as_ref().map(|p| (p.at, p.of)),
+        Some((12, 200))
+    );
+    assert_eq!(parts[1].numbers, n(None, Some(10.5)));
+    assert_eq!(repo.work_of(tenth).await.unwrap(), Some(lights));
+    assert_eq!(repo.work_of(film).await.unwrap(), None);
+
+    // last_read, shelf: a film's place is not a book's.
+    profiles.save_position(me, &place(film, 60)).await.unwrap();
+    let last = repo.last_read(me, 9).await.unwrap();
+    assert_eq!(last.len(), 1);
+    assert_eq!(
+        (last[0].work, last[0].part, last[0].finished),
+        (lights, first, false)
+    );
+    let shelf = repo.shelf().await.unwrap();
+    assert_eq!((shelf.len(), shelf[0].work, shelf[0].files), (1, lights, 1));
+
+    // read_elsewhere, read_through: read at the time a service gives, once, and gone on from its last; a place kept here
+    // since then stands.
+    let long_ago = "2020-05-01 10:00:00";
+    let read = |parts: Vec<i64>, last| {
+        let repo = &repo;
+        async move { repo.read_elsewhere(me, &parts, last, long_ago).await }
+    };
+    assert_eq!(read(vec![first, tenth], Some(tenth)).await.unwrap(), 2);
+    assert_eq!(read(vec![first, tenth], Some(tenth)).await.unwrap(), 0);
+    let through = repo.read_through(me).await.unwrap();
+    let expected = |part| (lights, part, long_ago.to_owned());
+    assert_eq!(through, [expected(tenth), expected(first)]);
+    let parts = repo.parts(me, lights).await.unwrap();
+    let place_of = |i: usize| parts[i].place.as_ref().map(|p| (p.at, p.of));
+    assert_eq!((place_of(0), place_of(1)), (Some((12, 200)), Some((1, 1))));
+    assert_eq!(repo.last_read(me, 9).await.unwrap()[0].part, first);
+    profiles
+        .set_watched(
+            me,
+            sinephile_persistence::repositories::WatchScope::Series(lights),
+            false,
+        )
+        .await
+        .unwrap();
+    assert!(repo.read_through(me).await.unwrap().is_empty());
+
+    // files: each with its work and its part
+    let files = repo.files().await.unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(
+        (files[0].0, files[0].1, files[0].2.id),
+        (lights, first, file)
+    );
+
+    // untold: a file's own work, until somebody places it.
+    assert!(repo.untold().await.unwrap().is_empty());
+    let alone = repo
+        .part(again, Numbers::default(), "The Return")
+        .await
+        .unwrap();
+    library.set_match(file, &matched(alone)).await.unwrap();
+    assert_eq!(repo.untold().await.unwrap(), [again]);
+    let by_hand = sinephile_persistence::repositories::FileMatch {
+        confirmed: true,
+        ..matched(alone)
+    };
+    library.set_match(file, &by_hand).await.unwrap();
+    assert!(repo.untold().await.unwrap().is_empty());
+    library.clear_match(file).await.unwrap();
+    library.set_match(file, &matched(first)).await.unwrap();
+
+    // tidy: parts nobody has or read go, and works of files that have none left. `lights` is the catalogue's.
+    assert_eq!(repo.tidy().await.unwrap(), 4 + 2);
+    assert_eq!(repo.parts(me, lights).await.unwrap().len(), 1);
+    assert!(repo.work(again).await.unwrap().is_none());
+    repo.add(std::slice::from_ref(&novel)).await.unwrap();
+
+    // by_last_read: one folder's files, each with its part.
+    let of_folder = repo.by_last_read(folder).await.unwrap();
+    assert!(of_folder
+        .iter()
+        .any(|(part, f)| (*part, f.id) == (first, file)));
+    assert!(repo.by_last_read(0).await.unwrap().is_empty());
+
+    // What the app fetched is there to be read, and is not among the person's own; a part that has both opens theirs.
+    let second = repo
+        .part(lights, n(Some(2.0), None), "Volume 2")
+        .await
+        .unwrap();
+    let mut lent = Vec::new();
+    for (part, path) in [(first, "C:\\A\\1.cbz"), (second, "C:\\A\\2.cbz")] {
+        let found = NewLocalFile {
+            folder_id: sinephile_persistence::repositories::FETCHED,
+            path,
+            size_bytes: 7,
+            modified_at: None,
+        };
+        let id = library.upsert_file(&found).await.unwrap().id();
+        library.set_match(id, &matched(part)).await.unwrap();
+        lent.push(id);
+    }
+    let parts = repo.parts(me, lights).await.unwrap();
+    let opens = |i: usize| parts[i].file.as_ref().map(|f| (f.id, f.fetched));
+    assert_eq!(
+        (opens(0), opens(1)),
+        (Some((file, false)), Some((lent[1], true)))
+    );
+    assert_eq!(repo.files().await.unwrap().len(), 1);
+    assert_eq!(repo.shelf().await.unwrap()[0].files, 1);
+    let fetched = repo.by_last_read(0).await.unwrap();
+    assert!(fetched.len() == 2 && fetched.iter().all(|(_, f)| f.fetched));
+    for id in lent {
+        library.delete_file(id).await.unwrap();
+    }
+    assert_eq!(repo.tidy().await.unwrap(), 1 + 1);
+    let again = repo.add(std::slice::from_ref(&novel)).await.unwrap()[0];
+
+    // by_hand_in: only what somebody placed, and only directly in the folder.
+    let path = library.file(file).await.unwrap().unwrap().path;
+    let folder = path.rsplit_once('\\').unwrap().0;
+    let by_hand = sinephile_persistence::repositories::FileMatch {
+        confirmed: true,
+        ..matched(first)
+    };
+    library.set_match(file, &by_hand).await.unwrap();
+    assert_eq!(
+        repo.by_hand_in(folder).await.unwrap(),
+        [(path.clone(), lights)]
+    );
+    assert!(repo.by_hand_in("D:").await.unwrap().is_empty());
+    library.clear_match(file).await.unwrap();
+    library.set_match(file, &matched(first)).await.unwrap();
+
+    // become_work: what a file told of becomes the work the catalogue knows, with its places and what was said of it.
+    let theirs = repo
+        .part(again, n(Some(1.0), None), "Volume 1")
+        .await
+        .unwrap();
+    let second = repo
+        .part(again, n(Some(2.0), None), "Volume 2")
+        .await
+        .unwrap();
+    library.set_match(file, &matched(theirs)).await.unwrap();
+    profiles.save_position(me, &place(second, 5)).await.unwrap();
+    profiles.rate(me, again, Some(9)).await.unwrap();
+    repo.become_work(again, lights).await.unwrap();
+    assert!(repo.work(again).await.unwrap().is_none());
+    let parts = repo.parts(me, lights).await.unwrap();
+    assert_eq!(parts.len(), 2);
+    assert_eq!(parts[0].id, first);
+    assert_eq!(parts[0].file.as_ref().map(|f| f.id), Some(file));
+    assert_eq!((parts[1].id, parts[1].place.is_some()), (second, true));
+    assert!(profiles.rating(me, lights).await.unwrap().is_some());
+}
+
+/// Phase 26: what is read has shelves of its own, and is on none of the ones of what is watched.
+#[tokio::test]
+async fn nothing_to_read_is_among_what_is_watched() {
+    use sinephile_persistence::repositories::{
+        CatalogueRepository, FileMatch, LibraryRepository, ListRef, ListRepository, MatchMethod,
+        NewLocalFile, NewWork, Numbers, Viewing, WorkRepository,
+    };
+    use sinephile_persistence::Form;
+
+    let db = Db::in_memory().await.expect("open");
+    let profiles = ProfileRepository::new(&db);
+    let me = profiles.create("Reader", true).await.unwrap();
+    let works = WorkRepository::new(&db);
+    let media = MediaRepository::new(&db);
+    let search = SearchRepository::new(&db);
+    let library = LibraryRepository::new(&db);
+    let of = |form, title: &str| NewWork {
+        form,
+        title: title.into(),
+        names: vec![],
+        makers: vec![],
+        genres: vec![],
+        audience: None,
+        year: Some(1998),
+        ended: None,
+        volumes: None,
+        language: None,
+        known: Some(40),
+        anilist: None,
+        article: Some(title.into()),
+        synopsis: None,
+        adult: false,
+    };
+    let lights = works
+        .add(&[of(Form::Manga, "Harbour Lights")])
+        .await
+        .unwrap()[0];
+    assert_eq!(
+        CatalogueRepository::new(&db)
+            .searchable_titles()
+            .await
+            .unwrap(),
+        0
+    );
+    let film = media
+        .insert(&NewMediaItem::film("Harbour Lights", 2003))
+        .await
+        .unwrap();
+    media
+        .add_title(film, "Harbour Lights", TitleVariant::Primary, None)
+        .await
+        .unwrap();
+    // As the catalogue's normalising step leaves it.
+    sqlx::query("UPDATE titles SET normalised = 'harbour lights'")
+        .execute(db.pool())
+        .await
+        .unwrap();
+    let volume = Numbers {
+        volume: Some(1.0),
+        chapter: None,
+    };
+    let part = works.part(lights, volume, "Volume 1").await.unwrap();
+    let folder = library.add_folder("C:/Books").await.unwrap();
+    for (path, id) in [("C:/Books/a.cbz", part), ("C:/Books/a.mkv", film)] {
+        let file = library
+            .upsert_file(&NewLocalFile {
+                folder_id: folder,
+                path,
+                size_bytes: 9,
+                modified_at: None,
+            })
+            .await
+            .unwrap()
+            .id();
+        let matched = FileMatch {
+            media_item_id: id,
+            confidence: 1.0,
+            method: MatchMethod::Filename,
+            covers: 1,
+            confirmed: false,
+        };
+        library.set_match(file, &matched).await.unwrap();
+        profiles
+            .save_position(
+                me,
+                &PlaybackPosition {
+                    media_item_id: id,
+                    position_seconds: 10,
+                    duration_seconds: Some(200),
+                    audio_language: None,
+                    subtitle_language: None,
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    let films = |hits: Vec<sinephile_persistence::repositories::Hit>| {
+        hits.iter().map(|h| h.media_item_id).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        films(search.exact_title("harbour lights", 9).await.unwrap()),
+        [film]
+    );
+    assert_eq!(
+        films(
+            search
+                .by_filters(Some((1990, 2010)), None, None, None, 9)
+                .await
+                .unwrap()
+        ),
+        [film]
+    );
+    let named = media.by_exact_title("Harbour Lights").await.unwrap();
+    assert_eq!((named.len(), named[0].id), (1, film));
+    assert_eq!(library.recently_added(9).await.unwrap(), [film]);
+    assert_eq!(library.library_titles(false).await.unwrap(), [film]);
+    assert!(library.library_titles(true).await.unwrap().is_empty());
+    assert_eq!(library.file_shapes().await.unwrap().len(), 1);
+    assert_eq!(library.accepted_files().await.unwrap().len(), 1);
+    assert_eq!(library.review_count(0.9).await.unwrap(), 0);
+    let recent = profiles.recent_positions(me, 9).await.unwrap();
+    assert_eq!((recent.len(), recent[0].media_item_id), (1, film));
+    let going = profiles.continue_watching(me, 9).await.unwrap();
+    for id in [part, film] {
+        profiles.record_viewing(me, id, 60, true, 10).await.unwrap();
+    }
+    for id in [lights, film] {
+        profiles.add_to_watchlist(me, id, None).await.unwrap();
+    }
+    let of = |log: Vec<Viewing>| log.iter().map(|v| v.media_item_id).collect::<Vec<_>>();
+    assert_eq!(of(profiles.viewings(me).await.unwrap()), [film]);
+    assert_eq!(of(profiles.readings(me).await.unwrap()), [part]);
+    assert_eq!(profiles.watchlist(me).await.unwrap(), [film]);
+    assert_eq!(profiles.to_read(me).await.unwrap(), [lights]);
+    let saved = ListRepository::new(&db)
+        .entries(me, ListRef::Watchlist)
+        .await
+        .unwrap();
+    assert_eq!((saved.len(), saved[0].media_item_id), (1, film));
+    assert_eq!((going.len(), going[0].media_item_id), (1, film));
+    for id in [lights, film] {
+        profiles.rate(me, id, Some(9)).await.unwrap();
+    }
+    assert_eq!(profiles.rated_count(me).await.unwrap(), 1);
 }

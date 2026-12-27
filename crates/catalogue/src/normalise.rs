@@ -126,7 +126,8 @@ pub async fn candidates(
         "SELECT DISTINCT t.media_item_id, t.title, m.release_year, m.kind
          FROM titles t
          JOIN media_items m ON m.id = t.media_item_id
-         WHERE t.normalised IN ({placeholders})"
+         WHERE t.normalised IN ({placeholders})
+           AND m.kind NOT IN ('manga_chapter', 'comic_issue')"
     );
 
     let mut query =

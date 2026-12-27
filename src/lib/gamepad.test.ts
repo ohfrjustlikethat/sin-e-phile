@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  adjustValue, moveHeld, BUTTON, FOLLOW_GRACE_MS, HOLD_MS, holdStep, type Hold, noteFocus, rescueFocus, heldDirections, moveFocus, navAction, nearest, nearestBox,
+  adjustValue, claimSticks, pushed, moveHeld, BUTTON, FOLLOW_GRACE_MS, HOLD_MS, holdStep, type Hold, noteFocus, rescueFocus, heldDirections, moveFocus, navAction, nearest, nearestBox,
   nearestInRegion, newlyPressed, onScreen, playerIntent, pressMenuKey, scrollByStick, scrollSpeed, SCROLL_MAX,
   shouldRepeat, startGamepad, tiltFor, TILT_MAX, type Box, type PadFrame,
 } from "./gamepad";
@@ -194,6 +194,51 @@ describe("startGamepad, with a simulated pad", () => {
     frames.shift()?.(2000);
     expect(nav).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  it("a claimed stick is given as it is held and moves nothing else; the other keeps what it does (Phase 26)", () => {
+    const pad = { connected: true, buttons: Array(17).fill({ pressed: false, value: 0 }), axes: [0, 1, 0, 0] };
+    vi.stubGlobal("navigator", { getGamepads: () => [pad] });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const nav = vi.fn();
+    const tilt = vi.fn();
+    const stop = startGamepad({ player: () => false, nav, tilt });
+    const held = vi.fn(() => ({ left: true, right: false }));
+    const release = claimSticks(held);
+    frames.shift()?.(100);
+    frames.shift()?.(116);
+    expect(held).toHaveBeenLastCalledWith({ left: { x: 0, y: 1 }, right: { x: 0, y: 0 } }, 16);
+    expect(nav).not.toHaveBeenCalled();
+    expect(document.documentElement.dataset.input).toBe("pad");
+    // Asked at rest too, so that what it moves can come to rest.
+    pad.axes = [0, 0.1, 0, 0];
+    frames.shift()?.(132);
+    expect(held).toHaveBeenLastCalledWith({ left: { x: 0, y: 0 }, right: { x: 0, y: 0 } }, 16);
+    // Not taken, it is a direction again.
+    held.mockReturnValue({ left: false, right: false });
+    pad.axes = [0, 1, 0, 0];
+    frames.shift()?.(148);
+    expect(nav).toHaveBeenCalledWith({ kind: "move", direction: "down" });
+    pad.axes = [0, 0, 0, 0];
+    frames.shift()?.(164);
+    release();
+    const asked = held.mock.calls.length;
+    pad.axes = [0, 1, 0, 0];
+    frames.shift()?.(180);
+    expect(held).toHaveBeenCalledTimes(asked);
+    expect(nav).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("a stick pushed a little moves a little, and one resting not at all", () => {
+    expect(pushed(0.15, 0.1)).toEqual({ x: 0, y: 0 });
+    expect(pushed(0, -1)).toEqual({ x: 0, y: -1 });
+    expect(pushed(0.6, 0).x).toBeCloseTo(0.25);
+    // Both ways at once is no faster than one.
+    const corner = pushed(1, 1);
+    expect(Math.hypot(corner.x, corner.y)).toBeCloseTo(1);
   });
 
   it("View goes to the player's full screen while it plays, the window's otherwise, never both", () => {
@@ -440,6 +485,18 @@ describe("focus and the right stick, on a page (Phase 16)", () => {
     // From inside it, the nearest is the nearest.
     moveFocus("left");
     expect(document.activeElement?.id).toBe("name");
+  });
+
+  it("what is inert is passed over: a press towards it would do nothing (Phase 26)", () => {
+    document.body.innerHTML =
+      '<main><button id="tab">For you</button><div inert><button id="cover">a cover, for show</button></div>' +
+      '<button id="go">Go on reading</button></main>';
+    place(byId("tab"), 0, 0, 100, 40);
+    place(byId("cover"), 0, 100, 200, 300);
+    place(byId("go"), 240, 380, 200, 40);
+    byId("go").focus();
+    expect(moveFocus("up")).toBe(true);
+    expect(document.activeElement?.id).toBe("tab");
   });
 
   it("a dialog holds the D-pad: Down at its foot stays in it, where a plain group lets go", () => {

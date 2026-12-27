@@ -91,6 +91,8 @@ sinephile-binge = { path = "../crates/binge" }
 sinephile-live = { path = "../crates/live" }
 reqwest = { version = "=0.12.24", default-features = false }
 sinephile-taste = { path = "../crates/taste" }
+sinephile-reading = { path = "../crates/reading" }
+sinephile-works = { path = "../crates/works" }
 notify = { version = "=8.2.0", default-features = false }
 
 [features]

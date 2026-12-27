@@ -64,6 +64,7 @@ use sinephile_embedding::{Artefact, ArtefactError};
 use usearch::{Index, IndexOptions, MetricKind, ScalarKind};
 
 pub mod brute;
+pub mod flat;
 
 /// Where the derived index lives inside the data directory.
 ///

@@ -483,6 +483,23 @@ impl<'a> EpisodeRepository<'a> {
         Ok(out)
     }
 
+    /// How many episodes each of `series` has: (series, how many). None for one with none.
+    pub async fn how_many_of(&self, series: &[i64]) -> Result<Vec<(i64, i64)>, DbError> {
+        let mut out = Vec::new();
+        for chunk in series.chunks(500) {
+            let sql = format!(
+                "SELECT series_id, COUNT(*) FROM episodes WHERE series_id IN ({}) GROUP BY series_id",
+                vec!["?"; chunk.len()].join(",")
+            );
+            let mut q = sqlx::query_as::<_, (i64, i64)>(crate::fixed(&sql));
+            for id in chunk {
+                q = q.bind(id);
+            }
+            out.extend(q.fetch_all(self.db.pool()).await?);
+        }
+        Ok(out)
+    }
+
     /// Where an episode sits: (series, season, episode).
     pub async fn placement(
         &self,

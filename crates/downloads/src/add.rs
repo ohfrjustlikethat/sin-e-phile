@@ -55,7 +55,9 @@ pub async fn add(db: &Db, copy: Copy<'_>) -> Result<Download, AddError> {
             file_index.map(i64::from),
         ),
         PlayableStream::Http { url, .. } => (url.clone(), crate::direct::NAME, None),
-        PlayableStream::File { .. } => return Err(AddError::NotFetched),
+        PlayableStream::File { .. } | PlayableStream::Pages { .. } => {
+            return Err(AddError::NotFetched)
+        }
     };
     let repo = DownloadRepository::new(db);
     let id = repo

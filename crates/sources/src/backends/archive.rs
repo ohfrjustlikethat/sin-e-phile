@@ -390,6 +390,7 @@ fn candidates(doc: &Doc, files: &[File]) -> Vec<SourceCandidate> {
         .into_iter()
         .take(FILES_PER_ITEM)
         .map(|(f, codec)| SourceCandidate {
+            part: Default::default(),
             key: format!("{}/{}", doc.identifier, f.name),
             title: doc.title.clone(),
             year: doc.year,

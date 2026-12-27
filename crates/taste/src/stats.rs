@@ -5,7 +5,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use sinephile_persistence::repositories::{
-    LibraryRepository, MediaRepository, ProfileRepository, Viewing,
+    EpisodeRepository, LibraryRepository, MediaRepository, ProfileRepository, Viewing,
+    WorkRepository,
 };
 use sinephile_persistence::time::secs_of_any;
 use sinephile_persistence::{Db, DbError};
@@ -257,11 +258,96 @@ pub fn shelves(rows: &[FileShape]) -> Vec<Shelf> {
     v
 }
 
+/// What was read (Phase 26).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Read {
+    pub hours: f64,
+    /// Works some part of was finished.
+    pub works: usize,
+    /// Volumes, chapters, issues and whole books finished, each once.
+    pub parts: usize,
+    /// Those finished in the year asked about.
+    pub year_parts: usize,
+    /// The makers of more than one of the works, the most first.
+    pub makers: Vec<(String, usize)>,
+}
+
+/// From every sitting, which work each part is of, and who made each work.
+pub fn read(
+    sittings: &[Viewing],
+    work_of: &HashMap<i64, i64>,
+    makers: &HashMap<i64, Vec<String>>,
+    year: i64,
+) -> Read {
+    let seconds: i64 = sittings.iter().map(|s| s.watched_seconds.max(0)).sum();
+    let finished = || sittings.iter().filter(|s| s.completed);
+    let parts: HashSet<i64> = finished().map(|s| s.media_item_id).collect();
+    let year_parts: HashSet<i64> = finished()
+        .filter(|s| secs_of_any(&s.started_at).is_some_and(|t| year_month(t).0 == year))
+        .map(|s| s.media_item_id)
+        .collect();
+    let works: HashSet<i64> = parts
+        .iter()
+        .filter_map(|p| work_of.get(p).copied())
+        .collect();
+    let mut by: HashMap<&String, usize> = HashMap::new();
+    for of in works.iter().filter_map(|w| makers.get(w)) {
+        for maker in of.iter().collect::<HashSet<_>>() {
+            *by.entry(maker).or_default() += 1;
+        }
+    }
+    let mut makers: Vec<(String, usize)> = by
+        .into_iter()
+        .filter(|(_, n)| *n > 1)
+        .map(|(name, n)| (name.clone(), n))
+        .collect();
+    makers.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    makers.truncate(5);
+    Read {
+        hours: seconds as f64 / 3_600.0,
+        works: works.len(),
+        parts: parts.len(),
+        year_parts: year_parts.len(),
+        makers,
+    }
+}
+
+/// Read what [`read`] needs for a profile.
+pub async fn gather_read(db: &Db, profile: i64, year: i64) -> Result<Read, DbError> {
+    let sittings = ProfileRepository::new(db).readings(profile).await?;
+    let mut parts: Vec<i64> = sittings.iter().map(|s| s.media_item_id).collect();
+    parts.sort_unstable();
+    parts.dedup();
+    let work_of: HashMap<i64, i64> = EpisodeRepository::new(db)
+        .series_of_many(&parts)
+        .await?
+        .into_iter()
+        .collect();
+    let mut works: Vec<i64> = work_of.values().copied().collect();
+    works.sort_unstable();
+    works.dedup();
+    let makers = WorkRepository::new(db)
+        .works(&works)
+        .await?
+        .into_iter()
+        .map(|w| (w.id, w.makers.into_iter().map(|m| m.name).collect()))
+        .collect();
+    Ok(read(&sittings, &work_of, &makers, year))
+}
+
 /// Read what [`compute`] needs for a profile, and compute it for `year`.
 pub async fn gather(db: &Db, profile: i64, year: i64) -> Result<(Stats, Vec<Shelf>), DbError> {
     let profiles = ProfileRepository::new(db);
     let viewings = profiles.viewings(profile).await?;
-    let ratings = profiles.ratings_stored(profile).await?;
+    let mut ratings = profiles.ratings_stored(profile).await?;
+    let rated: Vec<i64> = ratings.iter().map(|r| r.0).collect();
+    let books: HashSet<i64> = WorkRepository::new(db)
+        .works(&rated)
+        .await?
+        .into_iter()
+        .map(|w| w.id)
+        .collect();
+    ratings.retain(|r| !books.contains(&r.0));
     let mut ids: Vec<i64> = viewings.iter().map(|v| v.media_item_id).collect();
     ids.extend(ratings.iter().map(|r| r.0));
     ids.sort_unstable();

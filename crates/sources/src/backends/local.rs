@@ -85,6 +85,7 @@ fn candidate(q: &MediaQuery, f: &LocalFile) -> SourceCandidate {
         _ => VideoCodec::Unknown,
     };
     SourceCandidate {
+        part: Default::default(),
         key: f.path.clone(),
         title: q.title.clone(),
         year: q.year,
@@ -161,6 +162,7 @@ mod tests {
 
     fn at(key: &str) -> SourceCandidate {
         SourceCandidate {
+            part: Default::default(),
             key: key.into(),
             title: "T".into(),
             year: None,

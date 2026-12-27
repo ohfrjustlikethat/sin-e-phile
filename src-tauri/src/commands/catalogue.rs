@@ -269,10 +269,12 @@ pub async fn keep_current(app: AppHandle) {
         showing_now(&app).await;
         live_neighbours(&app).await;
         regions(&app).await;
+        crate::commands::reading::keep_works(&app).await;
         playable(&app).await;
         listed(&app).await;
-        // Phase 20: every signed-in profile's Trakt sync, hourly, in the background like the rest of this loop.
+        // Phase 20: every signed-in profile's sync, hourly (Trakt's, and AniList's since Phase 26), in the background like the rest of this loop.
         crate::commands::sync::sync_signed_in(&state).await;
+        crate::commands::anilist::sync_signed_in(&app).await;
         // A copy of every profile a day, the newest seven kept (I58).
         crate::commands::backup::daily(&state).await;
         if last_airing.is_none_or(|t| t.elapsed() >= AIRING_EVERY) {

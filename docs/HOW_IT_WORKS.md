@@ -499,6 +499,18 @@ smaller picture, or say that it is not coming (`crates/live/src/watch.rs`, ADR-0
 while it is watched, which is what pausing is. A recording is a second player with no picture, so it goes on whatever is
 watched, and its file is named so that the library knows it. Addresses are treated as passwords throughout.
 
+### Manga, comics and books ✅ `Phase 26`
+
+One crate opens nine kinds of file (`crates/reading`): it looks at the first bytes, reads within bounds, and hands on
+pages or words, never the file's own markup. What there is to read is listed from Wikidata and told by Wikipedia on each
+PC (`crates/catalogue/src/works.rs`), and a work is stored as a series is: its volumes and chapters are its episodes, a
+page is a position, a finished volume a viewing, so stars, lists, history and the archive work without a new table. A
+file is matched to a work by its names (`crates/works`), and one nobody knows is a work of its own. The reader draws the
+pages near the one looked at, through an address only the app answers, and finds a page's panels by the empty lines
+between them (`panels.rs`). A story is turned into numbers by the films' model, so what to read comes from what was
+watched, and the other way (`crates/taste/src/reading.rs`). A chapter can come from an add-on the person installed, into a
+cache; AniList is kept in step both ways (`docs/specs/reading.md`, `docs/specs/sync.md` 6, ADR-0067, ADR-0068).
+
 ### Windows itself ✅ `Phase 21`
 
 Where the app meets Windows: Explorer's right-click entries, file and `magnet:` associations and start with Windows,
@@ -611,8 +623,8 @@ can copy to a USB stick and keep using.
 The design decision worth knowing is that **a film, a TV episode, an anime season and
 a manga chapter are all the same kind of thing** — one `media_items` table with a
 `kind` column. It means search, the watchlist, viewing history and the recommender
-all point at one type instead of four. It also means adding manga in Phase 24 needs
-no database migration, because all eight kinds were allowed from the first day.
+all point at one type instead of four. It also meant that adding manga, in
+Phase 26, needed no database migration, because all eight kinds were allowed from the first day.
 
 The other one is episode numbering. A long-running anime genuinely has no single
 correct episode number: one source says season 3 episode 7, another says episode 59,

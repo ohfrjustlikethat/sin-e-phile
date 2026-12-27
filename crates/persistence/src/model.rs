@@ -66,6 +66,62 @@ impl MediaKind {
     pub fn is_film(self) -> bool {
         matches!(self, Self::Film | Self::AnimeFilm)
     }
+
+    /// Whether it is read rather than watched (Phase 26).
+    pub fn is_reading(self) -> bool {
+        matches!(self, Self::MangaChapter | Self::ComicIssue)
+    }
+}
+
+/// What a thing to read is (Phase 26, ADR-0067). The schema has two kinds for reading, named for the part each is read
+/// by; the form is the rest of it, and is kept as one of the work's keywords.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Form {
+    Manga,
+    /// Drawn for a phone and read by scrolling: manhwa, manhua and comics of the web.
+    Webtoon,
+    Comic,
+    LightNovel,
+    /// Prose of any other kind.
+    Book,
+}
+
+impl Form {
+    pub const ALL: [Form; 5] = [
+        Self::Manga,
+        Self::Webtoon,
+        Self::Comic,
+        Self::LightNovel,
+        Self::Book,
+    ];
+
+    pub fn kind(self) -> MediaKind {
+        match self {
+            Self::Manga | Self::Webtoon | Self::LightNovel => MediaKind::MangaChapter,
+            Self::Comic | Self::Book => MediaKind::ComicIssue,
+        }
+    }
+
+    /// The keyword that says it.
+    pub fn keyword(self) -> &'static str {
+        match self {
+            Self::Manga => "form: manga",
+            Self::Webtoon => "form: webtoon",
+            Self::Comic => "form: comic",
+            Self::LightNovel => "form: light novel",
+            Self::Book => "form: book",
+        }
+    }
+
+    pub fn of(keyword: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.keyword() == keyword)
+    }
+
+    /// Read as words rather than as pictures.
+    pub fn is_prose(self) -> bool {
+        matches!(self, Self::LightNovel | Self::Book)
+    }
 }
 
 /// Where an external identifier came from.
@@ -252,6 +308,16 @@ mod tests {
         assert!(!MediaKind::Series.is_playable(), "a series is a container");
         assert!(!MediaKind::MangaChapter.is_playable());
         assert!(!MediaKind::ComicIssue.is_playable());
+    }
+
+    #[test]
+    fn what_is_read_is_one_of_the_two_kinds_for_reading_and_its_keyword_says_its_form() {
+        for form in Form::ALL {
+            assert!(form.kind().is_reading());
+            assert_eq!(Form::of(form.keyword()), Some(form));
+        }
+        assert_eq!(MediaKind::ALL.iter().filter(|k| k.is_reading()).count(), 2);
+        assert_eq!(Form::of("form: opera"), None);
     }
 
     #[test]

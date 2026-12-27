@@ -35,7 +35,9 @@ export interface PosterFilm {
   /** A quieter line beside it: why a search result matched, when the card does not show it. */
   note?: string | undefined;
   /** What kind of title: a typographic card takes its kind's flat tone (Appendix F, I76; ADR-0058). */
-  kind?: "film" | "series" | "anime" | undefined;
+  kind?: "film" | "series" | "anime" | "work" | undefined;
+  /** What a work to read is (Phase 26): "Manga", "Light novel". Said on the card, as a series' kind is. */
+  form?: string | undefined;
 }
 
 /** Each kind's tone for a typographic card (I76): flat, close in value, told apart by hue. */
@@ -43,6 +45,7 @@ const TONE: Record<NonNullable<PosterFilm["kind"]>, string> = {
   film: "var(--tone-film)",
   series: "var(--tone-series)",
   anime: "var(--tone-anime)",
+  work: "var(--tone-page)",
 };
 
 /** `fill` takes its cell's width: the search grid (round 9), where the columns set the size. */
@@ -58,9 +61,23 @@ const AVAILABILITY: Record<
   download: { label: "Download", tone: "neutral" },
 };
 
-/** "Michael Mann · 1995", leaving out whichever the catalogue does not know. */
-export function byline(film: Pick<PosterFilm, "director" | "year">): string {
-  return [film.director || null, film.year || null].filter(Boolean).join(" · ");
+/**
+ * "Michael Mann · 1995", leaving out what the catalogue does not know. A line breaks between two facts and not inside
+ * one, unless it is longer than a line by itself; and the dot is only ever between two on one line, never at its start or end:
+ * each carries the one before it, and what hangs over the left edge is cut off.
+ */
+function Facts({ of }: { of: (string | number | null | undefined)[] }) {
+  return (
+    <span className="block overflow-hidden">
+      <span className="-ml-[1.2em] flex flex-wrap">
+        {of.filter(Boolean).map((fact, i) => (
+          <span key={i} className="relative max-w-full pl-[1.2em] before:absolute before:left-[0.45em] before:content-['·']">
+            {fact}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
 }
 
 export function PosterCard({
@@ -90,12 +107,14 @@ export function PosterCard({
         onMouseLeave={() => setHovered(false)}
         onFocus={() => setHovered(true)}
         onBlur={() => setHovered(false)}
-        aria-label={[film.title, film.director || null, film.year || null, film.tag || null, film.note || null]
+        aria-label={[film.title, film.director || null, film.year || null, film.form || null, film.tag || null, film.note || null]
           .filter(Boolean)
           .join(", ")}
         className={[
           "relative block w-full overflow-hidden rounded-sm border text-left",
-          "aspect-[3/4] bg-surface transition-colors",
+          // A book is taller than the poster's frame, and its title is often at the very top.
+          film.kind === "work" ? "aspect-[2/3]" : "aspect-[3/4]",
+          "bg-surface transition-colors",
           "duration-[var(--dur-standard)] ease-[var(--ease-standard)]",
           // Depth from the border and the surface value, never a shadow (§9.0).
           hovered ? "border-line-strong" : "border-line-subtle",
@@ -123,7 +142,7 @@ export function PosterCard({
             bans shadows used for DEPTH; a scrim for legibility is what the hero
             already does, and it is the same fix. Artwork only: the typographic
             card controls its own background. */}
-        {film.artwork && (
+        {film.artwork && film.spine !== undefined && (
           <span
             aria-hidden
             // design-lint: gradient a legibility scrim over artwork, which §9.0 allows (not decoration)
@@ -156,10 +175,8 @@ export function PosterCard({
         {film.artwork && (
           <>
             <h3 className="font-serif text-[17px] leading-[1.12] text-ink">{film.title}</h3>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-[10px] uppercase tracking-[0.08em] text-ink-faint">
-                {byline(film)}
-              </span>
+            <div className="mt-1 text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+              <Facts of={[film.director, film.year, film.form]} />
             </div>
           </>
         )}
@@ -208,8 +225,9 @@ export function TypographicCard({
       </span>
       {/* The kind in words too, never the tone alone (WCAG 1.4.1): a film needs no mark. */}
       {film.kind && film.kind !== "film" && (
-        <span className="absolute right-3.5 top-4 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-faint">
-          {film.kind}
+        // "Light novel" takes two lines: on one it runs into the number.
+        <span className="absolute right-3.5 top-4 w-min text-right font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-faint">
+          {film.form ?? film.kind}
         </span>
       )}
       <span
@@ -221,7 +239,7 @@ export function TypographicCard({
         {film.title}
       </span>
       <span className="label">
-        {byline(film)}
+        <Facts of={[film.director, film.year]} />
       </span>
     </div>
   );

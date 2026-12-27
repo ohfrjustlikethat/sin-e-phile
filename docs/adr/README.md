@@ -66,6 +66,13 @@ never be empty: if nothing was genuinely rejected, there was no decision.
 | [0059](0059-trakt-through-each-persons-own-app.md) | Trakt through each person's own Trakt app; sync rules written before code | Accepted | 2026-12-25 |
 | [0060](0060-shell-integration-one-manifest-per-user-first.md) | Shell integration: one manifest, per user first, nothing taken from another app | Accepted | 2026-12-25 |
 | [0061](0061-the-constrained-test-configuration.md) | The constrained test configuration: a Job Object on this machine, and what measures each budget | Accepted | 2026-12-25 |
+| [0062](0062-the-installed-size-counts-the-player.md) | The installed size counts the player: under 200 MB, the player carried and checked | Accepted | 2026-12-26 |
+| [0063](0063-the-first-picture-waits-for-the-sound.md) | The first picture waits for the sound: a sleeping sound device's wake is waited for | Accepted | 2026-12-26 |
+| [0064](0064-who-is-on-screen.md) | Who is on screen: openly licensed models, the film's own cast, and nothing kept of the frame | Accepted | 2026-12-26 |
+| [0065](0065-no-built-in-live-services.md) | No live service is built in: the three free ones do not allow it | Accepted | 2026-12-26 |
+| [0066](0066-how-live-television-plays.md) | How a channel is played, paused, recorded and kept | Accepted | 2026-12-26 |
+| [0067](0067-what-there-is-to-read.md) | What there is to read is Wikidata's list, and a person's reading is one taste with their films | Accepted | 2026-12-27 |
+| [0068](0068-how-a-book-is-opened.md) | How a book is opened, drawn and fetched | Accepted | 2026-12-27 |
 
 **0002–0008 record decisions that were already locked in `SPEC.md` §5 before this
 repository existed.** They were written in session 0b, after 0009–0015, which is why

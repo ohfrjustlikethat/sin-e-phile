@@ -106,7 +106,7 @@ If Claude Code finds itself thinking "the spec says X but Y is obviously better 
 
 ### 3.1 Navigation
 
-Five top-level surfaces, permanently present as tabs in the **masthead**, the single bar
+Six top-level surfaces, permanently present as tabs in the **masthead**, the single bar
 across the top of the window that is both title bar and navigation (§9.4, ADR-0037):
 
 1. **Home** — the taste engine's canvas. Continue Watching first, then adaptive rails.
@@ -114,6 +114,7 @@ across the top of the window that is both title bar and navigation (§9.4, ADR-0
 3. **TV Shows** — browsable series catalogue, Continue Watching scoped to series, with proper season/episode handling. Anime lives here and in Films depending on form, but is always identifiable and filterable as anime.
 4. **Watchlist** — saved items, with sub-organisation (lists, priority, "available now" vs "hard to find").
 5. **Live Channels** — added in Phase 25; the tab exists from Phase 19 with an honest empty state.
+6. **Reading** — manga, webtoons, comics, light novels and books (Phase 26, ADR-0067): what is being read, what is on this PC, what to read from what is watched. The masthead drops the wordmark's word before it lets a tab wrap.
 
 **Search is always visible and always one action away**: a labelled **Search** button in
 the masthead, `/` or `Ctrl+F` from anywhere, and `Ctrl+K` for a command palette that
@@ -909,6 +910,7 @@ All free. Phase 0 verifies current terms for each and records them in `docs/SETU
 |---|---|---|---|
 | **TMDB** | Artwork, rich detail, cast headshots | **The user's own free key**, instant, non-commercial | Register at themoviedb.org → Settings → API. **Optional** — offered in onboarding as ~30 seconds of work, with a "later" that is not a dead end (ADR-0013). **No key ever ships with the application** (ADR-0027): each user supplies their own, per profile, in settings, under their own acceptance of TMDB's terms, and may remove it at any time. Every TMDB-dependent surface degrades to the §9.4 typographic treatment rather than breaking. |
 | **AniList** | Anime metadata, relations, **per-entry** episode numbering and airing schedules | Free, public GraphQL, no key | Required for anime. **Publishes no absolute episode number** (ADR-0031) — an entry is one cour, so its numbering restarts each season. Paginates only to 5,000 entries, so the catalogue is swept per `seasonYear`. |
+| **Wikidata** and **Wikipedia** | Countries and movements (ADR-0055), the cast's photos (ADR-0064), and everything there is to read: which works exist, which film was made from which, what each is about (ADR-0067) | Free, no key; Wikidata's facts are in the public domain, Wikipedia's words are named where they are shown | Asked on each PC, never shipped. |
 | **Jikan** | MyAnimeList mirror, supplementary anime data | Free, no key, rate-limited | Optional fallback. |
 | **IMDb datasets** | Offline title/rating/crew index | Free download, no account | `datasets.imdbws.com`. Non-commercial use. |
 | **MovieLens** | Item-item collaborative filtering signal | Free download, no account | GroupLens; use the largest set the machine can ingest. |
@@ -1484,7 +1486,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 
 **Goal.** The unified taste model extends to reading, using the generic data model built in Phase 3 — with no schema migration.
 
-**Deliverables.** A sixth navigation destination, **Reading**. Format support: CBZ, CBR, CB7, PDF, folders of images, **EPUB** (fixed-layout comics in the comic reader; reflowable books and light novels in a typographic reader with font, size, margins, line height, night and sepia themes, and chapter navigation), and **MOBI and AZW3**, DRM-free only — DRM is never removed or circumvented (ADR-0044). A reader UI with single page, double page, and webtoon continuous-scroll modes; **Guided View**, panel by panel with a smooth zoom to each, panels detected automatically and falling back to page view where detection is unsure; right-to-left support for manga; zoom and pan; page-fit modes; and a genuinely good keyboard and mouse experience. **The controller reads as well as it browses** (ADR-0044): A turns or steps, LB/RB move by page, the triggers by chapter, the right stick zooms and pans, the left stick scrolls a webtoon, B returns to the shelf, Menu opens the reader's options; the bar is Webtoon, Marvel Unlimited and ComiXology. Progress tracking per chapter and per volume. Local library scanning and matching for comics and manga files, reusing the Phase 12 machinery with a reading-specific parser. Metadata from AniList and MangaDex-style schemas; MAL/AniList reading-list sync via the Phase 20 infrastructure. Online sources via the same `SourceBackend` protocol — the reader is just another consumer of the resolver. The taste model, recommender, and semantic search extended to reading with no architectural change, delivering genuine cross-media recommendations ("you loved this manga; here's the anime, and here's a live-action film with the same preoccupations").
+**Deliverables.** A sixth navigation destination, **Reading**. Format support: CBZ, CBR, CB7, PDF, folders of images, **EPUB** (fixed-layout comics in the comic reader; reflowable books and light novels in a typographic reader with font, size, margins, line height, night and sepia themes, and chapter navigation), and **MOBI and AZW3**, DRM-free only — DRM is never removed or circumvented (ADR-0044). A reader UI with single page, double page, and webtoon continuous-scroll modes; **Guided View**, panel by panel with a smooth zoom to each, panels detected automatically and falling back to page view where detection is unsure; right-to-left support for manga; zoom and pan; page-fit modes; and a genuinely good keyboard and mouse experience. **The controller reads as well as it browses** (ADR-0044): A turns or steps, LB/RB move by page, the triggers by chapter, the right stick zooms and pans, the left stick scrolls a webtoon, B returns to the shelf, Menu opens the reader's options; the bar is Webtoon, Marvel Unlimited and ComiXology. Progress tracking per chapter and per volume. Local library scanning and matching for comics and manga files, reusing the Phase 12 machinery with a reading-specific parser. Metadata from Wikidata and Wikipedia (ADR-0067: AniList's terms forbid holding its catalogue, and a chapter site's is a source by the back door); AniList reading-list sync with the person's own access, and MyAnimeList's reading list from its exported file. Online sources via the same `SourceBackend` protocol, which gains a `chapter` kind: a source says once which parts of a work it has, and answers for one with its pages or a file (ADR-0068). None is shipped, named or suggested. The reader is just another consumer of the resolver. The taste model, recommender, and semantic search extended to reading with no architectural change, delivering genuine cross-media recommendations ("you loved this manga; here's the anime, and here's a live-action film with the same preoccupations").
 
 **Exit criteria.**
 - [ ] All listed formats open correctly, including malformed archives, without crashing.
@@ -1796,6 +1798,16 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 ## Amendments
 
 Every change to this document is recorded here: date, section, what changed, ADR.
+
+### spec_version 4.14.0 — 2026-12-27 (reading)
+
+Minor: where Phase 26's catalogue comes from, and the sixth surface §15 already called for; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A52 | §3.1 | **Six surfaces, not five**: Reading is the last tab. | [0067](docs/adr/0067-what-there-is-to-read.md) |
+| A53 | §14, §15 Phase 26 | **What there is to read is Wikidata's list, told by Wikipedia**, not AniList's or a chapter site's. AniList's terms forbid holding its catalogue; it is asked for the person's own list and about single works. MyAnimeList's reading list comes in as the file it exports, not by a live sync: one service that keeps both ways is enough, and AniList takes the same file. | [0067](docs/adr/0067-what-there-is-to-read.md) |
+| A54 | §15 Phase 26 | **The add-on protocol gains a `chapter` kind**, asked by the work and answered with pages or a file. PDF is drawn by Windows; RAR and 7z by openly licensed Rust, because UnRAR's source may not be used in a GPL program. | [0068](docs/adr/0068-how-a-book-is-opened.md) |
 
 ### spec_version 4.13.0 — 2026-12-26 (no live service is built in)
 

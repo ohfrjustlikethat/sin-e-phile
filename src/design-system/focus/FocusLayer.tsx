@@ -122,8 +122,9 @@ export const useHints = create<{ stack: Hint[][]; push: (h: Hint[]) => () => voi
 /** Declare this screen's hints while it is mounted. */
 export function useScreenHints(hints: Hint[]): void {
   const push = useHints((s) => s.push);
-  const [h] = useState(hints);
-  useEffect(() => push(h), [push, h]);
+  // By what they say: a list written out in a render is a new one every time, and is only news when it differs.
+  const said = JSON.stringify(hints);
+  useEffect(() => push(JSON.parse(said) as Hint[]), [push, said]);
 }
 
 export function HintsBar() {

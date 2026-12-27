@@ -17,6 +17,7 @@ description = "Hybrid search: BM25 and vectors fused by reciprocal rank (SPEC.md
 # So persistence keeps SQL, and this crate composes it with the other two.
 
 [dependencies]
+filename-parser = { path = "../filename-parser" }
 sinephile-persistence = { path = "../persistence" }
 sinephile-embedding = { path = "../embedding" }
 sinephile-embedder = { path = "../embedder" }

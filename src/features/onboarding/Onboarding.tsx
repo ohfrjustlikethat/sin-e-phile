@@ -259,7 +259,7 @@ export function Onboarding({ onDone, onLeave }: { onDone: () => void; onLeave?: 
               <p className="mb-3 max-w-[62ch] text-[15px] leading-relaxed text-ink-muted">
                 sin·e·phile comes with no sources of its own: public-domain films from the Internet Archive play
                 already, and everything else comes from add-ons you choose. An add-on is a small service someone
-                else runs that knows where films can be watched; Stremio add-ons work here.
+                else runs that knows where films can be watched, or manga and books read; Stremio add-ons work here.
               </p>
               <p className="mb-6 max-w-[62ch] text-[15px] leading-relaxed text-ink-muted">
                 Paste each one&apos;s address (or its stremio:// link), one at a time: it is checked, you see what it

@@ -15,6 +15,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "aes"
+version = "0.9.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1"
+dependencies = [
+ "cipher",
+ "cpubits",
+ "cpufeatures 0.3.1",
+ "zeroize",
+]
+
+[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -501,6 +513,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "blake2s_simd"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2380c0236432f7b22a70229df30f218f5293870c056beb76f5ca068e3273a366"
+dependencies = [
+ "arrayvec",
+ "constant_time_eq",
+]
+
+[[package]]
 name = "block-buffer"
 version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -514,6 +536,15 @@ name = "block-buffer"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "43e7eabd7bc4da18c621ff9b7b3c6709f373bc4894616cdc37a72d4cf98b5e88"
+dependencies = [
+ "hybrid-array",
+]
+
+[[package]]
+name = "block-padding"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "710f1dd022ef4e93f8a438b4ba958de7f64308434fa6a87104481645cc30068b"
 dependencies = [
  "hybrid-array",
 ]
@@ -682,6 +713,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cbc"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce2dc9ee5f88d11e0beb842c88b33c8a5cf0d1329c4b19494af42b07dbfe8896"
+dependencies = [
+ "cipher",
+]
+
+[[package]]
 name = "cc"
 version = "1.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -766,6 +806,16 @@ dependencies = [
  "serde",
  "wasm-bindgen",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "cipher"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "45b4c992923b8e9b6bbf40cbc26a6e531c07c128d8baf2ec9ff67fddbfaf88b5"
+dependencies = [
+ "crypto-common 0.2.2",
+ "inout",
 ]
 
 [[package]]
@@ -863,6 +913,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "const-oid"
+version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+
+[[package]]
 name = "const_panic"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -870,6 +926,12 @@ checksum = "9603f79528ece8163c496f8932121cb36cfe46259e9c907bb3d8205139d7caa3"
 dependencies = [
  "typewit",
 ]
+
+[[package]]
+name = "constant_time_eq"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
 name = "cookie"
@@ -926,6 +988,12 @@ name = "core_detect"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
+
+[[package]]
+name = "cpubits"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "15b85f9c39137c3a891689859392b1bd49812121d0d61c9caf00d46ed5ce06ae"
 
 [[package]]
 name = "cpufeatures"
@@ -1367,6 +1435,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
 dependencies = [
  "block-buffer 0.12.3",
+ "const-oid",
  "crypto-common 0.2.2",
  "ctutils",
 ]
@@ -1674,6 +1743,7 @@ dependencies = [
  "sinephile-vector-index",
  "sinephile-voice",
  "sinephile-whisper",
+ "sinephile-works",
  "source-protocol",
  "sqlx",
  "subtitle-align",
@@ -2760,6 +2830,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "inout"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
+dependencies = [
+ "block-padding",
+ "hybrid-array",
+]
+
+[[package]]
 name = "intervaltree"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3488,6 +3568,12 @@ name = "lzma-rust2"
 version = "0.15.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e20f57f9918e5bd7bc58c22cdd70a6afc7375d4dd9683af5f2b34bd3d2bba619"
+
+[[package]]
+name = "lzma-rust2"
+version = "0.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "20067898f0c218545f6e00c366a15d9e266ef4214de13dd68923f4d57a62ce9f"
 
 [[package]]
 name = "macro_rules_attribute"
@@ -4284,7 +4370,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf211e3776eea6aec988552fa118dd746d70e1b1e5e244058d1c98015f3e5872"
 dependencies = [
  "hmac-sha256",
- "lzma-rust2",
+ "lzma-rust2 0.15.8",
  "ureq",
 ]
 
@@ -4527,6 +4613,12 @@ name = "powerfmt"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "439ee305def115ba05938db6eb1644ff94165c5ab5e9420d1c1bcedbba909391"
+
+[[package]]
+name = "ppmd-rust"
+version = "1.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4edb17caef3dff99bf51ec861740f49c9f101414b977badc7799eaa8e3f5784c"
 
 [[package]]
 name = "ppv-lite86"
@@ -4827,6 +4919,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5da7e78a036ce858e8d55b7e7dc8ba3a88b78350fd2155d3591bbd966b58589e"
 dependencies = [
  "rustversion",
+]
+
+[[package]]
+name = "rars"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f627403b1b05b3ee9a75d1f8696efe2f1e71df82b220d5306fca174cb6b85682"
+dependencies = [
+ "aes",
+ "aho-corasick",
+ "blake2s_simd",
+ "chardetng",
+ "chrono",
+ "crc32fast",
+ "encoding_rs",
+ "getrandom 0.4.3",
+ "hmac",
+ "libc",
+ "memchr",
+ "memmap2",
+ "rustix",
+ "sha1",
+ "sha2 0.11.3",
+ "zeroize",
 ]
 
 [[package]]
@@ -5526,6 +5642,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sevenz-rust2"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "efc3f083f72b3e6eb599b32659a3fad0297d5b0eb36ba219c56c7143c3fc768d"
+dependencies = [
+ "aes",
+ "cbc",
+ "crc32fast",
+ "getrandom 0.4.3",
+ "js-sys",
+ "lzma-rust2 0.27.0",
+ "ppmd-rust",
+ "sha2 0.11.3",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "sha1"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5628,6 +5761,7 @@ dependencies = [
  "sinephile-persistence",
  "sinephile-playback",
  "sinephile-player",
+ "sinephile-reading",
  "sinephile-search-engine",
  "sinephile-segments",
  "sinephile-selection",
@@ -5641,6 +5775,7 @@ dependencies = [
  "sinephile-vector-index",
  "sinephile-voice",
  "sinephile-whisper",
+ "sinephile-works",
  "source-protocol",
  "specta",
  "specta-typescript",
@@ -5705,6 +5840,7 @@ dependencies = [
  "sinephile-taste",
  "sinephile-vector-index",
  "sinephile-whisper",
+ "sinephile-works",
  "sqlx",
  "tempfile",
  "thiserror 2.0.20",
@@ -5712,6 +5848,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "unicode-normalization",
+ "url",
  "zip",
 ]
 
@@ -5728,6 +5865,8 @@ name = "sinephile-downloads"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "futures",
+ "image",
  "librqbit",
  "reqwest 0.12.24",
  "serde",
@@ -5735,6 +5874,8 @@ dependencies = [
  "sinephile-library",
  "sinephile-metadata-api",
  "sinephile-persistence",
+ "sinephile-reading",
+ "sinephile-sources",
  "sinephile-torrent",
  "source-protocol",
  "tempfile",
@@ -5758,6 +5899,7 @@ dependencies = [
 name = "sinephile-embedding"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.20",
@@ -5785,6 +5927,7 @@ dependencies = [
  "serde_json",
  "sinephile-metadata-api",
  "sinephile-persistence",
+ "sinephile-works",
  "sqlx",
  "tempfile",
  "thiserror 2.0.20",
@@ -5818,11 +5961,14 @@ dependencies = [
  "serde_json",
  "sinephile-artwork",
  "sinephile-persistence",
+ "sinephile-reading",
  "sinephile-shell",
+ "sinephile-works",
  "sqlx",
  "tempfile",
  "tokio",
  "walkdir",
+ "zip",
 ]
 
 [[package]]
@@ -5912,6 +6058,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "sinephile-reading"
+version = "0.1.0"
+dependencies = [
+ "dom_query",
+ "encoding_rs",
+ "filename-parser",
+ "flate2",
+ "image",
+ "quick-xml",
+ "rars",
+ "serde_json",
+ "sevenz-rust2",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tracing",
+ "windows 0.61.3",
+ "zip",
+]
+
+[[package]]
 name = "sinephile-recommend"
 version = "0.1.0"
 
@@ -5919,6 +6085,7 @@ version = "0.1.0"
 name = "sinephile-search-engine"
 version = "0.1.0"
 dependencies = [
+ "filename-parser",
  "sinephile-embedder",
  "sinephile-embedding",
  "sinephile-persistence",
@@ -6002,6 +6169,7 @@ dependencies = [
  "serde_json",
  "sinephile-metadata-api",
  "sinephile-persistence",
+ "sinephile-works",
  "thiserror 2.0.20",
  "tokio",
 ]
@@ -6016,6 +6184,8 @@ dependencies = [
  "sinephile-persistence",
  "sinephile-recommend",
  "sinephile-search-engine",
+ "sinephile-vector-index",
+ "sinephile-works",
  "sqlx",
  "tokio",
 ]
@@ -6078,6 +6248,16 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.20",
  "tokenizers",
+]
+
+[[package]]
+name = "sinephile-works"
+version = "0.1.0"
+dependencies = [
+ "filename-parser",
+ "sinephile-persistence",
+ "sinephile-vector-index",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -8873,6 +9053,20 @@ name = "zeroize"
 version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e13c156562582aa81c60cb29407084cdb54c4164760106ab78e6c5b0858cf64e"
+dependencies = [
+ "zeroize_derive",
+]
+
+[[package]]
+name = "zeroize_derive"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "zerotrie"

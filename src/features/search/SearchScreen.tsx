@@ -1,11 +1,12 @@
 import { usePlayableIds } from "@/features/home/TitleCard";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { commands, type SearchHit, type SearchResponse, type Why } from "@/lib/ipc";
+import { commands, type SearchHit, type SearchResponse, type Why, type WorkCard, type WorksFound } from "@/lib/ipc";
 import { Skeleton, EmptyState } from "@/design-system";
 import { TitleCard } from "@/features/home/TitleCard";
 import { moveFocus, type Direction } from "@/lib/gamepad";
 import { MeaningDownload } from "./MeaningDownload";
+import { readingFirst, ReadingResults } from "./ReadingResults";
 import { keepsFocus } from "@/lib/scrollMemory";
 import { useUi } from "@/lib/store";
 
@@ -40,6 +41,11 @@ import { useUi } from "@/lib/store";
  * the complaint (seen in the real window on a copy of the author's catalogue).
  */
 const DEBOUNCE_MS = 120;
+/** A row of cards on a wide window, and the two rows before what else was found. */
+const A_ROW = 8;
+const AMONG = 16;
+/** What there is to read is waited for this long, so that the page is put together once. */
+const WORKS_MS = 150;
 
 /** Enough for six rows of eight. */
 const LIMIT = 48;
@@ -125,10 +131,12 @@ function querySize(query: string): string {
 }
 
 /** The line under the query: what kind of search just ran, in a word or two. */
-function status(response: SearchResponse | null, searching: boolean): string {
+function status(response: SearchResponse | null, works: number, searching: boolean): string {
   if (searching && !response) return "Searching";
-  if (!response?.ready || response.hits.length === 0) return "";
-  const count = `${response.hits.length} ${response.hits.length === 1 ? "result" : "results"}`;
+  const found = response?.hits.length ?? 0;
+  if (!response?.ready || found + works === 0) return "";
+  const results = `${found + works} ${found + works === 1 ? "result" : "results"}`;
+  const count = works > 0 && found > 0 ? `${results}, ${works} of them to read` : results;
   return `${count} · ${response.semantic ? "titles, people and meaning" : "titles and people only"}`;
 }
 
@@ -140,11 +148,12 @@ export const EXAMPLES = [
   "like Wong Kar-wai but Korean",
   "Kurosawa samurai films from the 50s",
   "comedies under 90 minutes",
+  "manga about cooking",
 ];
 
 /** The chips under the field (Appendix F, I34): they narrow the results shown. */
 interface Chips {
-  kind: "films" | "series" | null;
+  kind: "films" | "series" | "read" | null;
   local: boolean;
   /** Appendix F, I41: what the built-in source serves whole, free. */
   playable: boolean;
@@ -155,6 +164,7 @@ const NO_CHIPS: Chips = { kind: null, local: false, playable: false, decade: nul
 /** Whether a result passes the chips; `local` is what is on this PC, `free` what plays free now. */
 export function passes(hit: SearchHit, chips: Chips, local: Set<number>, free: Set<number> = new Set()): boolean {
   const series = hit.kind === "series" || hit.kind === "anime_series";
+  if (chips.kind === "read") return false;
   if (chips.kind === "films" && series) return false;
   if (chips.kind === "series" && !series) return false;
   if (chips.local && !local.has(hit.id)) return false;
@@ -162,6 +172,75 @@ export function passes(hit: SearchHit, chips: Chips, local: Set<number>, free: S
   if (chips.decade !== null && (hit.year === null || Math.floor(hit.year / 10) * 10 !== chips.decade)) return false;
   return true;
 }
+
+/** The films found, in a grid as wide as the page. */
+function Films({
+  hits,
+  from = 0,
+  first = false,
+  person,
+  onOpen,
+  onKeyDown,
+}: {
+  hits: SearchHit[];
+  from?: number;
+  /** The first of them is what the field goes down to. */
+  first?: boolean;
+  person: string | null;
+  onOpen: (id: number) => void;
+  onKeyDown: (e: React.KeyboardEvent) => void;
+}) {
+  return (
+    <ol
+      aria-label={from === 0 ? "Results" : "More results"}
+      onKeyDown={onKeyDown}
+      className="grid grid-cols-3 gap-x-5 gap-y-8 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8"
+    >
+      {hits.map((hit, i) => (
+        <li key={hit.id}>
+          <TitleCard
+            id={hit.id}
+            size="fill"
+            buttonId={i === 0 && first ? FIRST : undefined}
+            film={{
+              id: String(hit.id),
+              title: hit.title,
+              year: hit.year ?? 0,
+              director: hit.made_by ?? "",
+              // Its place in the results, as a rail numbers its cards (the author: never "Uncatalogued").
+              spine: from + i + 1,
+              tag: KIND_MARK[hit.kind],
+              note: personNote(hit.why, person) ?? WHY_NOTE[hit.why],
+            }}
+            onOpen={() => onOpen(hit.id)}
+          />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** And whether something to read does. */
+export function reads(work: Pick<WorkCard, "here" | "year">, chips: Chips): boolean {
+  if (chips.kind === "films" || chips.kind === "series" || chips.playable) return false;
+  if (chips.local && work.here === 0) return false;
+  return chips.decade === null || (work.year !== null && Math.floor(work.year / 10) * 10 === chips.decade);
+}
+
+/** Nothing to read is no reason for a search to fail. */
+async function worksFor(text: string): Promise<WorksFound | null> {
+  try {
+    const r = await commands.searchWorks(text);
+    return r.status === "ok" ? r.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A field's words selected as it arrives with the focus. Outside the component, so it runs once a visit. */
+const selected = (field: HTMLInputElement | null) => {
+  if (field && field === document.activeElement) field.select();
+};
 
 export function SearchScreen() {
   const openDetail = useUi((s) => s.openDetail);
@@ -174,7 +253,10 @@ export function SearchScreen() {
   };
   // Phase 22: the query model is loaded on demand; opening search gives it a head start on the first keystroke.
   useEffect(() => {
-    if ("__TAURI_INTERNALS__" in window) void commands.searchWarm().catch(() => undefined);
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    void commands.searchWarm().catch(() => undefined);
+    // Nothing is asked: the list of works is read, and is there for the first word.
+    void commands.searchWorks("").catch(() => undefined);
   }, []);
   // Kept while away: search keeps its words and its trail like a tab (Phase 16).
   const [query, setQuery] = useState(() => useUi.getState().searchQuery);
@@ -182,6 +264,7 @@ export function SearchScreen() {
   const [returned] = useState(() => query !== "" && keepsFocus("search|"));
   useEffect(() => useUi.getState().setSearchQuery(query), [query]);
   const [response, setResponse] = useState<SearchResponse | null>(null);
+  const [reading, setReading] = useState<WorksFound | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // ADR-0030 layer 3: a miss is put to the sources AFTER it is on screen.
@@ -200,6 +283,7 @@ export function SearchScreen() {
     setAsking(false);
     if (!text) {
       setResponse(null);
+      setReading(null);
       setError(null);
       setSearching(false);
       return;
@@ -207,18 +291,25 @@ export function SearchScreen() {
     setSearching(true);
     const timer = setTimeout(() => {
       const sequence = ++issued.current;
+      const asked = worksFor(text);
       commands
         .search(text, LIMIT)
-        .then((result) => {
+        .then(async (result) => {
+          const soon = await Promise.race([asked, new Promise<null>((r) => setTimeout(() => r(null), WORKS_MS))]);
           if (sequence < latest.current) return; // A slower, older query. Discard it.
           latest.current = sequence;
+          setReading(soon);
           // The generated binding is a tagged Result, so a failing search cannot be
           // mistaken for an empty one — which is the distinction this whole screen is
           // careful about everywhere else.
           if (result.status === "ok") {
             setResponse(result.data);
             setError(null);
-            if (result.data.ready && result.data.hits.length === 0 && !result.data.catalogue_partial) {
+            const works = await asked;
+            if (sequence < latest.current) return;
+            setReading(works);
+            const nothing = result.data.hits.length === 0 && !works?.works.length;
+            if (result.data.ready && nothing && !result.data.catalogue_partial) {
               backfill(text, sequence);
             }
           } else {
@@ -254,6 +345,7 @@ export function SearchScreen() {
   }
 
   const found_hits = filmsFirst(response?.hits ?? []);
+  const works = response?.ready ? (reading?.works ?? []) : [];
   const [chips, setChips] = useState<Chips>(NO_CHIPS);
   // New words, new results: the chips start again.
   useEffect(() => setChips(NO_CHIPS), [query]);
@@ -268,11 +360,17 @@ export function SearchScreen() {
   });
   const free = usePlayableIds();
   const hits = found_hits.filter((h) => passes(h, chips, library.data ?? new Set(), free));
+  const toRead = works.filter((w) => reads(w, chips));
+  const readFirst = toRead.length > 0 && readingFirst(reading, hits);
+  // Called just what was typed, as a film is too: a row of them after the films that are most likely meant, not after
+  // every one there is.
+  const among = !readFirst && toRead.length > 0 && !!reading?.meant && hits.length > AMONG;
+  const films = { person: response?.person ?? null, onOpen: open, onKeyDown: onGridKeyDown };
   const decades = [...new Set(found_hits.flatMap((h) => (h.year ? [Math.floor(h.year / 10) * 10] : [])))].sort();
 
   /** Down or Enter in the field goes to the first result; the arrows then move through the grid. */
   function onKeyDown(event: React.KeyboardEvent) {
-    if ((event.key === "ArrowDown" || event.key === "Enter") && hits.length > 0) {
+    if ((event.key === "ArrowDown" || event.key === "Enter") && hits.length + toRead.length > 0) {
       event.preventDefault();
       document.getElementById(FIRST)?.focus();
     }
@@ -295,6 +393,8 @@ export function SearchScreen() {
       */}
       <input
         autoFocus={!returned}
+        // What was asked last is still here, and what is typed now takes its place.
+        ref={selected}
         value={query}
         onChange={(e) => setQuery(e.currentTarget.value)}
         onKeyDown={onKeyDown}
@@ -310,7 +410,7 @@ export function SearchScreen() {
         className={`w-full max-w-[1100px] border-0 border-b-2 border-line-strong bg-transparent pb-4 font-display leading-none font-semibold tracking-[-0.035em] text-ink placeholder:text-ink-faint focus:border-oxblood-bright focus-visible:outline-none ${querySize(query)}`}
       />
       <p className="label mt-3 h-4" aria-live="polite">
-        {status(response, searching)}
+        {status(response, works.length, searching)}
       </p>
       {/* At the top while nothing is typed (the author, round 8: under the results it went unseen); once there is a
           query it goes under the results, so Down from the field still reaches the first result (the pad audit). It
@@ -339,12 +439,15 @@ export function SearchScreen() {
         </section>
       )}
       {/* I34: chips that narrow what was found. */}
-      {found_hits.length > 0 && (
+      {found_hits.length + works.length > 0 && (
         <div role="group" aria-label="Narrow the results" className="mt-5 flex flex-wrap gap-2">
           {(
             [
               ["Films", chips.kind === "films", () => setChips((c) => ({ ...c, kind: c.kind === "films" ? null : "films" }))],
               ["Series", chips.kind === "series", () => setChips((c) => ({ ...c, kind: c.kind === "series" ? null : "series" }))],
+              ...(works.length > 0
+                ? [["To read", chips.kind === "read", () => setChips((c) => ({ ...c, kind: c.kind === "read" ? null : "read" }))]]
+                : []),
               ["On this PC", chips.local, () => setChips((c) => ({ ...c, local: !c.local }))],
               ["Playable now", chips.playable, () => setChips((c) => ({ ...c, playable: !c.playable }))],
             ] as [string, boolean, () => void][]
@@ -405,7 +508,7 @@ export function SearchScreen() {
           and the backend sends `catalogue_partial` precisely so this screen cannot tell
           it — see the note on SearchResponse.
         */}
-        {response?.ready && hits.length === 0 && !searching && (
+        {response?.ready && hits.length + toRead.length === 0 && !searching && (
           <EmptyState
             title={
               response.catalogue_partial
@@ -434,33 +537,29 @@ export function SearchScreen() {
           </p>
         )}
 
+        {readFirst && <ReadingResults works={toRead} firstId={FIRST} onOpen={open} onKeyDown={onGridKeyDown} />}
         {hits.length > 0 && (
-          <ol
-            aria-label="Results"
-            onKeyDown={onGridKeyDown}
-            className="grid grid-cols-3 gap-x-5 gap-y-8 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8"
-          >
-            {hits.map((hit, i) => (
-              <li key={hit.id}>
-                <TitleCard
-                  id={hit.id}
-                  size="fill"
-                  buttonId={i === 0 ? FIRST : undefined}
-                  film={{
-                    id: String(hit.id),
-                    title: hit.title,
-                    year: hit.year ?? 0,
-                    director: hit.made_by ?? "",
-                    // Its place in the results, as a rail numbers its cards (the author: never "Uncatalogued").
-                    spine: i + 1,
-                    tag: KIND_MARK[hit.kind],
-                    note: personNote(hit.why, response?.person ?? null) ?? WHY_NOTE[hit.why],
-                  }}
-                  onOpen={() => open(hit.id)}
-                />
-              </li>
-            ))}
-          </ol>
+          <div className={readFirst ? "mt-14" : ""}>
+            {readFirst && <h2 className="label mb-5 border-t border-line-strong pt-3">To watch</h2>}
+            <Films hits={hits.slice(0, among ? AMONG : undefined)} first={!readFirst} {...films} />
+          </div>
+        )}
+        {!readFirst && toRead.length > 0 && (
+          <div className={hits.length > 0 ? "mt-14" : ""}>
+            <ReadingResults
+              works={toRead}
+              few={among ? A_ROW : hits.length > 0 ? AMONG : undefined}
+              firstId={hits.length === 0 ? FIRST : undefined}
+              onOpen={open}
+              onKeyDown={onGridKeyDown}
+            />
+          </div>
+        )}
+        {among && (
+          <div className="mt-14">
+            <h2 className="label mb-5 border-t border-line-strong pt-3">More to watch</h2>
+            <Films hits={hits.slice(AMONG)} from={AMONG} {...films} />
+          </div>
         )}
       </div>
 

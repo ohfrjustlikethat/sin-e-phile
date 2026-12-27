@@ -40,6 +40,7 @@ impl SourceBackend for Fake {
         assert_eq!(q.title, "Sunrise");
         assert_eq!(q.year, Some(1927));
         Ok(vec![SourceCandidate {
+            part: Default::default(),
             key: self.url.into(),
             title: "Sunrise".into(),
             year: Some(1927),

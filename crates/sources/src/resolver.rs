@@ -14,13 +14,17 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use source_protocol::{MediaQuery, PlayableStream, SourceBackend, SourceCandidate, SourceError};
+use source_protocol::wire::max_candidates;
+use source_protocol::{
+    MediaKind, MediaQuery, PlayableStream, SourceBackend, SourceCandidate, SourceError,
+};
 use tokio::sync::mpsc;
 use tokio::time::{timeout, Instant};
 
 use crate::merge::Merged;
 
-/// A backend may not flood the app: past this many candidates, the rest are dropped.
+/// A backend may not flood the app: past this many candidates, the rest are dropped. (Of something to read, more:
+/// all its chapters are asked for at once.)
 pub const MAX_CANDIDATES_PER_BACKEND: usize = 200;
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(8);
 
@@ -163,11 +167,15 @@ async fn ask(entry: Entry, query: MediaQuery) -> Batch {
     let id = entry.backend.id().to_string();
     let start = Instant::now();
     let backend = entry.backend.clone();
+    let most = match query.kind {
+        MediaKind::Chapter => max_candidates(query.kind),
+        _ => MAX_CANDIDATES_PER_BACKEND,
+    };
     let result = isolated(entry.timeout, async move { backend.find(&query).await }).await;
     let elapsed = start.elapsed();
     match result {
         Ok(mut found) => {
-            found.truncate(MAX_CANDIDATES_PER_BACKEND);
+            found.truncate(most);
             for c in &mut found {
                 // A backend does not get to say who it is; the resolver knows.
                 c.provenance.backend = id.clone();

@@ -4873,3 +4873,177 @@ applied, against Phase 24's:
 | `voice --whisper <folder>` | titles first 33/43, word accuracy 72.9% | the same |
 
 No regression.
+
+## Phase 26 — Manga and Comics
+
+### Opening books (2026-12-27, release build, development machine)
+
+| What | Value |
+|---|---|
+| Five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 (KF8) and MOBI 6: 20 files | all open, in 4 to 25 ms; the four forms of a title have the same chapters at the same places in the text |
+| A manga volume of 210 pages, CBZ (Say Hello to Black Jack, free for any use) | opened in 126 ms; every page's size known after 279 ms, every page read after 506 ms |
+| In the app, debug build | a work's page 420 ms; from its button to the first page 410 ms; Home's reading rails 11 ms; the Reading screen 199 ms |
+
+Command: `cargo run --release -p sinephile-reading --example look -- <files>`; the books are not in the repository.
+
+### Guided View (E7, 2026-12-27)
+
+Panels labelled by hand before the finder was written; a page is right when it finds every panel (IoU 0.7 or more) and in
+reading order. Tuned on half of the pages, judged on the other.
+
+| Pages | Right | Shown whole (unsure) | Wrong | Panels found |
+|---|---|---|---|---|
+| Held out, 29 | **26** | 0 | 3 | 135 of 144 |
+| of them manga, 15 | 14 | | 1 | |
+| of them modern colour, 12 | 12 | | 0 | |
+| of them newspaper of 1908, 2 | 0 | | 2 | |
+| All, 60 | 52 | 1 | 7 | 270 of 297 |
+
+Command: `cargo run --release -p sinephile-reading --example panels -- <folder> [tuned|held]`. Say Hello to Black Jack 1,
+Pepper&Carrot (CC BY 4.0, David Revoy), Little Nemo in Slumberland 1908 (public domain).
+
+**Pages drawn for a test found what scans had not** (26.8): sixty pages laid out as a manga is, in code, with leaning
+gutters, screens of dots and balloons across borders. A panel's own black border was read as a black gutter.
+
+| | Before | After |
+|---|---|---|
+| Drawn pages, right of 60 | 15 | **52** (6 wrong, 2 shown whole) |
+| The labelled 60, right / whole / wrong | 52 / 1 / 7 | 52 / 1 / 7, the held-out 26 / 0 / 3 as before |
+| The slowest page, release build | 2.3 s (a pale drawn one) | 0.58 s; of the labelled, 366 ms to 298 ms |
+
+The thirty that may be shared are in `fixtures/reading/panels` at 800 pixels wide, and `cargo test -p sinephile-reading
+--test panels` holds what is right of them: 23 of 25 modern pages, 1 of 5 of the newspaper's.
+
+### The catalogue of works (2026-12-27)
+
+| What | Value |
+|---|---|
+| Listed from Wikidata | 18,408: 4,956 manga, 423 webtoons, 717 light novels, 5,714 comics, 6,598 books the screen was made from; about 15 s |
+| What was made of what | 15,187 pairs listed, 14,507 with both sides in the catalogue |
+| The first time, whole | `added: 18311, described: 15713, embedded: 14890, on_screen: 14507`, 1,486 s, in the background; the file of meanings is 5.8 MB |
+| A week later | a quarter asked about again (4,578): 97 to 105 s |
+
+Command: `cargo run --release -p sinephile-ingest -- works`.
+
+### From what is watched to what is read, and back (E4)
+
+**What is known to be true: a film was made from a book.** Of each work with a film or show made from it, and known by five
+encyclopaedias or more: how far down the list by meaning does its own film come? Among 14,891 works and some 60,000 films
+and shows; by chance it is in the first ten once in 1,500 (works) or 6,000 (films). *Other names*: only pairs whose two
+sides share no word of their titles, so that the name cannot give it away.
+
+| From | Asked | First | In 10 | In 100 | MRR | MRR, other names |
+|---|---|---|---|---|---|---|
+| Manga to the screen | 268 | 48.5% | 61.2% | 74.6% | **0.527** | 0.422 |
+| Book to the screen | 1,764 | 38.4% | 58.3% | 71.3% | 0.457 | 0.312 |
+| Comic to the screen | 98 | 41.8% | 62.2% | 76.5% | 0.480 | 0.365 |
+| Light novel to the screen | 36 | 33.3% | 50.0% | 66.7% | 0.398 | 0.092 (7) |
+| Webtoon to the screen | 9 | 44.4% | 44.4% | 77.8% | 0.462 | 0.045 (2) |
+| Film or show to its work | 3,178 | 44.0% | 65.0% | 78.4% | **0.515** | 0.461 |
+
+Command: `cargo run --release -p eval -- reading`, with `--unnamed` for the last column, and `--sweep` for the weights:
+
+| Weights: widely known, of its kinds | Manga | Book | Comic | Film to work |
+|---|---|---|---|---|
+| nearness alone | 0.514 | 0.424 | 0.442 | 0.486 |
+| known 0.05 | 0.525 | 0.460 | 0.483 | 0.513 |
+| known 0.10 | 0.515 | 0.462 | 0.473 | 0.489 |
+| known 0.05, kinds 0.02 | 0.526 | 0.461 | 0.481 | 0.516 |
+| **known 0.05, kinds 0.03 (shipped)** | 0.527 | 0.457 | 0.480 | 0.515 |
+| known 0.05, kinds 0.08 | 0.498 | 0.427 | 0.482 | 0.497 |
+
+**A maker's name in what a work is known by**, tried without (2026-12-27): book 0.457 to 0.425, comic 0.480 to 0.465, manga
+0.527 to 0.525, film to work 0.571 to 0.541 over those with a meaning on both sides; with other names 0.503 to 0.479.
+Names stay.
+
+**What nothing knows the answer to, judged by eye.** Who loves it is a push within the ranking (AniList's readers and
+viewers, MovieLens' audiences through what was made of what). Its strength, 0.12, was chosen over eleven films and ten
+works at 0, 0.08, 0.12, 0.16 and 0.24. Then twenty titles nobody had looked at were named beforehand; two are not in the
+catalogue by that name; the first ten of each list were judged one by one, by Claude and not the author, a title counting
+only if it could be defended to somebody who loved the one asked about:
+
+| Titles | To watch | To read |
+|---|---|---|
+| Slam Dunk, Fullmetal Alchemist, Sin City, The Hobbit, Pride and Prejudice, Solaris, Fruits Basket, A Silent Voice, Maus | 71 of 90 | **77 of 90** |
+| The films Oldboy, Your Name, Stalker, The Social Network, Little Women, Snowpiercer, Howl's Moving Castle, John Wick, Arrival | | 54 of 90; of the first five, 34 of 45 |
+
+Best: Slam Dunk to Kuroko's Basketball, Haikyu!!, Real and Ping Pong; Solaris to Roadside Picnic and the films Stalker and
+Nostalgia; Snowpiercer to Cloud Atlas, Station Eleven and The Children of Men. Worst: The Social Network (nothing much was
+written like it) and John Wick, where after four thrillers comes 1 Litre no Namida.
+
+**A cost found on the way.** The mean score at each rank of MovieLens' matrix (1.25 million rows) was worked out at every
+launch, 1.4 s, whether or not anything was due. It is kept until the matrix changes. What a page says is like its title:
+320 to 430 ms the first time in a week, when AniList is asked, and 33 to 50 ms after.
+
+### A strip on the constrained test configuration (E2, 2026-12-27)
+
+A webtoon of 48 pictures of 800 by 2,400 (a CBZ of 15 MB, Pepper&Carrot's panels under one another, CC BY 4.0), in the real
+window of the release build, 1,707 by 1,019 at 150%, on a 240 Hz screen: scrolled for six seconds at 3,000 px a second, which
+is faster than anybody reads, and six at 700.
+
+| | Frames | Over 16.7 ms | 99th | Worst | Middle of the screen without its picture |
+|---|---|---|---|---|---|
+| Unconstrained | 1,440 and 1,439 | 0 | 4.4 ms | 6.1 ms | never |
+| **4 GB, 2 CPUs, no hardware decode** (ADR-0061) | 1,409 and 1,410 | **0** | 9.2 and 9.9 ms | **14.8 ms** | never |
+| The same, each CPU capped at half (`--slow 50`) | 1,434 and 1,147 | 0 and 11 | 5.1 and 17 ms | 8.6 and 250 ms | never |
+
+Three or four of the 48 pictures are in the page at a time. The first is on the screen 430 to 540 ms after the button.
+`tools/uiaudit/controller.mjs --reading` keeps watch at 60 Hz, over 19,000 px of sixty pages: 0 of 359 frames over 25 ms.
+
+### A list from MyAnimeList (2026-12-27)
+
+A list of twenty written as MyAnimeList exports it (its own spellings of the names: "Shingeki no Kyojin", "Koe no Katachi",
+"Yotsuba to!"), brought into the whole catalogue: 18 of 20 found at first, **20 of 20** once a long vowel is found however it is
+spelt ("Zunousen", "Zunōsen") and a Japanese, Korean or Chinese novel is told from a light novel by its language. 19 stars,
+one waiting to be read, and how far each was read.
+
+### Page sizes (E4 of Phase 22, 2026-12-27)
+
+`tools/bench/baseline.json` was raised on purpose for two costs: every script together 779,839 to 883,095 bytes and every
+style sheet 58,932 to 65,061. The reader is new code, and is fetched when a book is first opened (84 kB of script, 27 kB
+packed, and 4 kB of styles). What the window loads to start grew 2.8% (690,406 to 709,480), within the gate, and its baseline stays.
+Nothing else tracked moved by more than 0.4%.
+
+### Regression check before merging Phase 26 (rule 13), 2026-12-27
+
+Every harness, release build of the branch (`11d05cc`; what follows it is tests and two fixes in reading alone), the same copy of the
+development data, against Phase 25's; and the ones that touch the catalogue again on a copy with this phase's 18,000 works in it:
+
+| Harness | Phase 25 | Now | With the works |
+|---|---|---|---|
+| `search --report` E2 / E1 p95 / E3 meaning | 43/43, 13.5 ms, 0.3276; meaning queries p95 16.6 ms | 43/43, 11.5 ms, 0.3276; 16.7 ms | 43/43, 10.2 ms, 0.3276; 15.4 ms (20.9 and 24.8 ms the first time, its files not yet read) |
+| `search` typos | 24 of 26 | 24 of 26 | 24 of 26 |
+| `vector --report` recall@10 | 0.9760 | 0.9760 | 0.9760 |
+| `subs` | 80/80, false accepts 0/10 | the same | |
+| `identify` top-1 / false-confident | 99.05% / 0.39%; held out 100% / 0% | the same | the same |
+| `browse` slowest question | 1.87 ms | 1.63 ms | the same answers |
+| `switch` p95, empty / 650 films | 1.8 / 1.1 ms | 0.9 / 1.4 ms | |
+| `surprise` slowest press | 2.7 ms | 1.8 ms | 2.1 ms |
+| `taste` as shipped | lift 98x, 1.17x over popularity | the same | |
+| `update` slowest | 87.2 ms | 83.4 ms | |
+| `import` 600 films | 598 right, 0 wrong | the same | |
+| `tvlayouts` | 71/71; 106/106 extras kept out | the same | |
+| `advise` | 10/10 | the same | |
+| `modes` | E1 met, purity 96.6% | the same | |
+| `recommend` Recall@20 | +74.1% over popularity | the same | |
+| `discovery` (15,640 test users) | +40.0%, +1.71 bits, 467,741 labels true | the same | |
+| `views --from 1150 --ask` | 4, 46, 32, 0; moods 6, 1, 2, 2, 0, 3 of 50 | the same | |
+| `voice` | titles first 26/43, word accuracy 58.5% | the same | |
+| `voice --whisper <folder>` | titles first 33/43, word accuracy 72.9% | the same | |
+
+No regression.
+
+### Breaking the rules on purpose (26.8, 2026-12-27)
+
+One line of a rule changed at a time (a comparison turned round, a number changed, a condition dropped) and the crate's own tests
+run: 397 changes over twelve crates, then 241 others over seven of them once the first round's gaps were closed.
+
+| Round | Noticed | Not noticed |
+|---|---|---|
+| First, 397 | 283 | 114 |
+| Second, 241 | 183 | 58 |
+
+What went unnoticed was read line by line: most are chosen numbers, what only makes a thing quicker, or rules another crate's
+tests hold. The rest got a test. Writing those found three faults in the app itself, now fixed: a maker renamed on
+Wikidata kept the old name here for good; a chapter half fetched when the app closed stayed on the disk; an EPUB 2 that calls its
+contents file by the wrong kind had no contents.

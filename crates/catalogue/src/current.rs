@@ -4,7 +4,7 @@
 
 use sinephile_persistence::repositories::{
     MeaningRepository, MediaRepository, NeighbourRepository, NeighbourSource, ProfileRepository,
-    RegionRepository, RISING_KEY,
+    RegionRepository, WorkRepository, RISING_KEY,
 };
 use sinephile_persistence::{Db, DbError};
 
@@ -178,6 +178,22 @@ pub async fn sources(db: &Db) -> Result<Vec<Source>, DbError> {
             )
         } else {
             "Asked of Wikidata at the next hourly check".into()
+        },
+    });
+
+    // What there is to read (Phase 26).
+    let (works, told, _) = WorkRepository::new(db).counts().await?;
+    out.push(Source {
+        name: "Manga, comics and books",
+        updated_at: written(crate::works::LAST_KEY).await?.map(|(_, at)| at),
+        detail: if works > 0 {
+            format!(
+                "{} works from Wikidata, {} with their story from Wikipedia; listed anew every week",
+                n(works),
+                n(told)
+            )
+        } else {
+            "Listed by Wikidata once the film catalogue is ready".into()
         },
     });
     Ok(out)

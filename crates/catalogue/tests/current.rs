@@ -26,7 +26,8 @@ async fn each_source_says_when_it_last_updated_and_what_it_did() {
             "AniList's recommendations",
             "TMDB's recommendations",
             "Rising now",
-            "Countries and movements"
+            "Countries and movements",
+            "Manga, comics and books"
         ]
     );
     assert_eq!(

@@ -28,6 +28,7 @@ import { createServer as createHttpServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { FAKE } from "./fake.mjs";
+import { servedPage } from "./fakeReading.mjs";
 
 const ARGS = process.argv.slice(2);
 const OUT = ARGS.includes("--out") ? ARGS[ARGS.indexOf("--out") + 1] : "tools/uiaudit/out/home";
@@ -114,6 +115,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".ico": "image/x-icon" };
 const server = createHttpServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (servedPage(path, res)) return;
   const file = resolve(DIST, `.${path === "/" ? "/index.html" : path}`);
   if (!file.startsWith(DIST) || !existsSync(file)) {
     res.writeHead(404).end();
@@ -349,7 +351,7 @@ for (let i = 0; i < 14; i++) {
   order.push(await evalJs(`(() => { const a = document.activeElement;
     return { name: a?.getAttribute("aria-label") || a?.textContent?.trim() || "", inMain: !!a?.closest("main"), inHeader: !!a?.closest("header") }; })()`));
 }
-const WANT = [/Home$/, /^Home$/, /^Films$/, /^TV Shows$/, /^Watchlist$/, /^Live$/, /^Surprise me$/, /^Search/, /^Downloads/, /switch profile$/, /^Settings$/];
+const WANT = [/Home$/, /^Home$/, /^Films$/, /^TV Shows$/, /^Watchlist$/, /^Live$/, /^Reading$/, /^Surprise me$/, /^Search/, /^Downloads/, /switch profile$/, /^Settings$/];
 const walked = order.slice(0, WANT.length);
 const inOrder = walked.every((o, i) => o.inHeader && WANT[i].test(o.name));
 const thenPage = order[WANT.length]?.inMain === true;
@@ -360,7 +362,7 @@ await sleep(400);
 results.e5 = await evalJs(`(() => {
   const header = document.querySelector("header");
   const named = (n) => [...header.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") || b.textContent.trim()).startsWith(n));
-  const wanted = ["Home", "Films", "TV Shows", "Watchlist", "Live", "Search", "Downloads", "Settings"];
+  const wanted = ["Home", "Films", "TV Shows", "Watchlist", "Live", "Reading", "Search", "Downloads", "Settings"];
   const missing = wanted.filter((n) => { const b = named(n); if (!b) return true; const r = b.getBoundingClientRect();
     return r.width === 0 || r.right > innerWidth + 0.5 || r.left < 0 || b.scrollWidth > b.clientWidth + 1; });
   return { missing, overflow: header.scrollWidth > header.clientWidth + 1, width: innerWidth };
@@ -382,7 +384,7 @@ const visit = async (name, go) => {
   await sleep(300);
 };
 const tab = (label) => async () => evalJs(`[...document.querySelectorAll("header nav button")].find((b) => b.textContent.trim() === "${label}")?.click()`);
-for (const t of ["Home", "Films", "TV Shows", "Watchlist", "Live"]) await visit(t, tab(t));
+for (const t of ["Home", "Films", "TV Shows", "Watchlist", "Live", "Reading"]) await visit(t, tab(t));
 await visit("a title page", async () => {
   await tab("Home")();
   await sleep(400);

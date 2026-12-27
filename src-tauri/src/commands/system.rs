@@ -140,6 +140,7 @@ fn sign_up_page(which: &str) -> Option<&'static str> {
     match which {
         "opensubtitles" => Some("https://www.opensubtitles.com/en/consumers"),
         "tmdb" => Some("https://www.themoviedb.org/settings/api"),
+        "anilist" => Some("https://anilist.co/settings/developer"),
         _ => None,
     }
 }

@@ -267,7 +267,8 @@ impl StremioManifest {
         let (kind, id) = match q.kind {
             MediaKind::Film => ("movie", imdb.to_string()),
             MediaKind::Episode => ("series", format!("{imdb}:{}:{}", q.season?, q.episode?)),
-            MediaKind::Unknown => return None,
+            // Stremio has nothing to read.
+            MediaKind::Chapter | MediaKind::Unknown => return None,
         };
         if !self.stream_types.iter().any(|t| t == kind) {
             return None;
@@ -435,6 +436,7 @@ fn candidate(s: &Value, backend: &str, q: &MediaQuery) -> Option<SourceCandidate
     .find(|t| !t.trim().is_empty())
     .unwrap_or(&q.title);
     Some(SourceCandidate {
+        part: Default::default(),
         key,
         title: display(shown, MAX_TITLE_CHARS),
         year: q.year,
@@ -643,6 +645,7 @@ mod tests {
 
     fn query(kind: MediaKind) -> MediaQuery {
         MediaQuery {
+            form: None,
             kind,
             title: "Example Show".into(),
             year: Some(2008),

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Input, starWords } from "@/design-system";
-import { commands, type DeviceCodeView, type TraktStatus } from "@/lib/ipc";
+import { commands, type ConflictView, type DeviceCodeView, type TraktStatus } from "@/lib/ipc";
 
 async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "error"; error: string }>) {
   const r = await p;
@@ -11,30 +11,34 @@ async function ok<T>(p: Promise<{ status: "ok"; data: T } | { status: "error"; e
 
 const KEY = ["trakt-status"];
 
-/** What the last sync moved, in words: "3 watches in, 2 ratings out". */
-export function movedLine(moved: string | null): string {
+/** The numbers of a sync's report that are not nothing, each with its words. */
+export function said(moved: string | null, words: [string, string][]): string {
   if (!moved) return "";
   try {
     const m = JSON.parse(moved) as Record<string, number | string | null>;
-    const parts: [string, string][] = [
-      ["watches_in", "watches in"],
-      ["watches_out", "watches out"],
-      ["ratings_in", "ratings in"],
-      ["ratings_out", "ratings out"],
-      ["saved_in", "saved in"],
-      ["saved_out", "saved out"],
-      ["collected_out", "added to your collection"],
-      ["removed_here", "removed here"],
-      ["removed_there", "removed on Trakt"],
-    ];
-    const said = parts.filter(([k]) => Number(m[k] ?? 0) > 0).map(([k, w]) => `${String(m[k])} ${w}`);
-    return said.length ? said.join(", ") : "nothing new either way";
+    const parts = words.filter(([k]) => Number(m[k] ?? 0) > 0).map(([k, w]) => `${String(m[k])} ${w}`);
+    return parts.length ? parts.join(", ") : "nothing new either way";
   } catch {
     return "";
   }
 }
 
-function when(iso: string | null): string {
+/** What the last sync moved, in words: "3 watches in, 2 ratings out". */
+export function movedLine(moved: string | null): string {
+  return said(moved, [
+    ["watches_in", "watches in"],
+    ["watches_out", "watches out"],
+    ["ratings_in", "ratings in"],
+    ["ratings_out", "ratings out"],
+    ["saved_in", "saved in"],
+    ["saved_out", "saved out"],
+    ["collected_out", "added to your collection"],
+    ["removed_here", "removed here"],
+    ["removed_there", "removed on Trakt"],
+  ]);
+}
+
+export function when(iso: string | null): string {
   if (!iso) return "";
   return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 }
@@ -147,6 +151,33 @@ function SignIn({ status, onDone }: { status: TraktStatus; onDone: () => void })
   );
 }
 
+/** Ratings both sides changed: the newer is kept, and each can be settled the other way. */
+export function Conflicts({ service, items, onSettle }: { service: string; items: ConflictView[]; onSettle: (id: number, other: boolean) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <h3 className="label mb-2">Rated differently on both sides</h3>
+      <ul className="flex flex-col gap-2">
+        {items.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-3 border-b border-line-subtle pb-2 text-[13px]">
+            <span className="text-ink">{c.title}</span>
+            <span className="text-ink-muted">
+              kept {starWords(Number(c.kept))}; {c.other_side === "service" ? service : "this PC"} had {starWords(Number(c.other))} on{" "}
+              {when(c.other_at)}
+            </span>
+            <Button size="sm" variant="secondary" onClick={() => onSettle(c.id, true)}>
+              Use {starWords(Number(c.other))}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => onSettle(c.id, false)}>
+              Keep {starWords(Number(c.kept))}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Signed({ status, onChange }: { status: TraktStatus; onChange: () => void }) {
   const client = useQueryClient();
   const [forget, setForget] = useState(false);
@@ -182,28 +213,7 @@ function Signed({ status, onChange }: { status: TraktStatus; onChange: () => voi
           and forget what was synced
         </label>
       </div>
-      {status.conflicts.length > 0 && (
-        <div>
-          <h3 className="label mb-2">Rated differently on both sides</h3>
-          <ul className="flex flex-col gap-2">
-            {status.conflicts.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-3 border-b border-line-subtle pb-2 text-[13px]">
-                <span className="text-ink">{c.title}</span>
-                <span className="text-ink-muted">
-                  kept {starWords(Number(c.kept))}; {c.other_side === "service" ? "Trakt" : "this PC"} had {starWords(Number(c.other))} on{" "}
-                  {when(c.other_at)}
-                </span>
-                <Button size="sm" variant="secondary" onClick={() => other.mutate(c.id)}>
-                  Use {starWords(Number(c.other))}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => keep.mutate(c.id)}>
-                  Keep {starWords(Number(c.kept))}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <Conflicts service="Trakt" items={status.conflicts} onSettle={(id, use) => (use ? other : keep).mutate(id)} />
       {status.unplaced.length > 0 && (
         <div>
           <h3 className="label mb-2">On Trakt, not matched yet ({status.unplaced.length})</h3>

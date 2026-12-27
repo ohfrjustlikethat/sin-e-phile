@@ -32,6 +32,7 @@ impl SourceBackend for Knows {
             return Ok(vec![]);
         }
         Ok(vec![SourceCandidate {
+            part: Default::default(),
             key: "k".into(),
             title: self.0.into(),
             year: self.1,

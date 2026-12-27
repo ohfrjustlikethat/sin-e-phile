@@ -78,6 +78,7 @@ impl SourceBackend for Fake {
                 .locators
                 .iter()
                 .map(|l| SourceCandidate {
+                    part: Default::default(),
                     key: format!("{}:{l}", self.id),
                     title: "Nosferatu".into(),
                     year: Some(1922),

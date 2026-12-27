@@ -9,6 +9,7 @@
 //! forward *and* backward. Putting the data layer here is what makes that possible.
 
 pub mod archive;
+pub mod archive_reading;
 pub mod backup;
 pub mod care;
 pub mod db;
@@ -39,6 +40,6 @@ pub const MATCH_ACCEPTED_AT: f64 = 0.75;
 pub use archive::{ArchiveError, Archiver, ImportSummary, ProfileArchive};
 pub use db::{Compacted, Db, DbError, SqlitePool};
 pub use model::{
-    EpisodeNumbering, IdSource, MediaItem, MediaKind, NewMediaItem, Title, TitleVariant,
+    EpisodeNumbering, Form, IdSource, MediaItem, MediaKind, NewMediaItem, Title, TitleVariant,
 };
 pub use paths::{data_dir, DataLocation, PathError, DATA_DIR_ENV};

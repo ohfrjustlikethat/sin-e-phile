@@ -12,7 +12,8 @@
 //! ```
 //!
 //! A Stremio add-on (ADR-0047) is asked by IMDb id: `SINEPHILE_ADDON_IMDB`, Nosferatu's
-//! (`tt0013442`) unless set; a series is asked for its season 1, episode 1.
+//! (`tt0013442`) unless set; a series is asked for its season 1, episode 1. Something to read is asked for with
+//! `SINEPHILE_ADDON_FORM` (`manga`, `webtoon`, `comic`, `light_novel`, `book`).
 
 use std::sync::Arc;
 
@@ -20,7 +21,7 @@ use sinephile_metadata_api::HttpTransport;
 use sinephile_sources::addons::{describe, fetch_manifest};
 use sinephile_sources::backends::addon::AddonBackend;
 use sinephile_sources::backends::stremio::StremioBackend;
-use source_protocol::{AddonManifest, MediaKind, MediaQuery, SourceBackend, SourceError};
+use source_protocol::{AddonManifest, Form, MediaKind, MediaQuery, SourceBackend, SourceError};
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore]
@@ -46,13 +47,20 @@ async fn conformance() {
         AddonManifest::Native(m) => Box::new(AddonBackend::new(m.clone(), http)),
         AddonManifest::Stremio(m) => Box::new(StremioBackend::new(m.clone(), http)),
     };
-    let kind = if manifest.media().contains(&MediaKind::Film) {
+    // Something to read is asked for by saying what kind of thing it is.
+    let form: Option<Form> = std::env::var("SINEPHILE_ADDON_FORM")
+        .ok()
+        .map(|f| serde_json::from_value(f.into()).expect("a form is a word"));
+    let kind = if form.is_some() {
+        MediaKind::Chapter
+    } else if manifest.media().contains(&MediaKind::Film) {
         MediaKind::Film
     } else {
         MediaKind::Episode
     };
     let mut query = MediaQuery::film(title.clone(), None);
     query.kind = kind;
+    query.form = form;
     query.ids.imdb =
         Some(std::env::var("SINEPHILE_ADDON_IMDB").unwrap_or_else(|_| "tt0013442".into()));
     if kind == MediaKind::Episode {

@@ -38,6 +38,28 @@ use tauri_specta::{collect_commands, Builder};
 fn ipc_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
+            commands::reading::reading_on_home,
+            commands::reading::reading_home,
+            commands::reading::browse_works,
+            commands::reading::search_works,
+            commands::reading::work,
+            commands::reading::made_from,
+            commands::reading::like_it,
+            commands::offers::from_sources,
+            commands::offers::take_part,
+            commands::offers::book_around,
+            commands::reading::mark_read,
+            commands::reading::choose_work,
+            commands::reading::open_book,
+            commands::reading::book_sizes,
+            commands::reading::book_part,
+            commands::reading::book_panels,
+            commands::reading::keep_book_place,
+            commands::reading::put_book_down,
+            commands::reading::reader_look,
+            commands::reading::set_reader_look,
+            commands::reading::reader_type,
+            commands::reading::set_reader_type,
             commands::live::live_sources,
             commands::live::live_add,
             commands::live::live_rename,
@@ -174,6 +196,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::library::add_library_folder,
             commands::library::remove_library_folder,
             commands::library::rescan_library_folder,
+            commands::library::set_folder_of_books,
             commands::library::library_review_count,
             commands::library_health::library_health,
             commands::library_health::library_check_files,
@@ -274,6 +297,12 @@ fn ipc_builder() -> Builder<tauri::Wry> {
             commands::sync::trakt_use_other,
             commands::sync::trakt_keep,
             commands::sync::trakt_scrobble,
+            commands::anilist::anilist_status,
+            commands::anilist::open_anilist_sign_in,
+            commands::anilist::anilist_sign_in,
+            commands::anilist::anilist_sync_now,
+            commands::anilist::anilist_sign_out,
+            commands::anilist::anilist_settle,
             commands::stats::watch_stats,
             commands::stats::save_share_card,
             commands::profiles::private_session,
@@ -337,6 +366,7 @@ fn ipc_builder() -> Builder<tauri::Wry> {
         .typ::<commands::made::SubtitlesMade>()
         .typ::<commands::faces::FacesModelProgress>()
         .typ::<commands::live::LiveStateView>()
+        .typ::<commands::offers::BookComing>()
         .typ::<commands::live::LiveCheckView>()
         .typ::<commands::closing::StillRunning>()
 }
@@ -385,6 +415,10 @@ pub fn run() {
             commands::shell::forwarded(app, argv);
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // Pages and covers of books (Phase 26), answered here and by nobody else: `http://page.localhost/…`.
+        .register_asynchronous_uri_scheme_protocol("page", |ctx, request, answer| {
+            commands::reading::serve(ctx.app_handle(), &request, answer);
+        })
         .invoke_handler(builder.invoke_handler())
         // Appendix F, I50: closing the window while downloads run asks first, or keeps downloading in the tray.
         .on_window_event(|window, event| {
@@ -406,6 +440,7 @@ pub fn run() {
             commands::binge::start(app.handle().clone());
             tauri::async_runtime::spawn(commands::downloads::downloads_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::season::top_up_loop(app.handle().clone()));
+            tauri::async_runtime::spawn(commands::reading::upkeep(app.handle().clone()));
             tauri::async_runtime::spawn(commands::live::recordings_loop(app.handle().clone()));
             tauri::async_runtime::spawn(commands::live::keep_current(app.handle().clone()));
             tauri::async_runtime::spawn(commands::home::warm_models(app.handle().clone()));

@@ -13,6 +13,10 @@ sinephile-persistence = { path = "../persistence" }
 sinephile-torrent = { path = "../torrent" }
 sinephile-library = { path = "../library" }
 source-protocol = { path = "../source-protocol" }
+# Phase 26: a chapter from the person's own sources, fetched and made a book of.
+sinephile-sources = { path = "../sources" }
+sinephile-reading = { path = "../reading" }
+futures = "=0.3.31"
 async-trait = "=0.1.92"
 sinephile-metadata-api = { path = "../metadata-api" }
 serde = { version = "1", features = ["derive"] }
@@ -28,5 +32,6 @@ tokio = { version = "1", features = ["rt", "sync", "time", "fs", "io-util"] }
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time"] }
 tempfile = "3"
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
 # The test swarm creates its torrent with librqbit itself, as the torrent crate's tests do.
 librqbit = { version = "=9.1.0", default-features = false, features = ["rust-tls"] }

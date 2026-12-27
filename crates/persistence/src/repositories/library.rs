@@ -206,6 +206,8 @@ impl<'a> LibraryRepository<'a> {
                  SELECT COALESCE(e.series_id, m.media_item_id) AS item, MAX(m.matched_at) AS at
                    FROM local_file_matches m
                    JOIN local_files f ON f.id = m.local_file_id
+                   JOIN media_items mi ON mi.id = m.media_item_id
+                    AND mi.kind NOT IN ('manga_chapter', 'comic_issue')
                    LEFT JOIN episodes e ON e.media_item_id = m.media_item_id
                   WHERE f.missing_since IS NULL AND f.ignored_at IS NULL
                     AND (m.is_confirmed = 1 OR m.confidence >= ?2)
@@ -668,14 +670,17 @@ impl<'a> LibraryRepository<'a> {
         Ok(())
     }
 
-    /// Every file on this PC (not missing, not ignored) as Watch stats groups them (Appendix F, I32): (height,
+    /// Every video on this PC (not missing, not ignored) as Watch stats groups them (Appendix F, I32): (height,
     /// video codec, bytes, seconds).
     pub async fn file_shapes(
         &self,
     ) -> Result<Vec<(Option<i64>, Option<String>, i64, Option<i64>)>, DbError> {
         Ok(sqlx::query_as(
             "SELECT height, video_codec, size_bytes, duration_seconds FROM local_files
-             WHERE missing_since IS NULL AND ignored_at IS NULL",
+             WHERE missing_since IS NULL AND ignored_at IS NULL AND NOT EXISTS (
+                 SELECT 1 FROM local_file_matches m JOIN media_items i ON i.id = m.media_item_id
+                  WHERE m.local_file_id = local_files.id
+                    AND i.kind IN ('manga_chapter', 'comic_issue'))",
         )
         .fetch_all(self.db.pool())
         .await?)
@@ -696,6 +701,7 @@ impl<'a> LibraryRepository<'a> {
                   GROUP BY item) x
                JOIN media_items mi ON mi.id = x.item
               WHERE (mi.kind IN ('series', 'anime_series')) = ?2
+                AND mi.kind NOT IN ('manga_chapter', 'comic_issue')
               ORDER BY COALESCE(mi.sort_title, mi.primary_title) COLLATE NOCASE, mi.id",
         )
         .bind(crate::MATCH_ACCEPTED_AT)
@@ -759,6 +765,7 @@ impl<'a> LibraryRepository<'a> {
                FROM local_files l
                JOIN local_file_matches m ON m.local_file_id = l.id
                JOIN media_items mi ON mi.id = m.media_item_id
+                AND mi.kind NOT IN ('manga_chapter', 'comic_issue')
                LEFT JOIN episodes e ON e.media_item_id = m.media_item_id
               WHERE l.missing_since IS NULL AND l.ignored_at IS NULL
                 AND (m.is_confirmed = 1 OR m.confidence >= ?1)

@@ -34,6 +34,8 @@ pub struct LibraryFolderView {
     pub watch_error: Option<String>,
     /// When the watcher last brought a change in (seconds since 1970).
     pub last_change: Option<f64>,
+    /// Phase 26: a folder of books, where a PDF, a plain archive and a folder of pictures are ones too.
+    pub reading: bool,
 }
 
 /// Sent as `library-scan` while a folder is scanned.
@@ -82,6 +84,9 @@ pub async fn library_folders(state: State<'_, AppState>) -> Result<Vec<LibraryFo
         .folders()
         .await
         .map_err(|e| e.to_string())?;
+    let of_books = sinephile_library::books::reading_folders(&db)
+        .await
+        .map_err(|e| e.to_string())?;
     Ok(folders
         .into_iter()
         .map(|f| LibraryFolderView {
@@ -99,6 +104,7 @@ pub async fn library_folders(state: State<'_, AppState>) -> Result<Vec<LibraryFo
                 .get(&f.id)
                 .cloned(),
             last_change: LAST_CHANGE.lock().expect("last change").get(&f.id).copied(),
+            reading: of_books.contains(&f.id),
             path: f.path,
             files: f.files as i32,
             scanned_at: f.scanned_at,
@@ -157,6 +163,17 @@ pub async fn rescan_library_folder(app: AppHandle, id: i32) -> Result<(), String
         .ok_or("no such folder")?;
     start_scan(app.clone(), folder.id, PathBuf::from(folder.path));
     Ok(())
+}
+
+/// Say that a folder is one of books, or that it is not, and look through it again.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_folder_of_books(app: AppHandle, id: i32, reading: bool) -> Result<(), String> {
+    let db = db(&app.state::<AppState>())?;
+    sinephile_library::books::set_reading_folder(&db, i64::from(id), reading)
+        .await
+        .map_err(|e| e.to_string())?;
+    rescan_library_folder(app, id).await
 }
 
 /// How many files are waiting for a human decision.
@@ -270,6 +287,10 @@ pub fn start_scan(app: AppHandle, id: i64, root: PathBuf) {
                         ..event("done", r.files, r.files)
                     },
                 );
+                if r.books > 0 {
+                    crate::commands::reading::changed(&app);
+                    crate::commands::reading::make_covers(&app);
+                }
                 ensure_watched(id, &root);
                 // Phase 21: the Explorer extension's index follows the library.
                 tauri::async_runtime::spawn(crate::commands::shell::refresh_thumbnail_index(
@@ -387,7 +408,6 @@ pub async fn library_loop(app: AppHandle) {
     }
 
     let mut pending: HashMap<i64, Quieten> = HashMap::new();
-    let cache = Cache::default();
     loop {
         match tokio::time::timeout(Duration::from_millis(500), rx.recv()).await {
             Ok(Some((id, change))) => pending.entry(id).or_default().push(change, Instant::now()),
@@ -405,6 +425,8 @@ pub async fn library_loop(app: AppHandle) {
         let Ok(folders) = LibraryRepository::new(&db).folders().await else {
             continue;
         };
+        // One for this batch: the works it remembers are the ones there are now.
+        let cache = Cache::default();
         for (id, changes) in ready {
             // A folder being scanned will see the change itself.
             if scanning(id) {
@@ -425,6 +447,7 @@ pub async fn library_loop(app: AppHandle) {
                 .map_or(0.0, |d| d.as_secs_f64());
             LAST_CHANGE.lock().expect("last change").insert(id, now);
             let _ = app.emit("library-changed", id as i32);
+            crate::commands::reading::changed(&app);
         }
     }
 }
