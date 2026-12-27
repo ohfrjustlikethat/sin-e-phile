@@ -185,6 +185,18 @@ INFRASTRUCTURE_DOMAINS = frozenset(
 # A separate one-entry set keeps both of those honest, and keeps this visible.
 SELF_IDENTIFIERS = frozenset({"dev.sinephile.app"})
 
+# XML names that a protocol requires word for word (ADR-0070): a DLNA television is spoken to in SOAP and told about a
+# film in DIDL-Lite, and both name their vocabularies with an address. Nothing is ever fetched from one.
+#
+# The whole string is let through and not its domain: purl.org sends its visitors on to anywhere at all, so any other
+# address there stays a finding.
+XML_NAMES = (
+    "http://schemas.xmlsoap.org/soap/envelope/",
+    "http://schemas.xmlsoap.org/soap/encoding/",
+    "http://purl.org/dc/elements/1.1/",
+)
+XML_NAME_RE = re.compile("(?:" + "|".join(map(re.escape, XML_NAMES)) + r")(?=[\\\"'`\s<>]|$)")
+
 # Domains are found two ways, because a path segment like `/manifest.json` and a
 # filename like `Movie.2019.x264-GROUP.mkv` otherwise look exactly like domains.
 #
@@ -323,6 +335,7 @@ def extract_domains(line: str, urls_only: bool = False) -> list[str]:
     Bare candidates whose final label is not a plausible TLD are dropped — see
     KNOWN_TLDS for why that matters more than it sounds like it should.
     """
+    line = XML_NAME_RE.sub(" ", line)
     found: list[str] = [m.group(1) for m in URL_RE.finditer(line)]
     if urls_only:
         return found

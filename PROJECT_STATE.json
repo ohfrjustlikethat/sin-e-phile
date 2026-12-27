@@ -1,5 +1,5 @@
 {
-  "spec_version": "4.15.0",
+  "spec_version": "4.16.0",
   "project": "sin-e-phile",
   "last_updated": "2026-12-27",
   "sessions_completed": 23,
@@ -10,24 +10,24 @@
     "status": "in_progress",
     "branch": "phase/27-connected-playback",
     "started_at": "2026-12-27",
-    "note": "The author asked to be involved after Phase 26, so their answers to that report come first. 2.9 MB is left of the 200 MB an installed copy may take (D112): FFmpeg is not in the installer, and transcoding for a Chromecast has to come from what is there or be fetched on request.",
+    "note": "The author's answer to the report after Phase 26 was \"your call on all of it\"; the calls are in SESSION_LOG.md. The shipped libmpv converts (ADR-0070), so nothing is added to the installer for it. No real television or Chromecast is at hand: made ones in the tests, and E1 waits for the author.",
     "subtasks": [
       {
         "id": "27.0",
         "text": "Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
         "id": "27.1",
         "text": "Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
         "id": "27.2",
         "text": "Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.",
-        "status": "not_started",
+        "status": "in_progress",
         "commit": null
       },
       {
@@ -2978,19 +2978,19 @@
         {
           "id": "27.0",
           "text": "Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
           "id": "27.1",
           "text": "Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
           "id": "27.2",
           "text": "Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.",
-          "status": "not_started",
+          "status": "in_progress",
           "commit": null
         },
         {
@@ -3006,7 +3006,7 @@
           "commit": null
         }
       ],
-      "note": "The author asked to be involved after Phase 26, so their answers to that report come first. 2.9 MB is left of the 200 MB an installed copy may take (D112): FFmpeg is not in the installer, and transcoding for a Chromecast has to come from what is there or be fetched on request."
+      "note": "The author's answer to the report after Phase 26 was \"your call on all of it\"; the calls are in SESSION_LOG.md. The shipped libmpv converts (ADR-0070), so nothing is added to the installer for it. No real television or Chromecast is at hand: made ones in the tests, and E1 waits for the author."
     },
     {
       "number": 28,
@@ -3056,7 +3056,7 @@
       ]
     }
   ],
-  "next_action": "First act on the author's answers to the report after Phase 26 (what was asked: docs/MANUAL_TESTS.md, \"The batch after Phase 26\"). Then 27.0 on branch phase/27-connected-playback, from docs/phases/phase-27-connected-playback.md: create crates/cast/src/lib.rs with DLNA discovery (SSDP) and AVTransport control, tested against a renderer made in its own tests; measure what libmpv's FFmpeg can encode before planning the Chromecast, since the installer has 2.9 MB of room (D112).",
+  "next_action": "Phase 27, branch phase/27-connected-playback: the engines are in crates/cast, crates/together and crates/player/src/make.rs. Wire them: src-tauri/src/commands/cast.rs (cast_devices, cast_start, cast_stop; while casting, state_loop reports the other screen and player_action goes to it), then src-tauri/src/commands/together.rs, then src/features/cast and src/features/together, by docs/adr/0070-another-screen.md and 0071-watching-together.md.",
   "blockers": [],
   "decisions_pending": [
     {
@@ -3440,6 +3440,16 @@
     {
       "id": "0069",
       "title": "Where else a title can be watched",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "0070",
+      "title": "A film on another screen",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "0071",
+      "title": "Watching together, with no server",
       "date": "2026-12-27"
     }
   ],

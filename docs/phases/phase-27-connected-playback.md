@@ -11,7 +11,7 @@ Playback leaves the desktop.
 
 ## Deliverables
 
-**DLNA/UPnP renderer discovery** and casting, with the app as a full remote (transport controls, seek, track selection). **Chromecast** support via the Cast protocol, with transcoding through FFmpeg where the receiver doesn't support the source codec. A local HTTP serving layer so a cast device can pull from the torrent stream. **Watch Together**: synchronised playback with a friend, via a minimal relay (WebRTC data channel with a public signalling fallback, or a tiny optional self-hosted relay — no mandatory server), with play/pause/seek sync, drift correction, and text chat. A join-by-link or join-by-code flow.
+**DLNA/UPnP renderer discovery** and casting, with the app as a full remote (transport controls, seek, track selection). **Chromecast** support via the Cast protocol, with conversion by the shipped libmpv where the receiver doesn't support the source (ADR-0070), and only then. A local HTTP serving layer so a cast device can pull from the torrent stream. **Watch Together**: synchronised playback with a friend, directly between the two PCs, or by a tiny optional self-hosted relay when no way between them is open (ADR-0071; no mandatory server), with play/pause/seek sync, drift correction, and text chat. A join-by-link or join-by-code flow.
 
 ## Exit criteria
 
@@ -31,11 +31,10 @@ Playback leaves the desktop.
 
 ## Learning note
 
-DLNA/UPnP discovery; the Cast protocol; transcoding versus remuxing; WebRTC data channels; clock synchronisation and drift correction.
+DLNA/UPnP discovery; the Cast protocol; transcoding versus remuxing; a sealed connection from a shared secret; clock synchronisation and drift correction.
 
 ---
 
 <!-- subtask log: appended during the phase -->
 
 ## Work log
-

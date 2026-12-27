@@ -1507,7 +1507,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 
 **Goal.** Playback leaves the desktop.
 
-**Deliverables.** **DLNA/UPnP renderer discovery** and casting, with the app as a full remote (transport controls, seek, track selection). **Chromecast** support via the Cast protocol, with transcoding through FFmpeg where the receiver doesn't support the source codec. A local HTTP serving layer so a cast device can pull from the torrent stream. **Watch Together**: synchronised playback with a friend, via a minimal relay (WebRTC data channel with a public signalling fallback, or a tiny optional self-hosted relay — no mandatory server), with play/pause/seek sync, drift correction, and text chat. A join-by-link or join-by-code flow.
+**Deliverables.** **DLNA/UPnP renderer discovery** and casting, with the app as a full remote (transport controls, seek, track selection). **Chromecast** support via the Cast protocol, with conversion by the shipped libmpv where the receiver doesn't support the source (ADR-0070), and only then. A local HTTP serving layer so a cast device can pull from the torrent stream. **Watch Together**: synchronised playback with a friend, directly between the two PCs, or by a tiny optional self-hosted relay when no way between them is open (ADR-0071; no mandatory server), with play/pause/seek sync, drift correction, and text chat. A join-by-link or join-by-code flow.
 
 **Exit criteria.**
 - [ ] Casting works to at least one real DLNA renderer and one Chromecast.
@@ -1516,7 +1516,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 - [ ] Watch Together degrades gracefully when a peer disconnects.
 - [ ] No mandatory server component was introduced.
 
-**Learning note.** DLNA/UPnP discovery; the Cast protocol; transcoding versus remuxing; WebRTC data channels; clock synchronisation and drift correction.
+**Learning note.** DLNA/UPnP discovery; the Cast protocol; transcoding versus remuxing; a sealed connection from a shared secret; clock synchronisation and drift correction.
 
 ---
 
@@ -1798,6 +1798,15 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 ## Amendments
 
 Every change to this document is recorded here: date, section, what changed, ADR.
+
+### spec_version 4.16.0 — 2026-12-27 (another screen, and a friend)
+
+Minor: how two deliverables are built; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A56 | §15 Phase 27 | **The shipped libmpv converts what a screen cannot play**, not a separate FFmpeg: its encoders are already in the installer, and 2.9 MB is all the room there is. The file is sent as it is whenever the device takes it, and the page says why when it is not. | [0070](docs/adr/0070-another-screen.md) |
+| A57 | §15 Phase 27 | **Watch Together is a direct, sealed connection between the two PCs**, with the router asked to open the door, or a tiny relay anybody can run. No WebRTC: it adds megabytes and servers run by others, and a code can carry the addresses itself. | [0071](docs/adr/0071-watching-together.md) |
 
 ### spec_version 4.15.0 — 2026-12-27 (where else to watch)
 

@@ -4,7 +4,7 @@
 standing rules. `SPEC.md` is the constitution, but you do *not* re-read it end to
 end — see the session start ritual below.**
 
-*Synced against `SPEC.md` spec_version **4.15.0**. When `SPEC.md` is amended, resync
+*Synced against `SPEC.md` spec_version **4.16.0**. When `SPEC.md` is amended, resync
 this file in the same commit; a stale line here is worse than a stale line anywhere
 else, because this one loads into every session.*
 
@@ -353,6 +353,12 @@ is fetched. MyAnimeList's list is a file read in; AniList is kept in step both w
 **Where else to watch** (ADR-0069): a title's page lists the services showing it in this country, from TMDB with the profile's
 own key (named as JustWatch's list), and pages a person's own add-on names. Opened in the browser; the app names none.
 
+**Another screen, and a friend** (ADR-0070, ADR-0071): a film goes to a DLNA television or a Chromecast as it is whenever the
+device takes it, else converted by the shipped libmpv with the reason shown; it is served to that one device only, and its state
+takes the player's place, so every control is the one there is. Live channels are not sent. Watch Together is a sealed connection
+between two PCs (the code holds the secret and the addresses; the router is asked to open a door; `sinephile-relay` is optional and
+never named): each plays their own copy, nothing of the film is sent, and a room and casting exclude each other.
+
 **TMDB is optional, and no key ever ships** (ADR-0013, ADR-0027). The app is fully
 functional on the offline IMDb + MovieLens catalogue with no key. Each user supplies
 their **own** key, per profile, in settings, under their own acceptance of TMDB's
@@ -484,6 +490,7 @@ src/                     React frontend
                          search, downloads, settings
 crates/                  extracted, independently testable crates
   tiers/  persistence/  filename-parser/  subtitle-align/  source-protocol/
+  cast/  together/       another screen; watching with a friend (Phase 27)
 tools/prepush/           every pre-push check; pushes only if all pass
 tools/guard/             posture guard + secret scanner
 tools/doctor/            prerequisite checks
