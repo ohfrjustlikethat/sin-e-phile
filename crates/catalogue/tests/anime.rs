@@ -1,733 +1,486 @@
-//! AniList → catalogue ingestion.
+//! What is anime (ADR-0072): Wikidata's list put on the catalogue by number, what was matched by name before it put right,
+//! and AniList asked only about what was opened or is followed.
 //!
-//! Every SQL statement in `anime.rs` runs against a migrated database here
-//! (ADR-0026's standing requirement), and the matcher's refusals are asserted as
-//! outcomes rather than treated as absence — which is what exit criterion E5
-//! measures.
+//! Every statement of `AnimeRepository` runs against a migrated database here (ADR-0026).
 
-use std::sync::Arc;
+use std::io::Write;
+use std::path::Path;
+use std::sync::Mutex;
 
-use sinephile_catalogue::{anime, Job};
-use sinephile_metadata_api::{AniList, FakeTransport, Response, Transport};
+use sinephile_catalogue::{anime, repair};
+use sinephile_metadata_api::transport::ResponseFuture;
+use sinephile_metadata_api::wikipedia::Wikipedia;
+use sinephile_metadata_api::{AniList, FakeTransport, Request, Response, Transport};
+use sinephile_persistence::repositories::EpisodeRepository;
 use sinephile_persistence::Db;
 
-async fn db() -> (tempfile::TempDir, Db) {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let db = Db::open_in(dir.path()).await.expect("open");
-    (dir, db)
+/// Wikidata, answering each of the five questions with the rows it is given.
+#[derive(Default)]
+struct Wikidata {
+    /// (imdb, anilist, mal, language)
+    numbered: Vec<(&'static str, &'static str, &'static str, &'static str)>,
+    classed: Vec<&'static str>,
+    /// (imdb, anilist, part)
+    seasons: Vec<(&'static str, &'static str, &'static str)>,
+    /// (imdb, is, name)
+    names: Vec<(&'static str, &'static str, &'static str)>,
+    asked: Mutex<usize>,
 }
 
-/// Put a catalogue item in with its normalised title already written, the way
-/// `ingest normalise` leaves it.
-async fn item(db: &Db, kind: &str, title: &str, year: Option<i64>) -> i64 {
+fn row(said: &[(&str, &str)]) -> serde_json::Value {
+    said.iter()
+        .filter(|(_, v)| !v.is_empty())
+        .map(|(k, v)| ((*k).to_owned(), serde_json::json!({ "value": v })))
+        .collect::<serde_json::Map<_, _>>()
+        .into()
+}
+
+impl Transport for Wikidata {
+    fn send(&self, request: Request) -> ResponseFuture<'_> {
+        *self.asked.lock().unwrap() += 1;
+        let url = url::Url::parse(&request.url).unwrap();
+        let query = url.query_pairs().find(|(k, _)| k == "query").unwrap().1;
+        let rows: Vec<_> = if query.contains("?part") {
+            let of =
+                |(i, a, p): &(&str, &str, &str)| row(&[("imdb", i), ("anilist", a), ("part", p)]);
+            self.seasons.iter().map(of).collect()
+        } else if query.contains("?is") && !query.contains("NOT EXISTS") {
+            let of =
+                |(i, is, n): &(&str, &str, &str)| row(&[("imdb", i), ("is", is), ("value", n)]);
+            self.names.iter().map(of).collect()
+        } else if query.contains("?is") {
+            Vec::new()
+        } else if query.contains("?class") {
+            self.classed.iter().map(|i| row(&[("imdb", i)])).collect()
+        } else {
+            let of = |(i, a, m, l): &(&str, &str, &str, &str)| {
+                row(&[("imdb", i), ("anilist", a), ("mal", m), ("language", l)])
+            };
+            self.numbered.iter().map(of).collect()
+        };
+        let body = serde_json::json!({ "results": { "bindings": rows } }).to_string();
+        Box::pin(async move { Ok(Response::new(200, body)) })
+    }
+}
+
+async fn title(db: &Db, kind: &str, name: &str, year: i64, imdb: &str, drawn: bool) -> i64 {
     let id: i64 = sqlx::query_scalar(
-        "INSERT INTO media_items (kind, primary_title, release_year) VALUES (?, ?, ?) RETURNING id",
+        "INSERT INTO media_items (kind, primary_title, sort_title, release_year) VALUES (?, ?, ?, ?) RETURNING id",
     )
     .bind(kind)
-    .bind(title)
+    .bind(name)
+    .bind(name)
     .bind(year)
     .fetch_one(db.pool())
     .await
-    .expect("insert item");
-
-    sqlx::query(
-        "INSERT INTO titles (media_item_id, title, variant, normalised) VALUES (?, ?, 'primary', ?)",
+    .unwrap();
+    let run = |sql: &'static str, value: String| {
+        let pool = db.pool();
+        async move {
+            sqlx::query(sql)
+                .bind(id)
+                .bind(value)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+    };
+    run(
+        "INSERT INTO external_ids (media_item_id, source, external_id) VALUES (?, 'imdb', ?)",
+        imdb.into(),
     )
-    .bind(id)
-    .bind(title)
-    .bind(sinephile_catalogue::matching::normalise(title))
-    .execute(db.pool())
-    .await
-    .expect("insert title");
-
+    .await;
+    run("INSERT INTO titles (media_item_id, variant, title, normalised) VALUES (?1, 'primary', ?2, lower(?2))", name.into()).await;
+    if drawn {
+        sqlx::query("INSERT OR IGNORE INTO genres (name) VALUES ('Animation')")
+            .execute(db.pool())
+            .await
+            .unwrap();
+        run("INSERT INTO media_genres (media_item_id, genre_id) SELECT ?1, id FROM genres WHERE name = ?2", "Animation".into()).await;
+    }
     id
 }
 
-/// One AniList page, as the GraphQL endpoint would return it.
-fn page(has_next: bool, media: &[String]) -> Response {
+async fn number(db: &Db, item: i64, source: &str, number: &str) {
+    sqlx::query("INSERT INTO external_ids (media_item_id, source, external_id, confidence) VALUES (?, ?, ?, 0.8)")
+        .bind(item)
+        .bind(source)
+        .bind(number)
+        .execute(db.pool())
+        .await
+        .unwrap();
+}
+
+/// (kind, number at AniList, number at MyAnimeList)
+async fn known(db: &Db, item: i64) -> (String, Option<String>, Option<String>) {
+    sqlx::query_as(
+        "SELECT m.kind, (SELECT external_id FROM external_ids WHERE media_item_id = m.id AND source = 'anilist'),
+                (SELECT external_id FROM external_ids WHERE media_item_id = m.id AND source = 'mal')
+           FROM media_items m WHERE m.id = ?",
+    )
+    .bind(item)
+    .fetch_one(db.pool())
+    .await
+    .unwrap()
+}
+
+fn is(
+    kind: &str,
+    anilist: Option<&str>,
+    mal: Option<&str>,
+) -> (String, Option<String>, Option<String>) {
+    (
+        kind.into(),
+        anilist.map(str::to_owned),
+        mal.map(str::to_owned),
+    )
+}
+
+fn basics(dir: &Path, rows: &[(&str, &str)]) {
+    let file = std::fs::File::create(dir.join("title.basics.tsv.gz")).unwrap();
+    let mut out = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+    writeln!(out, "tconst\ttitleType\tprimaryTitle").unwrap();
+    for (imdb, kind) in rows {
+        writeln!(out, "{imdb}\t{kind}\tSomething").unwrap();
+    }
+    out.finish().unwrap();
+}
+
+#[tokio::test]
+async fn a_title_is_anime_by_its_number_and_never_by_its_name() {
+    let (dir, db) = (tempfile::tempdir().unwrap(), Db::in_memory().await.unwrap());
+    let drawn = title(&db, "series", "Harbour", 2013, "tt9000001", true).await;
+    let acted = title(&db, "film", "Harbour", 2013, "tt9000002", false).await;
+    let film = title(&db, "film", "Night Ferry", 2001, "tt9000003", true).await;
+    let episode = title(&db, "episode", "Harbour, part one", 2014, "tt9000004", true).await;
+    let there = Wikidata {
+        numbered: vec![
+            ("tt9000003", "70", "71", "ko"),
+            ("tt9000004", "80", "", ""),
+            ("tt9999999", "90", "", ""),
+        ],
+        classed: vec!["tt9000001"],
+        seasons: vec![("tt9000001", "502", "2"), ("tt9000001", "501", "1")],
+        names: vec![
+            ("tt9000001", "native", "港"),
+            ("tt9000001", "also", "Minato"),
+            ("tt9000001", "english", "HARBOUR"),
+        ],
+        ..Wikidata::default()
+    };
+    let wiki = Wikipedia::unhurried(&there);
+    let did = anime::list(&db, dir.path(), &wiki, 20_000).await.unwrap();
+    assert_eq!((did.held, did.numbered, did.gained, did.lost), (2, 2, 2, 0));
+
+    // A show whose seasons are apart there takes the first one's number, and a film stays a film.
+    assert_eq!(
+        known(&db, drawn).await,
+        is("anime_series", Some("501"), None)
+    );
+    assert_eq!(
+        known(&db, film).await,
+        is("anime_film", Some("70"), Some("71"))
+    );
+    assert_eq!(known(&db, acted).await, is("film", None, None));
+    assert_eq!(known(&db, episode).await, is("episode", None, None));
+    let language: Option<String> =
+        sqlx::query_scalar("SELECT original_language FROM media_items WHERE id = ?")
+            .bind(film)
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+    assert_eq!(language.as_deref(), Some("ko"));
+
+    // Its names are left to be made searchable, and one it has already is not there twice.
+    let names: Vec<(String, String)> = sqlx::query_as(
+        "SELECT variant, title FROM titles WHERE media_item_id = ? AND normalised IS NULL ORDER BY id",
+    )
+    .bind(drawn)
+    .fetch_all(db.pool())
+    .await
+    .unwrap();
+    let said: Vec<(&str, &str)> = names
+        .iter()
+        .map(|(v, t)| (v.as_str(), t.as_str()))
+        .collect();
+    assert_eq!(said, [("native", "港"), ("alternative", "Minato")]);
+}
+
+#[tokio::test]
+async fn the_first_list_puts_right_what_names_had_matched() {
+    let (dir, db) = (tempfile::tempdir().unwrap(), Db::in_memory().await.unwrap());
+    // A film everybody knows, taken for a cartoon of its name; a drawn film that was made a series, and is not in the list;
+    // an anime with somebody else's number; and a manga, whose number is not of this.
+    let famous = title(&db, "anime_series", "Rhapsody", 2018, "tt9000001", false).await;
+    let drawn = title(&db, "anime_series", "The Egg", 1985, "tt9000002", true).await;
+    let listed = title(&db, "anime_series", "Low Tide", 2003, "tt9000003", false).await;
+    let manga = title(&db, "manga_chapter", "Low Tide", 2001, "tt9000004", false).await;
+    for (item, anilist) in [(famous, "10"), (drawn, "20"), (listed, "30"), (manga, "40")] {
+        number(&db, item, "anilist", anilist).await;
+        number(&db, item, "mal", anilist).await;
+    }
+    basics(
+        dir.path(),
+        &[
+            ("tt9000001", "movie"),
+            ("tt9000002", "video"),
+            ("tt9000003", "tvMiniSeries"),
+            ("tt9000005", "movie"),
+        ],
+    );
+    let there = Wikidata {
+        numbered: vec![("tt9000003", "33", "", "ja")],
+        ..Wikidata::default()
+    };
+    let wiki = Wikipedia::unhurried(&there);
+    let did = anime::list(&db, dir.path(), &wiki, 20_000).await.unwrap();
+    assert_eq!((did.held, did.gained, did.lost), (1, 0, 1));
+    assert_eq!(known(&db, famous).await, is("film", None, None));
+    assert_eq!(known(&db, drawn).await, is("anime_film", None, None));
+    assert_eq!(
+        known(&db, listed).await,
+        is("anime_series", Some("33"), None)
+    );
+    assert_eq!(
+        known(&db, manga).await,
+        is("manga_chapter", Some("40"), Some("40"))
+    );
+
+    // Afterwards what AniList itself said of a title stands, and nothing reads IMDb's file again.
+    number(&db, drawn, "anilist", "21").await;
+    std::fs::write(
+        dir.path().join("title.basics.tsv.gz"),
+        b"not a file to read",
+    )
+    .unwrap();
+    let did = anime::list(&db, dir.path(), &wiki, 20_007).await.unwrap();
+    assert_eq!((did.gained, did.lost), (0, 0));
+    assert_eq!(known(&db, drawn).await, is("anime_film", Some("21"), None));
+}
+
+#[tokio::test]
+async fn nothing_is_read_again_where_there_is_no_anime_to_put_right() {
+    let (dir, db) = (tempfile::tempdir().unwrap(), Db::in_memory().await.unwrap());
+    title(&db, "film", "Rhapsody", 2018, "tt9000001", false).await;
+    // No file is there, and none is fetched.
+    assert_eq!(repair::anime_shapes(&db, dir.path()).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn one_number_is_the_first_made_title_s_and_goes_where_the_list_says() {
+    let (dir, db) = (tempfile::tempdir().unwrap(), Db::in_memory().await.unwrap());
+    let abroad = title(&db, "series", "Ferry Z", 1996, "tt9000001", true).await;
+    let at_home = title(&db, "series", "Ferry Z", 1989, "tt9000002", true).await;
+    let there = Wikidata {
+        numbered: vec![("tt9000001", "813", "", ""), ("tt9000002", "813", "", "")],
+        ..Wikidata::default()
+    };
+    let wiki = Wikipedia::unhurried(&there);
+    let did = anime::list(&db, dir.path(), &wiki, 20_000).await.unwrap();
+    assert_eq!((did.held, did.numbered), (2, 1));
+    assert_eq!(
+        known(&db, at_home).await,
+        is("anime_series", Some("813"), None)
+    );
+    assert_eq!(known(&db, abroad).await, is("anime_series", None, None));
+
+    // Wikidata thinks again: the number is another's, whoever holds it.
+    let there = Wikidata {
+        numbered: vec![("tt9000001", "813", "", "")],
+        ..Wikidata::default()
+    };
+    let wiki = Wikipedia::unhurried(&there);
+    anime::list(&db, dir.path(), &wiki, 20_007).await.unwrap();
+    assert_eq!(
+        known(&db, abroad).await,
+        is("anime_series", Some("813"), None)
+    );
+    assert_eq!(known(&db, at_home).await, is("anime_series", None, None));
+}
+
+#[tokio::test]
+async fn the_list_is_asked_for_once_a_week_and_an_empty_one_is_none() {
+    let (dir, db) = (tempfile::tempdir().unwrap(), Db::in_memory().await.unwrap());
+    let harbour = title(&db, "anime_series", "Harbour", 2013, "tt9000001", false).await;
+    number(&db, harbour, "anilist", "5").await;
+    basics(dir.path(), &[("tt9000001", "tvSeries")]);
+    let nothing = Wikidata::default();
+    let wiki = Wikipedia::unhurried(&nothing);
+    assert!(anime::keep_current(&db, dir.path(), &wiki, 20_000)
+        .await
+        .is_err());
+    assert_eq!(
+        known(&db, harbour).await,
+        is("anime_series", Some("5"), None)
+    );
+    assert!(
+        anime::due(&db, 20_000).await.unwrap(),
+        "asked again at the next check"
+    );
+
+    let there = Wikidata {
+        numbered: vec![("tt9000001", "7", "", "")],
+        ..Wikidata::default()
+    };
+    let wiki = Wikipedia::unhurried(&there);
+    let run = |today| anime::keep_current(&db, dir.path(), &wiki, today);
+    assert!(run(20_000).await.unwrap().is_some());
+    assert_eq!(*there.asked.lock().unwrap(), 5);
+    assert!(run(20_006).await.unwrap().is_none());
+    assert_eq!(
+        *there.asked.lock().unwrap(),
+        5,
+        "nothing is asked in between"
+    );
+    assert!(run(20_007).await.unwrap().is_some());
+    // A clock that was put back does not stop it for years.
+    assert!(run(19_000).await.unwrap().is_some());
+}
+
+fn found(id: i64, name: &str, year: i64, format: &str) -> Response {
     Response::new(
         200,
         format!(
-            r#"{{"data":{{"Page":{{"pageInfo":{{"hasNextPage":{has_next}}},"media":[{}]}}}}}}"#,
-            media.to_vec().join(",")
+            r#"{{"data":{{"Media":{{"id":{id},"idMal":{},"title":{{"romaji":"{name}","english":null,"native":"港の灯"}},"format":"{format}","status":"RELEASING","episodes":null,"seasonYear":{year},"nextAiringEpisode":null,"countryOfOrigin":"JP"}}}}}}"#,
+            id + 1
         ),
     )
 }
 
-fn media(
-    id: i64,
-    id_mal: Option<i64>,
-    romaji: &str,
-    english: &str,
-    native: &str,
-    format: &str,
-    year: Option<i64>,
-) -> String {
-    let id_mal = id_mal.map(|m| m.to_string()).unwrap_or("null".into());
-    let year = year.map(|y| y.to_string()).unwrap_or("null".into());
-    format!(
-        r#"{{"id":{id},"idMal":{id_mal},"title":{{"romaji":"{romaji}","english":"{english}","native":"{native}"}},"format":"{format}","status":"FINISHED","episodes":26,"seasonYear":{year},"nextAiringEpisode":null,"countryOfOrigin":"JP"}}"#
-    )
-}
-
-/// A client owning the fake, plus the handle that records what it was asked.
-fn client(transport: FakeTransport) -> Arc<dyn Transport> {
-    Arc::new(transport)
-}
-
 #[tokio::test]
-async fn a_scheduled_episode_is_known_before_it_is_listed() {
-    // ADR-0030, Phase 11: AniList says episode 7 airs at a time; nothing in `episodes`
-    // knows of it, and the series page must still be able to say so.
-    let (_dir, db) = db().await;
-    let frieren = item(&db, "series", "Frieren", Some(2023)).await;
-    let airing = media(
-        2,
-        None,
-        "Sousou no Frieren",
-        "Frieren",
-        "葬送のフリーレン",
-        "TV",
-        Some(2023),
-    )
-    .replace(r#""status":"FINISHED""#, r#""status":"RELEASING""#)
-    .replace(
-        r#""nextAiringEpisode":null"#,
-        r#""nextAiringEpisode":{"airingAt":1794200000,"timeUntilAiring":190400,"episode":7}"#,
-    );
-    let transport = FakeTransport::new();
-    transport.push(page(false, &[airing]));
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-    job.finish().await.expect("finish");
-
-    let next = sinephile_persistence::repositories::EpisodeRepository::new(&db)
-        .next_airing(frieren)
-        .await
-        .unwrap();
-    assert_eq!(next, Some((7, 1_794_200_000)));
-}
-
-#[tokio::test]
-async fn a_matched_title_is_promoted_and_carries_both_ids() {
-    let (_dir, db) = db().await;
-    let bebop = item(&db, "series", "Cowboy Bebop", Some(1998)).await;
-
-    let transport = FakeTransport::new();
-    transport.push(page(
-        false,
-        &[media(
-            1,
-            Some(1),
-            "Cowboy Bebop",
-            "Cowboy Bebop",
-            "カウボーイビバップ",
-            "TV",
-            Some(1998),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    let report = anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-    job.finish().await.expect("finish");
-
-    assert_eq!(report.seen, 1);
-    assert_eq!(report.matched, 1, "an exact title and year should match");
-
-    // The kind is the whole point: IMDb cannot tell anime from any other animation.
-    let kind: String = sqlx::query_scalar("SELECT kind FROM media_items WHERE id = ?")
-        .bind(bebop)
-        .fetch_one(db.pool())
-        .await
-        .expect("kind");
-    assert_eq!(kind, "anime_series");
-    // Made in Japan: the original soundtrack is Japanese, which is what tells a dub
-    // from the original on the detail page (Phase 9).
-    let original: Option<String> =
-        sqlx::query_scalar("SELECT original_language FROM media_items WHERE id = ?")
-            .bind(bebop)
-            .fetch_one(db.pool())
-            .await
-            .unwrap();
-    assert_eq!(original.as_deref(), Some("ja"));
-
-    // MAL's id comes free with AniList's, and nothing else supplies one.
-    let ids: Vec<(String, String)> = sqlx::query_as(
-        "SELECT source, external_id FROM external_ids WHERE media_item_id = ? ORDER BY source",
-    )
-    .bind(bebop)
-    .fetch_all(db.pool())
-    .await
-    .expect("ids");
-    assert_eq!(
-        ids,
-        vec![
-            ("anilist".to_string(), "1".to_string()),
-            ("mal".to_string(), "1".to_string())
-        ]
-    );
-
-    // The native title is written as an asserted fact, with a normalised form — a
-    // NULL one would be invisible to every later match.
-    let native: (String, Option<String>) = sqlx::query_as(
-        "SELECT title, normalised FROM titles WHERE media_item_id = ? AND variant = 'native'",
-    )
-    .bind(bebop)
-    .fetch_one(db.pool())
-    .await
-    .expect("native title");
-    assert_eq!(native.0, "カウボーイビバップ");
-    assert!(
-        native.1.is_some(),
-        "a title written now must be matchable now"
-    );
-}
-
-#[tokio::test]
-async fn a_film_becomes_anime_film_not_anime_series() {
-    let (_dir, db) = db().await;
-    let id = item(&db, "film", "Akira", Some(1988)).await;
-
-    let transport = FakeTransport::new();
-    transport.push(page(
-        false,
-        &[media(
-            47,
-            Some(47),
-            "Akira",
-            "Akira",
-            "アキラ",
-            "MOVIE",
-            Some(1988),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-
-    let kind: String = sqlx::query_scalar("SELECT kind FROM media_items WHERE id = ?")
-        .bind(id)
-        .fetch_one(db.pool())
-        .await
-        .expect("kind");
-    assert_eq!(
-        kind, "anime_film",
-        "format MOVIE decides this, not the title"
-    );
-}
-
-#[tokio::test]
-async fn two_equally_good_candidates_are_refused_rather_than_guessed() {
-    // The real catalogue has 568 items normalising to "home" and 486 to "alone".
-    // Picking one would be wrong hundreds of times and would record each as a fact.
-    let (_dir, db) = db().await;
-    // Both series, both 2004: nothing distinguishes them, so nothing may choose.
-    item(&db, "series", "Monster", Some(2004)).await;
-    item(&db, "series", "Monster", Some(2004)).await;
-
-    let transport = FakeTransport::new();
-    transport.push(page(
-        false,
-        &[media(
-            19,
-            Some(19),
-            "Monster",
-            "Monster",
-            "モンスター",
-            "TV",
-            Some(2004),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    let report = anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-
-    assert_eq!(report.matched, 0);
-    assert_eq!(report.ambiguous, 1);
-    assert_eq!(report.unmatched.len(), 1, "E5 hand-checks these by name");
-
-    // Nothing was written. An ambiguous match that promoted one of the two would be
-    // invisible afterwards.
-    let promoted: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE kind LIKE 'anime%'")
-            .fetch_one(db.pool())
-            .await
-            .expect("count");
-    assert_eq!(promoted, 0);
-}
-
-#[tokio::test]
-async fn several_spellings_of_one_title_are_one_candidate_not_several() {
-    // The catalogue carries a title row per spelling, and all of them normalise to the
-    // same key. Counting rows rather than items made Death Note, One Piece, Naruto and
-    // Attack on Titan all "ambiguous" against themselves — 97 of 250 refusals.
-    let (_dir, db) = db().await;
-    let id = item(&db, "series", "Death Note", Some(2006)).await;
-    for spelling in ["DEATH NOTE", "Death note", "Death-Note"] {
-        sqlx::query(
-            "INSERT INTO titles (media_item_id, title, variant, normalised)
-             VALUES (?, ?, 'alternative', ?)",
-        )
-        .bind(id)
-        .bind(spelling)
-        .bind(sinephile_catalogue::matching::normalise(spelling))
+async fn a_new_drawn_show_is_asked_about_when_it_is_opened_and_believed_only_if_it_is_the_same() {
+    let db = Db::in_memory().await.unwrap();
+    let new = title(&db, "series", "Harbour Lights", 2026, "tt9000001", true).await;
+    let acted = title(&db, "series", "Harbour Lights", 2026, "tt9000002", false).await;
+    let english = title(&db, "series", "Harbour Lights", 2026, "tt9000003", true).await;
+    sqlx::query("UPDATE media_items SET original_language = 'en' WHERE id = ?")
+        .bind(english)
         .execute(db.pool())
         .await
-        .expect("insert spelling");
+        .unwrap();
+
+    let there = FakeTransport::new();
+    let anilist = AniList::new(&there).await;
+    // Not drawn, or made in English: AniList is not even asked.
+    assert!(!anime::meet(&db, &anilist, acted).await.unwrap());
+    assert!(!anime::meet(&db, &anilist, english).await.unwrap());
+    assert!(there.requests.lock().unwrap().is_empty());
+
+    // Something else of a like name, the same name years apart, and a film of it, are not it.
+    for other in [
+        found(4, "Harbour Lights Special", 2026, "TV"),
+        found(4, "Harbour Lights", 1991, "TV"),
+        found(4, "Harbour Lights", 2026, "MOVIE"),
+    ] {
+        there.push(other);
+        assert!(!anime::meet(&db, &anilist, new).await.unwrap());
     }
+    assert_eq!(known(&db, new).await, is("series", None, None));
 
-    let transport = FakeTransport::new();
-    transport.push(page(
-        false,
-        &[media(
-            1535,
-            Some(1535),
-            "DEATH NOTE",
-            "Death Note",
-            "DEATH NOTE",
-            "TV",
-            Some(2006),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    let report = anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-
+    there.push(found(4, "Harbour Lights", 2026, "TV"));
+    assert!(anime::meet(&db, &anilist, new).await.unwrap());
     assert_eq!(
-        report.matched, 1,
-        "four spellings of one item are one candidate"
+        known(&db, new).await,
+        is("anime_series", Some("4"), Some("5"))
     );
-    assert_eq!(report.ambiguous, 0);
-}
-
-#[tokio::test]
-async fn the_anilist_format_breaks_a_tie_it_cannot_create() {
-    // "Naruto" is one series and two unrelated films with no year at all. AniList says
-    // TV, and that is a fact we already hold rather than a preference.
-    let (_dir, db) = db().await;
-    let series = item(&db, "series", "Naruto", Some(2002)).await;
-    item(&db, "film", "Naruto", None).await;
-    item(&db, "film", "Naruto", None).await;
-
-    let transport = FakeTransport::new();
-    transport.push(page(
-        false,
-        &[media(
-            20,
-            Some(20),
-            "NARUTO",
-            "Naruto",
-            "NARUTO",
-            "TV",
-            Some(2002),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    let report = anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-
-    assert_eq!(report.matched, 1);
-    let claimed: i64 = sqlx::query_scalar(
-        "SELECT media_item_id FROM external_ids WHERE source = 'anilist' AND external_id = '20'",
+    let native: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM titles WHERE media_item_id = ? AND variant = 'native' AND title = '港の灯'",
     )
+    .bind(new)
     .fetch_one(db.pool())
     .await
-    .expect("claimed");
-    assert_eq!(claimed, series, "the series, not either film");
+    .unwrap();
+    assert_eq!(native, 1);
+
+    // Known now, it is not asked about again; and its number is nobody else's.
+    let asked = there.requests.lock().unwrap().len();
+    assert!(!anime::meet(&db, &anilist, new).await.unwrap());
+    assert_eq!(there.requests.lock().unwrap().len(), asked);
+    let twin = title(&db, "series", "Harbour Lights", 2026, "tt9000004", true).await;
+    there.push(found(4, "Harbour Lights", 2026, "TV"));
+    assert!(!anime::meet(&db, &anilist, twin).await.unwrap());
+    assert_eq!(known(&db, twin).await, is("series", None, None));
 }
 
 #[tokio::test]
-async fn the_format_cannot_break_a_tie_between_two_of_the_same_shape() {
-    // Two films, and AniList says MOVIE. The shape agrees with both, so it settles
-    // nothing and the refusal stands.
-    let (_dir, db) = db().await;
-    item(&db, "film", "Gamera", Some(1995)).await;
-    item(&db, "film", "Gamera", Some(1995)).await;
-
-    let transport = FakeTransport::new();
-    transport.push(page(
-        false,
-        &[media(
-            999,
-            None,
-            "Gamera",
-            "Gamera",
-            "\\u30ac\\u30e1\\u30e9",
-            "MOVIE",
-            Some(1995),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    let report = anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-
-    assert_eq!(report.matched, 0);
-    assert_eq!(report.ambiguous, 1);
-}
-
-#[tokio::test]
-async fn a_second_season_does_not_overwrite_the_first() {
-    // AniList lists every season separately; IMDb lists one series, dated by its
-    // FIRST air year. So "Fruits Basket 2nd Season" (2020) season-strips onto IMDb's
-    // "Fruits Basket" (2019), one year apart and so inside the year tolerance —
-    // correctly, it is the same show.
-    //
-    // But the schema holds one AniList id per item, so a naive write would replace
-    // season 1's id AND add season 2's name as another romaji title of the series.
-    //
-    // (Seasons further apart never get here: Attack on Titan's season 2 is four years
-    // after its first, and the year rule refuses it before this check is reached.)
-    let (_dir, db) = db().await;
-    let id = item(&db, "series", "Fruits Basket", Some(2019)).await;
-
-    let transport = FakeTransport::new();
-    // FakeTransport pops from the end, so the first page is queued last.
-    transport.push(page(
-        false,
-        &[media(
-            110354,
-            Some(39533),
-            "Fruits Basket 2nd Season",
-            "Fruits Basket 2nd Season",
-            "フルーツバスケット 2nd season",
-            "TV",
-            Some(2020),
-        )],
-    ));
-    transport.push(page(
-        true,
-        &[media(
-            105334,
-            Some(38680),
-            "Fruits Basket",
-            "Fruits Basket",
-            "フルーツバスケット",
-            "TV",
-            Some(2019),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    let report = anime::ingest(&mut job, anilist, Some(2), None)
-        .await
-        .expect("ingest");
-
-    assert_eq!(report.matched, 1);
-    assert_eq!(
-        report.already_claimed, 1,
-        "season 2 resolves, but cannot claim"
-    );
-
-    let anilist_id: String = sqlx::query_scalar(
-        "SELECT external_id FROM external_ids WHERE media_item_id = ? AND source = 'anilist'",
-    )
-    .bind(id)
-    .fetch_one(db.pool())
-    .await
-    .expect("id");
-    assert_eq!(anilist_id, "105334", "the popular entry keeps the mapping");
-
-    let romaji: Vec<String> = sqlx::query_scalar(
-        "SELECT title FROM titles WHERE media_item_id = ? AND variant = 'romaji'",
-    )
-    .bind(id)
-    .fetch_all(db.pool())
-    .await
-    .expect("romaji");
-    assert_eq!(
-        romaji,
-        vec!["Fruits Basket".to_string()],
-        "season 2 must not add itself as another name for the series"
-    );
-}
-
-#[tokio::test]
-async fn a_year_conflict_is_reported_separately_from_absence() {
-    // Same title, wrong decade: almost always a different entry in a franchise, and a
-    // different problem from a title the catalogue has never heard of.
-    let (_dir, db) = db().await;
-    item(&db, "series", "Fullmetal Alchemist", Some(2003)).await;
-
-    let transport = FakeTransport::new();
-    transport.push(page(
-        false,
-        &[media(
-            5114,
-            Some(5114),
-            "Fullmetal Alchemist",
-            "Fullmetal Alchemist",
-            "鋼の錬金術師",
-            "TV",
-            Some(2009),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    let report = anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-
-    assert_eq!(report.matched, 0);
-    assert_eq!(report.year_conflict, 1);
-    assert_eq!(
-        report.not_in_catalogue, 0,
-        "it IS in the catalogue, as a different entry"
-    );
-}
-
-#[tokio::test]
-async fn an_interrupted_run_resumes_at_the_next_page() {
-    let (_dir, db) = db().await;
-    item(&db, "series", "Cowboy Bebop", Some(1998)).await;
-    item(&db, "film", "Akira", Some(1988)).await;
-
-    // First run: one page, then the transport runs dry, which fails the step.
-    let transport = FakeTransport::new();
-    transport.push(page(
-        true,
-        &[media(
-            1,
-            Some(1),
-            "Cowboy Bebop",
-            "Cowboy Bebop",
-            "カウボーイビバップ",
-            "TV",
-            Some(1998),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    let first = anime::ingest(&mut job, anilist, None, None).await;
-    assert!(first.is_err(), "running out of pages mid-run is a failure");
-
-    // Second run: the checkpoint says page 1 is done, so this must ask for page 2.
-    let transport = FakeTransport::new();
-    transport.push(page(
-        false,
-        &[media(
-            47,
-            Some(47),
-            "Akira",
-            "Akira",
-            "アキラ",
-            "MOVIE",
-            Some(1988),
-        )],
-    ));
-    let requests = Arc::clone(&transport.requests);
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("resume");
-    assert!(job.is_resuming().await.expect("resuming"));
-    let report = anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-
-    assert_eq!(report.seen, 1, "page 1 is not re-fetched");
-    let body = requests.lock().expect("lock")[0]
-        .body
-        .clone()
-        .expect("graphql body");
-    assert!(
-        body.contains(r#""page":2"#),
-        "resumed at page 2, got: {body}"
-    );
-}
-
-#[tokio::test]
-async fn every_unmatched_entry_is_written_to_the_hand_check_file() {
-    // E5 hand-checks fifty titles. A count in a terminal that has since scrolled away
-    // is not something anyone can check, so the list is a file.
-    let (_dir, db) = db().await;
-    item(&db, "series", "Monster", Some(2004)).await;
-    item(&db, "series", "Monster", Some(2004)).await;
-
-    let out = _dir.path().join("unmatched.tsv");
-    let transport = FakeTransport::new();
-    transport.push(page(
-        false,
-        &[media(
-            19,
-            Some(19),
-            "Monster",
-            "Monster",
-            "モンスター",
-            "TV",
-            Some(2004),
-        )],
-    ));
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    anime::ingest(&mut job, anilist, Some(1), Some(&out))
-        .await
-        .expect("ingest");
-
-    let written = std::fs::read_to_string(&out).expect("unmatched file");
-    let mut lines = written.lines();
-    assert_eq!(
-        lines.next().expect("header"),
-        "anilist_id\tromaji\tenglish\tnative\tyear\tformat\treason"
-    );
-    let row = lines.next().expect("one unmatched row");
-    let fields: Vec<&str> = row.split('\t').collect();
-    assert_eq!(fields[0], "19");
-    assert_eq!(fields[1], "Monster");
-    assert_eq!(
-        fields[3], "モンスター",
-        "the native form is what a human checks"
-    );
-    assert_eq!(fields[4], "2004");
-    assert!(fields[6].starts_with("ambiguous"), "got {:?}", fields[6]);
-    assert!(lines.next().is_none(), "one entry, one row");
-}
-
-#[tokio::test]
-async fn the_printed_sample_is_spread_not_truncated() {
-    // The sweep is year-ascending, so taking the first n unmatched entries samples the
-    // sweep order rather than the catalogue — every one of them from the 1950s.
-    let report = anime::Report {
-        unmatched: (0..100)
-            .map(|i| anime::Unmatched {
-                anilist_id: i,
-                romaji: format!("Title {i}"),
-                english: String::new(),
-                native: String::new(),
-                year: Some(1950 + i),
-                format: "TV".into(),
-                reason: "not in catalogue".into(),
-            })
-            .collect(),
-        ..Default::default()
+async fn a_show_airs_when_the_soonest_of_its_seasons_does() {
+    let (dir, db) = (tempfile::tempdir().unwrap(), Db::in_memory().await.unwrap());
+    let show = title(&db, "series", "Harbour", 2013, "tt9000001", true).await;
+    let ended = title(&db, "series", "Low Tide", 1998, "tt9000002", true).await;
+    let there = Wikidata {
+        numbered: vec![("tt9000002", "9", "", "")],
+        classed: vec!["tt9000001"],
+        seasons: vec![
+            ("tt9000001", "501", "1"),
+            ("tt9000001", "503", "3"),
+            ("tt9000001", "504", "4"),
+        ],
+        ..Wikidata::default()
     };
+    let wiki = Wikipedia::unhurried(&there);
+    anime::list(&db, dir.path(), &wiki, 20_000).await.unwrap();
 
-    let spread = report.unmatched_spread(5);
-    let ids: Vec<i64> = spread.iter().map(|u| u.anilist_id).collect();
-    assert_eq!(ids, vec![0, 20, 40, 60, 80]);
-
-    // Asking for more than there are returns everything, rather than panicking or
-    // repeating entries to pad the list.
-    assert_eq!(report.unmatched_spread(500).len(), 100);
-}
-
-#[tokio::test]
-async fn the_year_sweep_is_ordered_by_id_not_popularity() {
-    // Offset pagination is complete only while the ordering holds still, and popularity
-    // does not: an entry whose rank rises between page 4 being read and page 5 being
-    // requested moves onto page 4 and is never seen. Two popularity-ordered sweeps
-    // returned 14,737 and 14,344 entries with no code change between them. Ids do not
-    // move, so this is the difference between complete-by-construction and
-    // complete-if-nothing-changed — and it is one word in a query string.
-    let (_dir, db) = db().await;
-
-    let transport = FakeTransport::new();
-    transport.push(page(false, &[]));
-    let requests = Arc::clone(&transport.requests);
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    anime::ingest(&mut job, anilist, Some(1), None)
-        .await
-        .expect("ingest");
-
-    let body = requests.lock().expect("lock")[0]
-        .body
-        .clone()
-        .expect("graphql body");
-    assert!(body.contains("sort: ID"), "got {body}");
-    assert!(
-        !body.contains("POPULARITY"),
-        "a year sweep must not be popularity-ordered: {body}"
-    );
-}
-
-#[tokio::test]
-async fn a_finished_year_advances_to_the_next_one() {
-    // AniList refuses to paginate past 5,000 entries, so the sweep is partitioned by
-    // seasonYear. A year that runs out must move to the next one — NOT end the sweep,
-    // because most years before the 1960s are empty and stopping at the first empty
-    // year would stop at 1940.
-    let (_dir, db) = db().await;
-
-    let transport = FakeTransport::new();
-    // Queued last-first: two empty years in a row.
-    transport.push(page(false, &[]));
-    transport.push(page(false, &[]));
-    let requests = Arc::clone(&transport.requests);
-
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    anime::ingest(&mut job, anilist, Some(2), None)
-        .await
-        .expect("ingest");
-
-    let years: Vec<String> = requests
-        .lock()
-        .expect("lock")
-        .iter()
-        .map(|r| {
-            let body = r.body.clone().expect("graphql body");
-            let at = body
-                .find("\"seasonYear\":")
-                .expect("seasonYear in variables");
-            body[at + 13..].trim_end_matches('}').to_string()
-        })
-        .collect();
-    assert_eq!(years, vec!["1940".to_string(), "1941".to_string()]);
-}
-
-#[tokio::test]
-async fn max_pages_bounds_a_run() {
-    let (_dir, db) = db().await;
-    item(&db, "series", "Cowboy Bebop", Some(1998)).await;
-
-    let transport = FakeTransport::new();
-    transport.push(page(
-        true,
-        &[media(
-            1,
-            Some(1),
-            "Cowboy Bebop",
-            "Cowboy Bebop",
-            "カウボーイビバップ",
-            "TV",
-            Some(1998),
-        )],
+    let there = FakeTransport::new();
+    there.push(Response::new(
+        200,
+        r#"{"data":{"Page":{"media":[
+            {"id":9,"nextAiringEpisode":null},
+            {"id":501,"nextAiringEpisode":null},
+            {"id":504,"nextAiringEpisode":{"airingAt":1900000000,"timeUntilAiring":9,"episode":1}},
+            {"id":503,"nextAiringEpisode":{"airingAt":1800000000,"timeUntilAiring":5,"episode":7}}
+        ]}}}"#,
     ));
-    let requests = Arc::clone(&transport.requests);
+    let anilist = AniList::new(&there).await;
+    assert_eq!(
+        anime::airing(&db, &anilist, &[show, ended]).await.unwrap(),
+        1
+    );
+    let episodes = EpisodeRepository::new(&db);
+    assert_eq!(
+        episodes.next_airing(show).await.unwrap(),
+        Some((7, 1_800_000_000))
+    );
+    assert_eq!(episodes.next_airing(ended).await.unwrap(), None);
+    let asked = there.requests.lock().unwrap();
+    assert_eq!(asked.len(), 1, "every show in one question");
+    let body = asked[0].body.clone().unwrap_or_default();
+    assert!(body.contains("[501,503,504,9]"), "{body}");
+}
 
-    let anilist = Arc::new(AniList::owned(client(transport)).await);
-    let mut job = Job::begin(&db, "anilist").await.expect("begin");
-    // hasNextPage is true, so only the bound stops this — and the transport has just
-    // one response queued, so an unbounded run would error rather than pass.
-    let report = anime::ingest(&mut job, anilist, Some(1), None)
+#[tokio::test]
+async fn more_shows_than_one_question_holds_are_asked_about_in_several() {
+    let db = Db::in_memory().await.unwrap();
+    let mut shows = Vec::new();
+    for n in 1..=60 {
+        let show = title(
+            &db,
+            "anime_series",
+            "Harbour",
+            2000,
+            &format!("tt90001{n:02}"),
+            true,
+        )
+        .await;
+        number(&db, show, "anilist", &n.to_string()).await;
+        shows.push(show);
+    }
+    let there = FakeTransport::new();
+    let airs = |n: i64| {
+        Response::new(
+            200,
+            format!(
+                r#"{{"data":{{"Page":{{"media":[{{"id":{n},"nextAiringEpisode":{{"airingAt":1800000000,"timeUntilAiring":5,"episode":{n}}}}}]}}}}}}"#
+            ),
+        )
+    };
+    // The last pushed is the first answered.
+    there.push(airs(57));
+    there.push(airs(3));
+    let anilist = AniList::new(&there).await;
+    assert_eq!(anime::airing(&db, &anilist, &shows).await.unwrap(), 2);
+    let next = EpisodeRepository::new(&db)
+        .next_airing(shows[56])
         .await
-        .expect("ingest");
-
-    assert_eq!(report.seen, 1);
-    assert_eq!(requests.lock().expect("lock").len(), 1);
+        .unwrap();
+    assert_eq!(next, Some((57, 1_800_000_000)));
 }

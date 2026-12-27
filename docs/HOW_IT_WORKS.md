@@ -312,20 +312,18 @@ me." And who notices when you did not like it.
 
 ### The catalogue ✅ `Phase 4`
 
-**2,702,737 titles**, ingested from the IMDb datasets and AniList on this machine, with
+**2,702,737 titles**, ingested from the IMDb datasets on this machine, with
 **no API key of any kind** — 855,703 of them in a "core tier" that also carries cast,
-crew and alternative titles, plus 539,817 episodes and 7,391 anime cross-mapped to
-AniList and MyAnimeList.
+crew and alternative titles, plus 539,817 episodes and 6,245 anime, by Wikidata's list, with
+their numbers at AniList and MyAnimeList.
 
 The interesting part is not the size, it is what the pipeline refuses to do.
 
-**It refuses to guess.** Matching AniList to IMDb has no shared identifier — only
-titles and years — and the catalogue contains 568 items called `home` and 486 called
-`alone`. So when two candidates are equally good the matcher **reports the ambiguity
-rather than picking one**: a missed anime is a mildly worse listing, but a wrong one
-attaches *Fullmetal Alchemist*'s episodes to *Brotherhood* and nothing downstream ever
-notices. 187 entries are refused on those grounds and every refusal is written to a
-file for a human to check.
+**It refuses to guess.** The catalogue contains 568 items called `home` and 486 called
+`alone`, so what is anime is not decided by a name. Wikidata holds each title's number at
+IMDb beside its number at AniList, and those two are joined and nothing else (ADR-0072).
+It began otherwise: until Phase 27 AniList's list was matched by title and year, which
+made *Bohemian Rhapsody* a series, for a drawn music video of that name.
 
 **It refuses to be interrupted destructively.** Every stage is resumable, and a
 checkpoint is committed *in the same transaction as the work it describes* — so a

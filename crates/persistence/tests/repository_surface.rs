@@ -6139,3 +6139,88 @@ async fn nothing_to_read_is_among_what_is_watched() {
     }
     assert_eq!(profiles.rated_count(me).await.unwrap(), 1);
 }
+
+#[tokio::test]
+async fn anime_repository_surface() {
+    // ADR-0072 (migration 0053): what is anime, by its numbers. What each does in full: crates/catalogue/tests/anime.rs.
+    use sinephile_persistence::repositories::{AnimeEntry, AnimeRepository, ListedAnime};
+    let db = Db::in_memory().await.unwrap();
+    let media = MediaRepository::new(&db);
+    let show = media
+        .insert(&NewMediaItem::film("Harbour", 2013))
+        .await
+        .unwrap();
+    let other = media
+        .insert(&NewMediaItem::film("Low Tide", 1998))
+        .await
+        .unwrap();
+    for (item, imdb) in [(show, "tt9000001"), (other, "tt9000002")] {
+        sqlx::query(
+            "INSERT INTO external_ids (media_item_id, source, external_id) VALUES (?, 'imdb', ?)",
+        )
+        .bind(item)
+        .bind(imdb)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    }
+    sqlx::query("INSERT INTO genres (name) VALUES ('Animation')")
+        .execute(db.pool())
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO media_genres (media_item_id, genre_id) SELECT ?, id FROM genres")
+        .bind(other)
+        .execute(db.pool())
+        .await
+        .unwrap();
+
+    let repo = AnimeRepository::new(&db);
+    let listed = ListedAnime {
+        imdb_id: "tt9000001".into(),
+        language: Some("ja".into()),
+        names: vec![(TitleVariant::Native, "港".into())],
+        seasons: vec![
+            AnimeEntry {
+                anilist: 7,
+                mal: Some(8),
+                part: Some(1),
+            },
+            AnimeEntry {
+                anilist: 9,
+                mal: None,
+                part: None,
+            },
+        ],
+        ..ListedAnime::default()
+    };
+    let did = repo
+        .mark(std::slice::from_ref(&listed), true)
+        .await
+        .unwrap();
+    assert_eq!((did.held, did.numbered, did.gained, did.lost), (1, 1, 1, 0));
+    assert_eq!(
+        repo.numbers(&[show, other]).await.unwrap(),
+        [(show, 7), (show, 9)]
+    );
+    assert_eq!(
+        repo.shapes().await.unwrap(),
+        [("tt9000001".to_string(), show, "anime_film".to_string())]
+    );
+    repo.reshape(&[(show, "anime_series")]).await.unwrap();
+    assert_eq!(repo.shapes().await.unwrap()[0].2, "anime_series");
+
+    let unmet = repo.unmet(other).await.unwrap().unwrap();
+    assert_eq!(
+        (unmet.title.as_str(), unmet.year, unmet.kind.as_str()),
+        ("Low Tide", Some(1998), "film")
+    );
+    assert!(repo.unmet(show).await.unwrap().is_none(), "known already");
+    // A season of another show is not this title's number.
+    let said = |anilist| ListedAnime {
+        anilist: Some(anilist),
+        ..ListedAnime::default()
+    };
+    assert!(!repo.meet(other, &said(9)).await.unwrap());
+    assert!(repo.meet(other, &said(12)).await.unwrap());
+    assert_eq!(repo.numbers(&[other]).await.unwrap(), [(other, 12)]);
+}

@@ -10,10 +10,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use sinephile_metadata_api::tmdb::{Tmdb, TmdbError};
-use sinephile_metadata_api::Transport;
-use sinephile_persistence::repositories::{
-    CredentialRepository, EpisodeRepository, MediaRepository, ProfileRepository, TmdbAccess,
-};
+use sinephile_persistence::repositories::{CredentialRepository, ProfileRepository, TmdbAccess};
 
 use crate::state::AppState;
 
@@ -285,28 +282,18 @@ pub async fn keep_current(app: AppHandle) {
     }
 }
 
-/// AniList's next airing for each followed anime that has an AniList id (ADR-0030 layer 2).
+/// AniList's next airing for each followed show (ADR-0030 layer 2), all of them in a question or two.
 async fn airing(app: &AppHandle) {
     let state = app.state::<AppState>();
     let Some(db) = state.db() else { return };
     let Ok(followed) = sinephile_catalogue::refresh::followed_series(&db).await else {
         return;
     };
-    let http: Arc<dyn Transport> = state.http.clone();
-    let client = sinephile_metadata_api::AniList::owned(http).await;
-    let media = MediaRepository::new(&db);
-    for series in followed {
-        let Ok(Some(id)) = media.external_id(series, "anilist").await else {
-            continue;
-        };
-        let Ok(id) = id.parse::<i64>() else { continue };
-        if let Ok(Some(m)) = client.media(id).await {
-            if let Some(next) = m.next_airing {
-                let _ = EpisodeRepository::new(&db)
-                    .set_next_airing(series, next.episode, next.airing_at)
-                    .await;
-            }
-        }
+    let followed: Vec<i64> = followed.into_iter().collect();
+    let client = sinephile_metadata_api::AniList::new(state.http.as_ref()).await;
+    match sinephile_catalogue::anime::airing(&db, &client, &followed).await {
+        Ok(known) => tracing::info!(known, "when followed shows air"),
+        Err(error) => tracing::info!(%error, "when followed shows air was not learnt"),
     }
 }
 

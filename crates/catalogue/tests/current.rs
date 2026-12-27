@@ -21,6 +21,7 @@ async fn each_source_says_when_it_last_updated_and_what_it_did() {
         names,
         [
             "IMDb's catalogue",
+            "What is anime",
             "Meaning for new titles",
             "MovieLens",
             "AniList's recommendations",
@@ -92,7 +93,21 @@ async fn each_source_says_when_it_last_updated_and_what_it_did() {
         .await
         .unwrap();
 
+    profiles
+        .set_setting(
+            sinephile_catalogue::anime::LAST_KEY,
+            r#"{"held":6245,"numbered":5695,"gained":3}"#,
+        )
+        .await
+        .unwrap();
+
     let after = current::sources(&db).await.expect("sources");
+    let anime = named(&after, "What is anime");
+    assert!(anime.updated_at.is_some());
+    assert_eq!(
+        anime.detail,
+        "6,245 titles, from Wikidata's list; asked for every week"
+    );
     let imdb = named(&after, "IMDb's catalogue");
     assert_eq!(imdb.updated_at.as_deref(), Some("2026-11-18T06:00:00Z"));
     assert_eq!(imdb.detail, "1,204 new titles and 87 new episodes");

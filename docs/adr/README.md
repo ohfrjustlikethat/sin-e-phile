@@ -76,6 +76,7 @@ never be empty: if nothing was genuinely rejected, there was no decision.
 | [0069](0069-where-else-to-watch.md) | Where else a title can be watched | Accepted | 2026-12-27 |
 | [0070](0070-another-screen.md) | A film on another screen | Accepted | 2026-12-27 |
 | [0071](0071-watching-together.md) | Watching together, with no server | Accepted | 2026-12-27 |
+| [0072](0072-what-is-anime.md) | What is anime comes from Wikidata, and AniList is asked about what is opened | Accepted | 2026-12-27 |
 
 **0002–0008 record decisions that were already locked in `SPEC.md` §5 before this
 repository existed.** They were written in session 0b, after 0009–0015, which is why

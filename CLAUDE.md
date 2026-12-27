@@ -4,7 +4,7 @@
 standing rules. `SPEC.md` is the constitution, but you do *not* re-read it end to
 end — see the session start ritual below.**
 
-*Synced against `SPEC.md` spec_version **4.16.0**. When `SPEC.md` is amended, resync
+*Synced against `SPEC.md` spec_version **4.17.0**. When `SPEC.md` is amended, resync
 this file in the same commit; a stale line here is worse than a stale line anywhere
 else, because this one loads into every session.*
 
@@ -309,8 +309,8 @@ per-entry numbering and an entry is one cour, so its numbers restart each season
 IMDb's do. `absolute_number` is NULL by design, and **must never be derived by
 cumulating episode counts across seasons** — that arithmetic is wrong for exactly the
 long-running series the feature exists for, and a confidently wrong number is worse
-than a NULL. AniList also paginates only to 5,000 entries, so its catalogue is swept
-per `seasonYear`.
+than a NULL. **What is anime is Wikidata's to say, by number, once a week** (ADR-0072): AniList's list is never copied (its terms) and
+nothing is matched to it by name; it is asked only about what a person opened or follows, over all of a show's seasons.
 
 **Search by meaning ships inside the installer** (ADR-0053): `npm run release` carries the model, tokenizer and meaning
 file in `meaning/` beside the exe (refused unless they hash as published), and the index builds once the catalogue is

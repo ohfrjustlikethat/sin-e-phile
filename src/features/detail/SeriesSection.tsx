@@ -151,6 +151,10 @@ export function SeriesSection({ id }: { id: number }) {
       onEvent<{ phase: string }>("library-scan", (e) => {
         if (e.phase === "done") again();
       }),
+      // When its next episode airs is asked as the page opens, and comes after it.
+      onEvent<number>("series-airing", (series) => {
+        if (series === id) void client.invalidateQueries({ queryKey: ["series", id] });
+      }),
     ];
     return () => offs.forEach((off) => off());
   }, [client, id]);

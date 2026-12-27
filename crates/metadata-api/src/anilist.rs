@@ -398,6 +398,53 @@ impl<'a> AniList<'a> {
         .await
     }
 
+    /// When the next episode of each of up to 50 titles airs, by their ids; one with nothing to come is absent. The
+    /// answer is of this minute, so it is never kept.
+    pub async fn next_airings(
+        &self,
+        ids: &[i64],
+    ) -> Result<Vec<(i64, AiringEpisode)>, AniListError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids = &ids[..ids.len().min(50)];
+        let query = "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { \
+                     id nextAiringEpisode { airingAt timeUntilAiring episode } } } }";
+        let variables = serde_json::json!({ "ids": ids }).to_string();
+        let body = format!(
+            r#"{{"query":{},"variables":{variables}}}"#,
+            json_string(query)
+        );
+        let response = self.execute(&body).await?;
+
+        #[derive(Deserialize)]
+        struct Airs {
+            id: i64,
+            #[serde(rename = "nextAiringEpisode")]
+            next: Option<AiringEpisode>,
+        }
+        #[derive(Deserialize)]
+        struct Airs50 {
+            media: Vec<Airs>,
+        }
+        #[derive(Deserialize)]
+        struct Data {
+            #[serde(rename = "Page")]
+            page: Airs50,
+        }
+        let parsed: GraphQlResponse<Data> = serde_json::from_str(&response.body)
+            .map_err(|e| AniListError::Shape(format!("{e}: {}", truncate(&response.body))))?;
+        if let Some(errors) = parsed.errors {
+            let said: Vec<&str> = errors.iter().map(|e| e.message.as_str()).collect();
+            return Err(AniListError::Api(said.join("; ")));
+        }
+        let media = parsed.data.map(|d| d.page.media).unwrap_or_default();
+        Ok(media
+            .into_iter()
+            .filter_map(|m| Some((m.id, m.next?)))
+            .collect())
+    }
+
     /// The cached-then-network path, with the cache as the fallback when the
     /// network fails.
     ///
@@ -406,106 +453,6 @@ impl<'a> AniList<'a> {
     /// propagating, because "graceful offline behaviour" means a month-old cast list
     /// beats an error — and the failure is still logged, so it is degraded rather
     /// than hidden.
-    /// One page of the anime catalogue, most popular first.
-    ///
-    /// # AniList stops paginating at 5,000 entries
-    ///
-    /// Past that depth every request is a `400` — "Page depth exceeds maximum allowed
-    /// for API requests (5000 entries)". So an unfiltered popularity sweep can reach
-    /// the top 5,000 anime and no further, however patiently it pages. `pageInfo.total`
-    /// does not warn you: it reports exactly `5000` for any query, including one whose
-    /// real total is far smaller, so it is a trap rather than a bound.
-    ///
-    /// `season_year` is how the whole catalogue is reachable. Each year holds well
-    /// under 5,000 entries, so a per-year sweep never approaches the cap. `None` gives
-    /// the unfiltered popularity ordering, which is still the right first pass.
-    ///
-    /// `per_page` is capped at AniList's maximum of 50 — asking for more is silently
-    /// truncated, which would look like the catalogue ending early.
-    pub async fn page(
-        &self,
-        page: i64,
-        per_page: i64,
-        season_year: Option<i64>,
-    ) -> Result<Page, AniListError> {
-        let per_page = per_page.clamp(1, 50);
-        // The filter is added to the query text rather than always declared, because a
-        // declared-but-null `seasonYear` is not the same as an absent one: AniList
-        // treats the null as "no filter" on some fields and as "match nothing" on
-        // others, and depending on which would be a silent, untestable difference.
-        let (declare, filter) = match season_year {
-            Some(_) => (", $seasonYear: Int", ", seasonYear: $seasonYear"),
-            None => ("", ""),
-        };
-
-        // SORTED BY ID WHEN A YEAR IS GIVEN, and the difference is not cosmetic.
-        //
-        // Offset pagination is only complete while the ordering holds still. Popularity
-        // does not: an entry whose rank rises between page 4 being read and page 5
-        // being requested moves onto page 4 and is never seen at all. Two full
-        // popularity-ordered sweeps four minutes apart in wall-clock terms but
-        // seventeen minutes long returned 14,737 and 14,344 entries — a 2.7% spread
-        // with no code change between them.
-        //
-        // Ids are immutable, so an id-ordered sweep is complete by construction rather
-        // than by luck. Within a year the two orderings cover the same set; only the
-        // ORDER differs, and the order now means "the earlier entry", which is exactly
-        // what the caller's first-claim-wins rule wants.
-        //
-        // The unfiltered pass keeps popularity, because it is capped at 5,000 entries
-        // and there the question is which 5,000, not whether the sweep is complete.
-        let sort = match season_year {
-            Some(_) => "ID",
-            None => "POPULARITY_DESC",
-        };
-        let query = format!(
-            "query ($page: Int, $perPage: Int{declare}) {{
-                 Page(page: $page, perPage: $perPage) {{
-                     pageInfo {{ hasNextPage }}
-                     media(type: ANIME{filter}, sort: {sort}) {{ {MEDIA_FIELDS} }}
-                 }}
-             }}"
-        );
-        let variables = match season_year {
-            Some(year) => {
-                format!(r#"{{"page":{page},"perPage":{per_page},"seasonYear":{year}}}"#)
-            }
-            None => format!(r#"{{"page":{page},"perPage":{per_page}}}"#),
-        };
-        let cache_key = key(&format!("Page({page},{per_page},{season_year:?})"));
-
-        let body = format!(
-            r#"{{"query":{},"variables":{variables}}}"#,
-            json_string(&query)
-        );
-
-        // Catalogue pages are deliberately NOT cached. They are read once during
-        // ingestion, and caching twenty thousand titles' worth of pages would put a
-        // second copy of the anime catalogue in the user's database for no benefit.
-        let _ = &cache_key;
-        let response = self.execute(&body).await?;
-
-        let parsed: GraphQlResponse<PageData> = serde_json::from_str(&response.body)
-            .map_err(|e| AniListError::Shape(format!("{e}: {}", truncate(&response.body))))?;
-
-        if let Some(errors) = parsed.errors {
-            return Err(AniListError::Api(
-                errors
-                    .iter()
-                    .map(|e| e.message.as_str())
-                    .collect::<Vec<_>>()
-                    .join("; "),
-            ));
-        }
-
-        Ok(parsed.data.map(|d| d.page).unwrap_or(Page {
-            page_info: PageInfo {
-                has_next_page: false,
-            },
-            media: Vec::new(),
-        }))
-    }
-
     async fn media_query(
         &self,
         cache_key: &str,
@@ -703,26 +650,6 @@ pub fn plain(description: &str) -> Option<String> {
     }
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     (!text.is_empty()).then_some(text)
-}
-
-/// One page of results.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct Page {
-    #[serde(rename = "pageInfo")]
-    pub page_info: PageInfo,
-    pub media: Vec<Media>,
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct PageInfo {
-    #[serde(rename = "hasNextPage")]
-    pub has_next_page: bool,
-}
-
-#[derive(Debug, Deserialize)]
-struct PageData {
-    #[serde(rename = "Page")]
-    page: Page,
 }
 
 #[derive(Debug, Deserialize)]

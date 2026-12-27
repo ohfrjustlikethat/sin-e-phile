@@ -909,7 +909,7 @@ All free. Phase 0 verifies current terms for each and records them in `docs/SETU
 | Service | Needed for | Cost | Notes |
 |---|---|---|---|
 | **TMDB** | Artwork, rich detail, cast headshots | **The user's own free key**, instant, non-commercial | Register at themoviedb.org → Settings → API. **Optional** — offered in onboarding as ~30 seconds of work, with a "later" that is not a dead end (ADR-0013). **No key ever ships with the application** (ADR-0027): each user supplies their own, per profile, in settings, under their own acceptance of TMDB's terms, and may remove it at any time. Every TMDB-dependent surface degrades to the §9.4 typographic treatment rather than breaking. |
-| **AniList** | Anime metadata, relations, **per-entry** episode numbering and airing schedules | Free, public GraphQL, no key | Required for anime. **Publishes no absolute episode number** (ADR-0031) — an entry is one cour, so its numbering restarts each season. Paginates only to 5,000 entries, so the catalogue is swept per `seasonYear`. |
+| **AniList** | Anime metadata, relations, **per-entry** episode numbering and airing schedules | Free, public GraphQL, no key | Required for anime. **Publishes no absolute episode number** (ADR-0031) — an entry is one cour, so its numbering restarts each season. **Its list is never copied** (its terms; ADR-0072): it is asked about the shows a person opened or follows, and Wikidata says what is anime. |
 | **Wikidata** and **Wikipedia** | Countries and movements (ADR-0055), the cast's photos (ADR-0064), and everything there is to read: which works exist, which film was made from which, what each is about (ADR-0067) | Free, no key; Wikidata's facts are in the public domain, Wikipedia's words are named where they are shown | Asked on each PC, never shipped. |
 | **Jikan** | MyAnimeList mirror, supplementary anime data | Free, no key, rate-limited | Optional fallback. |
 | **IMDb datasets** | Offline title/rating/crew index | Free download, no account | `datasets.imdbws.com`. Non-commercial use. |
@@ -1044,7 +1044,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 
 **Goal.** A local catalogue of hundreds of thousands of titles that works offline, enriched live on demand.
 
-**Deliverables.** `tools/ingest/`: a pipeline that downloads IMDb datasets, normalises them, joins TMDB data, ingests AniList's anime catalogue, and populates the database. Resumable — it must survive interruption. Progress reporting. A first-run flow that either ships a prebuilt index or builds it in the background with a good progress UI (the app is usable during the build, searching what's ingested so far). Live API clients for TMDB, AniList, Jikan, Fanart.tv with: a shared rate limiter, exponential backoff, a persistent response cache with sensible TTLs per resource type, and graceful offline behaviour. Image handling: lazy fetch, disk cache with a size budget, WebP re-encoding, blurhash placeholders. External-ID cross-mapping (TMDB ↔ IMDb ↔ AniList ↔ MAL) with conflict resolution rules.
+**Deliverables.** `tools/ingest/`: a pipeline that downloads IMDb datasets, normalises them, joins TMDB data, marks what is anime from Wikidata's list (ADR-0072), and populates the database. Resumable — it must survive interruption. Progress reporting. A first-run flow that either ships a prebuilt index or builds it in the background with a good progress UI (the app is usable during the build, searching what's ingested so far). Live API clients for TMDB, AniList, Jikan, Fanart.tv with: a shared rate limiter, exponential backoff, a persistent response cache with sensible TTLs per resource type, and graceful offline behaviour. Image handling: lazy fetch, disk cache with a size budget, WebP re-encoding, blurhash placeholders. External-ID cross-mapping (TMDB ↔ IMDb ↔ AniList ↔ MAL) with conflict resolution rules.
 
 **Exit criteria.**
 - [ ] Full ingestion completes on the dev machine and the resulting database is under a documented size budget.
@@ -1055,7 +1055,7 @@ Each phase spec below is copied into `docs/phases/phase-NN-<slug>.md` at the sta
 - [ ] **The catalogue is fully usable with no TMDB key** (ADR-0013): titles, years, runtimes, genres, cast, crew and ratings all present from IMDb + MovieLens alone. TMDB enrichment adds artwork and rich detail and is verified to be additive, never load-bearing.
 - [ ] **The embedding artefact is produced and published** (ADR-0014) by a reproducible script in `tools/ingest/`, run on the author's machine. It is deterministic, checksummed, resumable, and records model identity, quantisation, embedding dimension, document-builder version and catalogue snapshot date. The application refuses to load an artefact whose model identity does not match its own, and degrades to FTS5-only search when the artefact is absent.
 
-**Catalogue freshness** (ADR-0030, `docs/specs/catalogue-freshness.md`). The datasets are a snapshot and IMDb republishes daily, so the catalogue is stale the moment it is built. **Incremental refresh**: re-download, scan, and insert only titles whose numeric id is above the highest already held. **IMDb's files sort as TEXT, not as numbers** (ADR-0032) — `"tt10001008" < "tt1000101"` — so a newly issued id lands mid-file and there is no position to seek to. The saving is real regardless: the expensive half is the 2.7-million-row insert, not the read. Measured at **71 s** against 219 s for a full re-ingest. `title.episode` refreshes daily on its own. **AniList airing schedules**, which are public and need no key, give exact air times for anime.
+**Catalogue freshness** (ADR-0030, `docs/specs/catalogue-freshness.md`). The datasets are a snapshot and IMDb republishes daily, so the catalogue is stale the moment it is built. **Incremental refresh**: re-download, scan, and insert only titles whose numeric id is above the highest already held. **IMDb's files sort as TEXT, not as numbers** (ADR-0032) — `"tt10001008" < "tt1000101"` — so a newly issued id lands mid-file and there is no position to seek to. The saving is real regardless: the expensive half is the 2.7-million-row insert, not the read. Measured at **71 s** against 219 s for a full re-ingest. `title.episode` refreshes daily on its own. **AniList airing schedules**, which are public and need no key, give exact air times for anime, asked for over all the seasons of the shows a person opened or follows (ADR-0072).
 
 **Learning note.** ETL pipelines; why offline-first beats API-first here; rate limiting and backoff; caching strategy and TTL choice; the anime metadata problem specifically.
 
@@ -1798,6 +1798,14 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 ## Amendments
 
 Every change to this document is recorded here: date, section, what changed, ADR.
+
+### spec_version 4.17.0 — 2026-12-27 (what is anime)
+
+Minor: a source is replaced by one that may be used this way; no exit criterion changes.
+
+| # | Section | What changed | ADR |
+|---|---|---|---|
+| A58 | §11, §15 Phase 4 | **What is anime is Wikidata's to say, by number, every week**, not AniList's by name, once. AniList's terms forbid copying its list, and names had made *Bohemian Rhapsody* a series. AniList is asked only about what a person opened or follows: when it airs, over all its seasons. | [0072](docs/adr/0072-what-is-anime.md) |
 
 ### spec_version 4.16.0 — 2026-12-27 (another screen, and a friend)
 

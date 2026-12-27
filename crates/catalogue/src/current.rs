@@ -85,6 +85,20 @@ pub async fn sources(db: &Db) -> Result<Vec<Source>, DbError> {
         },
     });
 
+    // What is anime (ADR-0072).
+    let anime = written(crate::anime::LAST_KEY).await?;
+    out.push(Source {
+        name: "What is anime",
+        updated_at: anime.as_ref().map(|(_, at)| at.clone()),
+        detail: match &anime {
+            Some((r, _)) => format!(
+                "{} titles, from Wikidata's list; asked for every week",
+                n(field(r, "held"))
+            ),
+            None => "Asked of Wikidata once the catalogue is ready".into(),
+        },
+    });
+
     // Meaning for titles without it (step 2).
     let counts = MeaningRepository::new(db).counts().await?;
     out.push(match written(crate::meaning::LAST_KEY).await? {

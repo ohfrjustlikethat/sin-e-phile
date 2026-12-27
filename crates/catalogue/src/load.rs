@@ -96,9 +96,9 @@ struct Title {
 ///
 /// Anime is NOT distinguished here. IMDb has no anime flag, and guessing from
 /// country or genre would be wrong often enough to matter — subtask 4.4 promotes
-/// titles to `anime_film` / `anime_series` when AniList confirms them, which is a
-/// fact rather than an inference.
-fn media_kind(title_type: &str) -> Option<&'static str> {
+/// titles to `anime_film` / `anime_series` when Wikidata lists them (ADR-0072), which is
+/// a fact rather than an inference.
+pub(crate) fn media_kind(title_type: &str) -> Option<&'static str> {
     Some(match title_type {
         "movie" | "tvMovie" | "video" | "short" | "tvSpecial" => "film",
         "tvSeries" | "tvMiniSeries" => "series",

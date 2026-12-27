@@ -78,9 +78,9 @@ re-applied, **71 s** — against 219 s for a full re-ingest.
 Layer 1 tells you an episode exists once IMDb lists it, which is not immediate.
 
 **Anime is solved properly.** AniList publishes exact airing schedules through a
-public GraphQL API **with no key**, including the next episode's air time. That is
-already in Phase 4's scope for the anime catalogue; the schedule query is a small
-addition to a client that has to exist anyway.
+public GraphQL API **with no key**, including the next episode's air time. Each season
+is a title of its own there, so a show is asked about over all of them (`anime_entries`,
+ADR-0072), when its page is opened and every six hours for the shows a person follows.
 
 **General TV needs a key, or patience.** TMDB's `/tv/{id}/changes` gives changed
 ids per day but requires the user's key (ADR-0027 makes that optional and per-user).
@@ -218,10 +218,11 @@ searchable were run by hand on the development copy (`ingest akas`, `normalise`,
   finished after the last catch-up, or a catch-up stopped part-way. Before it, the titles the weekly
   refresh added were never searchable.
 - **Enrichment** follows alternate titles, each step done once: cast and crew (`imdb-credits`; 2,655 s on
-  the development copy) and AniList's anime (`anilist`; 785 s). People's names are in the word index, so
-  credits un-mark every credited title before the job finishes, and the catch-up after it re-indexes them;
-  AniList's titles reach the index the same way. MovieLens is not fetched: nothing in the app reads it.
-  Once a step's job has finished, its archive is deleted (`tidy`: alternate titles, principals and names,
+  the development copy). People's names are in the word index, so
+  credits un-mark every credited title before the job finishes, and the catch-up after it re-indexes them.
+- **What is anime** is asked of Wikidata once a week (ADR-0072; it was AniList's list, once, by name), between the two:
+  13 seconds, and 10 more the first time, to put right what names had matched. Its names reach the index by the catch-up.
+- **What a step leaves behind**: once its job has finished, its archive is deleted (`tidy`: alternate titles, principals and names,
   1.5 GB); the refresh's own files stay. Every half-gigabyte decompression runs on a blocking thread.
 - **The meaning index** is offered in onboarding's taste step with its size, and fetched only when asked
   (ADR-0014); `embeddings-v3` is published for it.
