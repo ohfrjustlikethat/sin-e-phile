@@ -153,3 +153,41 @@ async fn somebody_imdb_knows_keeps_the_name_it_gives_them() {
     names.sort_unstable();
     assert_eq!(names, ["Ada 77", "Ada N. 1900000007"]);
 }
+
+#[tokio::test]
+async fn somebody_only_a_file_names_is_never_given_imdbs_number() {
+    let db = Db::in_memory().await.unwrap();
+    let works = WorkRepository::new(&db);
+    let by = |person_id, name: &str, title: &str| NewWork {
+        makers: vec![Maker {
+            person_id,
+            name: name.into(),
+            drew: false,
+        }],
+        ..NewWork::named(Form::Comic, title)
+    };
+    let ids = works
+        .add(&[
+            by(Some(77), "Ada", "The Lamp"),
+            by(Some(MAKERS_FROM + 7), "Hana", "Harbour Lights"),
+            by(None, "Bo", "Night Ferry"),
+            by(None, "Cy", "Low Tide"),
+            by(None, "bo", "The Long Water"),
+        ])
+        .await
+        .unwrap();
+    let mut who = Vec::new();
+    for id in ids {
+        let work = works.work(id).await.unwrap().unwrap();
+        who.push(work.makers[0].person_id.unwrap());
+    }
+    // Two people, one of them twice, between IMDb's numbers and Wikidata's.
+    let (bo, cy) = (who[2], who[3]);
+    assert!(bo != cy && who[4] == bo, "{who:?}");
+    assert!(
+        [bo, cy]
+            .iter()
+            .all(|n| (1_800_000_000..MAKERS_FROM).contains(n)),
+        "{who:?}"
+    );
+}
