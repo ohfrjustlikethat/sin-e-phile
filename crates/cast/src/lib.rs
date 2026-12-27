@@ -20,6 +20,7 @@ pub mod serve;
 pub mod session;
 mod soap;
 pub mod ssdp;
+pub mod stage;
 pub mod xml;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -157,7 +158,8 @@ pub async fn discover(wait: std::time::Duration) -> Vec<Device> {
 }
 
 /// This PC's own addresses on home networks, one search from each: a PC with a VPN or a virtual machine has several, and
-/// Windows would search only the first.
+/// Windows would search only the first. The one the rest of the world is reached from comes first; one of an adapter that
+/// is not connected is no address at all.
 pub fn addresses() -> Vec<Ipv4Addr> {
     use network_interface::{NetworkInterface, NetworkInterfaceConfig};
     let mut out: Vec<Ipv4Addr> = NetworkInterface::show()
@@ -168,8 +170,11 @@ pub fn addresses() -> Vec<Ipv4Addr> {
             IpAddr::V4(ip) if at_home(ip) && !ip.is_loopback() => Some(ip),
             _ => None,
         })
+        .filter(|ip| UdpSocket::bind((*ip, 0)).is_ok())
         .collect();
-    out.sort();
+    // An address nobody has (RFC 5737): asking the way to it sends nothing.
+    let main = facing(Ipv4Addr::new(192, 0, 2, 1)).ok();
+    out.sort_by_key(|ip| (Some(*ip) != main, *ip));
     out.dedup();
     out
 }
@@ -237,6 +242,14 @@ mod tests {
             "0:00:nan",
         ] {
             assert_eq!(seconds(odd), None, "{odd}");
+        }
+    }
+
+    #[test]
+    fn every_address_of_this_pc_can_be_spoken_from() {
+        for ip in addresses() {
+            assert!(at_home(ip) && !ip.is_loopback(), "{ip}");
+            assert!(std::net::TcpListener::bind((ip, 0)).is_ok(), "{ip}");
         }
     }
 

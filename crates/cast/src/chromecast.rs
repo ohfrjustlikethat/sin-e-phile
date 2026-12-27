@@ -14,6 +14,7 @@ use tokio::net::TcpStream;
 use tokio::sync::{mpsc, watch};
 use tokio::time::{interval, timeout, Instant, MissedTickBehavior};
 
+use crate::plan::Abilities;
 use crate::{said, CastError, Device, Do, Load, Phase, Remote, Seen};
 
 const CONNECTION: &str = "urn:x-cast:com.google.cast.tp.connection";
@@ -142,6 +143,11 @@ impl rustls::client::danger::ServerCertVerifier for Whoever {
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
         self.0.signature_verification_algorithms.supported_schemes()
     }
+}
+
+/// What one of its model plays, as Google says.
+pub fn abilities(device: &Device) -> Abilities {
+    Abilities::chromecast(&device.model)
 }
 
 pub(crate) async fn connect(device: &Device, port: u16) -> Result<Remote, CastError> {

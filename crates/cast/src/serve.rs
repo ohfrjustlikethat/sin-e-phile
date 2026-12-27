@@ -34,6 +34,8 @@ pub struct Choice {
     pub audio: Option<i64>,
     /// The subtitles, to be drawn into a converted picture.
     pub subtitles: Option<Drawn>,
+    /// Seconds they are moved by.
+    pub subtitle_delay: f64,
     /// The same as WebVTT, for a Chromecast to draw over a picture that is sent as it is.
     pub words: Option<String>,
 }
@@ -42,7 +44,8 @@ pub struct Table {
     server: StreamServer,
     film: Film,
     choice: Mutex<Choice>,
-    wrapping: Wrapping,
+    /// What the device calls what a converted film is sent as.
+    made_as: &'static str,
     dll: PathBuf,
     /// Each converted copy has an address of its own: a screen must not take the last one for this one.
     count: AtomicU64,
@@ -53,7 +56,7 @@ impl Table {
     pub async fn lay(
         film: Film,
         choice: Choice,
-        wrapping: Wrapping,
+        made_as: &'static str,
         dll: PathBuf,
         here: Ipv4Addr,
         guest: Ipv4Addr,
@@ -62,7 +65,7 @@ impl Table {
             server: StreamServer::start_for(here, guest).await?,
             film,
             choice: Mutex::new(choice),
-            wrapping,
+            made_as,
             dll,
             count: AtomicU64::new(0),
         }))
@@ -119,30 +122,32 @@ impl Kitchen for Table {
 
     fn made(&self, why: Why, from: f64) -> Load {
         let choice = self.chosen();
+        let (wrapping, end) = match self.made_as {
+            "video/mp4" => (Wrapping::Mp4, "mp4"),
+            _ => (Wrapping::Ts, "ts"),
+        };
         let recipe = Recipe {
             source: self.film.target.clone(),
             from,
-            wrapping: self.wrapping,
+            wrapping,
             audio: choice.audio,
             subtitles: choice.subtitles,
+            subtitle_delay: choice.subtitle_delay,
             height: MADE_HEIGHT,
             hdr: self.film.hdr,
         };
         tracing::info!(?why, from, "converting for another screen");
         let count = self.count.fetch_add(1, Ordering::SeqCst);
-        let end = match self.wrapping {
-            Wrapping::Mp4 => "mp4",
-            Wrapping::Ts => "ts",
-        };
         let making = Making {
             recipe,
+            content_type: self.made_as,
             dll: self.dll.clone(),
         };
         Load {
             url: self
                 .server
                 .publish_flow(&format!("made{count}.{end}"), Arc::new(making)),
-            content_type: self.wrapping.content_type().into(),
+            content_type: self.made_as.into(),
             title: self.film.title.clone(),
             length: self.film.length,
             start: 0.0,
@@ -187,12 +192,13 @@ impl Source for Words {
 
 struct Making {
     recipe: Recipe,
+    content_type: &'static str,
     dll: PathBuf,
 }
 
 impl Flow for Making {
     fn content_type(&self) -> &str {
-        self.recipe.wrapping.content_type()
+        self.content_type
     }
     fn open(&self) -> OpenFuture<'_> {
         Box::pin(async move { Ok(Box::new(make(&self.dll, &self.recipe).await?) as _) })

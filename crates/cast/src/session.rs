@@ -49,8 +49,18 @@ impl Session {
         start: f64,
     ) -> Self {
         let (asks, asked) = mpsc::channel(16);
-        let (tell, showing) = watch::channel(Showing::default());
         let way = how(film, device);
+        // Where it is going to begin, until the screen says something.
+        let seen = Seen {
+            at: start,
+            phase: Phase::Loading,
+            ..remote.now()
+        };
+        let made = match way {
+            How::Made(why) => Some(why),
+            How::AsItIs { .. } => None,
+        };
+        let (tell, showing) = watch::channel(Showing { seen, made });
         let device = device.clone();
         tokio::spawn(run(remote, way, device, kitchen, start, asked, tell));
         Self { asks, showing }
@@ -116,7 +126,10 @@ async fn run(
                     // A converted film cannot be sought in: it is made again from there.
                     (Some(Ask::Do(Do::Seek(to))), Some(why)) => remote.ask(Do::Load(kitchen.made(why, to.max(0.0)))).await,
                     (Some(Ask::Do(Do::Stop)), _) => {
-                        remote.ask(Do::Stop).await;
+                        // Over when the screen has been told, so that whoever waits for that can.
+                        if remote.ask(Do::Stop).await {
+                            while seen.changed().await.is_ok() {}
+                        }
                         return;
                     }
                     (Some(Ask::Do(what)), _) => remote.ask(what).await,

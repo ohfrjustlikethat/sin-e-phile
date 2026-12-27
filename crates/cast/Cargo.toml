@@ -16,6 +16,8 @@ sinephile-metadata-api = { path = "../metadata-api" }
 sinephile-torrent = { path = "../torrent" }
 # What converts a film, with the libmpv the app ships (`make`).
 sinephile-player = { path = "../player" }
+# Subtitles as a Chromecast draws them.
+subtitle-align = { path = "../subtitle-align" }
 # A film that comes from a web address is passed on as it comes.
 reqwest = { version = "=0.12.24", default-features = false, features = ["rustls-tls"] }
 quick-xml = { version = "=0.41.0", default-features = false }

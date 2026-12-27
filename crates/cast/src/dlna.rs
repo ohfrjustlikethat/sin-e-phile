@@ -99,6 +99,7 @@ pub(crate) async fn connect(device: &Device, url: &str) -> Result<Remote, CastEr
             started: false,
             jump: None,
             misses: 0,
+            looks: 0,
         }
         .drive(asked),
     );
@@ -140,6 +141,7 @@ struct Screen {
     /// Where to go once it is playing: few televisions take a place before that.
     jump: Option<f64>,
     misses: u32,
+    looks: u32,
 }
 
 impl Screen {
@@ -203,6 +205,7 @@ impl Screen {
                     Err(e) => Err(e),
                 };
                 self.load = Some(load);
+                self.loudness().await;
                 if let Err(why) = done {
                     self.fail(why);
                 }
@@ -235,6 +238,16 @@ impl Screen {
         }
     }
 
+    /// How loud it is, as it says: a step up is a step from there, and never from a guess.
+    async fn loudness(&mut self) {
+        let Some(rc) = &self.services.rc else { return };
+        let with = [INSTANCE, ("Channel", "Master")];
+        if let Ok(said) = call(rc, RC, "GetVolume", &with).await {
+            let percent = first(&said, "CurrentVolume").and_then(|v| v.parse::<f64>().ok());
+            self.now.volume = percent.map(|p| (p / 100.0).clamp(0.0, 1.0));
+        }
+    }
+
     async fn go(&mut self, to: f64) {
         let Some(load) = &self.load else { return };
         let target = clock(to - load.offset);
@@ -261,6 +274,11 @@ impl Screen {
             return;
         };
         self.misses = 0;
+        // It has a remote control of its own.
+        self.looks += 1;
+        if self.looks.is_multiple_of(4) {
+            self.loudness().await;
+        }
         let place = place.unwrap_or_default();
         // Somebody at the television put something else on.
         if let Some(uri) = first(&place, "TrackURI").filter(|u| u.starts_with("http")) {

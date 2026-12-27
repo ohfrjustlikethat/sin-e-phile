@@ -105,6 +105,21 @@ impl Abilities {
         })
     }
 
+    /// What a converted film is sent as, in this device's own name for it. A television gets what broadcasts are made
+    /// of, unless it lists MP4 and no broadcast; a Chromecast takes only MP4.
+    pub fn made_as(&self) -> &'static str {
+        let broadcast = ["video/mp2t", "video/vnd.dlna.mpeg-tts", "video/mpeg"];
+        let Self::Dlna { types } = self else {
+            return MP4;
+        };
+        let lists = |name: &str| types.iter().any(|t| t == name);
+        match broadcast.into_iter().find(|n| lists(n)) {
+            Some(name) => name,
+            None if lists(MP4) && !lists("*") => MP4,
+            None => broadcast[0],
+        }
+    }
+
     fn opens(&self, names: &[&'static str]) -> Option<&'static str> {
         match self {
             Self::Dlna { types } => names
@@ -119,6 +134,8 @@ impl Abilities {
         }
     }
 }
+
+const MP4: &str = "video/mp4";
 
 /// The names a container goes by. A television that lists only `video/x-mkv` must be told that very name.
 fn names(film: &Film) -> &'static [&'static str] {
@@ -213,6 +230,47 @@ mod tests {
         }
     }
     const MP4: &str = "mov,mp4,m4a,3gp,3g2,mj2";
+    /// What a Samsung Smart Monitor of 2022 says it opens, asked on 2026-12-27.
+    const SAMSUNG: [&str; 16] = [
+        "video/3gpp",
+        "video/avi",
+        "video/hevc",
+        "video/mp4",
+        "video/mpeg",
+        "video/mpeg2",
+        "video/quicktime",
+        "video/vnd.dlna.mpeg-tts",
+        "video/webm",
+        "video/x-avi",
+        "video/x-divx",
+        "video/x-flv",
+        "video/x-mkv",
+        "video/x-ms-asf",
+        "video/x-ms-wmv",
+        "video/x-msvideo",
+    ];
+
+    #[test]
+    fn a_real_screen_is_sent_films_by_its_own_names_for_them() {
+        let tv = Abilities::dlna(&SAMSUNG);
+        for (container, name) in [
+            (MP4, "video/mp4"),
+            (MKV, "video/x-mkv"),
+            ("mpegts", "video/vnd.dlna.mpeg-tts"),
+            ("avi", "video/x-msvideo"),
+        ] {
+            let way = how(&film(container, "h264", "ac3"), &tv);
+            assert_eq!(way, How::AsItIs { content_type: name }, "{container}");
+        }
+        assert_eq!(tv.made_as(), "video/vnd.dlna.mpeg-tts");
+        let made = |types: &[&str]| Abilities::dlna(types).made_as();
+        assert_eq!(made(&["video/mp4", "video/mpeg"]), "video/mpeg");
+        assert_eq!(made(&["video/mp4", "audio/mpeg"]), "video/mp4");
+        assert_eq!(made(&["*"]), "video/mp2t");
+        assert_eq!(made(&[]), "video/mp2t", "one that says nothing");
+        assert_eq!(Abilities::chromecast("Chromecast").made_as(), "video/mp4");
+    }
+
     const MKV: &str = "matroska,webm";
 
     #[test]

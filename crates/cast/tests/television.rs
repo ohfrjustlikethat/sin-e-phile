@@ -7,7 +7,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use sinephile_cast::plan::Abilities;
+use sinephile_cast::stage::{Chosen, Film, Now, Over, Stage};
 use sinephile_cast::{connect, ssdp, Device, Do, Load, Phase, Remote};
+use sinephile_player::{Facts, Track};
+use sinephile_torrent::server::DiskFile;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
 
@@ -24,6 +27,10 @@ struct Tv {
     asked: Vec<String>,
     refuses: Option<&'static str>,
     silent: bool,
+    /// Switched off at the wall.
+    off: bool,
+    /// It comes for what it is told to play.
+    fetches: bool,
 }
 
 type Shared = Arc<Mutex<Tv>>;
@@ -40,6 +47,7 @@ async fn television() -> (Shared, SocketAddr) {
         state: "NO_MEDIA_PRESENT".into(),
         status: "OK".into(),
         long: 5400,
+        volume: "12".into(),
         ..Tv::default()
     }));
     let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -99,6 +107,9 @@ async fn answer(mut socket: TcpStream, tv: Shared) {
             break (head.to_string(), body.to_string());
         }
     };
+    if tv.lock().unwrap().off {
+        return;
+    }
     if tv.lock().unwrap().silent {
         tokio::time::sleep(Duration::from_secs(60)).await;
     }
@@ -149,7 +160,21 @@ fn soap(head: &str, body: &str, tv: &Shared) -> (u16, String) {
             (t.state, t.at) = ("STOPPED".into(), 0);
             String::new()
         }
-        "Play" => { t.state = "PLAYING".into(); String::new() }
+        "Play" => {
+            t.state = "PLAYING".into();
+            if t.fetches {
+                let uri = t.uri.strip_prefix("http://").unwrap().to_string();
+                tokio::spawn(async move {
+                    let (host, path) = uri.split_once('/').unwrap();
+                    let mut s = TcpStream::connect(host).await.unwrap();
+                    let ask = format!("GET /{path} HTTP/1.1\r\nHost: {host}\r\n\r\n");
+                    s.write_all(ask.as_bytes()).await.unwrap();
+                    let _ = s.read(&mut [0u8; 64]).await;
+                });
+            }
+            String::new()
+        }
+        "GetVolume" => format!("<CurrentVolume>{}</CurrentVolume>", t.volume),
         "Pause" => { t.state = "PAUSED_PLAYBACK".into(); String::new() }
         "Stop" => { t.state = "STOPPED".into(); String::new() }
         "Seek" => {
@@ -221,7 +246,7 @@ async fn a_television_is_found_and_played_on_from_the_middle_to_the_end() {
         .await
     );
     let s = until(&r, |s| s.phase == Phase::Playing && s.at >= 600.0).await;
-    assert_eq!(s.length, Some(5400.0));
+    assert_eq!((s.length, s.volume), (Some(5400.0), Some(0.12)));
     {
         let t = tv.lock().unwrap();
         assert_eq!(
@@ -297,4 +322,154 @@ async fn one_that_will_not_play_it_says_so_and_one_that_goes_away_is_noticed() {
         connect(&Device { at, ..device }).await.is_err(),
         "switched off"
     );
+}
+
+/// A film with two sounds and one track of subtitles, by what is chosen of it.
+fn chosen(sound: i64, words: bool) -> Chosen {
+    let track = |kind: &str, id, selected| Track {
+        id,
+        kind: kind.into(),
+        selected,
+        codec: Some("aac".into()),
+        ..Track::default()
+    };
+    let tracks = [
+        track("audio", 1, sound == 1),
+        track("audio", 2, sound == 2),
+        track("sub", 1, words),
+    ];
+    Chosen::of(&tracks, 0.0)
+}
+
+async fn on_stage(device: Device, dir: &std::path::Path) -> Stage {
+    let path = dir.join("a.mp4");
+    std::fs::write(&path, b"a film, as far as anyone here looks").unwrap();
+    let film = Film {
+        target: path.to_string_lossy().into_owned(),
+        title: "Sunrise".into(),
+        length: Some(5400.0),
+        whole: Some(Arc::new(DiskFile { path, len: 35 })),
+        facts: Facts {
+            container: "mov,mp4,m4a,3gp,3g2,mj2".into(),
+            video: "h264".into(),
+            bits: 8,
+            height: 1080,
+            ..Facts::default()
+        },
+    };
+    let dll = sinephile_player::dll_path();
+    Stage::begin(device, film, chosen(1, false), 600.0, dll)
+        .await
+        .unwrap()
+}
+
+async fn on(s: &Stage, what: impl Fn(&Now) -> bool) -> Now {
+    for _ in 0..240 {
+        let now = s.now();
+        if what(&now) {
+            return now;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("it stayed at {:?}", s.now());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_buttons_here_work_the_other_screen() {
+    let dir = tempfile::tempdir().unwrap();
+    let (tv, device) = found().await;
+    tv.lock().unwrap().fetches = true;
+    let s = on_stage(device, dir.path()).await;
+    assert!(s.now().loading && s.now().at == 600.0, "{:?}", s.now());
+    let now = on(&s, |n| !n.loading && n.at == 600.0).await;
+    assert_eq!(
+        (now.length, now.volume, now.made),
+        (Some(5400.0), Some(12.0), None)
+    );
+    // Three presses are one place to go to, and the bar is there at once.
+    tokio::time::sleep(Duration::from_millis(1200)).await;
+    tv.lock().unwrap().asked.clear();
+    for _ in 0..3 {
+        s.seek_by(10.0);
+    }
+    assert_eq!(s.now().at, 630.0);
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(tv.lock().unwrap().asked, ["Seek 0:10:30"]);
+    assert_eq!(s.now().at, 630.0);
+    // Louder by a step from what it is, not from what it might be.
+    assert!(s.volume(s.now().volume.unwrap() + 5.0).await);
+    on(&s, |n| n.volume == Some(17.0)).await;
+    assert!(s.mute(true).await && s.now().muted);
+    on(&s, |n| n.volume == Some(0.0)).await;
+    assert!(s.mute(false).await && !s.now().muted);
+    on(&s, |n| n.volume == Some(17.0)).await;
+    assert_eq!(tv.lock().unwrap().volume, "17");
+    // Turned up with its own remote control.
+    tv.lock().unwrap().volume = "40".into();
+    on(&s, |n| n.volume == Some(40.0)).await;
+    s.pause(true).await;
+    on(&s, |n| n.paused).await;
+    s.pause(false).await;
+    on(&s, |n| !n.paused).await;
+    // Other subtitles, and they stay chosen: the film is sent again with them, from where it is.
+    s.follow(chosen(1, true)).await;
+    s.follow(chosen(1, false)).await;
+    s.follow(chosen(1, true)).await;
+    assert!(
+        tv.lock().unwrap().uri.ends_with("/film.mp4"),
+        "on its way by"
+    );
+    s.follow(chosen(1, true)).await;
+    let now = on(&s, |n| n.made.is_some() && !n.loading).await;
+    assert_eq!(
+        now.made,
+        Some("the subtitles have to be drawn into the picture")
+    );
+    assert_eq!(now.at, 630.0);
+    let sent = tv.lock().unwrap().uri.clone();
+    assert!(sent.ends_with("/made0.mp4"), "{sent}");
+    s.stop().await;
+    assert_eq!(tv.lock().unwrap().asked.last().unwrap(), "Stop");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_television_that_does_not_say_how_loud_it_is_is_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let (tv, device) = found().await;
+    tv.lock().unwrap().volume = String::new();
+    let s = on_stage(device, dir.path()).await;
+    on(&s, |n| !n.loading).await;
+    assert!(s.now().volume.is_none() && !s.volume(100.0).await && !s.mute(true).await);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let asked = tv.lock().unwrap().asked.clone();
+    assert!(!asked.iter().any(|a| a == "SetVolume"), "{asked:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_film_that_cannot_play_there_comes_back_with_the_reason() {
+    let dir = tempfile::tempdir().unwrap();
+    let (tv, device) = found().await;
+    {
+        // It says it took the film, and never fetches it: what a closed firewall looks like from here.
+        let mut t = tv.lock().unwrap();
+        t.refuses = Some("Transition not available");
+    }
+    let s = on_stage(device.clone(), dir.path()).await;
+    let now = on(&s, |n| n.over.is_some()).await;
+    let Some(Over::Failed(why)) = now.over else {
+        panic!("{now:?}")
+    };
+    assert!(why.contains("Windows Firewall"), "{why}");
+    // One that came for it, and is then switched off.
+    {
+        let mut t = tv.lock().unwrap();
+        (t.refuses, t.fetches) = (None, true);
+    }
+    let s = on_stage(device, dir.path()).await;
+    on(&s, |n| !n.loading).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    tv.lock().unwrap().off = true;
+    let now = on(&s, |n| n.over.is_some()).await;
+    let gone = "Living & dining is not answering.";
+    assert_eq!(now.over, Some(Over::Failed(gone.into())));
 }

@@ -11,7 +11,7 @@ use sinephile_cast::plan::{how, Abilities, Film as Facts, How, Subtitles, Why};
 use sinephile_cast::serve::{Choice, Far, Film, Table};
 use sinephile_cast::session::{Kitchen, Session};
 use sinephile_cast::{connect, At, Device, Do, Kind, Phase};
-use sinephile_player::make::{running, Drawn, Wrapping};
+use sinephile_player::make::{running, Drawn};
 use sinephile_player::{dll_path, Options, Player};
 use sinephile_torrent::server::{DiskFile, StreamServer};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -162,7 +162,7 @@ fn probe(bytes: &[u8], dir: &Path) -> String {
         .replace('\n', " ")
 }
 
-async fn table(file: &Path, choice: Choice, wrapping: Wrapping) -> Arc<Table> {
+async fn table(file: &Path, choice: Choice, made_as: &'static str) -> Arc<Table> {
     let whole = DiskFile {
         path: file.into(),
         len: std::fs::metadata(file).unwrap().len(),
@@ -174,7 +174,7 @@ async fn table(file: &Path, choice: Choice, wrapping: Wrapping) -> Arc<Table> {
         whole: Some(Arc::new(whole)),
         hdr: false,
     };
-    Table::lay(film, choice, wrapping, dll_path(), HOME, HOME)
+    Table::lay(film, choice, made_as, dll_path(), HOME, HOME)
         .await
         .unwrap()
 }
@@ -199,10 +199,14 @@ async fn what_arrives_is_the_file_itself_or_the_film_from_the_place_asked_for() 
     std::fs::write(&words, "1\n00:00:01,000 --> 00:00:03,000\nThe tram\n").unwrap();
     let choice = Choice {
         audio: Some(2),
-        subtitles: Some(Drawn::File(words)),
+        subtitles: Some(Drawn::File {
+            path: words,
+            after: 0,
+        }),
+        subtitle_delay: 0.0,
         words: Some("WEBVTT\n\n00:01.000 --> 00:03.000\nThe tram\n".into()),
     };
-    let t = table(&file, choice, Wrapping::Mp4).await;
+    let t = table(&file, choice, "video/mp4").await;
     let load = t.as_it_is("video/x-mkv", 2.0);
     assert!(!t.was_asked());
     let (head, body) = fetch(&load.url).await;
@@ -262,16 +266,9 @@ async fn a_film_at_a_web_address_is_passed_on_without_its_address() {
         whole: Some(Arc::new(far)),
         hdr: false,
     };
-    let t = Table::lay(
-        film,
-        Choice::default(),
-        Wrapping::Mp4,
-        dll_path(),
-        HOME,
-        HOME,
-    )
-    .await
-    .unwrap();
+    let t = Table::lay(film, Choice::default(), "video/mp4", dll_path(), HOME, HOME)
+        .await
+        .unwrap();
     let load = t.as_it_is("video/mp4", 0.0);
     let secret_word = secret.split('/').nth(3).unwrap();
     assert!(!load.url.contains(secret_word) && !load.url.contains("secret"));
@@ -379,7 +376,7 @@ async fn a_television_that_will_not_have_the_file_plays_the_converted_one() {
         matches!(how(&facts, &abilities), How::AsItIs { .. }),
         "it says it plays these"
     );
-    let t = table(&file, Choice::default(), Wrapping::Ts).await;
+    let t = table(&file, Choice::default(), abilities.made_as()).await;
     let s = Session::begin(connect(&device).await.unwrap(), &facts, &abilities, t, 0.0);
     let mut showing = s.showing.clone();
     let playing = showing.wait_for(|s| s.seen.phase == Phase::Playing);
