@@ -14,7 +14,7 @@ use crate::matching::normalise;
 
 /// Rows per transaction. Each is a tiny UPDATE, so the commit dominates and a large
 /// batch costs nothing extra on a crash beyond redoing cheap work.
-const BATCH: i64 = 50_000;
+const BATCH: i64 = 5_000;
 
 /// Backfill every title's normalised form.
 pub async fn backfill(job: &mut Job<'_>) -> Result<(), JobError> {
@@ -39,7 +39,7 @@ pub async fn fill_missing(job: &mut Job<'_>) -> Result<(), JobError> {
 }
 
 async fn run(job: &mut Job<'_>, step: &'static str, select: &'static str) -> Result<(), JobError> {
-    job.run_step(step, move |tx, cursor| {
+    job.run_step(step, move |turn, cursor| {
         Box::pin(async move {
             // The cursor is the last id processed. `titles.id` is the primary key,
             // so this is an index scan rather than an offset, and resuming near the
@@ -49,7 +49,7 @@ async fn run(job: &mut Job<'_>, step: &'static str, select: &'static str) -> Res
             let rows: Vec<(i64, String)> = sqlx::query_as(select)
                 .bind(after)
                 .bind(BATCH)
-                .fetch_all(&mut **tx)
+                .fetch_all(turn.db().pool())
                 .await
                 .map_err(|e| JobError::step(step, e.to_string()))?;
 
@@ -59,7 +59,7 @@ async fn run(job: &mut Job<'_>, step: &'static str, select: &'static str) -> Res
 
             let last_id = rows.last().map(|(id, _)| *id).unwrap_or(after);
             let count = rows.len() as i64;
-            update(tx, &rows).await?;
+            update(turn.tx().await?, &rows).await?;
 
             Ok(if count < BATCH {
                 Batch::finished(count)
@@ -74,7 +74,7 @@ async fn run(job: &mut Job<'_>, step: &'static str, select: &'static str) -> Res
 
 async fn update(tx: &mut SqliteTx<'_>, rows: &[(i64, String)]) -> Result<(), JobError> {
     // A CASE expression updates the whole chunk in one statement. One UPDATE per row
-    // would be fifty thousand round trips per batch.
+    // would be five thousand round trips per batch.
     for chunk in rows.chunks(200) {
         let mut sql = String::from("UPDATE titles SET normalised = CASE id ");
         for _ in chunk {

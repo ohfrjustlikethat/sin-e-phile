@@ -18,7 +18,7 @@ use sinephile_persistence::Db;
 use crate::akas::variant;
 use crate::job::{Batch, Job, JobError};
 
-const BATCH: i64 = 20_000;
+const BATCH: i64 = 5_000;
 
 /// Recompute `titles.variant` for rows the region-over-language bug mislabelled.
 ///
@@ -32,7 +32,7 @@ const BATCH: i64 = 20_000;
 /// a language that is not English. That set is exactly what the bug could produce, so
 /// the repair cannot touch a row that was right.
 pub async fn english_variants(job: &mut Job<'_>) -> Result<(), JobError> {
-    job.run_step("repair.english-variants", move |tx, cursor| {
+    job.run_step("repair.english-variants", move |turn, cursor| {
         Box::pin(async move {
             let after: i64 = cursor.as_deref().and_then(|c| c.parse().ok()).unwrap_or(0);
 
@@ -44,7 +44,7 @@ pub async fn english_variants(job: &mut Job<'_>) -> Result<(), JobError> {
             )
             .bind(after)
             .bind(BATCH)
-            .fetch_all(&mut **tx)
+            .fetch_all(turn.db().pool())
             .await
             .map_err(|e| JobError::step("repair.english-variants", e.to_string()))?;
 
@@ -55,6 +55,7 @@ pub async fn english_variants(job: &mut Job<'_>) -> Result<(), JobError> {
             let last_id = rows.last().map(|(id, ..)| *id).unwrap_or(after);
             let count = rows.len() as i64;
 
+            let tx = turn.tx().await?;
             for (id, title, language, region) in &rows {
                 // `is_original` is false by construction: an original title is stored
                 // as variant 'original' and is therefore not in this set.

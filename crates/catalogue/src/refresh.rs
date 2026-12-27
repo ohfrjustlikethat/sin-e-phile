@@ -46,8 +46,9 @@ use sinephile_persistence::Db;
 
 use crate::job::{Batch, Job, JobError, SqliteTx};
 
-/// Rows per transaction when re-applying ratings.
-const BATCH: usize = 20_000;
+/// Rows per transaction when re-applying ratings: about 0.15 s of them, which is how long a person's own write may
+/// have to wait behind one. Of 20,000 it was 1.4 s.
+const BATCH: usize = 2_000;
 
 /// The highest IMDb title id the catalogue already holds, as a number.
 ///
@@ -101,7 +102,7 @@ pub async fn ratings(
     let updated = std::sync::Arc::new(std::sync::Mutex::new(0i64));
     let sink = std::sync::Arc::clone(&updated);
 
-    job.run_step("title.ratings.refresh", move |tx, cursor| {
+    job.run_step("title.ratings.refresh", move |turn, cursor| {
         let ordered = std::sync::Arc::clone(&ordered);
         let votes = std::sync::Arc::clone(&votes);
         let averages = std::sync::Arc::clone(&averages);
@@ -114,7 +115,7 @@ pub async fn ratings(
             let end = (from + BATCH).min(ordered.len());
             let chunk = &ordered[from..end];
 
-            let n = apply(tx, chunk, &votes, &averages).await?;
+            let n = apply(turn.tx().await?, chunk, &votes, &averages).await?;
             *sink.lock().expect("count lock") += n;
 
             Ok(if end >= ordered.len() {

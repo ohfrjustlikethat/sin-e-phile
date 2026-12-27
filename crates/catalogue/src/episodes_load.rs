@@ -151,7 +151,7 @@ pub async fn load_series_rows(job: &mut Job<'_>, wanted: Arc<Vec<Wanted>>) -> Re
     parents.dedup();
     let parents = Arc::new(parents);
 
-    job.run_step("episodes.series", move |tx, cursor| {
+    job.run_step("episodes.series", move |turn, cursor| {
         let parents = Arc::clone(&parents);
         Box::pin(async move {
             let from: usize = cursor.as_deref().and_then(|c| c.parse().ok()).unwrap_or(0);
@@ -174,7 +174,7 @@ pub async fn load_series_rows(job: &mut Job<'_>, wanted: Arc<Vec<Wanted>>) -> Re
                 query = query.bind(id);
             }
             query
-                .execute(&mut **tx)
+                .execute(&mut **turn.tx().await?)
                 .await
                 .map_err(|e| JobError::step("episodes.series", e.to_string()))?;
 
@@ -198,7 +198,7 @@ pub async fn load_episodes(
     basics: PathBuf,
     wanted: Arc<HashMap<u32, Wanted>>,
 ) -> Result<(), JobError> {
-    job.run_step("episodes.rows", move |tx, cursor| {
+    job.run_step("episodes.rows", move |turn, cursor| {
         let basics = basics.clone();
         let wanted = Arc::clone(&wanted);
         Box::pin(async move {
@@ -232,7 +232,7 @@ pub async fn load_episodes(
                 return Ok(Batch::finished(0));
             }
             let count = pending.len() as i64;
-            insert(tx, &pending).await?;
+            insert(turn.tx().await?, &pending).await?;
 
             Ok(match last_id {
                 Some(id) if count as usize >= BATCH => Batch::more(id, count),
@@ -360,8 +360,9 @@ async fn insert(tx: &mut SqliteTx<'_>, episodes: &[Episode]) -> Result<(), JobEr
 /// IMDb publishes no season list, so this is the only way to have one — and a TV view
 /// that cannot list seasons is not a TV view.
 pub async fn load_seasons(job: &mut Job<'_>) -> Result<(), JobError> {
-    job.run_step("episodes.seasons", move |tx, _| {
+    job.run_step("episodes.seasons", move |turn, _| {
         Box::pin(async move {
+            let tx = turn.tx().await?;
             let inserted = sqlx::query(
                 "INSERT INTO seasons (series_id, season_number, episode_count)
                  SELECT series_id, season_number, COUNT(*)

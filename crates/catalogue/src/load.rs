@@ -111,8 +111,8 @@ pub(crate) fn media_kind(title_type: &str) -> Option<&'static str> {
 /// `ratings` is the vote map from [`load_votes`]; `scope` decides both tiers.
 ///
 /// The maps arrive as `Arc` and the path as an owned `PathBuf` **because the batch
-/// closure may not borrow anything but its transaction.** The runner's signature is
-/// `for<'t> FnMut(&'t mut SqliteTx, ...) -> BatchFuture<'t>`, which says the returned
+/// closure may not borrow anything but its turn.** The runner's signature is
+/// `for<'t> FnMut(&'t mut Turn, ...) -> BatchFuture<'t>`, which says the returned
 /// future borrows only from `'t` — so an `async move` block capturing an outer `&`
 /// cannot satisfy it. Cloning the `Arc` inside the closure, before `Box::pin`, gives
 /// the future owned handles and costs one atomic increment per batch.
@@ -126,7 +126,7 @@ pub async fn load_titles(
 ) -> Result<LoadStats, JobError> {
     let mut stats = LoadStats::default();
 
-    job.run_step("title.basics", move |tx, cursor| {
+    job.run_step("title.basics", move |turn, cursor| {
         // ADR-0030 layer 1, as corrected by ADR-0032. `above_id` skips every row whose
         // NUMERIC id the catalogue already holds. It is not a seek: title.basics is
         // sorted lexicographically, so a new tt45000000 sits in the middle of the file
@@ -180,10 +180,10 @@ pub async fn load_titles(
             // stored rows ever disagree must not die on a duplicate (Phase 16). A first
             // ingestion (no watermark) holds nothing and pays nothing for this.
             if above_id.is_some() && !pending.is_empty() {
-                let held = held_of(tx, &pending).await?;
+                let held = held_of(turn.tx().await?, &pending).await?;
                 pending.retain(|t| !held.contains(&t.tconst));
             }
-            insert_titles(tx, &pending).await?;
+            insert_titles(turn.tx().await?, &pending).await?;
 
             Ok(match (finished, last_id) {
                 (false, Some(id)) => Batch::more(id, count),

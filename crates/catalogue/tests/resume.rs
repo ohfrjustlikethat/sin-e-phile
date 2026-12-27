@@ -32,7 +32,7 @@ async fn insert_films(
     die_at: Option<i64>,
 ) -> Result<StepOutcome, JobError> {
     let mut job = Job::begin(db, job_name).await?;
-    job.run_step(step_name, move |tx, cursor| {
+    job.run_step(step_name, move |turn, cursor| {
         Box::pin(async move {
             let start: i64 = cursor.as_deref().and_then(|c| c.parse().ok()).unwrap_or(0);
             let end = (start + per_batch).min(total);
@@ -45,7 +45,7 @@ async fn insert_films(
                 }
                 sqlx::query("INSERT INTO media_items (kind, primary_title) VALUES ('film', ?)")
                     .bind(format!("item-{n}"))
-                    .execute(&mut **tx)
+                    .execute(&mut **turn.tx().await?)
                     .await
                     .map_err(|e| JobError::step("insert_films", e.to_string()))?;
             }
@@ -168,10 +168,10 @@ async fn a_later_step_resumes_without_redoing_an_earlier_one() {
     let mut job = Job::begin(&db, "imdb").await.expect("job");
 
     // Step one completes.
-    job.run_step("first", |tx, _| {
+    job.run_step("first", |turn, _| {
         Box::pin(async move {
             sqlx::query("INSERT INTO media_items (kind, primary_title) VALUES ('film', 'one')")
-                .execute(&mut **tx)
+                .execute(&mut **turn.tx().await?)
                 .await
                 .map_err(|e| JobError::step("first", e.to_string()))?;
             Ok(Batch::finished(1))
@@ -182,7 +182,7 @@ async fn a_later_step_resumes_without_redoing_an_earlier_one() {
 
     // Step two dies.
     let died = job
-        .run_step("second", |_tx, _| {
+        .run_step("second", |_turn, _| {
             Box::pin(async move { Err(JobError::step("second", "killed")) })
         })
         .await;
@@ -193,7 +193,7 @@ async fn a_later_step_resumes_without_redoing_an_earlier_one() {
     let mut resumed = Job::begin(&db, "imdb").await.expect("adopt");
     assert_eq!(
         resumed
-            .run_step("first", |_tx, _| Box::pin(async move {
+            .run_step("first", |_turn, _| Box::pin(async move {
                 panic!("a completed step was re-entered")
             }))
             .await
@@ -202,10 +202,10 @@ async fn a_later_step_resumes_without_redoing_an_earlier_one() {
     );
 
     resumed
-        .run_step("second", |tx, _| {
+        .run_step("second", |turn, _| {
             Box::pin(async move {
                 sqlx::query("INSERT INTO media_items (kind, primary_title) VALUES ('film', 'two')")
-                    .execute(&mut **tx)
+                    .execute(&mut **turn.tx().await?)
                     .await
                     .map_err(|e| JobError::step("second", e.to_string()))?;
                 Ok(Batch::finished(1))
@@ -224,7 +224,7 @@ async fn a_step_that_does_not_advance_its_cursor_is_stopped() {
     let mut job = Job::begin(&db, "imdb").await.expect("job");
 
     let result = job
-        .run_step("stuck", |_tx, _cursor| {
+        .run_step("stuck", |_turn, _cursor| {
             Box::pin(async move { Ok(Batch::more("always-the-same", 1)) })
         })
         .await;
@@ -242,7 +242,7 @@ async fn a_failed_step_records_why() {
     let mut job = Job::begin(&db, "imdb").await.expect("job");
 
     let _ = job
-        .run_step("doomed", |_tx, _| {
+        .run_step("doomed", |_turn, _| {
             Box::pin(async move { Err(JobError::step("doomed", "the dataset moved")) })
         })
         .await;
@@ -317,4 +317,38 @@ async fn finish_marks_the_job_complete_and_a_later_run_starts_fresh() {
     // A completed job is not adopted — the next run is a new run.
     let second = Job::begin(&db, "imdb").await.expect("second");
     assert_ne!(second.id(), first_id, "a finished job is not resumed");
+}
+
+/// A step used to hold SQLite's one place for a writer while it read through a file, for nine seconds of a refresh.
+#[tokio::test]
+async fn nobody_waits_while_a_batch_only_reads() {
+    let dir = tempfile::tempdir().expect("folder");
+    let db = Db::open_in(dir.path()).await.expect("open");
+    let mut job = Job::begin(&db, "imdb").await.expect("job");
+    let batches = std::sync::atomic::AtomicI64::new(0);
+    job.run_step("rows", |turn, _| {
+        let n = batches.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Box::pin(async move {
+            // Reading: somebody else may write, and need not wait for it.
+            let theirs =
+                sqlx::query("INSERT INTO settings (key, value, updated_at) VALUES (?, '', '')")
+                    .bind(format!("theirs.{n}"))
+                    .execute(turn.db().pool());
+            tokio::time::timeout(std::time::Duration::from_secs(2), theirs)
+                .await
+                .expect("a write waited for a batch that was reading")?;
+            sqlx::query("INSERT INTO media_items (kind, primary_title) VALUES ('film', ?)")
+                .bind(format!("item-{n}"))
+                .execute(&mut **turn.tx().await?)
+                .await?;
+            Ok(if n == 2 {
+                Batch::finished(1)
+            } else {
+                Batch::more(n.to_string(), 1)
+            })
+        })
+    })
+    .await
+    .expect("ran");
+    assert_eq!(count(&db).await, 3);
 }

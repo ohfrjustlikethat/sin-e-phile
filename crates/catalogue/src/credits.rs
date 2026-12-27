@@ -114,7 +114,7 @@ pub async fn load_people(
     names: std::path::PathBuf,
     needed: std::sync::Arc<HashSet<u32>>,
 ) -> Result<(), JobError> {
-    job.run_step("name.basics", move |tx, cursor| {
+    job.run_step("name.basics", move |turn, cursor| {
         let names = names.clone();
         let needed = std::sync::Arc::clone(&needed);
         Box::pin(async move {
@@ -146,7 +146,7 @@ pub async fn load_people(
 
             let count = pending.len() as i64;
             let finished = pending.len() < BATCH;
-            insert_people(tx, &pending).await?;
+            insert_people(turn.tx().await?, &pending).await?;
 
             Ok(match (finished, last_id) {
                 (false, Some(id)) => Batch::more(id, count),
@@ -230,7 +230,7 @@ pub async fn load_credits(
     core: std::sync::Arc<HashMap<u32, i64>>,
     people: std::sync::Arc<HashSet<u32>>,
 ) -> Result<(), JobError> {
-    job.run_step("title.principals", move |tx, cursor| {
+    job.run_step("title.principals", move |turn, cursor| {
         let principals = principals.clone();
         let core = std::sync::Arc::clone(&core);
         let people = std::sync::Arc::clone(&people);
@@ -263,7 +263,7 @@ pub async fn load_credits(
 
             let count = pending.len() as i64;
             let finished = pending.len() < BATCH;
-            insert_credits(tx, &pending).await?;
+            insert_credits(turn.tx().await?, &pending).await?;
 
             Ok(match (finished, last_id) {
                 (false, Some(id)) => Batch::more(id, count),

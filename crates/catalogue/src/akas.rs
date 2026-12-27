@@ -108,7 +108,7 @@ pub async fn load_akas(
     akas: std::path::PathBuf,
     core: std::sync::Arc<HashMap<u32, i64>>,
 ) -> Result<(), JobError> {
-    job.run_step("title.akas", move |tx, cursor| {
+    job.run_step("title.akas", move |turn, cursor| {
         let akas = akas.clone();
         let core = std::sync::Arc::clone(&core);
         Box::pin(async move {
@@ -140,7 +140,7 @@ pub async fn load_akas(
 
             let count = pending.len() as i64;
             let finished = pending.len() < BATCH;
-            insert_akas(tx, &pending).await?;
+            insert_akas(turn.tx().await?, &pending).await?;
 
             Ok(match (finished, last_id) {
                 (false, Some(id)) => Batch::more(id, count),

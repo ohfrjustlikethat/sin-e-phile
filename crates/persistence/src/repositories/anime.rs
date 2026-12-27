@@ -56,6 +56,9 @@ pub struct AnimeRepository<'a> {
     db: &'a Db,
 }
 
+/// Titles written of in one go: a few hundredths of a second, which is what somebody else's write may wait for.
+const AT_ONCE: usize = 200;
+
 /// What can be anime. A manga has a number at AniList too, and is none of this one's business.
 const KINDS: &str = "'film', 'series', 'anime_film', 'anime_series'";
 
@@ -170,7 +173,7 @@ impl<'a> AnimeRepository<'a> {
     /// AniList and MyAnimeList, and that a title is anime when the list has not got it and it is not even drawn. That is
     /// for the first list only: afterwards what AniList said of a title somebody opened ([`Self::meet`]) stands.
     pub async fn mark(&self, listed: &[ListedAnime], afresh: bool) -> Result<MarkedAnime, DbError> {
-        let mut tx = self.db.write().await?;
+        // Whatever can be read before writing is: nobody else writes while this does.
         let mut held: HashMap<String, Held> = HashMap::new();
         for some in listed.chunks(500) {
             let mut ask: QueryBuilder<Sqlite> = QueryBuilder::new(format!(
@@ -184,7 +187,7 @@ impl<'a> AnimeRepository<'a> {
             }
             ask.push(")");
             let rows: Vec<(String, i64, String, Option<i64>, i64)> =
-                ask.build_query_as().fetch_all(&mut *tx).await?;
+                ask.build_query_as().fetch_all(self.db.pool()).await?;
             held.extend(rows.into_iter().map(|(imdb, id, kind, year, votes)| {
                 (
                     imdb,
@@ -213,52 +216,37 @@ impl<'a> AnimeRepository<'a> {
             return Ok(did);
         }
         if afresh {
-            sqlx::query(crate::fixed(format!(
-                "DELETE FROM external_ids WHERE source IN ('anilist', 'mal')
-                    AND media_item_id IN (SELECT id FROM media_items WHERE kind IN ({KINDS}))"
-            )))
-            .execute(&mut *tx)
-            .await?;
-            let listed: HashSet<i64> = here.iter().map(|(_, h)| h.id).collect();
-            let not_drawn: Vec<i64> = sqlx::query_scalar(crate::fixed(format!(
-                "SELECT m.id FROM media_items m
-                  WHERE m.kind IN ('anime_film', 'anime_series') AND NOT {DRAWN}"
-            )))
-            .fetch_all(&mut *tx)
-            .await?;
-            for id in not_drawn.into_iter().filter(|id| !listed.contains(id)) {
-                sqlx::query(
-                    "UPDATE media_items
-                        SET kind = CASE kind WHEN 'anime_film' THEN 'film' ELSE 'series' END,
-                            sort_title = COALESCE((SELECT t.title FROM titles t
-                                                    WHERE t.media_item_id = media_items.id AND t.variant = 'original'
-                                                    LIMIT 1), primary_title),
-                            updated_at = datetime('now')
-                      WHERE id = ?",
-                )
-                .bind(id)
-                .execute(&mut *tx)
-                .await?;
-                did.lost += 1;
-            }
+            did.lost = self.forget(&here).await?;
         }
 
+        // Some at a time. Stopped half way, the list is asked for again at the next launch, and puts it right.
+        let (mut anilist, mut mal) = (HashSet::new(), HashSet::new());
+        for some in here.chunks(AT_ONCE) {
+            let since = std::time::Instant::now();
+            let mut tx = self.db.write().await?;
+            for (one, h) in some {
+                if h.kind != anime_kind(&h.kind) {
+                    did.gained += 1;
+                }
+                call_it_anime(&mut tx, h.id, &h.kind, one.language.as_deref()).await?;
+                let first = one.seasons.first();
+                let number = one.anilist.or(first.map(|s| s.anilist));
+                let theirs = one.mal.or(first.and_then(|s| s.mal));
+                did.numbered +=
+                    usize::from(give_number(&mut tx, h.id, "anilist", number, &mut anilist).await?);
+                give_number(&mut tx, h.id, "mal", theirs, &mut mal).await?;
+                give_names(&mut tx, h.id, &one.names).await?;
+            }
+            tx.commit().await?;
+            self.db.make_way(since).await;
+        }
+
+        let since = std::time::Instant::now();
+        let mut tx = self.db.write().await?;
         sqlx::query("DELETE FROM anime_entries")
             .execute(&mut *tx)
             .await?;
-        let (mut anilist, mut mal) = (HashSet::new(), HashSet::new());
         for (one, h) in &here {
-            if h.kind != anime_kind(&h.kind) {
-                did.gained += 1;
-            }
-            call_it_anime(&mut tx, h.id, &h.kind, one.language.as_deref()).await?;
-            let first = one.seasons.first();
-            let number = one.anilist.or(first.map(|s| s.anilist));
-            let theirs = one.mal.or(first.and_then(|s| s.mal));
-            did.numbered +=
-                usize::from(give_number(&mut tx, h.id, "anilist", number, &mut anilist).await?);
-            give_number(&mut tx, h.id, "mal", theirs, &mut mal).await?;
-            give_names(&mut tx, h.id, &one.names).await?;
             for season in &one.seasons {
                 sqlx::query(
                     "INSERT OR IGNORE INTO anime_entries (anilist_id, series_id, mal_id, part) VALUES (?, ?, ?, ?)",
@@ -272,7 +260,64 @@ impl<'a> AnimeRepository<'a> {
             }
         }
         tx.commit().await?;
+        self.db.make_way(since).await;
         Ok(did)
+    }
+
+    /// Before the first list: every number names had given, and that a title is anime where the list has not got it and it
+    /// is not drawn. How many stopped being anime.
+    async fn forget(&self, here: &[(&ListedAnime, &Held)]) -> Result<usize, DbError> {
+        let numbered: Vec<i64> = sqlx::query_scalar(crate::fixed(format!(
+            "SELECT DISTINCT x.media_item_id FROM external_ids x JOIN media_items m ON m.id = x.media_item_id
+              WHERE x.source IN ('anilist', 'mal') AND m.kind IN ({KINDS})"
+        )))
+        .fetch_all(self.db.pool())
+        .await?;
+        let listed: HashSet<i64> = here.iter().map(|(_, h)| h.id).collect();
+        let not_drawn: Vec<i64> = sqlx::query_scalar(crate::fixed(format!(
+            "SELECT m.id FROM media_items m
+              WHERE m.kind IN ('anime_film', 'anime_series') AND NOT {DRAWN}"
+        )))
+        .fetch_all(self.db.pool())
+        .await?
+        .into_iter()
+        .filter(|id| !listed.contains(id))
+        .collect();
+        for some in numbered.chunks(AT_ONCE) {
+            let since = std::time::Instant::now();
+            let mut tx = self.db.write().await?;
+            for id in some {
+                sqlx::query(
+                    "DELETE FROM external_ids WHERE media_item_id = ? AND source IN ('anilist', 'mal')",
+                )
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+            }
+            tx.commit().await?;
+            self.db.make_way(since).await;
+        }
+        for some in not_drawn.chunks(AT_ONCE) {
+            let since = std::time::Instant::now();
+            let mut tx = self.db.write().await?;
+            for id in some {
+                sqlx::query(
+                    "UPDATE media_items
+                        SET kind = CASE kind WHEN 'anime_film' THEN 'film' ELSE 'series' END,
+                            sort_title = COALESCE((SELECT t.title FROM titles t
+                                                    WHERE t.media_item_id = media_items.id AND t.variant = 'original'
+                                                    LIMIT 1), primary_title),
+                            updated_at = datetime('now')
+                      WHERE id = ?",
+                )
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+            }
+            tx.commit().await?;
+            self.db.make_way(since).await;
+        }
+        Ok(not_drawn.len())
     }
 
     /// Every anime with an IMDb id: (IMDb id, title, film or series).
@@ -288,17 +333,21 @@ impl<'a> AnimeRepository<'a> {
 
     /// Titles that are the other of a film and a series: (title, `anime_film` or `anime_series`).
     pub async fn reshape(&self, titles: &[(i64, &str)]) -> Result<(), DbError> {
-        let mut tx = self.db.write().await?;
-        for (item, kind) in titles {
-            sqlx::query(
-                "UPDATE media_items SET kind = ?, updated_at = datetime('now') WHERE id = ?",
-            )
-            .bind(anime_kind(kind))
-            .bind(item)
-            .execute(&mut *tx)
-            .await?;
+        for some in titles.chunks(AT_ONCE) {
+            let since = std::time::Instant::now();
+            let mut tx = self.db.write().await?;
+            for (item, kind) in some {
+                sqlx::query(
+                    "UPDATE media_items SET kind = ?, updated_at = datetime('now') WHERE id = ?",
+                )
+                .bind(anime_kind(kind))
+                .bind(item)
+                .execute(&mut *tx)
+                .await?;
+            }
+            tx.commit().await?;
+            self.db.make_way(since).await;
         }
-        tx.commit().await?;
         Ok(())
     }
 
