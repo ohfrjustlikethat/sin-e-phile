@@ -67,7 +67,7 @@ export function WorkScreen({ id }: { id: number }) {
       <div className="flex items-start gap-14 px-16 pt-14">
         <Skeleton className="h-14 flex-1" />
         <div className="hidden w-[300px] shrink-0 lg:block" style={{ viewTransitionName: POSTER }}>
-          <div className="aspect-[3/4] rounded-sm border border-line-subtle bg-surface" />
+          <div className="aspect-[2/3] rounded-sm border border-line-subtle bg-surface" />
         </div>
       </div>
     );
@@ -312,7 +312,7 @@ function Cover({ card }: { card: WorkCard }) {
       {card.cover ? (
         <img src={card.cover} alt="" className="block w-full rounded-sm border border-line-subtle" />
       ) : (
-        <div className="aspect-[3/4] overflow-hidden rounded-sm border border-line-subtle bg-surface">
+        <div className="aspect-[2/3] overflow-hidden rounded-sm border border-line-subtle bg-surface">
           <TypographicCard
             size="lead"
             film={{ id: String(card.id), title: card.title, year: card.year ?? 0, director: card.made_by ?? "", kind: "work", form: FORM_NAMES[card.form] }}

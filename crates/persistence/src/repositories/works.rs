@@ -176,6 +176,51 @@ impl Numbers {
     }
 }
 
+/// Put the parts of a work in the order they are read in. `told` gives a part's numbers, and the volume it is printed
+/// in where somebody says so and its numbers do not.
+///
+/// Chapters go by their number, whether or not their files say a volume; a whole volume goes after the chapters of the
+/// volumes before it, or first when nothing says where those end. Only where the numbers begin again in every volume,
+/// as American issues do, is the volume what counts.
+pub fn in_order<T>(parts: &mut [T], told: impl Fn(&T) -> (Numbers, Option<f64>)) {
+    let all: Vec<(Numbers, Option<f64>)> = parts.iter().map(&told).collect();
+    let mut volume_of: HashMap<u64, f64> = HashMap::new();
+    let begins_again = all.iter().any(|(n, _)| match (n.chapter, n.volume) {
+        (Some(chapter), Some(volume)) => {
+            *volume_of.entry(chapter.to_bits()).or_insert(volume) != volume
+        }
+        _ => false,
+    });
+    if begins_again {
+        parts.sort_by_cached_key(|p| told(p).0.key());
+        return;
+    }
+    let printed: Vec<(f64, f64)> = all
+        .iter()
+        .filter_map(|(n, printed)| Some((n.volume.or(*printed)?, n.chapter?)))
+        .collect();
+    let place = |p: &T| match told(p).0 {
+        Numbers {
+            chapter: Some(chapter),
+            ..
+        } => (chapter, 0, 0.0),
+        Numbers {
+            volume: Some(volume),
+            ..
+        } => {
+            let before = printed.iter().filter(|(of, _)| *of < volume);
+            let after = before.map(|(_, chapter)| *chapter);
+            (after.fold(f64::NEG_INFINITY, f64::max), 1, volume)
+        }
+        _ => (f64::INFINITY, 2, 0.0),
+    };
+    parts.sort_by(|a, b| {
+        let (a, b) = (place(a), place(b));
+        let first = a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
+        first.then(a.2.total_cmp(&b.2))
+    });
+}
+
 /// How far somebody is in a part.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
@@ -673,7 +718,7 @@ impl<'a> WorkRepository<'a> {
         Ok(id)
     }
 
-    /// Every part of a work in order, and how far a profile is in each.
+    /// Every part of a work, in the order they are read in, and how far a profile is in each.
     pub async fn parts(&self, profile_id: i64, work: i64) -> Result<Vec<Part>, DbError> {
         let rows = sqlx::query(
             "SELECT m.id, m.primary_title, COALESCE(m.sort_title, '') AS key,
@@ -694,7 +739,8 @@ impl<'a> WorkRepository<'a> {
         .bind(work)
         .fetch_all(self.db.pool())
         .await?;
-        rows.iter()
+        let mut parts = rows
+            .iter()
             .map(|r| {
                 let file: Option<i64> = r.try_get("file")?;
                 let at: Option<i64> = r.try_get("position_seconds")?;
@@ -724,7 +770,9 @@ impl<'a> WorkRepository<'a> {
                     finished: r.try_get("finished")?,
                 })
             })
-            .collect()
+            .collect::<Result<Vec<Part>, DbError>>()?;
+        in_order(&mut parts, |p| (p.numbers, None));
+        Ok(parts)
     }
 
     /// Every file of the person's own that is read, with its work, in the order of the works' parts: the first of each
@@ -1237,6 +1285,64 @@ async fn person(tx: &mut Tx, maker: &Maker) -> Result<i64, DbError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parts_are_in_the_order_they_are_read_in() {
+        let v = |volume: f64| (Some(volume), None, None);
+        let c = |chapter: f64| (None, Some(chapter), None);
+        let of = |volume: f64, chapter: f64| (Some(volume), Some(chapter), None);
+        let printed = |volume: f64, chapter: f64| (None, Some(chapter), Some(volume));
+        let extra = (None, None, None);
+        for (why, right) in [
+            (
+                "some files say their volume and some do not",
+                vec![of(1.0, 1.0), c(2.0), of(1.0, 3.0), c(4.0), of(2.0, 5.0)],
+            ),
+            (
+                "a volume here among chapters an add-on has",
+                vec![
+                    printed(1.0, 1.0),
+                    printed(1.0, 9.0),
+                    v(2.0),
+                    printed(3.0, 19.0),
+                    c(30.0),
+                    extra,
+                ],
+            ),
+            (
+                "a volume comes before what is printed in it",
+                vec![
+                    v(1.0),
+                    printed(1.0, 1.0),
+                    printed(1.0, 9.0),
+                    v(2.0),
+                    printed(2.0, 10.0),
+                ],
+            ),
+            (
+                "nothing says where a volume ends",
+                vec![v(1.0), v(2.0), v(10.0), c(28.0), c(28.5), extra],
+            ),
+            (
+                "issues that begin again in every volume",
+                vec![
+                    v(1.0),
+                    of(1.0, 1.0),
+                    of(1.0, 2.0),
+                    of(2.0, 1.0),
+                    of(2.0, 2.0),
+                    c(7.0),
+                    extra,
+                ],
+            ),
+        ] {
+            let mut parts: Vec<_> = right.iter().rev().copied().collect();
+            in_order(&mut parts, |&(volume, chapter, printed)| {
+                (Numbers { volume, chapter }, printed)
+            });
+            assert_eq!(parts, right, "{why}");
+        }
+    }
 
     #[test]
     fn numbers_are_in_order_as_text_and_come_back_exactly() {

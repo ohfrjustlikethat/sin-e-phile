@@ -63,7 +63,7 @@
       {
         "id": "26.8",
         "text": "The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.",
-        "status": "in_progress",
+        "status": "complete",
         "commit": null
       },
       {
@@ -78,7 +78,7 @@
         "id": "E1",
         "text": "All listed formats open correctly, including malformed archives, without crashing.",
         "met": true,
-        "evidence": "cargo test -p sinephile-reading --test files (17 tests, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
+        "evidence": "cargo test -p sinephile-reading --test files (19 tests, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
       },
       {
         "id": "E2",
@@ -102,7 +102,7 @@
         "id": "E5",
         "text": "Reading progress syncs to AniList.",
         "met": false,
-        "evidence": "Built and tested, not yet done with a real account. cargo test -p sinephile-sync --test anilist (14 tests: the_first_sync_adds_both_ways_and_the_second_changes_nothing, the_furthest_place_wins_on_either_side_and_what_ends_is_finished and others) runs it whole against a stand-in; the real server takes every question it asks as well formed (2026-12-27, without a sign-in: the reads answered, the writes refused only with 'Unauthorized.', where a deliberately broken one gets 'Unknown argument').",
+        "evidence": "Built and tested, not yet done with a real account. cargo test -p sinephile-sync --test anilist (16 tests: the_first_sync_adds_both_ways_and_the_second_changes_nothing, the_furthest_place_wins_on_either_side_and_what_ends_is_finished and others) runs it whole against a stand-in; the real server takes every question it asks as well formed (2026-12-27, without a sign-in: the reads answered, the writes refused only with 'Unauthorized.', where a deliberately broken one gets 'Unknown argument').",
         "carried_to_phase": 28,
         "carried_reason": "Only a sign-in is missing, and it is the author's to make (an AniList app of their own and its token). The step is in docs/MANUAL_TESTS.md, Manga, comics and books."
       },
@@ -2873,7 +2873,7 @@
           "id": "E1",
           "text": "All listed formats open correctly, including malformed archives, without crashing.",
           "met": true,
-          "evidence": "cargo test -p sinephile-reading --test files (17 tests, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
+          "evidence": "cargo test -p sinephile-reading --test files (19 tests, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
         },
         {
           "id": "E2",
@@ -2897,7 +2897,7 @@
           "id": "E5",
           "text": "Reading progress syncs to AniList.",
           "met": false,
-          "evidence": "Built and tested, not yet done with a real account. cargo test -p sinephile-sync --test anilist (14 tests: the_first_sync_adds_both_ways_and_the_second_changes_nothing, the_furthest_place_wins_on_either_side_and_what_ends_is_finished and others) runs it whole against a stand-in; the real server takes every question it asks as well formed (2026-12-27, without a sign-in: the reads answered, the writes refused only with 'Unauthorized.', where a deliberately broken one gets 'Unknown argument').",
+          "evidence": "Built and tested, not yet done with a real account. cargo test -p sinephile-sync --test anilist (16 tests: the_first_sync_adds_both_ways_and_the_second_changes_nothing, the_furthest_place_wins_on_either_side_and_what_ends_is_finished and others) runs it whole against a stand-in; the real server takes every question it asks as well formed (2026-12-27, without a sign-in: the reads answered, the writes refused only with 'Unauthorized.', where a deliberately broken one gets 'Unknown argument').",
           "carried_to_phase": 28,
           "carried_reason": "Only a sign-in is missing, and it is the author's to make (an AniList app of their own and its token). The step is in docs/MANUAL_TESTS.md, Manga, comics and books."
         },
@@ -2972,7 +2972,7 @@
         {
           "id": "26.8",
           "text": "The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.",
-          "status": "in_progress",
+          "status": "complete",
           "commit": null
         },
         {
@@ -3073,7 +3073,7 @@
       ]
     }
   ],
-  "next_action": "Phase 26 (Reading) is being built on phase/26-manga. Done there and seen in the real window: the engine, the catalogue of works, the library, the reader, the Reading screen, search, Home and a film's page. Next: AniList progress (26.6), add-on chapters (26.7), then the audits (26.8): a panel fixture set in fixtures/reading, a strip at 60 fps and a pad pass in tools/uiaudit/controller.mjs. ADR-0067 and the SPEC amendment (six surfaces) go in with them.",
+  "next_action": "Close Phase 26 (merge phase/26-manga, tag phase-26, check CI), then report to the author: they asked to be involved after Phase 26. Phase 27 (Connected Playback) starts after their answer: read SPEC §15's entry and D112 first (2.9 MB left of the 200 MB installed).",
   "blockers": [],
   "decisions_pending": [
     {

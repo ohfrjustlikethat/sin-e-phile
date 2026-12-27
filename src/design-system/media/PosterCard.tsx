@@ -61,12 +61,23 @@ const AVAILABILITY: Record<
   download: { label: "Download", tone: "neutral" },
 };
 
-/** Between two facts on a card. It keeps to both, so that no line begins or ends with it. */
-const DOT = "\u00a0·\u00a0";
-
-/** "Michael Mann · 1995", leaving out whichever the catalogue does not know. */
-export function byline(film: Pick<PosterFilm, "director" | "year">): string {
-  return [film.director || null, film.year || null].filter(Boolean).join(DOT);
+/**
+ * "Michael Mann · 1995", leaving out what the catalogue does not know. A line breaks between two facts and not inside
+ * one, unless it is longer than a line by itself; and the dot is only ever between two on one line, never at its start or end:
+ * each carries the one before it, and what hangs over the left edge is cut off.
+ */
+function Facts({ of }: { of: (string | number | null | undefined)[] }) {
+  return (
+    <span className="block overflow-hidden">
+      <span className="-ml-[1.2em] flex flex-wrap">
+        {of.filter(Boolean).map((fact, i) => (
+          <span key={i} className="relative max-w-full pl-[1.2em] before:absolute before:left-[0.45em] before:content-['·']">
+            {fact}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
 }
 
 export function PosterCard({
@@ -101,7 +112,9 @@ export function PosterCard({
           .join(", ")}
         className={[
           "relative block w-full overflow-hidden rounded-sm border text-left",
-          "aspect-[3/4] bg-surface transition-colors",
+          // A book is taller than the poster's frame, and its title is often at the very top.
+          film.kind === "work" ? "aspect-[2/3]" : "aspect-[3/4]",
+          "bg-surface transition-colors",
           "duration-[var(--dur-standard)] ease-[var(--ease-standard)]",
           // Depth from the border and the surface value, never a shadow (§9.0).
           hovered ? "border-line-strong" : "border-line-subtle",
@@ -162,10 +175,8 @@ export function PosterCard({
         {film.artwork && (
           <>
             <h3 className="font-serif text-[17px] leading-[1.12] text-ink">{film.title}</h3>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-[10px] uppercase tracking-[0.08em] text-ink-faint">
-                {[byline(film), film.form].filter(Boolean).join(DOT)}
-              </span>
+            <div className="mt-1 text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+              <Facts of={[film.director, film.year, film.form]} />
             </div>
           </>
         )}
@@ -228,7 +239,7 @@ export function TypographicCard({
         {film.title}
       </span>
       <span className="label">
-        {byline(film)}
+        <Facts of={[film.director, film.year]} />
       </span>
     </div>
   );

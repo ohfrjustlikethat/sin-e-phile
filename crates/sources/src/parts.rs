@@ -5,7 +5,7 @@
 //! Two sources, or a source and a file on this PC, that have the same chapter have one part between them.
 
 use sinephile_persistence::model::Form;
-use sinephile_persistence::repositories::{Numbers, Part};
+use sinephile_persistence::repositories::{in_order, Numbers, Part};
 use source_protocol::{MediaKind, MediaQuery, SourceCandidate, Transport};
 
 /// One part, from one source, in one language.
@@ -230,7 +230,10 @@ pub fn together(parts: Vec<Part>, offered: &[Offered], language: Option<&str>) -
         })
         .collect::<Vec<_>>();
     all.extend(new);
-    all.sort_by_key(|t| t.part.numbers.key());
+    in_order(&mut all, |t| {
+        let printed = t.offered.as_ref().and_then(|o| o.volume);
+        (t.part.numbers, printed)
+    });
     all
 }
 
@@ -488,6 +491,30 @@ mod tests {
         let found = vec![one("a", "", Some(1.0), Some(2.0), "en")];
         let some = offered("Harbour Lights", Form::Manga, found, &[]);
         assert_eq!(together(here, &some, Some("en")).len(), 2);
+    }
+
+    #[test]
+    fn what_is_here_goes_among_what_is_offered_where_it_is_read() {
+        // Files that say no volume, and issues that do.
+        let found = (1..=5).map(|n| one("a", "", Some(1.0), Some(f64::from(n)), "en"));
+        let some = offered("Night Ferry", Form::Comic, found.collect(), &[]);
+        let here = vec![
+            part(1, at(None, Some(1.0)), "Chapter 1", true),
+            part(2, at(None, Some(4.0)), "Chapter 4", true),
+        ];
+        assert_eq!(
+            names(&together(here, &some, Some("en"))),
+            ["Chapter 1", "Issue 2", "Issue 3", "Chapter 4", "Issue 5"]
+        );
+        // One volume here, from the middle, and chapters that say which volume they are printed in.
+        let found = [(1.0, 1.0), (1.0, 2.0), (2.0, 3.0), (3.0, 4.0)]
+            .map(|(volume, n)| one("a", "", Some(volume), Some(n), "en"));
+        let some = offered("Harbour Lights", Form::Manga, found.to_vec(), &[]);
+        let here = vec![part(1, at(Some(2.0), None), "Volume 2", true)];
+        assert_eq!(
+            names(&together(here, &some, Some("en"))),
+            ["Chapter 1", "Chapter 2", "Volume 2", "Chapter 4"]
+        );
     }
 
     #[test]

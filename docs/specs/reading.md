@@ -32,7 +32,11 @@ more are books only in a folder added as **Folder of books**, since elsewhere th
   an issue; an ebook's own date is when the file was made, not when the book was written.
 - **Which work it is**: the catalogue's, when one alone fits its names and nothing of its maker disagrees. Otherwise it is
   a work of its own, by its own name, with nothing asked. "Wrong work?" on its page puts it right.
-- **Its cover** is its first page, made small once.
+- **Its cover** is its first page, made small once; of a page that is one long strip (taller than twice its width), the top of it,
+  in a cover's shape. A work's card is 2:3, a book's own shape, so that a title at the very top is not cut off.
+- **Its parts are in the order they are read** (`in_order`), whatever their files and sources say of them: chapters by their number, with
+  or without a volume; a whole volume after the chapters of the volumes before it, or first when nothing says where those end.
+  Only where the numbers begin again in every volume, as American issues do, does the volume come first.
 
 ## 3. Opening one (`crates/reading`)
 

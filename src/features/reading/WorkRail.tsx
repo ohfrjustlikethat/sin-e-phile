@@ -5,7 +5,7 @@ import { useNearScreen } from "@/lib/nearScreen";
 import { WorkTile } from "./WorkTile";
 
 /** A rail's height before its cards mount: its header, a card and what is said under it. */
-const HEIGHT = 390;
+const HEIGHT = 420;
 
 /** One rail of works, as every rail is; on a page with its own index column (`within`) without another. */
 export function WorkRail({

@@ -54,6 +54,15 @@ fn front(page: DynamicImage, direction: Direction) -> DynamicImage {
     page.crop_imm(x, 0, w / 2, h)
 }
 
+/// The top of a page that is one long strip, in a cover's shape: whole, it is a ribbon with nothing to see in it.
+fn top(page: DynamicImage) -> DynamicImage {
+    let (w, h) = (page.width(), page.height());
+    if h <= w.saturating_mul(2) {
+        return page;
+    }
+    page.crop_imm(0, 0, w, w + w / 2)
+}
+
 /// A book's cover as a JPEG, or `None` when it has no picture to show.
 pub fn cover(book: &Book) -> Option<Vec<u8>> {
     let page = match book {
@@ -64,7 +73,7 @@ pub fn cover(book: &Book) -> Option<Vec<u8>> {
         }),
         Book::Words(b) => b.front().and_then(|bytes| decoded(&bytes)),
     }?;
-    reduced(&page, WIDE)
+    reduced(&top(page), WIDE)
 }
 
 #[cfg(test)]
@@ -84,6 +93,19 @@ mod tests {
         }
         let closed = DynamicImage::new_rgb8(100, 150);
         assert_eq!(front(closed, Direction::LeftToRight).width(), 100);
+    }
+
+    #[test]
+    fn a_strips_cover_is_where_it_begins() {
+        // Light where it begins, and dark from there down.
+        let strip = DynamicImage::ImageRgb8(image::RgbImage::from_fn(80, 1200, |_, y| {
+            image::Rgb([if y < 120 { 240 } else { 10 }; 3])
+        }));
+        let cover = top(strip).to_rgb8();
+        assert_eq!((cover.width(), cover.height()), (80, 120));
+        assert_eq!(cover.get_pixel(40, 119).0[0], 240);
+        // A page of a comic, however tall, is all there.
+        assert_eq!(top(DynamicImage::new_rgb8(100, 170)).height(), 170);
     }
 
     #[test]

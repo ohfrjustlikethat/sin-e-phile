@@ -66,6 +66,6 @@ pub use sources::{
 pub use subtitles::{CachedSubtitle, QuotaDay, SubtitleRepository};
 pub use sync::{Conflict, Link, Queued, SyncRepository, SyncState, Unplaced};
 pub use works::{
-    LastRead, Maker, NewWork, Numbers, Pair, Part, PartFile, Place, Shelved, Work, WorkNames,
-    WorkRepository, FETCHED, MAKERS_FROM,
+    in_order, LastRead, Maker, NewWork, Numbers, Pair, Part, PartFile, Place, Shelved, Work,
+    WorkNames, WorkRepository, FETCHED, MAKERS_FROM,
 };
