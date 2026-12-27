@@ -28,45 +28,99 @@ const MOST_EACH: usize = 40;
 /// Lines one host keeps waiting.
 const MOST_WAITING: usize = 8;
 
-type Rooms = Arc<Mutex<HashMap<[u8; 32], VecDeque<TcpStream>>>>;
+/// How often the rooms are tidied.
+const SWEEP: Duration = Duration::from_secs(30);
+
+type Rooms = Arc<Mutex<HashMap<[u8; 32], VecDeque<Caller>>>>;
+type Counts = Arc<Mutex<HashMap<IpAddr, usize>>>;
+
+/// One line, counted for as long as it is kept: while its host waits as much as while it is talked on.
+struct Caller {
+    socket: TcpStream,
+    _counted: Counted,
+}
+
+struct Counted(Counts, IpAddr);
+
+impl Counted {
+    fn new(all: &Counts, who: IpAddr) -> Option<Self> {
+        let mut held = all.lock().expect("callers");
+        let own = held.get(&who).copied().unwrap_or(0);
+        if own >= MOST_EACH || held.values().sum::<usize>() >= MOST_CALLERS {
+            return None;
+        }
+        held.insert(who, own + 1);
+        Some(Self(all.clone(), who))
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        let mut held = self.0.lock().expect("callers");
+        match held.get_mut(&self.1) {
+            Some(n) if *n > 1 => *n -= 1,
+            _ => _ = held.remove(&self.1),
+        }
+    }
+}
 
 /// Relay for whoever calls, until dropped.
 pub async fn serve(door: TcpListener) {
     let rooms: Rooms = Arc::default();
-    let callers: Arc<Mutex<HashMap<IpAddr, usize>>> = Arc::default();
+    let callers = Counts::default();
+    let mut sweep = tokio::time::interval(SWEEP);
     loop {
-        let Ok((socket, who)) = door.accept().await else {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            continue;
-        };
-        {
-            let mut all = callers.lock().expect("callers");
-            let (total, own) = (
-                all.values().sum::<usize>(),
-                all.entry(who.ip()).or_default(),
-            );
-            if total >= MOST_CALLERS || *own >= MOST_EACH {
+        let (socket, who) = tokio::select! {
+            came = door.accept() => match came {
+                Ok(came) => came,
+                Err(_) => {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    continue;
+                }
+            },
+            _ = sweep.tick() => {
+                tidy(&rooms);
                 continue;
             }
-            *own += 1;
-        }
-        let (rooms, callers) = (rooms.clone(), callers.clone());
+        };
+        let Some(counted) = Counted::new(&callers, who.ip()) else {
+            continue;
+        };
+        // One whose power went is found out too, by the sweep.
+        let _ = keep_alive(&socket);
+        let (rooms, caller) = (
+            rooms.clone(),
+            Caller {
+                socket,
+                _counted: counted,
+            },
+        );
         tokio::spawn(async move {
-            if let Err(error) = meet(socket, &rooms).await {
+            if let Err(error) = meet(caller, &rooms).await {
                 tracing::debug!(%error, "a caller");
-            }
-            let mut all = callers.lock().expect("callers");
-            if let Some(n) = all.get_mut(&who.ip()) {
-                *n -= 1;
-                if *n == 0 {
-                    all.remove(&who.ip());
-                }
             }
         });
     }
 }
 
-async fn meet(mut socket: TcpStream, rooms: &Rooms) -> io::Result<()> {
+/// Lines whose host has gone are let go of.
+fn tidy(rooms: &Rooms) {
+    rooms.lock().expect("rooms").retain(|_, waiting| {
+        waiting.retain(|w| !gone(&w.socket));
+        !waiting.is_empty()
+    });
+}
+
+/// A router forgets a line nothing is said on, and a line to nobody looks like any other until something is.
+fn keep_alive(socket: &TcpStream) -> io::Result<()> {
+    let alive = socket2::TcpKeepalive::new()
+        .with_time(Duration::from_secs(30))
+        .with_interval(Duration::from_secs(10));
+    socket2::SockRef::from(socket).set_tcp_keepalive(&alive)
+}
+
+async fn meet(mut caller: Caller, rooms: &Rooms) -> io::Result<()> {
+    let socket = &mut caller.socket;
     let (mut role, mut place) = ([0u8; 1], [0u8; 32]);
     timeout(PATIENCE, async {
         socket.read_exact(&mut role).await?;
@@ -80,7 +134,7 @@ async fn meet(mut socket: TcpStream, rooms: &Rooms) -> io::Result<()> {
         if waiting.len() >= MOST_WAITING {
             waiting.pop_front();
         }
-        waiting.push_back(socket);
+        waiting.push_back(caller);
         return Ok(());
     }
     if role[0] != GUEST {
@@ -105,11 +159,11 @@ async fn meet(mut socket: TcpStream, rooms: &Rooms) -> io::Result<()> {
             return socket.write_all(&[NOBODY]).await;
         };
         // One that hung up while waiting is found out here, and the next is tried.
-        if gone(&host) || host.write_all(&[HERE]).await.is_err() {
+        if gone(&host.socket) || host.socket.write_all(&[HERE]).await.is_err() {
             continue;
         }
         socket.write_all(&[HERE]).await?;
-        let _ = timeout(LONGEST, pass(socket, host)).await;
+        let _ = timeout(LONGEST, pass(socket, &mut host.socket)).await;
         return Ok(());
     }
 }
@@ -118,9 +172,9 @@ fn gone(socket: &TcpStream) -> bool {
     !matches!(socket.try_read(&mut [0u8; 1]), Err(e) if e.kind() == io::ErrorKind::WouldBlock)
 }
 
-async fn pass(a: TcpStream, b: TcpStream) {
+async fn pass(a: &mut TcpStream, b: &mut TcpStream) {
     let _ = (a.set_nodelay(true), b.set_nodelay(true));
-    let ((from_a, mut to_a), (from_b, mut to_b)) = (a.into_split(), b.into_split());
+    let ((from_a, mut to_a), (from_b, mut to_b)) = (a.split(), b.split());
     let (mut from_a, mut from_b) = (from_a.take(MOST_BYTES), from_b.take(MOST_BYTES));
     // Either one hanging up ends it for both.
     tokio::select! {
@@ -131,11 +185,7 @@ async fn pass(a: TcpStream, b: TcpStream) {
 
 async fn call(relay: &str, role: u8, place: &[u8; 32]) -> io::Result<TcpStream> {
     let mut socket = timeout(PATIENCE, TcpStream::connect(relay)).await??;
-    // A router forgets a line nothing is said on.
-    let alive = socket2::TcpKeepalive::new()
-        .with_time(Duration::from_secs(30))
-        .with_interval(Duration::from_secs(10));
-    socket2::SockRef::from(&socket).set_tcp_keepalive(&alive)?;
+    keep_alive(&socket)?;
     let mut hello = vec![role];
     hello.extend(place);
     socket.write_all(&hello).await?;
@@ -164,5 +214,83 @@ pub(crate) async fn reach(relay: &str, place: &[u8; 32]) -> io::Result<TcpStream
     match timeout(PATIENCE, socket.read_u8()).await?? {
         HERE => Ok(socket),
         _ => Err(io::Error::other("nobody is waiting there")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn one_caller_holds_only_so_many_lines() {
+        let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let at = door.local_addr().unwrap().to_string();
+        tokio::spawn(serve(door));
+        let mut held = Vec::new();
+        for i in 0..MOST_EACH {
+            held.push(wait(&at, &[i as u8; 32]).await.unwrap());
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        // Hung up on, where one that waits is not.
+        let hung_up = |w: Waiting| timeout(Duration::from_millis(500), w.guest());
+        let more = wait(&at, &[99; 32]).await.unwrap();
+        assert!(matches!(hung_up(more).await, Ok(Err(_))));
+        assert!(hung_up(held.pop().unwrap()).await.is_err(), "still waiting");
+    }
+
+    #[tokio::test]
+    async fn a_guest_is_taken_to_a_host_who_is_there() {
+        let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let at = door.local_addr().unwrap().to_string();
+        tokio::spawn(serve(door));
+        let place = [5; 32];
+        let mut held = Vec::new();
+        for _ in 0..=MOST_WAITING {
+            held.push(wait(&at, &place).await.unwrap());
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        // More than anybody needs to wait with: the oldest is let go of.
+        let oldest = timeout(Duration::from_secs(1), held.remove(0).guest()).await;
+        assert!(matches!(oldest, Ok(Err(_))));
+        // The newest hung up without a word, and the next is the one that is met.
+        drop(held.pop());
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let there = held.pop().unwrap();
+        let (guest, host) = tokio::join!(reach(&at, &place), there.guest());
+        guest.unwrap().write_all(b"hello").await.unwrap();
+        let mut heard = [0u8; 5];
+        host.unwrap().read_exact(&mut heard).await.unwrap();
+        assert_eq!(&heard, b"hello");
+    }
+
+    #[tokio::test]
+    async fn what_is_kept_is_given_back_when_its_host_has_gone() {
+        let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let there = TcpStream::connect(door.local_addr().unwrap()).await;
+        let (socket, who) = door.accept().await.unwrap();
+        let (rooms, counts) = (Rooms::default(), Counts::default());
+        let caller = Caller {
+            socket,
+            _counted: Counted::new(&counts, who.ip()).unwrap(),
+        };
+        rooms.lock().unwrap().insert([1; 32], [caller].into());
+        tidy(&rooms);
+        assert_eq!(rooms.lock().unwrap().len(), 1);
+        drop(there);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        tidy(&rooms);
+        assert!(rooms.lock().unwrap().is_empty() && counts.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn nobody_is_counted_twice_or_for_ever() {
+        let counts = Counts::default();
+        let who: IpAddr = "192.0.2.7".parse().unwrap();
+        let some: Vec<_> = (0..MOST_EACH).map(|_| Counted::new(&counts, who)).collect();
+        assert!(some.iter().all(Option::is_some));
+        assert!(Counted::new(&counts, who).is_none());
+        assert!(Counted::new(&counts, "192.0.2.8".parse().unwrap()).is_some());
+        drop(some);
+        assert!(counts.lock().unwrap().is_empty());
     }
 }

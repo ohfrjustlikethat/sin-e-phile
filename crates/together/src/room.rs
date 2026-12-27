@@ -26,11 +26,11 @@ const MAX_LINE: usize = 300;
 const KEPT_LINES: usize = 200;
 const LOOK: Duration = Duration::from_millis(200);
 /// Nothing heard for this long: they are gone, whatever the network says.
-const SILENCE: Duration = Duration::from_secs(12);
+const SILENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 12 });
 /// The host says where the film is every second. Not said for this long, it is not open there any more.
 const STALE: f64 = 3.5;
 /// A guest whose line broke tries this long to come back.
-const TO_RETURN: Duration = Duration::from_secs(60);
+const TO_RETURN: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 60 });
 const TO_ANSWER: Duration = Duration::from_secs(6);
 /// Strangers at the door at one time.
 const AT_THE_DOOR: usize = 16;
@@ -582,7 +582,7 @@ async fn follow(
             Some((_, _, 0)) => return over("That room is full."),
             Some((ear, mouth, you)) => {
                 since = None;
-                tell.send_modify(|v| (v.phase, v.me) = (Phase::In, you));
+                tell.send_modify(|v| v.me = you);
                 let host = |v: &watch::Sender<View>| {
                     let name = v.borrow().people.iter().find(|p| p.id == 0).map(|p| p.name.clone());
                     name.unwrap_or_else(|| "The host".into())
@@ -658,7 +658,8 @@ async fn inside(
                         all.truncate(MOST_PEOPLE);
                         all.iter_mut().for_each(|p| p.name = name(&p.name));
                         let waiting_for = waiting_for.iter().take(MOST_PEOPLE).map(|n| name(n)).collect();
-                        tell.send_modify(|v| (v.people, v.waiting_for) = (all, waiting_for));
+                        // In, once it is known whose room it is.
+                        tell.send_modify(|v| (v.phase, v.people, v.waiting_for) = (Phase::In, all, waiting_for));
                     }
                     Word::Film { film } => {
                         let film = film.and_then(Film::sound);
@@ -725,5 +726,145 @@ async fn inside(
                 _ => return End::Broken,
             }
         }
+    }
+}
+
+/// What only somebody who does not keep to the rules would say, said by hand. Two apps keeping to them are in
+/// `tests/evening.rs`.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    struct Tape(Mutex<(Deck, usize)>);
+
+    impl Screen for Tape {
+        fn deck(&self, _: &Film) -> Option<Deck> {
+            Some(self.0.lock().unwrap().0)
+        }
+        fn act(&self, act: Act) {
+            let mut t = self.0.lock().unwrap();
+            t.1 += 1;
+            if let Act::Pause(p) = act {
+                t.0.paused = p;
+            }
+        }
+    }
+
+    fn tape() -> Arc<Tape> {
+        let deck = Deck {
+            at: 60.0,
+            paused: false,
+            stalled: false,
+            speed: 1.0,
+        };
+        Arc::new(Tape(Mutex::new((deck, 0))))
+    }
+
+    fn film() -> Film {
+        Film {
+            imdb: "tt0000001".into(),
+            season: None,
+            episode: None,
+            title: "The film".into(),
+            year: None,
+            length: None,
+        }
+    }
+
+    async fn door() -> (TcpListener, Invite) {
+        let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let std::net::SocketAddr::V4(at) = door.local_addr().unwrap() else {
+            unreachable!()
+        };
+        let near = Some(at);
+        (
+            door,
+            Invite {
+                near,
+                ..Invite::new()
+            },
+        )
+    }
+
+    async fn until(room: &Room, what: &str, is: impl Fn(&View) -> bool) {
+        let mut view = room.view.clone();
+        let waited = timeout(Duration::from_secs(5), view.wait_for(|v| is(v))).await;
+        assert!(waited.is_ok(), "never {what}: {:?}", room.now());
+    }
+
+    #[tokio::test]
+    async fn a_guest_is_heard_within_reason() {
+        let (door, invite) = door().await;
+        let mine = tape();
+        let host = open(invite.clone(), door, "Alex", mine.clone());
+        host.film(Some(film())).await;
+        let (_ear, mut mouth, _) = call(&invite, "Eve").await.unwrap();
+        until(&host, "in", |v| v.people.len() == 2).await;
+        // Not watching, they have no say in the film, and are not waited for.
+        let pause = |number| Word::Want {
+            number,
+            want: Want::Pause,
+        };
+        mouth.say(&pause(1)).await.unwrap();
+        mouth.say(&Word::Stuck { stuck: true }).await.unwrap();
+        // Everything they have to say at once is not read out.
+        for i in 0..40 {
+            let text = format!("line {i}");
+            let word = Word::Say {
+                name: "Alex".into(),
+                text,
+                yours: false,
+            };
+            mouth.say(&word).await.unwrap();
+        }
+        until(&host, "heard", |v| v.said.len() >= 5).await;
+        sleep(Duration::from_millis(1300)).await;
+        let v = host.now();
+        assert!((5..=7).contains(&v.said.len()), "{} lines", v.said.len());
+        assert!(
+            v.said.iter().all(|l| l.name == "Eve"),
+            "in their own name only"
+        );
+        assert!(v.waiting_for.is_empty() && mine.0.lock().unwrap().1 == 0);
+        // Watching, they are waited for, until they stop.
+        let watching = |watching| Word::Watching { watching };
+        mouth.say(&watching(true)).await.unwrap();
+        mouth.say(&Word::Stuck { stuck: true }).await.unwrap();
+        until(&host, "waiting", |v| v.waiting_for == ["Eve"]).await;
+        mouth.say(&watching(false)).await.unwrap();
+        until(&host, "on again", |v| v.waiting_for.is_empty()).await;
+        until(&host, "gone when silent", |v| v.people.len() == 1).await;
+    }
+
+    #[tokio::test]
+    async fn a_host_who_says_nothing_more_is_gone_and_not_called_for_ever() {
+        let (door, invite) = door().await;
+        let key = invite.key();
+        let silent = tokio::spawn(async move {
+            let (socket, _) = door.accept().await.unwrap();
+            let (mut ear, mut mouth) = agree(socket, &key, false).await.unwrap();
+            let _: Option<Word> = ear.hear().await.unwrap();
+            mouth.say(&Word::Welcome { you: 1 }).await.unwrap();
+            let here = Word::People {
+                all: Vec::new(),
+                waiting_for: Vec::new(),
+            };
+            mouth.say(&here).await.unwrap();
+            // Still there, as a PC gone to sleep is, and with nobody at the door.
+            drop(door);
+            sleep(Duration::from_secs(20)).await;
+            drop((ear, mouth));
+        });
+        let guest = join(invite, "Sam", tape());
+        until(&guest, "in", |v| v.phase == Phase::In).await;
+        until(&guest, "lost", |v| v.phase == Phase::Lost).await;
+        until(
+            &guest,
+            "given up",
+            |v| matches!(&v.phase, Phase::Over(w) if w.contains("not answering any more")),
+        )
+        .await;
+        silent.abort();
     }
 }

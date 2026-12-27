@@ -21,6 +21,8 @@ const WALK: f64 = 0.08;
 const HURRY: f64 = 0.06;
 /// After an order, how long a player is given to have carried it out before what it does is taken for the person's.
 const SETTLE: f64 = 0.7;
+/// The longest a film takes to get where it was sent, over a slow line.
+const LANDS: f64 = 30.0;
 /// Moved by more than this beyond what playing explains: somebody went there.
 const LEAP: f64 = 1.0;
 /// Asked and not answered: the asking is given up.
@@ -85,7 +87,7 @@ struct Watch {
     /// The last order to pause or play it was given: carried out late, it is still no person's doing.
     paused: Option<bool>,
     /// When it was last told to go somewhere.
-    sent: Option<f64>,
+    sent: Option<(f64, f64)>,
     /// And when to pause or play.
     told: Option<f64>,
 }
@@ -94,7 +96,7 @@ impl Watch {
     fn tell(&mut self, now: f64, act: Act) -> Act {
         match act {
             Act::Pause(p) => (self.paused, self.told) = (Some(p), Some(now)),
-            Act::Seek(_) => self.sent = Some(now),
+            Act::Seek(to) => self.sent = Some((now, to)),
             Act::Speed(_) => {}
         }
         act
@@ -105,13 +107,28 @@ impl Watch {
     }
 
     /// The person's own doing, if any, and what the player is doing is remembered.
+    /// It is where it was last sent, and has not been there before.
+    fn arrived(&mut self, now: f64, deck: Deck) -> bool {
+        let there = self.sent.is_some_and(|(when, to)| {
+            let since = now - when;
+            since < LANDS
+                && (to - LEAP..=to + since * deck.speed.max(1.0) + LEAP).contains(&deck.at)
+        });
+        if there {
+            self.sent = None;
+        }
+        there
+    }
+
     fn did(&mut self, now: f64, deck: Deck) -> Option<Want> {
         let was = self.last.replace((now, deck));
         let (then, was) = was?;
         // Between "stood still the whole time" and "played the whole time" is playing; beyond either is a leap.
         let moved = deck.at - was.at;
         let leapt = moved < -LEAP || moved > (now - then) * was.speed.max(1.0) + LEAP;
-        if leapt && !self.within(now, self.sent) {
+        if leapt && self.arrived(now, deck) {
+            // A slow film lands where it was sent long after it was sent there.
+        } else if leapt && !self.within(now, self.sent.map(|(when, _)| when)) {
             // Played or paused in the same moment, as a skip of a paused film is: that is told next, not lost.
             if was.paused != deck.paused {
                 let paused = was.paused;
@@ -336,10 +353,9 @@ impl Leader {
     /// Look at the player: what to tell it, and what to tell everybody, when there is something to.
     pub fn look(&mut self, now: f64, deck: Deck) -> (Vec<Act>, Option<Place>) {
         let mut acts = Vec::new();
-        match self.watch.did(now, deck) {
-            Some(Want::Play) => self.excuse(now),
-            Some(Want::Pause) => self.holding = None,
-            _ => {}
+        // Played here while everybody waits: on without them. (While they wait it is paused, so it cannot be paused.)
+        if self.watch.did(now, deck) == Some(Want::Play) {
+            self.excuse(now);
         }
         let stuck = |o: &Behind| o.stuck.is_some_and(|s| now - s > STUCK) && now >= o.excused;
         let anyone = self.others.values().any(stuck);
@@ -659,6 +675,42 @@ mod tests {
     }
 
     #[test]
+    fn a_film_that_is_loading_is_left_to_load() {
+        let mut f = Follower::default();
+        let p = place(100.0, 0.0, true);
+        let loading = Deck {
+            stalled: true,
+            ..deck(80.0, false)
+        };
+        assert_eq!(f.look(0.0, loading, 0.0, &p, 0), (vec![], None));
+        assert!(matches!(
+            f.look(0.2, deck(80.0, false), 0.2, &p, 0).0[..],
+            [Act::Seek(_)]
+        ));
+        // And nobody runs ahead of a leader's that is.
+        let mut l = Leader::default();
+        let (_, said) = l.look(0.0, loading);
+        assert!(!said.unwrap().playing);
+    }
+
+    #[test]
+    fn a_jump_aims_ahead_by_as_long_as_the_last_one_took() {
+        let mut f = Follower::default();
+        let jumped =
+            |acts: &[Act], to: f64| matches!(acts, [Act::Seek(s)] if (s - to).abs() < 0.02);
+        let p = place(100.0, 0.0, true);
+        assert!(jumped(
+            &f.look(0.0, deck(20.0, false), 0.0, &p, 0).0,
+            100.15
+        ));
+        // It took most of a second more than was allowed for, and is that far behind.
+        f.look(0.8, deck(100.0, false), 0.8, &p, 0);
+        let p = place(500.0, 5.0, true);
+        let (acts, _) = f.look(5.0, deck(104.2, false), 5.0, &p, 0);
+        assert!(jumped(&acts, 500.95), "{acts:?}");
+    }
+
+    #[test]
     fn a_skip_that_also_plays_is_both() {
         let mut f = Follower::default();
         let p = place(100.0, 0.0, false);
@@ -728,6 +780,8 @@ mod tests {
             [],
             "a hiccup is nobody's business"
         );
+        // Said again, it is as old as it was.
+        l.stuck(1.2, 1, true);
         let (acts, place) = l.look(1.3, deck(51.3, false));
         assert_eq!(
             (acts, place.unwrap().playing),

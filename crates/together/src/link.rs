@@ -187,6 +187,15 @@ mod tests {
         there.read_exact(&mut wire).await.unwrap();
         assert!(!wire.windows(4).any(|w| w == b"film"));
         let n = keys.write_message(0, b"\"mine\"", &mut out).unwrap();
+        // One that claims to be longer than anything anybody says is not waited for either.
+        let (long, mut other) = line([7; 32], [7; 32]).await;
+        let (_ear, mut raw) = long.unwrap();
+        raw.to.write_u16(60_000).await.unwrap();
+        let hung_up = timeout(
+            Duration::from_secs(2),
+            other.as_mut().unwrap().0.hear::<String>(),
+        );
+        assert!(hung_up.await.expect("still listening").is_err());
         out[3] ^= 1;
         there.write_u16(n as u16).await.unwrap();
         there.write_all(&out[..n]).await.unwrap();
