@@ -31,6 +31,7 @@ use librqbit::{
     SessionPersistenceConfig,
 };
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncSeekExt;
 
 use crate::select::{self, TorrentFile, Wanted};
 use crate::server::{self, OpenFuture, ReadSeek};
@@ -905,20 +906,22 @@ impl server::Source for TorrentStream {
         server::content_type_for(&self.file.path)
     }
 
-    fn open(&self) -> OpenFuture<'_> {
+    fn open(&self, from: u64) -> OpenFuture<'_> {
         Box::pin(async move {
             let io = |e: TorrentError| std::io::Error::other(e.to_string());
             let status = self.engine.status(&self.id).map_err(io)?;
-            if status.finished {
+            let mut reader = if status.finished {
                 // Complete, and possibly paused by the seeding policy: read the disk.
-                let f = tokio::fs::File::open(&self.path).await?;
-                return Ok(Box::new(f) as Box<dyn ReadSeek>);
-            }
-            self.engine.wait_for_peers(&self.id).await.map_err(io)?;
-            self.engine
-                .stream(&self.id, self.file.index)
-                .await
-                .map_err(io)
+                Box::new(tokio::fs::File::open(&self.path).await?) as Box<dyn ReadSeek>
+            } else {
+                self.engine.wait_for_peers(&self.id).await.map_err(io)?;
+                self.engine
+                    .stream(&self.id, self.file.index)
+                    .await
+                    .map_err(io)?
+            };
+            reader.seek(std::io::SeekFrom::Start(from)).await?;
+            Ok(Box::new(reader) as _)
         })
     }
 }
