@@ -34,6 +34,37 @@ UI responsiveness under load, and the feel of the discovery rails.
 - [ ] Every empty state is designed, not blank
 - [ ] Artwork-free state looks deliberate, not broken (ADR-0013)
 
+## The batch after Phase 26 (2026-12-27): everything still waiting for the author, in one list
+
+Each line is a check from a list further down, which says how. Any order, any day; say what happened, a word each is enough.
+On an installed release with your own data (`npm run release` builds the installer).
+
+**At the desk, about half an hour**
+
+- [ ] Leave a playing film with B or Escape: does the picture shrink into its poster smoothly? (19 E11)
+- [ ] Look at the seven first-run screens in `docs/design/review/phase-19/`: is each one beautiful? (14 E6)
+- [ ] The keyboard's play/pause key, and the film's title and poster in Windows' volume flyout. (21 E2)
+- [ ] A magnet link clicked in the browser. (21 E3)
+- [ ] The app at 100%, 150% and 200% display scale, and dragged between two monitors if you have them. (21 E5)
+- [ ] Three well-seeded films from Streams: seconds to the picture; and Home scrolled fast for ten seconds. (22 E1)
+- [ ] Downloads bound to the VPN, then the VPN dropped: does the download stop? (7 E7)
+
+**With your accounts**
+
+- [ ] Trakt: play one film to its credits and another to half; what does Trakt show? (20 E1)
+- [ ] AniList: Sync now, then read a chapter here and look there. (26 E5)
+- [ ] Your Watchlist's four views: does each hold what its name says? (20 E4)
+
+**An evening on the sofa, with the pad**
+
+- [ ] Three or four episodes of a show of yours: Skip intro and the next episode, right or wrong. (24 E1, E4)
+- [ ] A folder of your manga or books: right shelves, right order, and Guided View on a chapter.
+- [ ] Your own playlist in Live, if you have one, and a recording with the PC asleep.
+
+**On a weak PC, or this one with `python tools\tier0\launch.py -- sin-e-phile.exe`**
+
+- [ ] Is it good to use, or only working? What felt slow? (22 E5)
+
 ## Playback, on every tier (Phase 11, E5)
 
 Run in the real window, once per tier. A debug build takes `SINEPHILE_TIER=modest|standard|capable`

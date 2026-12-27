@@ -36,7 +36,7 @@
 
 ## What's next
 
-Read the author's answers to the report after Phase 26 (SESSION_LOG.md's last entry lists what was asked) and act on them first. Then Phase 27, 27.0: write crates/cast with DLNA discovery (SSDP) and AVTransport control against a renderer made in its own tests; start by measuring what libmpv's FFmpeg can encode, since the installer has 2.9 MB of room (D112). Branch phase/27-connected-playback.
+First act on the author's answers to the report after Phase 26 (what was asked: docs/MANUAL_TESTS.md, "The batch after Phase 26"). Then 27.0 on branch phase/27-connected-playback, from docs/phases/phase-27-connected-playback.md: create crates/cast/src/lib.rs with DLNA discovery (SSDP) and AVTransport control, tested against a renderer made in its own tests; measure what libmpv's FFmpeg can encode before planning the Chromecast, since the installer has 2.9 MB of room (D112).
 
 ---
 
