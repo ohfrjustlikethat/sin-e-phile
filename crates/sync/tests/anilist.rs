@@ -595,6 +595,32 @@ async fn what_is_taken_off_one_list_leaves_the_other() {
 }
 
 #[tokio::test]
+async fn what_was_read_and_taken_off_there_is_told_again_when_more_is_read() {
+    let w = World::new().await;
+    w.there.work(1, "Harbour Lights", json!({}));
+    let work = w.work("Harbour Lights", Some(1)).await;
+    let parts = w.chapters(work, 3).await;
+    // `at` is when it was read.
+    let read = async |part: usize, at: i64| {
+        let at = iso_of(at).replace('T', " ").replace('Z', "");
+        w.works()
+            .read_elsewhere(w.me, &[parts[part]], Some(parts[part]), &at)
+            .await
+            .unwrap();
+    };
+    read(0, NOW - DAY).await;
+    w.sync().await;
+    assert_eq!(w.there.line(1), line("CURRENT", 1, 0, 0));
+    w.there.0.lock().unwrap().lines.remove(&1);
+    w.sync_at(NOW + 60).await.unwrap();
+    assert_eq!(w.there.line(1), None, "off the list there, and left off it");
+    assert_eq!(w.finished(work).await, ["Chapter 1"], "and still read here");
+    read(1, NOW + 100).await;
+    w.sync_at(NOW + 120).await.unwrap();
+    assert_eq!(w.there.line(1), line("CURRENT", 2, 0, 0));
+}
+
+#[tokio::test]
 async fn one_without_a_number_is_looked_for_once_by_its_name() {
     let w = World::new().await;
     w.there.work(1, "Harbour Lights", json!({}));
