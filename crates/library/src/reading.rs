@@ -278,6 +278,15 @@ mod tests {
             to_open_among(9, &[gone.clone(), read(2), read(3)], |p| p.file.is_some()).unwrap();
         assert_eq!((first.part.id, first.begun), (2, false));
         assert_eq!(to_open_among(9, &[gone], |p| p.file.is_some()), None);
+        // One with no length was never read.
+        assert_eq!(
+            standing(&part(1, true, Some((0, 0)), false)),
+            Standing::Unread
+        );
+        assert_eq!(
+            standing(&part(1, true, Some((9, 9)), false)),
+            Standing::Finished
+        );
         // Being read again is being read.
         let again = part(1, true, Some((5, 200)), true);
         assert_eq!(standing(&again), Standing::Begun);

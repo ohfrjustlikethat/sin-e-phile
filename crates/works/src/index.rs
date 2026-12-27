@@ -621,6 +621,24 @@ mod tests {
     }
 
     #[test]
+    fn of_several_names_the_nearest_says_how_near_it_is() {
+        let long = "Harbour Lights and the Long Cold Winter of the North";
+        let index = WorkIndex::new(vec![
+            work(
+                1,
+                Form::Manga,
+                "Harbour Lights",
+                &[long],
+                &["Harbour Lights Studio"],
+            ),
+            work(2, Form::Manga, "Harbour Lights Again", &[], &[]),
+        ]);
+        let found = index.find("harbour lights", &[], 20);
+        assert_eq!(ids(&found), [1, 2]);
+        assert_eq!(found[0].because, Because::Name);
+    }
+
+    #[test]
     fn who_made_it_and_what_kind_it_is_can_be_asked_for() {
         let index = index();
         let found = index.find("tanaka", &[], 9);

@@ -460,12 +460,18 @@ async fn a_place_is_kept_and_the_next_part_follows_the_last_page() {
     let profiles = ProfileRepository::new(&s.db);
     assert!(profiles.readings(s.me).await.unwrap().is_empty());
     assert_eq!(next().await, Some((ids[0], true)));
+    // A good while in the middle of it was read, and did not finish it.
+    assert!(!put_down(&s.db, s.me, ids[0], &place(1), 400).await.unwrap());
     assert!(put_down(&s.db, s.me, ids[0], &place(2), 600).await.unwrap());
-    let log = profiles.readings(s.me).await.unwrap();
-    assert_eq!(
-        (log.len(), log[0].watched_seconds, log[0].completed),
-        (1, 600, true)
-    );
+    let mut log: Vec<_> = profiles
+        .readings(s.me)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| (r.watched_seconds, r.completed))
+        .collect();
+    log.sort_unstable();
+    assert_eq!(log, [(400, false), (600, true)]);
     assert_eq!(next().await, Some((ids[1], true)));
     let reading = being_read(&s.db, s.me, 9).await.unwrap();
     assert_eq!((reading.len(), reading[0].part.id), (1, ids[1]));
@@ -474,10 +480,50 @@ async fn a_place_is_kept_and_the_next_part_follows_the_last_page() {
     profiles.hide_from_continue(s.me, work).await.unwrap();
     assert!(being_read(&s.db, s.me, 9).await.unwrap().is_empty());
     for id in &ids[1..] {
-        put_down(&s.db, s.me, *id, &place(2), 60).await.unwrap();
+        // However quickly its last page came.
+        put_down(&s.db, s.me, *id, &place(2), 5).await.unwrap();
     }
+    assert_eq!(
+        profiles.readings(s.me).await.unwrap().len(),
+        2 + ids.len() - 1
+    );
     // All of it read: its first part again.
     assert_eq!(next().await, Some((ids[0], false)));
+}
+
+#[tokio::test]
+async fn a_comic_that_says_it_is_for_everyone_is_for_children() {
+    let s = Shelf::new().await;
+    for (name, said) in [
+        (
+            "Harbour Lights",
+            "<AgeRating>Everyone</AgeRating><Genre>Comedy</Genre>",
+        ),
+        (
+            "Night Ferry",
+            "<AgeRating>Everyone</AgeRating><Genre>Family</Genre>",
+        ),
+        (
+            "The Long Water",
+            "<AgeRating>Mature 17+</AgeRating><Genre>Comedy</Genre>",
+        ),
+        ("Low Tide", "<Genre>Comedy</Genre>"),
+    ] {
+        comic(&s.at(&format!("{name}/{name} v01.cbz")), said);
+    }
+    s.scan().await;
+    let works = WorkRepository::new(&s.db);
+    let mut suited = Vec::new();
+    for on in works.shelf().await.unwrap() {
+        let work = works.work(on.work).await.unwrap().unwrap();
+        let family = work.genres.iter().filter(|g| *g == "Family").count();
+        assert!(family <= 1, "{:?}", work.genres);
+        if sinephile_works::browse::suits_children(&work.genres) {
+            suited.push(work.title);
+        }
+    }
+    suited.sort();
+    assert_eq!(suited, ["Harbour Lights", "Night Ferry"]);
 }
 
 #[tokio::test]
