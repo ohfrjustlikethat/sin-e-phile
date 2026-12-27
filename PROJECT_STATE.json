@@ -4031,6 +4031,16 @@
       "id": "D114",
       "phase_raised": 27,
       "text": "WHAT PHASE 27 COULD NOT BE SHOWN ON: a real television and a real Chromecast (27 E1), a router's own door opening (made routers only), two homes. In the batch of manual checks. If the Samsung Smart Monitor on the author's network refuses something, its answer is in the app's log under `cast`."
+    },
+    {
+      "id": "D115",
+      "phase_raised": 27,
+      "text": "THE PAGE'S OWN MEMORY IS NOT BESIDE THE DATA. The tab it was left on, the film that was playing, the pad's settings and the player's keys are in WebView2's folder (%LOCALAPPDATA%\\dev.sinephile.app), one for every copy of the app: a portable copy moved to another PC leaves them behind, and a test run changes them for the installed app. For Phase 28 (packaging): set WEBVIEW2_USER_DATA_FOLDER to <data>/webview before the first window, and take `Default/Local Storage` over from the old folder once. Measure cold start with the new folder empty and full. Until then a test window is opened with WEBVIEW2_USER_DATA_FOLDER set to scratch, beside SINEPHILE_DATA_DIR."
+    },
+    {
+      "id": "D116",
+      "phase_raised": 27,
+      "text": "WHY THE LIBRARY COULD NOT BE OPENED IS SAID IN THE DATABASE'S WORDS (src/app/LibraryOpening.tsx: 'error returned from database: (code: 26) file is not a database'), and the only way on is to start again. For Phase 28's audit of what goes wrong: plain words for a full disk, a folder that cannot be written, a damaged file and a newer copy's file, with the offer to restore a backup where that is the way out."
     }
   ],
   "_comment": "Phase table generated from SPEC.md 15 by tools/state/build_state.py, so it cannot drift from the specification. Live fields (status, evidence, subtasks) are preserved across regeneration. CI runs --check."

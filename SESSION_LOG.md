@@ -3239,12 +3239,17 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
 - **Found by the last check before pushing**: at 1280 wide in TV mode, a room, a scan, a download or a private session coming into the masthead pushed
   the window's buttons off its edge; it was measured only when the window changed size. Fixed, with two tighter steps, and the layout check looks at the
   masthead's own box now. The pad flow's part for this phase had only ever been run by itself, where three of its counts happened to be right.
+- **Found by opening the update as the author will**, on a copy of data from before this phase: reshaping it takes five seconds, every page asked
+  meanwhile was told "the library is still opening", and one that had asked twice (the Watchlist) kept saying so for good. What is asked before the
+  library is open is now kept until it is (`crates/desktop/src/held.rs`); a line says so when it takes longer than a moment, and why if it cannot be opened.
+  This is `fc38c58`, after the tag `phase-27`, which was already published.
 - **The installed size**: 199.8 of 200 MB with this phase in it, 189.5 after compiling the shell for size (D112).
 - **Improvements**: Phase 27 had none of its own. I31 (rename and organise, Phase 21's) was found neither done nor carried at that phase's close; it
   is Phase 28's now, to be built or declined there.
-- **Somebody used the test window** at about 13:56 for two minutes: a test copy with a profile called "probe". Nothing they did there is in their
-  own app, and it could not be opened meanwhile, because only one runs at a time.
-- **Regression**: none in quality; every harness on a fresh copy, and again with the list of anime on it (docs/eval-results.md). 1,734 tests in Rust, 687 of the page.
+- **Somebody used the test window** at about 13:56 for two minutes: a test copy with a profile called "probe". None of their
+  films, ratings or history went there from it. What the page remembers by itself (the tab it was left on) is kept by Windows for every copy
+  together, so a test run can have changed where their own app opens (D115); test windows have a folder of their own from now on.
+- **Regression**: none in quality; every harness on a fresh copy, and again with the list of anime on it (docs/eval-results.md). 1,735 tests in Rust, 691 of the page.
 
 ### Phase 27 retrospective
 
