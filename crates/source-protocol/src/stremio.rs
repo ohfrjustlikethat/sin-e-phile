@@ -8,8 +8,9 @@
 //! size-capped and depth-capped like the app's own protocol, each stream is checked by
 //! `wire::check_stream` before it can become a candidate, and text is stripped of
 //! control and invisible characters. Streams the app cannot play in its own player (a
-//! page to open elsewhere, a video site's id, one that needs request headers) are left
-//! out rather than offered and failed.
+//! video site's id, one that needs request headers) are left out rather than offered and
+//! failed. A page to open elsewhere (`externalUrl`) is not a stream either: it is read on
+//! its own, as a place where the title can be watched (`parse_elsewhere`, ADR-0069).
 //!
 //! The app ships no add-on and names none (SPEC.md §2.1): this is the protocol only.
 
@@ -31,6 +32,8 @@ use crate::wire::{check_stream, MAX_TITLE_CHARS, MAX_TRACKERS};
 pub const MAX_STREAMS_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 /// Streams kept from one answer, best first as the add-on ordered them.
 pub const MAX_STREAMS: usize = 80;
+/// Places to watch kept from one answer.
+pub const MAX_ELSEWHERE: usize = 12;
 /// Trackers carried in a candidate's key: enough to find the swarm, short enough to keep.
 const KEY_TRACKERS: usize = 12;
 
@@ -329,6 +332,71 @@ pub fn parse_streams(
         }
     }
     Ok((out, dropped))
+}
+
+/// Somewhere else a title can be watched: a service's own page, opened in the browser (ADR-0069).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Elsewhere {
+    /// The service, as the add-on names it.
+    pub name: String,
+    /// On what terms, in the add-on's words ("Subscription"); empty when it does not say.
+    pub terms: String,
+    pub url: String,
+}
+
+/// The pages an add-on's answer to `stream_url` names (`externalUrl`), in its order, each once. Only `https`
+/// addresses: anything else could make Windows open a program instead of a browser.
+pub fn parse_elsewhere(bytes: &[u8]) -> Result<Vec<Elsewhere>, ManifestError> {
+    let text = bounded_json(bytes, MAX_STREAMS_RESPONSE_BYTES)?;
+    let v: Value = serde_json::from_str(text).map_err(malformed)?;
+    let mut out: Vec<Elsewhere> = Vec::new();
+    for s in v
+        .get("streams")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if out.len() == MAX_ELSEWHERE {
+            break;
+        }
+        let said = |key: &str| {
+            let raw = s.get(key).and_then(Value::as_str).unwrap_or("");
+            display(raw, MAX_NAME_CHARS)
+        };
+        let Some(url) = s
+            .get("externalUrl")
+            .and_then(Value::as_str)
+            .and_then(web_page)
+        else {
+            continue;
+        };
+        // Without a name, the site's own address says where it leads.
+        let name = match said("name") {
+            n if n.is_empty() => url.host_str().unwrap_or_default().to_string(),
+            n => n,
+        };
+        let terms = match said("title") {
+            t if t.eq_ignore_ascii_case("ads") => "Free with ads".to_string(),
+            t if t == name => String::new(),
+            t => t,
+        };
+        let page = Elsewhere {
+            name,
+            terms,
+            url: url.to_string(),
+        };
+        if !out.contains(&page) {
+            out.push(page);
+        }
+    }
+    Ok(out)
+}
+
+/// An address that may be opened in the browser: `https`, with a host and no sign-in in it.
+pub fn web_page(raw: &str) -> Option<Url> {
+    crate::manifest::check_url(raw)
+        .ok()
+        .filter(|u| u.scheme() == "https")
 }
 
 /// The stream a candidate made by `parse_streams` plays, checked again.
@@ -746,6 +814,57 @@ mod tests {
             (Health::Direct, Some(734_003_200))
         );
         assert!(matches!(stream_of(w).unwrap(), PlayableStream::Http { .. }));
+    }
+
+    #[test]
+    fn a_page_elsewhere_is_a_place_to_watch_and_never_a_stream() {
+        let answer = r#"{"streams":[
+          {"name":"Example Plus","title":"Subscription","externalUrl":"https://plus.example/title/1"},
+          {"name":"Example Free","title":"ADS","externalUrl":"https://free.example/1?from=here"},
+          {"name":"Example Plus","title":"Subscription","externalUrl":"https://plus.example/title/1"},
+          {"title":"Example Bare","externalUrl":"https://bare.example/1"},
+          {"name":"Store","externalUrl":"store-app://open?id=1"},
+          {"name":"File","externalUrl":"file:///C:/Windows/notepad.exe"},
+          {"name":"Plain","externalUrl":"http://plain.example/1"},
+          {"name":"Here","externalUrl":"http://127.0.0.1:9/1"},
+          {"name":"Stream","url":"https://cdn.example/a.mp4"}
+        ]}"#;
+        let said: Vec<_> = parse_elsewhere(answer.as_bytes())
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.name, p.terms, p.url))
+            .collect();
+        let place = |n: &str, t: &str, u: &str| (n.to_string(), t.to_string(), u.to_string());
+        assert_eq!(
+            said,
+            [
+                place(
+                    "Example Plus",
+                    "Subscription",
+                    "https://plus.example/title/1"
+                ),
+                place(
+                    "Example Free",
+                    "Free with ads",
+                    "https://free.example/1?from=here"
+                ),
+                place("bare.example", "Example Bare", "https://bare.example/1"),
+            ]
+        );
+        let (c, dropped) =
+            parse_streams(answer.as_bytes(), "addon:x", &query(MediaKind::Film)).unwrap();
+        assert_eq!((c.len(), dropped), (1, 8), "only the stream is a stream");
+
+        let many: Vec<String> = (0..50)
+            .map(|i| format!(r#"{{"externalUrl":"https://plus.example/{i}"}}"#))
+            .collect();
+        let many = format!(r#"{{"streams":[{}]}}"#, many.join(","));
+        assert_eq!(
+            parse_elsewhere(many.as_bytes()).unwrap().len(),
+            MAX_ELSEWHERE
+        );
+        assert!(parse_elsewhere(b"{}").unwrap().is_empty());
+        assert!(parse_elsewhere(b"not json").is_err());
     }
 
     #[test]

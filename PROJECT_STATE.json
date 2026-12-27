@@ -1,5 +1,5 @@
 {
-  "spec_version": "4.14.0",
+  "spec_version": "4.15.0",
   "project": "sin-e-phile",
   "last_updated": "2026-12-27",
   "sessions_completed": 23,
@@ -3435,6 +3435,11 @@
     {
       "id": "0068",
       "title": "How a book is opened, drawn and fetched",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "0069",
+      "title": "Where else a title can be watched",
       "date": "2026-12-27"
     }
   ],

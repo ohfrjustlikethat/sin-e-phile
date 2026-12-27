@@ -379,8 +379,9 @@ Stremio's (`source_protocol::stremio`), anything else is checked as §2's.
   for an episode (the series' id). A title without an IMDb id is not asked about; a 404 is "nothing".
 - **Answers**: `{"streams":[…]}`, at most 2 MiB and 80 streams kept. A stream with `infoHash` (and
   `fileIdx`, and `sources` entries `tracker:<url>`) becomes a torrent; one with `url` a web stream.
-  `ytId`, `externalUrl` and any stream with `behaviorHints.proxyHeaders` are left out: this player
-  cannot open them. Every stream passes `wire::check_stream`. Resolution, HDR, codec, size (`💾 4.2 GB`,
+  `ytId` and any stream with `behaviorHints.proxyHeaders` are left out: this player
+  cannot open them. An `https` `externalUrl` is not a stream: it is listed under **Where to watch** on the title's
+  page and opened in the browser (ADR-0069), at most 12 an answer. Every stream passes `wire::check_stream`. Resolution, HDR, codec, size (`💾 4.2 GB`,
   or `behaviorHints.videoSize`) and seeders (`👤 57`) are read from the stream's text.
 - **Resolving**: there is no second request; the candidate's key holds the stream, checked again.
 - **Conformance**: `SINEPHILE_ADDON=<manifest address> SINEPHILE_ADDON_IMDB=tt… cargo test -p

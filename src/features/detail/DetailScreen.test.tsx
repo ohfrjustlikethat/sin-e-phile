@@ -60,6 +60,9 @@ const commands = {
   castPhotos: vi.fn((_id: number) => ok([] as { name: string; url: string }[])),
   // Appendix F, I15: none unless a test gives some.
   titleExtras: vi.fn((_id: number) => ok([] as { label: string; path: string }[])),
+  // ADR-0069: nowhere unless a test names a place.
+  titleElsewhere: vi.fn((_id: number) => ok([] as { name: string; terms: string; url: string; by: string | null }[])),
+  openElsewhere: vi.fn((_url: string) => ok(null)),
   // No poster source unless a test chooses one (ADR-0048).
   artworkSettings: vi.fn(() => ok({ posters: false, tmdb: false })),
   poster: vi.fn((_id: number) => ok<string | null>(null)),
@@ -121,6 +124,28 @@ describe("DetailScreen (SPEC.md Phase 8)", () => {
     vi.clearAllMocks();
     useUi.setState({ detail: 7, playing: null });
     usePlaybackChoice.setState({ audio: null, quality: null, preferred: null, details: false });
+  });
+
+  it("names where else it can be watched, once the sources have answered, and opens it in the browser (ADR-0069)", async () => {
+    commands.titleElsewhere.mockImplementationOnce(() =>
+      ok([{ name: "Example Plus", terms: "Subscription", url: "https://plus.example/title/1", by: "JustWatch" }]),
+    );
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    expect(commands.titleElsewhere).not.toHaveBeenCalled();
+    act(() => resolvePlan({ status: "error", error: "none of your sources has this" }));
+    const places = await screen.findByRole("region", { name: "Where to watch" });
+    expect(places).toHaveTextContent("Listed by JustWatch, through TMDB. Opens in your browser.");
+    fireEvent.click(within(places).getByRole("button", { name: /Example Plus.*Subscription/ }));
+    await waitFor(() => expect(commands.openElsewhere).toHaveBeenCalledWith("https://plus.example/title/1"));
+  });
+
+  it("says nothing of elsewhere when no add-on names a place", async () => {
+    renderIt();
+    await screen.findByRole("heading", { level: 1, name: "Sunrise" });
+    act(() => resolvePlan({ status: "ok", data: PLAN }));
+    await waitFor(() => expect(commands.titleElsewhere).toHaveBeenCalledWith(7));
+    expect(screen.queryByRole("region", { name: "Where to watch" })).toBeNull();
   });
 
   it("with posters on, shows the title's still behind the top of the page and its poster on the right (round 9)", async () => {

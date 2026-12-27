@@ -9,7 +9,9 @@
 use std::sync::Arc;
 
 use sinephile_metadata_api::{Request, Transport};
-use source_protocol::stremio::{parse_streams, stream_of, MAX_STREAMS_RESPONSE_BYTES};
+use source_protocol::stremio::{
+    parse_elsewhere, parse_streams, stream_of, MAX_STREAMS_RESPONSE_BYTES,
+};
 use source_protocol::{
     async_trait, BackendCapabilities, MediaQuery, PlayableStream, SourceBackend, SourceCandidate,
     SourceError, StremioManifest, Transport as Wire,
@@ -73,6 +75,9 @@ impl SourceBackend for StremioBackend {
         }
         let (candidates, dropped) = parse_streams(response.body.as_bytes(), &self.id, query)
             .map_err(|e| SourceError::InvalidResponse(e.to_string()))?;
+        // The pages it named come in the same answer: kept, so that it is not asked twice (ADR-0069).
+        let pages = parse_elsewhere(response.body.as_bytes()).unwrap_or_default();
+        crate::elsewhere::keep(url.as_str(), pages);
         if dropped > 0 {
             tracing::info!(addon = %self.id, dropped, "left out streams this player cannot open");
         }

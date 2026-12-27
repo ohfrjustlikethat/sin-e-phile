@@ -8,6 +8,7 @@ import { languageName, qualityLabel, usePlaybackChoice } from "@/lib/playbackCho
 import { type Choice } from "./ChoiceRow";
 import { SourcePanel } from "./SourcePanel";
 import { NoSource } from "./NoSource";
+import { WhereToWatch } from "./WhereToWatch";
 import { howLong, oneEach } from "./facts";
 import { SeriesSection, UpNext } from "./SeriesSection";
 import { useSetWatched } from "./Watched";
@@ -272,6 +273,7 @@ export function DetailScreen() {
             <FollowAction id={d.id} />
             <RandomEpisode id={d.id} show={d.title} />
           </div>
+          <WhereToWatch id={d.id} ready />
           <SeriesSection id={d.id} />
         </>
       ) : (
@@ -323,6 +325,8 @@ export function DetailScreen() {
           setPlan((p) => (p.phase === "ready" ? { phase: "ready", plan: { ...p.plan, start: null } } : p))
         }
       />
+
+      <WhereToWatch id={d.id} ready={plan.phase !== "finding"} />
 
       {streams && listed.length > 0 && (
         <StreamsPanel
