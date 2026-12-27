@@ -327,7 +327,9 @@ made *Bohemian Rhapsody* a series, for a drawn music video of that name.
 
 **It refuses to be interrupted destructively.** Every stage is resumable, and a
 checkpoint is committed *in the same transaction as the work it describes* — so a
-process killed mid-run resumes exactly, never duplicating and never skipping.
+process killed mid-run resumes exactly, never duplicating and never skipping. A step also gives way:
+only one thing can write to the database at a time, so it works out what to write first, writes a
+little, and lets whoever is waiting in before it goes on.
 
 **Every scope decision was measured rather than predicted.** Four size predictions
 early in the phase were wrong in both directions, so the practice changed: load a

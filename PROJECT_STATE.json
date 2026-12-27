@@ -4016,7 +4016,7 @@
     {
       "id": "D112",
       "phase_raised": 26,
-      "text": "THE INSTALLED SIZE HAS 2.9 MB LEFT (Phase 26, tools/bundle/check_size.py): 197.1 MB of the 200 MB of ADR-0062, 115.5 of them the player. The exe went from 70.6 MB (Phase 22) to 81.6: code, spread over every crate (cargo-bloat: std 7.0, tokio 5.7, the commands 4.3, tauri 3.3 MB; the readers of books about 1.5), not one thing to take out. The build refuses past 200. Before the release (Phase 27 or 28), in this order: opt-level 2 for what is not measured, or \"s\" for the shell; an mpv build without the encoders and filters the app never uses; the budget itself is the author's."
+      "text": "THE INSTALLED SIZE HAS 10.5 MB LEFT (tools/bundle/check_size.py): 189.5 MB of the 200 MB of ADR-0062, 115.5 of them the player. It had 2.9 left at Phase 26 and 0.2 when casting and Watch Together were in; Phase 27 builds the shell, the network's protocols and what waits for a person with opt-level \"s\" (Cargo.toml, [profile.release.package]), and what is measured as fast as before: the exe went from 88.2 to 77.4 MB. If it is ever needed again: an mpv build without the encoders and filters the app never uses; the budget itself is the author's."
     },
     {
       "id": "D113",

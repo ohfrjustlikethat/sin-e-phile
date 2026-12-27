@@ -48,6 +48,9 @@
 - **`tokio::select!`: whichever happens first** — `crates/together/src/room.rs:294`.
 - **`watch` channels: only the newest value matters** — `crates/together/src/room.rs:228`.
 - **`Drop` as a promise: what is counted is given back however it ends** — `crates/together/src/relay.rs:57`.
+- **A database with one writer at a time, and what that does to somebody who waits** — `crates/persistence/src/db.rs:240`.
+- **A C callback written in Rust: `unsafe extern "C" fn`** — `crates/persistence/src/db.rs:77`.
+- **Doing the slow part before taking the lock, made hard to get wrong by a type** — `crates/catalogue/src/job.rs:161`.
 - **UPnP port mapping: asking the router to let one port through** — `crates/cast/src/router.rs:91`.
 - **A React effect must not return a promise by accident** — `src/features/together/RoomPanel.tsx:265`.
 
