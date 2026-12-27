@@ -239,6 +239,8 @@ fn start(app: AppHandle, force: bool) -> bool {
                     if refreshed || r.built || r.akas || r.indexed > 0 || r.neighbours {
                         let _ = app.emit("catalogue-refreshed", ());
                     }
+                    let grown = r.built || r.akas || r.credits;
+                    crate::commands::backup::count_for_plans(&state, grown).await;
                 }
                 Err(error) => {
                     tracing::error!(%error, "catalogue build stopped; it resumes on the next check")

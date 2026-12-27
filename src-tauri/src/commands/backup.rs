@@ -65,6 +65,33 @@ pub(crate) async fn check_at_launch(state: &AppState) {
     }
 }
 
+/// What SQLite chooses its indexes by, counted when that is due, or `now` because the catalogue has just grown a part. After
+/// the build and the refresh, never beside them: they write.
+pub(crate) async fn count_for_plans(state: &AppState, grown: bool) {
+    use sinephile_persistence::care;
+    use sinephile_persistence::repositories::ProfileRepository;
+    let Some(db) = state.db() else { return };
+    let (settings, now) = (ProfileRepository::new(&db), now_iso());
+    let schema = db.schema_version().await.ok().flatten().unwrap_or(0);
+    let last = settings.setting(care::COUNTED).await.ok().flatten();
+    if !grown && !care::count_due(last.as_deref(), schema, &now) {
+        return;
+    }
+    let started = std::time::Instant::now();
+    match db.count_for_plans().await {
+        Ok(()) => {
+            let _ = settings
+                .set_setting(care::COUNTED, &care::counted(schema, &now))
+                .await;
+            tracing::info!(
+                ms = started.elapsed().as_millis() as u64,
+                "the database counted for its plans"
+            );
+        }
+        Err(error) => tracing::warn!(%error, "the database was not counted for its plans"),
+    }
+}
+
 /// Today's copy, from the launch loop: once a day, the newest seven kept.
 pub(crate) async fn daily(state: &AppState) {
     let (Some(db), Some(dir)) = (state.db(), folder(state)) else {

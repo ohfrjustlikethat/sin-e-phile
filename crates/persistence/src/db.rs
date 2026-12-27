@@ -141,17 +141,40 @@ impl Db {
         Ok(db)
     }
 
-    /// Appendix F, I65: SQLite's own upkeep, at exit: `PRAGMA optimize` (statistics for the queries this run made, a
-    /// bounded amount of analysis), then the write-ahead log folded into the database and truncated, so the next launch
-    /// opens a file with nothing to replay.
+    /// Appendix F, I65: SQLite's own upkeep, at exit: the write-ahead log folded into the database and truncated, so the
+    /// next launch opens a file with nothing to replay. What its planner goes by is [`Db::count_for_plans`]'s, never a
+    /// sample taken here.
     pub async fn care_at_exit(&self) -> Result<(), DbError> {
-        sqlx::query("PRAGMA analysis_limit = 400")
-            .execute(&self.pool)
-            .await?;
-        sqlx::query("PRAGMA optimize").execute(&self.pool).await?;
         sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
             .execute(&self.pool)
             .await?;
+        Ok(())
+    }
+
+    /// What SQLite's planner chooses its indexes by, counted in full (when: [`crate::care::count_due`]).
+    ///
+    /// `PRAGMA optimize` stops at a sample, and a sample of a column with five values in three million rows says a
+    /// thousand rows have each. It then reads 600,000 films to find the 200 most voted, 2 to 6 s, on Home, where the index
+    /// by votes has them first. The whole of it is 5.4 s for the development catalogue, and one index at a time holds
+    /// up a write for 0.7 s at the most.
+    pub async fn count_for_plans(&self) -> Result<(), DbError> {
+        let names: Vec<String> = sqlx::query_scalar(
+            "SELECT COALESCE(i.name, t.name) FROM pragma_table_list t
+               LEFT JOIN sqlite_master i ON i.type = 'index' AND i.tbl_name = t.name
+              WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT LIKE 'sqlite_%'",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        let mut connection = self.pool.acquire().await?;
+        sqlx::query("PRAGMA analysis_limit = 0")
+            .execute(&mut *connection)
+            .await?;
+        for name in names {
+            let statement = format!("ANALYZE \"{}\"", name.replace('"', "\"\""));
+            sqlx::query(crate::fixed(statement))
+                .execute(&mut *connection)
+                .await?;
+        }
         Ok(())
     }
 

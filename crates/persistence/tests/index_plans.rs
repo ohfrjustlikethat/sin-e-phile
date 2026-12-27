@@ -59,3 +59,49 @@ async fn a_directors_name_is_found_down_the_name_index_in_any_case() {
         "{steps:?}"
     );
 }
+
+#[tokio::test]
+async fn homes_most_voted_films_are_read_by_their_votes_whatever_is_thought_of_the_kinds() {
+    let db = Db::in_memory().await.expect("database");
+    // What a sample of the real catalogue said: a thousand titles of each kind, of 3.3 million.
+    sqlx::query("ANALYZE").execute(db.pool()).await.unwrap();
+    for (index, stat) in [
+        ("idx_media_items_votes", "1120939 1 1 1 1"),
+        ("idx_media_items_rating", "3321227 1070 42"),
+        ("idx_media_items_sort", "3321227 1070 1"),
+        ("idx_media_items_kind_year", "3321227 1070 20"),
+    ] {
+        sqlx::query("INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES ('media_items', ?, ?)")
+            .bind(index)
+            .bind(stat)
+            .execute(db.pool())
+            .await
+            .unwrap();
+    }
+    sqlx::query("ANALYZE sqlite_schema")
+        .execute(db.pool())
+        .await
+        .unwrap();
+    let plan = |kind: &'static str| {
+        let db = &db;
+        async move {
+            let rows: Vec<(i64, i64, i64, String)> =
+                sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                    "EXPLAIN QUERY PLAN
+                     SELECT id FROM media_items
+                     WHERE {kind} IN ('film', 'anime_film') AND is_adult = 0 AND rating_votes IS NOT NULL
+                     ORDER BY rating_votes DESC, id LIMIT ?"
+                )))
+                .bind(200)
+                .fetch_all(db.pool())
+                .await
+                .unwrap();
+            rows[0].3.clone()
+        }
+    };
+    let as_asked = plan("+kind").await;
+    assert!(as_asked.contains("idx_media_items_votes"), "{as_asked}");
+    // Left to the sample, it is not: this is what the `+` is for.
+    let left = plan("kind").await;
+    assert!(!left.contains("idx_media_items_votes"), "{left}");
+}

@@ -1761,7 +1761,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I62 | Remap keys and pad buttons | 21 | M | 5e5f95e |
 | I63 | Start in TV mode: a `--tv` flag, and when a controller is connected at launch | 21 | S | b299c83 |
 | I64 | A pad system menu (hold Menu): switch profile, Settings, exit, sleep or shut down the PC | 21 | S | 57d0d6c |
-| I65 | Database care: `PRAGMA optimize` on exit, a WAL checkpoint, a weekly integrity check | 22 | S | 640c595 |
+| I65 | Database care: the planner's statistics counted in full, weekly and when the catalogue grows (`PRAGMA optimize` on exit until Phase 27: its sample misled the planner, A59), a WAL checkpoint on exit, a weekly integrity check | 22 | S | 640c595 |
 | I66 | Text size (90–150%) independent of TV mode; a high-contrast option | 28 | M | |
 | I67 | Copy a diagnostic report (versions, tier, what was found, last errors, no file names); open the log folder | 28 | S | |
 | I68 | An opt-in notice that a newer version exists, off by default | 28 | S | |
@@ -1806,6 +1806,7 @@ Minor: a source is replaced by one that may be used this way; no exit criterion 
 | # | Section | What changed | ADR |
 |---|---|---|---|
 | A58 | §11, §15 Phase 4 | **What is anime is Wikidata's to say, by number, every week**, not AniList's by name, once. AniList's terms forbid copying its list, and names had made *Bohemian Rhapsody* a series. AniList is asked only about what a person opened or follows: when it airs, over all its seasons. | [0072](docs/adr/0072-what-is-anime.md) |
+| A59 | Appendix F, I65 | **SQLite's statistics are counted in full, in the background**, weekly, after an update and when the catalogue has grown, not sampled on exit. The sample said a thousand titles are films where 660,000 are, and Home then took 2 to 6 seconds to find the most voted. The whole count is 5.4 s, no index holding up a write for more than 0.75 s. | none |
 
 ### spec_version 4.16.0 — 2026-12-27 (another screen, and a friend)
 

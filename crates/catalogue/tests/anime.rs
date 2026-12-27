@@ -337,7 +337,7 @@ async fn the_list_is_asked_for_once_a_week_and_an_empty_one_is_none() {
     assert!(run(19_000).await.unwrap().is_some());
 }
 
-fn found(id: i64, name: &str, year: i64, format: &str) -> Response {
+fn found(id: i64, name: &str, year: impl std::fmt::Display, format: &str) -> Response {
     Response::new(
         200,
         format!(
@@ -366,10 +366,11 @@ async fn a_new_drawn_show_is_asked_about_when_it_is_opened_and_believed_only_if_
     assert!(!anime::meet(&db, &anilist, english).await.unwrap());
     assert!(there.requests.lock().unwrap().is_empty());
 
-    // Something else of a like name, the same name years apart, and a film of it, are not it.
+    // Something else of a like name, the same name years apart or of no year, and a film of it, are not it.
     for other in [
         found(4, "Harbour Lights Special", 2026, "TV"),
         found(4, "Harbour Lights", 1991, "TV"),
+        found(4, "Harbour Lights", "null", "TV"),
         found(4, "Harbour Lights", 2026, "MOVIE"),
     ] {
         there.push(other);

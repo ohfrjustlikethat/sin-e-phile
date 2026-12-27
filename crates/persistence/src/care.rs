@@ -10,6 +10,23 @@ pub const CHECKED_AT: &str = "db.checked_at";
 /// The setting holding what it found, one line per problem; empty when the database was sound.
 pub const CHECK_FOUND: &str = "db.check_found";
 
+/// The setting holding what the planner's statistics were last counted for: the schema's version and when
+/// (`53 2026-12-27T10:00:00Z`).
+pub const COUNTED: &str = "db.counted";
+
+/// What to keep in [`COUNTED`] once they are counted.
+pub fn counted(schema: i64, now: &str) -> String {
+    format!("{schema} {now}")
+}
+
+/// Whether `Db::count_for_plans` is due: weekly, and when the schema has changed since (a new index has no statistics).
+pub fn count_due(last: Option<&str>, schema: i64, now: &str) -> bool {
+    match last.and_then(|l| l.split_once(' ')) {
+        Some((of, at)) => of.parse() != Ok(schema) || check_due(Some(at), now),
+        None => true,
+    }
+}
+
 /// Whether the check is due: never run, run a week or more ago, or a stored time that cannot be read (or that lies in
 /// the future, a clock set back).
 pub fn check_due(last: Option<&str>, now: &str) -> bool {
@@ -25,6 +42,18 @@ pub fn check_due(last: Option<&str>, now: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_statistics_are_counted_weekly_and_for_a_new_schema() {
+        let now = "2026-12-25T10:00:00Z";
+        let then = counted(53, "2026-12-20T10:00:00Z");
+        assert!(!count_due(Some(&then), 53, now), "five days ago");
+        assert!(count_due(Some(&then), 54, now), "an update's new index");
+        let then = counted(53, "2026-12-18T10:00:00Z");
+        assert!(count_due(Some(&then), 53, now), "a week ago");
+        assert!(count_due(None, 53, now), "never");
+        assert!(count_due(Some("53"), 53, now), "not what is kept");
+    }
 
     #[test]
     fn the_check_runs_weekly() {

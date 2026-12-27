@@ -747,8 +747,9 @@ impl<'a> MediaRepository<'a> {
     /// none, sources or none (Phase 14).
     pub async fn most_voted_films(&self, limit: i64) -> Result<Vec<i64>, DbError> {
         Ok(sqlx::query_scalar(
+            // `+kind`: by the votes, whatever the statistics say of the kinds (`Db::count_for_plans`).
             "SELECT id FROM media_items
-             WHERE kind IN ('film', 'anime_film') AND is_adult = 0 AND rating_votes IS NOT NULL
+             WHERE +kind IN ('film', 'anime_film') AND is_adult = 0 AND rating_votes IS NOT NULL
              ORDER BY rating_votes DESC, id LIMIT ?",
         )
         .bind(limit)
