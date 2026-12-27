@@ -310,6 +310,18 @@ mod tests {
         assert!(err.to_string().contains("file on this computer"), "{err}");
         assert!(parse_resolve(br#"{"stream":{"kind":"http","url":"file:///C:/x"}}"#).is_err());
         assert!(parse_resolve(br#"{"stream":{"kind":"torrent","info_hash":"zz"}}"#).is_err());
+        // As long as one and not one, and one cut short.
+        for hash in ["z".repeat(40), "a".repeat(39)] {
+            let body = format!(r#"{{"stream":{{"kind":"torrent","info_hash":"{hash}"}}}}"#);
+            assert!(parse_resolve(body.as_bytes()).is_err(), "{hash}");
+        }
+        // Nobody's name or password goes along with an address.
+        for who in ["me", ":secret", "me:secret"] {
+            let body = format!(
+                r#"{{"stream":{{"kind":"http","url":"https://{who}@cdn.example/film.mp4"}}}}"#
+            );
+            assert!(parse_resolve(body.as_bytes()).is_err(), "{who}");
+        }
         assert!(parse_resolve(
             br#"{"stream":{"kind":"http","url":"https://cdn.example/film.mp4"}}"#
         )
