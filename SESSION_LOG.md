@@ -3236,6 +3236,9 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   held the database's one place for a writer while it read its files. Now a job asks for it last and lets go often: 0.17 s at worst. Home's most
   voted films took 2 to 6.6 seconds, for statistics SQLite had sampled (A59). Deleting a title read 1.5 million rows (migration 0054).
 - **Found by looking**: "one piece" put the series of 375,000 votes seventh, behind films of ten votes and none; fixed.
+- **Found by the last check before pushing**: at 1280 wide in TV mode, a room, a scan, a download or a private session coming into the masthead pushed
+  the window's buttons off its edge; it was measured only when the window changed size. Fixed, with two tighter steps, and the layout check looks at the
+  masthead's own box now. The pad flow's part for this phase had only ever been run by itself, where three of its counts happened to be right.
 - **The installed size**: 199.8 of 200 MB with this phase in it, 189.5 after compiling the shell for size (D112).
 - **Improvements**: Phase 27 had none of its own. I31 (rename and organise, Phase 21's) was found neither done nor carried at that phase's close; it
   is Phase 28's now, to be built or declined there.

@@ -22,7 +22,7 @@
 - [x] **27.1** Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then. · `e0bb08f`
 - [x] **27.2** Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run. · `16d8bfa`
 - [x] **27.3** All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on this PC, every rule seen to fail; judged in the real window. · `ca2faa9`
-- [x] **27.4** docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close. · `38a0fb8`
+- [x] **27.4** docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close. · `9db6b29`
 
 ### Exit criteria
 

@@ -40,7 +40,7 @@
         "id": "27.4",
         "text": "docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.",
         "status": "complete",
-        "commit": "38a0fb8"
+        "commit": "9db6b29"
       }
     ],
     "exit_criteria": [
@@ -2943,7 +2943,7 @@
       "depends_on": "11",
       "sessions": "2",
       "status": "complete",
-      "completion_commit": "38a0fb8",
+      "completion_commit": "9db6b29",
       "exit_criteria": [
         {
           "id": "E1",
@@ -3007,7 +3007,7 @@
           "id": "27.4",
           "text": "docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.",
           "status": "complete",
-          "commit": "38a0fb8"
+          "commit": "9db6b29"
         }
       ],
       "note": "The author's answer to the report after Phase 26 was \"your call on all of it\"; the calls are in SESSION_LOG.md. E1 is carried to Phase 28: only a real television and a real Chromecast are missing. A Samsung Smart Monitor on the author's network answers as a DLNA screen: asked what it plays, and nothing put on it."

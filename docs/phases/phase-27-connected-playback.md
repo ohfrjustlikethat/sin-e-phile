@@ -50,7 +50,7 @@ DLNA/UPnP discovery; the Cast protocol; transcoding versus remuxing; a sealed co
 
 ## Outcome
 
-**Complete.** Merged as `38a0fb8`.
+**Complete.** Merged as `9db6b29`.
 
 ### Evidence per criterion
 
