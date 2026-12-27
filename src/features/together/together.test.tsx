@@ -56,6 +56,7 @@ const { PlayerScreen } = await import("@/features/player/PlayerScreen");
 const { RoomKeeper, RoomOffer, RoomChip } = await import("./RoomKeeper");
 const { useRoom, chosenSpeed, news, otherCut } = await import("./room");
 const { useToasts } = await import("@/lib/toast");
+const { TogetherSection } = await import("@/features/settings/TogetherSection");
 
 const FILM = { title: "Sunrise", year: 1927, season: null, episode: null, length: 5400, item: 7 };
 const ALEX = { id: 0, name: "Alex", watching: true };
@@ -329,11 +330,39 @@ describe("the player in a room", () => {
     expect(commands.playerAction).not.toHaveBeenCalled();
   });
 
+  it("is not offered while the film is on another screen, nor is what only this PC's picture and sound can do", async () => {
+    await show("player");
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    const menu = await screen.findByRole("dialog", { name: "Player menu" });
+    expect(within(menu).getByRole("button", { name: /Watch together/ })).toBeInTheDocument();
+    expect(within(menu).getByRole("region", { name: "Sound timing" })).toBeInTheDocument();
+    film({ elsewhere: { name: "Living room", loading: false, made: null } });
+    await waitFor(() => expect(within(menu).queryByRole("button", { name: /Watch together/ })).toBeNull());
+    expect(within(menu).queryByRole("region", { name: "Sound timing" })).toBeNull();
+    expect(within(menu).getByRole("button", { name: /Play on/ })).toBeInTheDocument();
+  });
+
   it("says when the two copies are not the same cut", async () => {
     await show("player");
     say({ ...THEIRS, people: [ALEX, { ...SAM, watching: true }], film: { ...FILM, length: 5160 } });
     fireEvent.keyDown(window, { key: "w" });
     expect(await screen.findByText(/Your copy is 4 minutes longer/)).toBeInTheDocument();
+  });
+});
+
+describe("Settings, Watch together", () => {
+  it("opens the way to a room, and is called yours once there is one", async () => {
+    await show("page");
+    render(
+      <QueryClientProvider client={client}>
+        <TogetherSection />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open or join a room" }));
+    expect(useRoom.getState().shown).toBe(true);
+    say(MINE);
+    expect(await screen.findByRole("button", { name: "Your room" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open or join a room" })).toBeNull();
   });
 });
 
