@@ -101,6 +101,21 @@ pub struct Track {
     pub external: bool,
 }
 
+/// What a file is made of.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Facts {
+    /// `mov,mp4,m4a,3gp,3g2,mj2`, `mkv`, `mpegts`.
+    pub container: String,
+    /// `h264`, `hevc`; empty without a picture.
+    pub video: String,
+    /// Of each colour.
+    pub bits: u8,
+    pub hdr: bool,
+    pub height: u32,
+    /// The sound playing: `aac`, `ac3`; empty without one.
+    pub audio: String,
+}
+
 /// A chapter mark.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Chapter {
@@ -788,6 +803,29 @@ impl Player {
     pub fn video_hdr(&self) -> bool {
         self.get("video-params/gamma")
             .is_some_and(|g| g == "pq" || g == "hlg")
+    }
+
+    /// What the file playing is made of, as its own words say (Phase 27: what another screen can play of it).
+    pub fn facts(&self) -> Facts {
+        let word = |key: &str| self.get(key).unwrap_or_default().to_ascii_lowercase();
+        // Decoded by the graphics card, a picture's own format is told apart from the card's.
+        let format = match word("video-params/hw-pixelformat") {
+            f if f.is_empty() => word("video-params/pixelformat"),
+            f => f,
+        };
+        Facts {
+            container: word("file-format"),
+            video: word("current-tracks/video/codec"),
+            bits: match format.as_str() {
+                f if f.contains("p010") || f.contains("10") => 10,
+                f if f.contains("p012") || f.contains("12") => 12,
+                f if f.contains("p016") || f.contains("16") => 16,
+                _ => 8,
+            },
+            hdr: self.video_hdr(),
+            height: self.num("video-params/h").unwrap_or(0.0) as u32,
+            audio: word("current-tracks/audio/codec"),
+        }
     }
 
     /// The file's chapters, in order (Phase 11: the scrub bar's marks and the overlay's
