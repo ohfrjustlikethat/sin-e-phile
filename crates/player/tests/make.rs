@@ -11,6 +11,9 @@ use tokio::io::AsyncReadExt;
 /// Twelve seconds of a 1440p film in 10-bit HEVC for an HDR screen, with two sounds, the second in Dolby's six channels.
 fn film(dir: &Path) -> PathBuf {
     let out = dir.join("film.mkv");
+    // Subtitles of its own too, which say something for the first second and no more.
+    let inside = dir.join("inside.srt");
+    std::fs::write(&inside, "1\n00:00:00,000 --> 00:00:01,000\nInside\n").unwrap();
     let status = Command::new("ffmpeg")
         .args([
             "-v",
@@ -31,6 +34,8 @@ fn film(dir: &Path) -> PathBuf {
             "-i",
             "anullsrc=cl=5.1:d=12",
         ])
+        .arg("-i")
+        .arg(inside)
         .args([
             "-map",
             "0",
@@ -38,6 +43,8 @@ fn film(dir: &Path) -> PathBuf {
             "1",
             "-map",
             "2",
+            "-map",
+            "3",
             "-c:v",
             "libx265",
             "-preset",
@@ -70,6 +77,7 @@ fn recipe(source: &Path) -> Recipe {
         wrapping: Wrapping::Mp4,
         audio: None,
         subtitles: None,
+        subtitle_delay: 0.0,
         height: 1080,
         hdr: true,
     }
@@ -127,12 +135,17 @@ async fn a_film_no_screen_plays_becomes_one_every_screen_does() {
     let dir = tempfile::tempdir().unwrap();
     let film = film(dir.path());
     let out = |n: &str| dir.path().join(n);
-    let words = dir.path().join("words.srt");
+    let words = dir.path().join("words; two.srt");
     std::fs::write(
         &words,
-        "1\n00:00:00,000 --> 00:00:12,000\nMMMMMMMMMMMMMMMMMMMMMMMM\n",
+        "1\n00:00:04,000 --> 00:00:16,000\nMMMMMMMMMMMMMMMMMMMMMMMM\n",
     )
     .unwrap();
+
+    let file = |path: &Path| Drawn::File {
+        path: path.into(),
+        after: 1,
+    };
 
     let first = made(&recipe(&film), &out("whole.mp4")).await;
     assert!(
@@ -151,7 +164,7 @@ async fn a_film_no_screen_plays_becomes_one_every_screen_does() {
         from: 9.0,
         wrapping: Wrapping::Ts,
         audio: Some(2),
-        subtitles: Some(Drawn::File(words.clone())),
+        subtitles: Some(file(&words)),
         ..recipe(&film)
     };
     made(&some, &out("some.ts")).await;
@@ -172,7 +185,9 @@ async fn a_film_no_screen_plays_becomes_one_every_screen_does() {
         .unwrap();
     assert!((2.5..3.6).contains(&long), "{long} seconds of twelve");
     let drawn = Recipe {
-        subtitles: Some(Drawn::File(words)),
+        // Four seconds late as written: moved back by as much, they are there two seconds in.
+        subtitle_delay: -4.0,
+        subtitles: Some(file(&words)),
         ..recipe(&film)
     };
     made(&drawn, &out("drawn.mp4")).await;

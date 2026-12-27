@@ -47,6 +47,8 @@ pub struct Recipe {
     pub audio: Option<i64>,
     /// Subtitles drawn into the picture: a track of the file's, or a file of their own.
     pub subtitles: Option<Drawn>,
+    /// Seconds they are moved by, as the person moved them: later when above zero.
+    pub subtitle_delay: f64,
     /// The picture is no taller than this.
     pub height: u32,
     /// Its colours are for an HDR screen, and must be brought down to an ordinary one's.
@@ -56,8 +58,15 @@ pub struct Recipe {
 #[derive(Debug, Clone)]
 pub enum Drawn {
     Track(i64),
-    File(PathBuf),
+    /// `after`: how many tracks of subtitles the film itself has. The player numbers a file's own after them.
+    File {
+        path: PathBuf,
+        after: i64,
+    },
 }
+
+/// A file of subtitles, added by a command: as an option it is a list, and a name with a semicolon in it two files.
+const ADDED: &str = "sub-files-append";
 
 /// The options one conversion is made with.
 fn options(r: &Recipe, pipe: &str) -> Vec<(&'static str, String)> {
@@ -106,11 +115,12 @@ fn options(r: &Recipe, pipe: &str) -> Vec<(&'static str, String)> {
     match &r.subtitles {
         None => o.push(("sid", "no".into())),
         Some(Drawn::Track(n)) => o.push(("sid", n.to_string())),
-        Some(Drawn::File(f)) => o.extend([
-            ("sub-files", f.to_string_lossy().into_owned()),
-            ("sid", "1".into()),
+        Some(Drawn::File { path, after }) => o.extend([
+            (ADDED, path.to_string_lossy().into_owned()),
+            ("sid", (after + 1).to_string()),
         ]),
     }
+    o.push(("sub-delay", format!("{:.3}", r.subtitle_delay)));
     o
 }
 
@@ -201,11 +211,14 @@ fn encode(
     stop: &AtomicBool,
 ) -> Result<(), String> {
     let mpv = Mpv::load(dll)?;
-    for (key, value) in options {
+    for (key, value) in options.iter().filter(|(k, _)| *k != ADDED) {
         mpv.set_option(key, value)?;
     }
     mpv.request_log_messages("error")?;
     mpv.initialize()?;
+    for (_, value) in options.iter().filter(|(k, _)| *k == ADDED) {
+        mpv.command(&["change-list", "sub-files", "append", value])?;
+    }
     mpv.command(&["loadfile", source])?;
     let mut said = String::new();
     loop {
@@ -246,6 +259,7 @@ mod tests {
             wrapping: Wrapping::Mp4,
             audio: Some(2),
             subtitles: None,
+            subtitle_delay: 0.0,
             height: 1080,
             hdr: false,
         }
@@ -268,14 +282,17 @@ mod tests {
         assert_eq!(get(&r, "of").as_deref(), Some("mp4"));
         assert!(!get(&r, "vf").unwrap().contains("tonemap"));
         let with = Recipe {
-            subtitles: Some(Drawn::File("C:/a b.srt".into())),
+            subtitles: Some(Drawn::File {
+                path: "C:/a b.srt".into(),
+                after: 2,
+            }),
             wrapping: Wrapping::Ts,
             hdr: true,
             audio: None,
             ..recipe()
         };
-        assert_eq!(get(&with, "sub-files").as_deref(), Some("C:/a b.srt"));
-        assert_eq!(get(&with, "sid").as_deref(), Some("1"));
+        assert_eq!(get(&with, ADDED).as_deref(), Some("C:/a b.srt"));
+        assert_eq!(get(&with, "sid").as_deref(), Some("3"));
         assert_eq!(get(&with, "of").as_deref(), Some("mpegts"));
         assert_eq!(get(&with, "aid").as_deref(), Some("auto"));
         // Made smaller before its colours are worked out: a quarter of the work on a 4K film.

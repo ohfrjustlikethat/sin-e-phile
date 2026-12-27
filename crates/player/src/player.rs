@@ -9,7 +9,7 @@
 //! - Seeks are exact (`hr-seek`), so "seeking is frame-accurate" (E3) is a property of
 //!   every seek, not a mode.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -78,7 +78,7 @@ struct Seen {
 }
 
 /// A track as the UI lists it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Track {
     pub id: i64,
     /// `video`, `audio` or `sub`.
@@ -99,6 +99,9 @@ pub struct Track {
     /// Loaded from a separate file rather than inside the media.
     #[serde(default)]
     pub external: bool,
+    /// That file.
+    #[serde(default)]
+    pub file: Option<PathBuf>,
 }
 
 /// What a file is made of.
@@ -876,6 +879,7 @@ impl Player {
                     forced: p("forced").as_deref() == Some("yes"),
                     sdh: p("hearing-impaired").as_deref() == Some("yes"),
                     external: p("external").as_deref() == Some("yes"),
+                    file: p("external-filename").map(PathBuf::from),
                 }
             })
             .collect()
