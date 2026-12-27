@@ -4,125 +4,75 @@
   "last_updated": "2026-12-27",
   "sessions_completed": 23,
   "current_phase": {
-    "number": 26,
-    "slug": "manga",
-    "title": "Manga and Comics",
+    "number": 27,
+    "slug": "connected-playback",
+    "title": "Connected Playback",
     "status": "in_progress",
-    "branch": "phase/26-manga",
+    "branch": "phase/27-connected-playback",
     "started_at": "2026-12-27",
-    "note": "The author's instruction (2026-12-26): finish this phase, then report. Built ahead on phase/26-manga in a worktree while Phase 25's checks ran. The one author batch is carried here: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7; asked for together when the phase closes.",
+    "note": "The author asked to be involved after Phase 26, so their answers to that report come first. 2.9 MB is left of the 200 MB an installed copy may take (D112): FFmpeg is not in the installer, and transcoding for a Chromecast has to come from what is there or be fetched on request.",
     "subtasks": [
       {
-        "id": "26.0",
-        "text": "crates/reading: the book engine. CBZ, CBR, CB7, folders, PDF, EPUB, MOBI and AZW3, each opened, listed, drawn at a size and said why when it cannot be; a page's panels found.",
-        "status": "complete",
-        "commit": "ba04595"
+        "id": "27.0",
+        "text": "Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "26.1",
-        "text": "The catalogue of works: manga, webtoons, comics, light novels and the books the screen was made from, from Wikidata and Wikipedia, kept current; their meaning.",
-        "status": "complete",
-        "commit": "362842c"
+        "id": "27.1",
+        "text": "Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "26.2",
-        "text": "The library: files of books found, named and shelved by work and part; covers from the files themselves.",
-        "status": "complete",
-        "commit": "87d4cd4"
+        "id": "27.2",
+        "text": "Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "26.3",
-        "text": "The reader: one page, two, a strip, Guided View and set words; by mouse, keyboard and pad.",
-        "status": "complete",
-        "commit": "bf12b41"
+        "id": "27.3",
+        "text": "All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on this PC, every rule seen to fail; judged in the real window.",
+        "status": "not_started",
+        "commit": null
       },
       {
-        "id": "26.4",
-        "text": "The Reading screen, a work's page, and reading in search, on Home, on a film's page, in the stats and in a profile's archive.",
-        "status": "complete",
-        "commit": "c39fee7"
-      },
-      {
-        "id": "26.5",
-        "text": "What to read from what was watched, and what to watch from what was read, measured on what was really made of what.",
-        "status": "complete",
-        "commit": "c1ca581"
-      },
-      {
-        "id": "26.6",
-        "text": "Reading progress to AniList and back, through the person's own access.",
-        "status": "complete",
-        "commit": "4337d1f"
-      },
-      {
-        "id": "26.7",
-        "text": "Works from the person's own add-ons: a chapter asked for as an episode is.",
-        "status": "complete",
-        "commit": "9030f7b"
-      },
-      {
-        "id": "26.8",
-        "text": "The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window.",
-        "status": "complete",
-        "commit": "12d82a6"
-      },
-      {
-        "id": "26.9",
-        "text": "docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close.",
-        "status": "complete",
-        "commit": "12d82a6"
+        "id": "27.4",
+        "text": "docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.",
+        "status": "not_started",
+        "commit": null
       }
     ],
     "exit_criteria": [
       {
         "id": "E1",
-        "text": "All listed formats open correctly, including malformed archives, without crashing.",
-        "met": true,
-        "evidence": "cargo test -p sinephile-reading --test files (19 tests, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash."
+        "text": "Casting works to at least one real DLNA renderer and one Chromecast.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E2",
-        "text": "Webtoon continuous scroll is smooth at 60 fps on Tier 0.",
-        "met": true,
-        "evidence": "docs/eval-results.md, 'A strip on the constrained test configuration' (2026-12-27, release build of c9018fb in its real window under python tools/tier0/launch.py: 4 GB, 2 CPUs, no hardware decode): 48 pictures of 800 by 2,400 scrolled at 3,000 and at 700 px a second for six seconds each: 0 of 2,819 frames over 16.7 ms, worst 14.8 ms, never a frame without the picture in the middle of the screen. node tools/uiaudit/controller.mjs --reading keeps watch: 0 of 359 frames over 25 ms on 19,000 px of sixty pages."
+        "text": "Transcoding engages only when required, and is documented.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E3",
-        "text": "No database migration was required — proving the Phase 3 design was right.",
-        "met": true,
-        "evidence": "git diff --stat phase-25..HEAD -- crates/persistence/migrations is empty (f164989, 2026-12-27): the last migration is still 0052_live, Phase 25's. A work is a media_items row of a kind migration 0001 allowed, a volume or chapter an episodes row, a page a playback_positions row, a finished part a watch_events row; crates/persistence/tests/repository_surface.rs runs every repository method for them on that schema."
+        "text": "Watch Together keeps two clients within 500 ms of each other over a 90-minute film.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E4",
-        "text": "Cross-media recommendations work and are demonstrably sensible.",
-        "met": true,
-        "evidence": "cargo run --release -p eval -- reading (c1ca581, 2026-12-27): of 3,178 films and shows made from a work, that work is the first of 14,891 for 44.0% and in the first ten for 65.0% (MRR 0.515; 0.461 where the names differ); of 268 manga, their film or show is first for 48.5% (MRR 0.527). Judged by hand over 18 titles named beforehand: 77 of 90 sensible to read, 71 of 90 to watch from works, 54 of 90 to read from films. docs/eval-results.md, Phase 26."
+        "text": "Watch Together degrades gracefully when a peer disconnects.",
+        "met": false,
+        "evidence": null
       },
       {
         "id": "E5",
-        "text": "Reading progress syncs to AniList.",
+        "text": "No mandatory server component was introduced.",
         "met": false,
-        "evidence": "Built and tested, not yet done with a real account. cargo test -p sinephile-sync --test anilist (16 tests: the_first_sync_adds_both_ways_and_the_second_changes_nothing, the_furthest_place_wins_on_either_side_and_what_ends_is_finished and others) runs it whole against a stand-in; the real server takes every question it asks as well formed (2026-12-27, without a sign-in: the reads answered, the writes refused only with 'Unauthorized.', where a deliberately broken one gets 'Unknown argument').",
-        "carried_to_phase": 28,
-        "carried_reason": "Only a sign-in is missing, and it is the author's to make (an AniList app of their own and its token). The step is in docs/MANUAL_TESTS.md, Manga, comics and books."
-      },
-      {
-        "id": "E6",
-        "text": "EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.",
-        "met": true,
-        "evidence": "cargo test -p sinephile-reading --test files (f164989, 2026-12-27): a_book_of_words_in_every_kind (EPUB, MOBI 6, AZW3), a_kindle_book_is_the_same_however_it_is_packed (unpacked, PalmDOC, HUFF/CDIC), a_comic_bound_as_a_book_is_a_comic (fixed-layout EPUB), what_is_sold_with_drm_is_refused_and_named (Adobe, Readium, Apple and Kindle protection, before anything else is read; nothing in the crate decrypts). Twenty real files of five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 and MOBI 6, all open with the same chapters at the same places (docs/eval-results.md, Phase 26)."
-      },
-      {
-        "id": "E7",
-        "text": "Guided View steps through panels on a fixture set with its detection accuracy measured and recorded, and falls back to page view where unsure.",
-        "met": true,
-        "evidence": "docs/eval-results.md, Phase 26, Guided View: of 60 pages labelled by hand, the 29 held out from tuning are right on 26 (135 of 144 panels), all 60 on 52 with 1 shown whole; of 60 pages drawn by code, 52 right and 2 whole. cargo test -p sinephile-reading --test panels holds the numbers on fixtures/reading/panels, and a_page_with_no_panels_is_shown_whole the fallback."
-      },
-      {
-        "id": "E8",
-        "text": "Every reading surface and mode is usable with an Xbox controller alone.",
-        "met": true,
-        "evidence": "node tools/uiaudit/controller.mjs (f164989, 2026-12-27): the whole flow works with only a pad, 51 checks of it in Reading: the shelves, the list of every work, a work's page, one page, two, Guided View, a strip, set words, the options, the contents, a chapter from an add-on. The same by a pad in the real window, in TV mode."
+        "evidence": null
       }
     ]
   },
@@ -1037,8 +987,8 @@
           "text": "Binding to a specific network interface works, verified by disabling that adapter mid-download and confirming traffic stops rather than falling back.",
           "met": false,
           "evidence": "MEASURED 2026-11-05, carried (ADR-0036): crates/torrent/tests/binding.rs (a279415) — an unknown adapter stops the engine starting; bound to loopback, local traffic flows and an outside address is unreachable (seen to fail with IP_UNICAST_IF removed). Probe: bound to the VPN adapter a connection succeeds, bound to a disconnected adapter it fails WSAENETUNREACH instead of using Wi-Fi.",
-          "carried_to_phase": 26,
-          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Needs the author to drop their VPN mid-download with the engine bound to it; built and tested as far as code allows (binding.rs). Re-asked in the batched author checks. Carried again 9 -> 13 on 2026-11-06: the author asked (mid Phase 9) to be involved only after Phases 9-13, so the batched author checks are asked at the end of Phase 13. Carried again at Phase 13's close (2026-11-07): it needs the "
+          "carried_to_phase": 28,
+          "carried_reason": "Needs the author's hands, hardware or eyes; asked of them in the report after Phase 26 (2026-12-27), as they asked to be, and Phase 28 receives what is still open. Before: Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Needs the author to drop their VPN mid-download with the engine bound to it; built and tested as far as code allows (binding.rs). Re-asked in the batched author checks. Carried again 9 -> 13 on 2026-11-06: the author asked (mid Phase 9) to be involved only after Phases 9-13, so the batched author checks are asked at the end of Phase 13. Carried again at Phase 13's close (2026-11-07): it needs the "
         },
         {
           "id": "E8",
@@ -1735,8 +1685,8 @@
           "text": "Every onboarding screen is beautiful — this is the first impression.",
           "met": false,
           "evidence": "MEASURED: the three onboarding steps captured in the real window (docs/evidence/phase-14/onboarding-*.png) and by the pad flow (tools/uiaudit/out/controller/00a, 00b).",
-          "carried_to_phase": 26,
-          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: 'Beautiful' is the author's sign-off on these screens, batched after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): 'beautiful' needs the author's judgement of the first run as it now is, which their 'everything else is good' (round 10, on an existing install) does not show they saw. Phase 19's first-run mockups and screenshot sign-off receive it. Carried again at "
+          "carried_to_phase": 28,
+          "carried_reason": "Needs the author's hands, hardware or eyes; asked of them in the report after Phase 26 (2026-12-27), as they asked to be, and Phase 28 receives what is still open. Before: Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: 'Beautiful' is the author's sign-off on these screens, batched after Phase 15; Phase 16 receives it. Carried again at Phase 16's close (2026-11-18): 'beautiful' needs the author's judgement of the first run as it now is, which their 'everything else is good' (round 10, on an existing install) does not show they saw. Phase 19's first-run mockups and screenshot sign-off receive it. Carried again at "
         }
       ],
       "subtasks": [
@@ -2241,8 +2191,8 @@
           "text": "Leaving the player shrinks the picture into its tile at 60 fps, measured in the real window, and reduced motion replaces it with a dissolve (ADR-0044).",
           "met": false,
           "evidence": "BUILT AND MEASURED HEADLESS 2026-12-24 (ec95e49): `node tools/uiaudit/controller.mjs`: B leaves the player, the frame shrinks into the film's poster and is gone, worst frame 17 ms over the shrink (25 allowed); seen to fail with the shrink not started; reduced motion dissolves (src/design-system/focus/leave.ts). NOT MET until measured in the real window: asked of the author with E13's batch (docs/MANUAL_TESTS.md). GUARD 2026-12-26 (abd7c3a): the headless guard allows one shrink frame over 25 ms and none over 50 (CI run 51826101453 failed on one 33 ms frame of 19, a shared runner's stall); seen to fail with a 30 ms busy-wait on every shrink frame (10 of 15 over 25 ms); here 0 of 24, worst 17 ms. E11 itself stays the real window's measurement.",
-          "carried_to_phase": 26,
-          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it jo"
+          "carried_to_phase": 28,
+          "carried_reason": "Needs the author's hands, hardware or eyes; asked of them in the report after Phase 26 (2026-12-27), as they asked to be, and Phase 28 receives what is still open. Before: Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Needs the author's hands in the real window: a film played and B pressed, then again with Windows' animation effects off (docs/MANUAL_TESTS.md, Browsing surfaces). Synthetic input on the author's desktop is ruled out (it once landed in their editor), so this cannot be done for them. Asked at Phase 19's close with E13; the author signed off E13 and asked to continue to Phase 20 without it, so it jo"
         },
         {
           "id": "E12",
@@ -2334,8 +2284,8 @@
           "text": "Trakt scrobbling correctly marks items watched at the right threshold.",
           "met": false,
           "evidence": "MEASURED 2026-12-25 (cb082a4, c0bdfb5): `cargo test -p sinephile-sync --test rules a_stop_past_the_threshold_is_a_watch_and_one_before_it_is_a_place`, against a fake Trakt applying the 80% scrobble threshold: a stop at 95% counted by both is linked to the app's watch and never sent again; at 85% Trakt counts it, the app (credits or 90%) does not, it is said and does not become a watch here; at 50% Trakt keeps the place; seen to fail with the link not written. The app sends the exact progress and records Trakt's answer rather than assuming the threshold. NOT MET until checked on a real Trakt account (the author's own app): asked in Phase 20's author batch.",
-          "carried_to_phase": 26,
-          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: The app's half is built and tested against a fake Trakt applying the documented threshold; whether Trakt itself marks the 95% stop watched and keeps the 50% one's place needs a real account, which only the author has (their own Development app, ADR-0059). Asked in docs/MANUAL_TESTS.md's Phase 20 batch; the author asked to keep going, so Phase 21's author batch receives it. Still waiting at Phase 2"
+          "carried_to_phase": 28,
+          "carried_reason": "Needs the author's hands, hardware or eyes; asked of them in the report after Phase 26 (2026-12-27), as they asked to be, and Phase 28 receives what is still open. Before: Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: The app's half is built and tested against a fake Trakt applying the documented threshold; whether Trakt itself marks the 95% stop watched and keeps the 50% one's place needs a real account, which only the author has (their own Development app, ADR-0059). Asked in docs/MANUAL_TESTS.md's Phase 20 batch; the author asked to keep going, so Phase 21's author batch receives it. Still waiting at Phase 2"
         },
         {
           "id": "E2",
@@ -2436,16 +2386,16 @@
           "text": "Media keys control playback with correct metadata in the Windows volume flyout.",
           "met": false,
           "evidence": "Measured, not yet met: the media display tested (a_film_shows_its_title_over_its_year, an_episode_shows_the_series_over_its_numbers_and_its_own_title; seen to fail); in the real window (debug build, scratch data, 2026-12-25) `crates/desktop/examples/sessions.rs` read Windows' media session as the flyout does: dev.sinephile.app, title \"Silent Test Pattern (2026)\", Playing; `--toggle` (play/pause through the session, as a media key) paused and resumed the film: status 4, then 5, then 4. Not yet: a library film's year and poster in the flyout, and the media keys pressed, which are the author's (Phase 21's batch).",
-          "carried_to_phase": 26,
-          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: The app's half is built and measured: SMTC's session read back by crates/desktop/examples/sessions.rs (playing, paused, playing again by its own toggle). The volume flyout showing a library film's title and poster, and a real keyboard's media keys, need the author's eyes and hands in the real window (synthetic input on their desktop is ruled out). Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
+          "carried_to_phase": 28,
+          "carried_reason": "Needs the author's hands, hardware or eyes; asked of them in the report after Phase 26 (2026-12-27), as they asked to be, and Phase 28 receives what is still open. Before: Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: The app's half is built and measured: SMTC's session read back by crates/desktop/examples/sessions.rs (playing, paused, playing again by its own toggle). The volume flyout showing a library film's title and poster, and a real keyboard's media keys, need the author's eyes and hands in the real window (synthetic input on their desktop is ruled out). Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
         },
         {
           "id": "E3",
           "text": "Clicking a magnet link in a browser opens sin-e-phile and starts resolving.",
           "met": false,
           "evidence": "BUILT AND TESTED 2026-12-25: `magnet:` registered per user from the manifest when chosen in Settings, Windows (crates/shell/tests/registry.rs registering_writes_the_manifest_and_removing_leaves_the_registry_as_it_was, with the protocol among what is written and removed); a link reaches the running app through single instance and is accepted only if it starts `magnet:?` (crates/shell/src/args.rs each_verb_and_link_is_understood, anything_else_is_an_ordinary_start); src-tauri/src/commands/shell.rs open_link resolves it through the torrent engine's play path. NOT MET until a link is clicked in a real browser: on the author's PC another app holds magnet: (Windows' Default apps decides, and only the author may choose); asked in docs/MANUAL_TESTS.md's Phase 21 batch.",
-          "carried_to_phase": 26,
-          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Built and tested to the click: registration, argument forwarding and the link's acceptance are tested; clicking a link in a real browser needs the author, whose PC gives magnet: to another app until they choose sin-e-phile in Windows' Default apps. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
+          "carried_to_phase": 28,
+          "carried_reason": "Needs the author's hands, hardware or eyes; asked of them in the report after Phase 26 (2026-12-27), as they asked to be, and Phase 28 receives what is still open. Before: Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Built and tested to the click: registration, argument forwarding and the link's acceptance are tested; clicking a link in a real browser needs the author, whose PC gives magnet: to another app until they choose sin-e-phile in Windows' Default apps. Asked in docs/MANUAL_TESTS.md's Phase 21 batch."
         },
         {
           "id": "E4",
@@ -2458,8 +2408,8 @@
           "text": "Correct rendering at 100%, 150%, and 200% DPI, and across two monitors with different scaling.",
           "met": false,
           "evidence": "Measured, not yet met: the process is per-monitor DPI aware (v2, set by tao at start); the video window's placement rounds each edge (crates/player host::tests::at_every_scale_edges_meet_with_no_seam at 100, 125, 150, 175 and 200 %, the old rounding seen to fail; 9bd4c2f); the page places it again when the scale changes with no resize (src/lib/scale.test.ts, onScaleChange); the main surfaces laid out as Windows does a 1920x1080 screen at 100, 150 and 200 % (`node tools/shots/shots.mjs --dpi`: 33 screenshots in docs/design/review/phase-21/dpi, nothing off the side, every masthead button on the screen; seen to fail at 640x360; adbcde5). Not yet: the real window at each scale and across two monitors of different scale, which needs the author's displays (Phase 21's batch).",
-          "carried_to_phase": 26,
-          "carried_reason": "Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Measured headless and in code: per-monitor v2 awareness, the player window's edges rounded at 100 to 200% (crates/player host tests), the page's scale watcher, 33 screenshots at three sizes and three scales (docs/design/review/phase-21/dpi). Windows' own display scale changed on the author's screens, and a window dragged between two monitors of different scales, need the author's hardware and hand"
+          "carried_to_phase": 28,
+          "carried_reason": "Needs the author's hands, hardware or eyes; asked of them in the report after Phase 26 (2026-12-27), as they asked to be, and Phase 28 receives what is still open. Before: Needs the author's hands, hardware or eyes (docs/MANUAL_TESTS.md, the Phase 22 batch and those before it); everything code can do is built and tested. Carried at Phase 22's close (2026-12-26) to Phase 23's author batch. Was: Measured headless and in code: per-monitor v2 awareness, the player window's edges rounded at 100 to 200% (crates/player host tests), the page's scale watcher, 33 screenshots at three sizes and three scales (docs/design/review/phase-21/dpi). Windows' own display scale changed on the author's screens, and a window dragged between two monitors of different scales, need the author's hardware and hand"
         }
       ],
       "subtasks": [
@@ -2528,8 +2478,8 @@
           "text": "Every budget in Section 2.3 met on the constrained test configuration.",
           "met": false,
           "evidence": "NOT MET, measured 2026-12-26 inside the constrained test configuration (ADR-0061; docs/PERFORMANCE.md, docs/eval-results.md Phase 22): cold start to interactive Home 2.59 s cold (with migration 0049 run in it; 5.04 s before 0049), 1.23 s median warm (MET, < 4 s); search p95 9.3-9.6 ms exact titles and 14.6-15.5 ms meaning and filter queries with the embedding (MET, < 80 ms; eval search holds both); idle memory median 168 MB (MET, < 250; E3); Home scroll worst frame 17 ms headless at 4x throttle (met headless; the real window by hand); local first frame 363-373 ms with the sound device awake, 475-501 ms held, 2.13-2.15 s with it asleep (the wake, 1.35 s; NOT MET asleep: P16, the author's); healthy swarm: the app's own path on loopback 24-33 ms, a real swarm's first frame by hand (D61: peers take 2 to 55 s to find here); installed size about 195 MB against 120 (NOT MET: P15, the author's). The manual rows: docs/MANUAL_TESTS.md, the Phase 22 batch. AMENDED 2026-12-26 by the author's answers (ADR-0062, ADR-0063; SPEC 4.11.0, A48 and A49): installed size now under 200 MB with the player, 186 MB as Windows counts with fat LTO (the installer now carries libmpv, checked at bundling by tools/bundle/check_size.py); the local first frame measured with the sound device awake (363-373 ms at Tier 0, met), the sleeping device's 2.1 s recorded beside it. Left for E1: a real swarm's first frame and the real window's scroll, by hand.",
-          "carried_to_phase": 26,
-          "carried_reason": "Every row measured in the constrained configuration and met but two that need the author: a real healthy swarm's first frame (the app's own path on loopback 24-33 ms; peers found on the internet in 2-55 s here, D61) and Home's scroll in the real window (met headless). docs/MANUAL_TESTS.md, the Phase 22 batch."
+          "carried_to_phase": 28,
+          "carried_reason": "Needs the author's hands, hardware or eyes; asked of them in the report after Phase 26 (2026-12-27), as they asked to be, and Phase 28 receives what is still open. Before: Every row measured in the constrained configuration and met but two that need the author: a real healthy swarm's first frame (the app's own path on loopback 24-33 ms; peers found on the internet in 2-55 s here, D61) and Home's scroll in the real window (met headless). docs/MANUAL_TESTS.md, the Phase 22 batch."
         },
         {
           "id": "E2",
@@ -2554,8 +2504,8 @@
           "text": "The Tier 0 experience is genuinely good, not merely functional — verified by the manual test plan.",
           "met": false,
           "evidence": "NOT MET YET: needs the author's eyes on a weak machine (or this one inside tools/tier0/launch.py): the plan is docs/MANUAL_TESTS.md, the Phase 22 batch (2026-12-26).",
-          "carried_to_phase": 26,
-          "carried_reason": "A judgement of the Tier 0 experience on real use, which is the author's (docs/MANUAL_TESTS.md, the Phase 22 batch: a weak PC, or this one inside tools/tier0/launch.py). Everything measurable at Tier 0 is measured and met (E1, E2, E3)."
+          "carried_to_phase": 28,
+          "carried_reason": "Needs the author's hands, hardware or eyes; asked of them in the report after Phase 26 (2026-12-27), as they asked to be, and Phase 28 receives what is still open. Before: A judgement of the Tier 0 experience on real use, which is the author's (docs/MANUAL_TESTS.md, the Phase 22 batch: a weak PC, or this one inside tools/tier0/launch.py). Everything measurable at Tier 0 is measured and met (E1, E2, E3)."
         }
       ],
       "subtasks": [
@@ -2866,8 +2816,8 @@
       "title": "Manga and Comics",
       "depends_on": "3, 5, 17",
       "sessions": "2–3",
-      "status": "in_progress",
-      "completion_commit": null,
+      "status": "complete",
+      "completion_commit": "60f74bf",
       "exit_criteria": [
         {
           "id": "E1",
@@ -2990,7 +2940,7 @@
       "title": "Connected Playback",
       "depends_on": "11",
       "sessions": "2",
-      "status": "not_started",
+      "status": "in_progress",
       "completion_commit": null,
       "exit_criteria": [
         {
@@ -3023,7 +2973,40 @@
           "met": false,
           "evidence": null
         }
-      ]
+      ],
+      "subtasks": [
+        {
+          "id": "27.0",
+          "text": "Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "27.1",
+          "text": "Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "27.2",
+          "text": "Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "27.3",
+          "text": "All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on this PC, every rule seen to fail; judged in the real window.",
+          "status": "not_started",
+          "commit": null
+        },
+        {
+          "id": "27.4",
+          "text": "docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.",
+          "status": "not_started",
+          "commit": null
+        }
+      ],
+      "note": "The author asked to be involved after Phase 26, so their answers to that report come first. 2.9 MB is left of the 200 MB an installed copy may take (D112): FFmpeg is not in the installer, and transcoding for a Chromecast has to come from what is there or be fetched on request."
     },
     {
       "number": 28,
@@ -3073,7 +3056,7 @@
       ]
     }
   ],
-  "next_action": "Close Phase 26 (merge phase/26-manga, tag phase-26, check CI), then report to the author: they asked to be involved after Phase 26. Phase 27 (Connected Playback) starts after their answer: read SPEC §15's entry and D112 first (2.9 MB left of the 200 MB installed).",
+  "next_action": "Read the author's answers to the report after Phase 26 (SESSION_LOG.md's last entry lists what was asked) and act on them first. Then Phase 27, 27.0: write crates/cast with DLNA discovery (SSDP) and AVTransport control against a renderer made in its own tests; start by measuring what libmpv's FFmpeg can encode, since the installer has 2.9 MB of room (D112). Branch phase/27-connected-playback.",
   "blockers": [],
   "decisions_pending": [
     {

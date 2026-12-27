@@ -10,49 +10,33 @@
 
 ## Where we are right now
 
-**Phase 26 — Manga and Comics** (`in_progress`, branch `phase/26-manga`)
+**Phase 27 — Connected Playback** (`in_progress`, branch `phase/27-connected-playback`)
 
-7 of 8 exit criteria met with evidence.
+0 of 5 exit criteria met with evidence.
 
-> The author's instruction (2026-12-26): finish this phase, then report. Built ahead on phase/26-manga in a worktree while Phase 25's checks ran. The one author batch is carried here: Phase 22 E1 and E5, Phase 21 E2, E3 and E5, Phase 20 E1, Phase 19 E11, Phase 14 E6 and Phase 7 E7; asked for together when the phase closes.
+> The author asked to be involved after Phase 26, so their answers to that report come first. 2.9 MB is left of the 200 MB an installed copy may take (D112): FFmpeg is not in the installer, and transcoding for a Chromecast has to come from what is there or be fetched on request.
 
-### Subtasks — 10/10 complete
+### Subtasks — 0/5 complete
 
-- [x] **26.0** crates/reading: the book engine. CBZ, CBR, CB7, folders, PDF, EPUB, MOBI and AZW3, each opened, listed, drawn at a size and said why when it cannot be; a page's panels found. · `ba04595`
-- [x] **26.1** The catalogue of works: manga, webtoons, comics, light novels and the books the screen was made from, from Wikidata and Wikipedia, kept current; their meaning. · `362842c`
-- [x] **26.2** The library: files of books found, named and shelved by work and part; covers from the files themselves. · `87d4cd4`
-- [x] **26.3** The reader: one page, two, a strip, Guided View and set words; by mouse, keyboard and pad. · `bf12b41`
-- [x] **26.4** The Reading screen, a work's page, and reading in search, on Home, on a film's page, in the stats and in a profile's archive. · `c39fee7`
-- [x] **26.5** What to read from what was watched, and what to watch from what was read, measured on what was really made of what. · `c1ca581`
-- [x] **26.6** Reading progress to AniList and back, through the person's own access. · `4337d1f`
-- [x] **26.7** Works from the person's own add-ons: a chapter asked for as an episode is. · `9030f7b`
-- [x] **26.8** The audits: every format malformed on purpose, a strip at 60 frames, every screen by pad alone, every rule seen to fail; judged in the real window. · `12d82a6`
-- [x] **26.9** docs/specs/reading.md, the learning note, SETUP and the documents, regression check, close. · `12d82a6`
+- [ ] **27.0** Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.
+- [ ] **27.1** Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.
+- [ ] **27.2** Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.
+- [ ] **27.3** All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on this PC, every rule seen to fail; judged in the real window.
+- [ ] **27.4** docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.
 
 ### Exit criteria
 
-- [x] **E1** All listed formats open correctly, including malformed archives, without crashing.
-      - *Evidence:* cargo test -p sinephile-reading --test files (19 tests, 2026-12-27): a_comic_in_every_archive_has_its_pages_in_order (CBZ, CBR, CB7), a_folder_of_pictures_is_a_book, a_pdf_is_drawn_as_wide_as_it_is_shown, a_file_cut_short_shows_what_there_is, one_damaged_page_does_not_cost_the_others, a_bomb_is_not_unpacked, what_cannot_be_opened_says_why; and whatever_is_done_to_a_file_it_is_opened_or_refused, which damages a file of every kind at random and asks only that it is opened or refused, never a crash.
-- [x] **E2** Webtoon continuous scroll is smooth at 60 fps on Tier 0.
-      - *Evidence:* docs/eval-results.md, 'A strip on the constrained test configuration' (2026-12-27, release build of c9018fb in its real window under python tools/tier0/launch.py: 4 GB, 2 CPUs, no hardware decode): 48 pictures of 800 by 2,400 scrolled at 3,000 and at 700 px a second for six seconds each: 0 of 2,819 frames over 16.7 ms, worst 14.8 ms, never a frame without the picture in the middle of the screen. node tools/uiaudit/controller.mjs --reading keeps watch: 0 of 359 frames over 25 ms on 19,000 px of sixty pages.
-- [x] **E3** No database migration was required — proving the Phase 3 design was right.
-      - *Evidence:* git diff --stat phase-25..HEAD -- crates/persistence/migrations is empty (f164989, 2026-12-27): the last migration is still 0052_live, Phase 25's. A work is a media_items row of a kind migration 0001 allowed, a volume or chapter an episodes row, a page a playback_positions row, a finished part a watch_events row; crates/persistence/tests/repository_surface.rs runs every repository method for them on that schema.
-- [x] **E4** Cross-media recommendations work and are demonstrably sensible.
-      - *Evidence:* cargo run --release -p eval -- reading (c1ca581, 2026-12-27): of 3,178 films and shows made from a work, that work is the first of 14,891 for 44.0% and in the first ten for 65.0% (MRR 0.515; 0.461 where the names differ); of 268 manga, their film or show is first for 48.5% (MRR 0.527). Judged by hand over 18 titles named beforehand: 77 of 90 sensible to read, 71 of 90 to watch from works, 54 of 90 to read from films. docs/eval-results.md, Phase 26.
-- [ ] **E5** Reading progress syncs to AniList.
-      - *Evidence:* Built and tested, not yet done with a real account. cargo test -p sinephile-sync --test anilist (16 tests: the_first_sync_adds_both_ways_and_the_second_changes_nothing, the_furthest_place_wins_on_either_side_and_what_ends_is_finished and others) runs it whole against a stand-in; the real server takes every question it asks as well formed (2026-12-27, without a sign-in: the reads answered, the writes refused only with 'Unauthorized.', where a deliberately broken one gets 'Unknown argument').
-- [x] **E6** EPUB (fixed and reflowable), MOBI and AZW3 open correctly; a DRM-protected file is refused with a plain message, never decrypted.
-      - *Evidence:* cargo test -p sinephile-reading --test files (f164989, 2026-12-27): a_book_of_words_in_every_kind (EPUB, MOBI 6, AZW3), a_kindle_book_is_the_same_however_it_is_packed (unpacked, PalmDOC, HUFF/CDIC), a_comic_bound_as_a_book_is_a_comic (fixed-layout EPUB), what_is_sold_with_drm_is_refused_and_named (Adobe, Readium, Apple and Kindle protection, before anything else is read; nothing in the crate decrypts). Twenty real files of five Project Gutenberg titles, each as EPUB 2, EPUB 3, AZW3 and MOBI 6, all open with the same chapters at the same places (docs/eval-results.md, Phase 26).
-- [x] **E7** Guided View steps through panels on a fixture set with its detection accuracy measured and recorded, and falls back to page view where unsure.
-      - *Evidence:* docs/eval-results.md, Phase 26, Guided View: of 60 pages labelled by hand, the 29 held out from tuning are right on 26 (135 of 144 panels), all 60 on 52 with 1 shown whole; of 60 pages drawn by code, 52 right and 2 whole. cargo test -p sinephile-reading --test panels holds the numbers on fixtures/reading/panels, and a_page_with_no_panels_is_shown_whole the fallback.
-- [x] **E8** Every reading surface and mode is usable with an Xbox controller alone.
-      - *Evidence:* node tools/uiaudit/controller.mjs (f164989, 2026-12-27): the whole flow works with only a pad, 51 checks of it in Reading: the shelves, the list of every work, a work's page, one page, two, Guided View, a strip, set words, the options, the contents, a chapter from an add-on. The same by a pad in the real window, in TV mode.
+- [ ] **E1** Casting works to at least one real DLNA renderer and one Chromecast.
+- [ ] **E2** Transcoding engages only when required, and is documented.
+- [ ] **E3** Watch Together keeps two clients within 500 ms of each other over a 90-minute film.
+- [ ] **E4** Watch Together degrades gracefully when a peer disconnects.
+- [ ] **E5** No mandatory server component was introduced.
 
 ---
 
 ## What's next
 
-Close Phase 26 (merge phase/26-manga, tag phase-26, check CI), then report to the author: they asked to be involved after Phase 26. Phase 27 (Connected Playback) starts after their answer: read SPEC §15's entry and D112 first (2.9 MB left of the 200 MB installed).
+Read the author's answers to the report after Phase 26 (SESSION_LOG.md's last entry lists what was asked) and act on them first. Then Phase 27, 27.0: write crates/cast with DLNA discovery (SSDP) and AVTransport control against a renderer made in its own tests; start by measuring what libmpv's FFmpeg can encode, since the installer has 2.9 MB of room (D112). Branch phase/27-connected-playback.
 
 ---
 
@@ -94,8 +78,8 @@ Tiers are the legitimate stopping points from `SPEC.md` Appendix E. **Tier B is 
 | [x] | 23 | Vision Layer (Tier 2) | D | 11 | 1–2 | 5/5 |
 | [x] | 24 | Binge Intelligence | C | 11, 12 | 1–2 | 2/4 |
 | [x] | 25 | Live Channels | D | 19 | 2 | 5/5 |
-| [~] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 7/8 |
-| [ ] | 27 | Connected Playback | D | 11 | 2 | 0/5 |
+| [x] | 26 | Manga and Comics | D | 3, 5, 17 | 2–3 | 7/8 |
+| [~] | 27 | Connected Playback | D | 11 | 2 | 0/5 |
 | [ ] | 28 | Hardening, Packaging, and Portfolio Finalisation | B | everything | 2–3 | 0/6 |
 
 Legend: `[x]` complete · `[~]` in progress · `[!]` blocked · `[?]` awaiting review · `[ ]` not started. 🏁 marks Phase 8 (first demoable build) and Phase 18 (complete product).
