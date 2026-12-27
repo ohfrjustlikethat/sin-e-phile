@@ -608,6 +608,17 @@ mod tests {
         };
         let shown = rails(known, mine, &names);
         assert_eq!(ids(&shown[0]), [1, 2, 3, 4]);
+        // One that was only watched is not one that was loved.
+        let mut more = pairs.clone();
+        more.push(Pair {
+            work: 5,
+            title: 105,
+        });
+        let with = Library {
+            pairs: &more,
+            ..known
+        };
+        assert_eq!(ids(&rails(with, mine, &names)[0]), [1, 2, 3, 4]);
         assert_eq!(
             shown[0].works[0].1.as_deref(),
             Some("Made into The Harbour")

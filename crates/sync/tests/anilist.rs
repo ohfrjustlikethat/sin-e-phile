@@ -626,6 +626,25 @@ async fn one_without_a_number_is_looked_for_once_by_its_name() {
 }
 
 #[tokio::test]
+async fn a_novel_and_the_manga_of_it_are_two() {
+    let w = World::new().await;
+    w.there
+        .work(1, "Harbour Lights", json!({ "format": "NOVEL" }));
+    let harbour = w.work("Harbour Lights", None).await;
+    let parts = w.chapters(harbour, 1).await;
+    w.read(parts[0]).await;
+    let report = w.sync().await;
+    assert_eq!((report.read_out, report.unplaced), (0, 1));
+    assert_eq!(w.there.line(1), None);
+    // And there: a line of the novel is another work here.
+    w.there.put(1, "CURRENT", 3, 0, 0, NOW - DAY);
+    let report = w.sync_at(NOW + 60).await.unwrap();
+    assert_eq!(report.added, 1);
+    let mine = w.works().work(harbour).await.unwrap().unwrap();
+    assert_eq!(mine.anilist, None);
+}
+
+#[tokio::test]
 async fn a_line_finds_the_work_the_catalogue_has_by_its_name() {
     let w = World::new().await;
     // Known here by another of its names, without AniList's number; and one that is only called alike.
