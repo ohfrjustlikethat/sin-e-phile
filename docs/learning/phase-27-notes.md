@@ -16,7 +16,7 @@
   itself over an encrypted line. The app wants neither: it wants "pause" and "where is it". So each protocol is behind the same
   small set of verbs, and what is behind them can be tried with a made-up device over real sockets.
 - **Why the film is not converted unless it must be.** Sent as it is, it costs nothing, looks as it was made, and can be sought in
-  because its length is known. Converted, it costs a processor or a graphics card all evening and has no end to seek to.
+  because its length is known. Converted, it costs a processor all evening and has no end to seek to.
   Remuxing (the same streams in another container) sits between the two; here it is not offered, because the player's encoder
   always encodes, and the files that would gain are few on screens that open Matroska.
 - **Why one player leads.** If two players each corrected towards the other they would chase each other. With one true place

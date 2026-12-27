@@ -14,7 +14,8 @@ SETUP.md's FFmpeg is optional. The libmpv the app does carry has FFmpeg's encode
 
 1. **The shipped libmpv converts** (`crates/player/src/make.rs`): a second player with no window writes H.264 and AAC to
    a pipe, and the film's server passes it on as it is made. Nothing is written to the disk, a screen that reads slowly
-   holds the conversion back, and closing the connection ends it. The graphics card's encoder is used when there is one.
+   holds the conversion back, and closing the connection ends it. The encoder is the processor's (libx264): twice as fast as
+   watching on two cores for 4K HDR, thirteen times on the development machine for 1080p, and the same picture on every PC.
 2. **It is converted only for a reason that can be said** (`crates/cast/src/plan.rs`): its container, picture, sound, HDR,
    the sound or subtitles the person chose, or the screen having refused the file. The page shows the reason. Otherwise
    the file is sent byte for byte.
@@ -39,7 +40,7 @@ SETUP.md's FFmpeg is optional. The libmpv the app does carry has FFmpeg's encode
 
 - **FFmpeg, fetched on request**: 30 to 100 MB more to do what is already here.
 - **Google's own sender library**: Windows has none; its web one needs Chrome.
-- **Converting everything**: simpler, but it costs a graphics card's evening and its picture for nothing.
+- **Converting everything**: simpler, but it costs a processor's evening and some of the picture for nothing.
 
 ## Consequences
 

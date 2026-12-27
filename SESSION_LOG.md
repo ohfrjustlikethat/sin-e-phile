@@ -3216,7 +3216,7 @@ companion, never the published graph. **Spec amendments:** A44 (4.7.1), recorded
   shown; Watch Together, two to eight people each with their own copy, met by a code over a sealed line with no server, and an
   optional relay of 300 lines; where else a title can be watched, on its page; what is anime from Wikidata, by number, every week.
 - **Numbers**: two players over ninety minutes and a slow line, at most 0.139 s apart while playing, 0.016 typically (the app's own window 0.170 s over fifty-five); converting
-  twenty seconds of 1080p takes about one; a daily copy's slowest question from 31 seconds to 2 milliseconds.
+  a minute of 1080p takes five seconds, and one of 4K HDR fifteen; a daily copy's slowest question from 31 seconds to 2 milliseconds.
 - **Spec amendments**: A55 (ADR-0069, a title says where else it can be watched), A56 and A57 (ADR-0070 and ADR-0071, how a film is
   converted and how two PCs meet), A58 (ADR-0072, what is anime). SPEC 4.17.0.
 - **The author**: "your call on all of it", to the four questions of the report after Phase 26. The calls: (1) AniList is no longer

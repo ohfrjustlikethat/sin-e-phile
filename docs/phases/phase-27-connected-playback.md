@@ -1,6 +1,6 @@
 # Phase 27 — Connected Playback
 
-**Status:** in_progress · **Depends on:** 11 · **Sessions:** 2
+**Status:** complete · **Depends on:** 11 · **Sessions:** 2
 
 > The single file a session reads to know what it is doing. Generated from
 > `SPEC.md` §15 by `tools/phasedoc/generate.py`. Working file, not a document.
@@ -15,19 +15,19 @@ Playback leaves the desktop.
 
 ## Exit criteria
 
-- [ ] **E1** Casting works to at least one real DLNA renderer and one Chromecast.
-- [ ] **E2** Transcoding engages only when required, and is documented.
-- [ ] **E3** Watch Together keeps two clients within 500 ms of each other over a 90-minute film.
-- [ ] **E4** Watch Together degrades gracefully when a peer disconnects.
-- [ ] **E5** No mandatory server component was introduced.
+- [ ] **E1** Casting works to at least one real DLNA renderer and one Chromecast. — *carried to Phase 28*
+- [x] **E2** Transcoding engages only when required, and is documented.
+- [x] **E3** Watch Together keeps two clients within 500 ms of each other over a 90-minute film.
+- [x] **E4** Watch Together degrades gracefully when a peer disconnects.
+- [x] **E5** No mandatory server component was introduced.
 
 ## Subtasks
 
-- [ ] **27.0** Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.
-- [ ] **27.1** Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.
-- [ ] **27.2** Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.
-- [ ] **27.3** All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on this PC, every rule seen to fail; judged in the real window.
-- [ ] **27.4** docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.
+- [x] **27.0** Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen from here; what is played served from this PC to that one device, with a token.
+- [x] **27.1** Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, and only then.
+- [x] **27.2** Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no server anyone has to run.
+- [x] **27.3** All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on this PC, every rule seen to fail; judged in the real window.
+- [x] **27.4** docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close.
 
 ## Learning note
 
@@ -38,3 +38,49 @@ DLNA/UPnP discovery; the Cast protocol; transcoding versus remuxing; a sealed co
 <!-- subtask log: appended during the phase -->
 
 ## Work log
+- **27.0** Casting to a DLNA renderer: found on the network, played, paused, sought and its tracks chosen f · `40eb388`
+- **27.1** Chromecast: found, launched, controlled; what the receiver cannot play made into what it can, an · `e0bb08f`
+- **27.2** Watch Together: a room by link or code, in step within 500 ms, a peer that leaves, chat; with no · `16d8bfa`
+- **27.3** All of it by mouse, keyboard and pad; checked against a renderer, a receiver and a peer made on  · `ca2faa9`
+- **27.4** docs/specs/connected.md, the learning note, SETUP and the documents, regression check, close. · `38a0fb8`
+
+<!-- closed: written at phase end -->
+
+---
+
+## Outcome
+
+**Complete.** Merged as `38a0fb8`.
+
+### Evidence per criterion
+
+**E1** — Casting works to at least one real DLNA renderer and one Chromecast.
+
+**Not met; carried to Phase 28.** Only a real screen is missing, and putting a film on somebody's monitor, or having a Chromecast, is the author's: docs/MANUAL_TESTS.md, 'Another screen, and a friend'.
+
+> BUILT AND TESTED, not yet done on a real one: a DLNA television and a Chromecast made on this PC, found, played on, paused, sought and followed to the end (crates/cast/tests/television.rs a_television_is_found_and_played_on_from_the_middle_to_the_end; chromecast.rs a_chromecast_is_launched_given_a_film_with_subtitles_and_driven); the real window drove the made television. A Samsung Smart Monitor on the author's network answers as a DLNA screen and said what it plays (`cargo run -p sinephile-cast --example screens`); nothing was put on it.
+
+**E2** — Transcoding engages only when required, and is documented.
+
+> `cargo test -p sinephile-cast --lib plan` -> a_film_a_device_plays_is_sent_as_it_is, it_is_converted_only_for_a_reason_that_can_be_said (crates/cast/src/plan.rs; each rule seen to fail, docs/eval-results.md Phase 27); what_arrives_is_the_file_itself_or_the_film_from_the_place_asked_for (crates/cast/tests/evening.rs) compares the bytes. Documented: docs/specs/connected.md section 1, ADR-0070.
+
+**E3** — Watch Together keeps two clients within 500 ms of each other over a 90-minute film.
+
+> MEASURED 2026-12-27 (docs/eval-results.md, 'Two players kept together'): two copies of the shipped player and rules, one film, 30 to 110 ms of delay each way, 90.2 minutes with two pauses, two skips and one leaving and coming back: 5,337 comparisons while playing, worst 0.139 s, 99 in 100 under 0.027 s; of all 5,409, four over 0.5 s, each the one second of a skip or the start. The app's own window with a friend, 55 minutes: worst 0.170 s. And ninety minutes simulated with drifting clocks, in CI: `cargo test -p sinephile-together --lib two_players_stay_within_half_a_second_for_ninety_minutes`.
+
+**E4** — Watch Together degrades gracefully when a peer disconnects.
+
+> `cargo test -p sinephile-together --test evening` -> whoever_goes_the_other_ones_film_goes_on, a_line_that_breaks_is_opened_again (each seen to fail); in the real window (2026-12-27) the app closed with the friend at minute 55: the friend was told 'probe closed the room' and their film went on at its ordinary speed.
+
+**E5** — No mandatory server component was introduced.
+
+> Two PCs meet by a code and talk directly: a_friend_comes_in_by_the_code_and_the_two_stay_together (crates/together/tests/evening.rs) with no relay set. The relay (crates/together/src/bin/relay.rs) is optional, empty by default, and never named: docs/specs/connected.md section 3, ADR-0071.
+
+### Debt incurred
+
+- **D113** A FILM MADE FOR ANOTHER SCREEN IS ALWAYS ENCODED (Phase 27, docs/specs/connected.md 1): a Chromecast that would take the picture and only not the container or the sound gets a picture made again, because the player's encoder cannot copy a stream. FFmpeg's own muxers are in the shipped libmpv but not reachable through its interface. It costs the processor's time and some quality, never the film. A remux by hand (Matroska read in Rust, fragmented MP4 written) is about a week's work and would serve H.264 films in Matroska on older Chromecasts, which is the common case there; the televisions met open Matroska themselves.
+- **D114** WHAT PHASE 27 COULD NOT BE SHOWN ON: a real television and a real Chromecast (27 E1), a router's own door opening (made routers only), two homes. In the batch of manual checks. If the Samsung Smart Monitor on the author's network refuses something, its answer is in the app's log under `cast`.
+
+### Next phase starts by
+
+Phase 27 is closed and the author has the report. Phase 28 starts when they answer or say continue: read SPEC.md section 15's Phase 28 entry and docs/phases/phase-28-hardening-packaging.md; its first subtask is a table of every criterion with carried_to_phase 28 in this file, split into what needs the author's hands (docs/MANUAL_TESTS.md) and what does not, with I31 and I66 to I70 of SPEC.md Appendix F beside it.

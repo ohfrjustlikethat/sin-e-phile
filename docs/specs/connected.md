@@ -89,5 +89,5 @@ it cannot read: no accounts, no names, nothing written down. It takes at most 2,
 ## 4. Trying it with nobody there
 
 `cargo run -p sinephile-together --example friend -- join CODE film.mkv Sam` is a second person: the shipped player with no window,
-kept in step as the app keeps its own. `… --example screens` lists what answers on this network and what it plays, and asks nothing
+kept in step as the app keeps its own. `cargo run -p sinephile-cast --example screens` lists what answers on this network and what it plays, and asks nothing
 else of it. The tests have a television, a Chromecast and a router of their own (`crates/cast/tests`).

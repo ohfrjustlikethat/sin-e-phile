@@ -5054,22 +5054,25 @@ contents file by the wrong kind had no contents.
 
 ### Converting for another screen (E2, 2026-12-27, release build, development machine)
 
-The shipped libmpv, writing Matroska or fragmented MP4 to a pipe (`cargo run --release -p sinephile-player --example make`); times are
-from asking to the first byte, and for twenty seconds of film.
+What the app itself does, three runs each: `cargo run --release -p sinephile-player --example make -- film.mkv [hdr]`, on a made minute of film
+with grain in it, 24 pictures a second, in H.265 with 10 bits and Dolby Digital sound. The encoder is the processor's (libx264).
 
-| What | First byte | 20 s of film | Encoder |
-|---|---|---|---|
-| 1080p H.265 in 10 bits, to H.264 | 0.04–0.21 s | 1.1 s | libx264 |
-| the same | | 0.8 s | the processor's, through Windows |
-| the same | | 0.9 s | the graphics card's |
-| 4K HDR to 1080p SDR | | 3 s of film in 0.7 s (1.8 s when it is tone mapped before it is made smaller) | the graphics card's |
+| One minute of | For a Chromecast (MP4 in pieces) | For a television (MPEG-TS) |
+|---|---|---|
+| 1080p | first byte 0.25 to 0.28 s, all of it 4.7 to 4.9 s | 0.33 s, 4.3 to 4.6 s |
+| 4K HDR, to 1080p in an ordinary screen's colours | 0.32 s, 15.0 to 15.1 s | 0.75 to 0.80 s, 14.8 to 14.9 s |
+
+So four times as fast as it is watched at the heaviest. Held to two processor threads and 4 GB (`python tools/tier0/launch.py --cores 2 --
+target/release/examples/make.exe …`; the picture still read by the graphics card), a minute of 1080p takes 22 s and one of 4K HDR 30 s. While the
+converter was being chosen (a script of the same day, not the app), the graphics card's encoder and Windows' own were hardly faster for 1080p, and making a 4K picture smaller before its colours are worked out instead of after
+took less than half the time: that is the order the app uses.
 
 Nothing is written to the disk. A film goes as it is whenever the screen takes it: `crates/cast/src/plan.rs` has the whole of the
 decision as one table, and `docs/specs/connected.md` 1 the reasons it can give.
 
 ### Two players kept together (E3, 2026-12-27)
 
-By the rules alone, with made clocks and a made network, ninety minutes in under a second (`cargo test -p sinephile-together --test evening`):
+By the rules alone, with made clocks and a made network, ninety minutes in under a second (`cargo test -p sinephile-together --lib two_players_stay_within_half_a_second_for_ninety_minutes`):
 
 | Evening | Worst apart |
 |---|---|
