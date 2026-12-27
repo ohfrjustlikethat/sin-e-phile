@@ -20,6 +20,8 @@ struct Cast {
     asked: Arc<Mutex<Vec<Value>>>,
     says: mpsc::Sender<(String, &'static str, Value)>,
 }
+/// Said on this channel, it is a message that claims to be two thousand million letters long.
+const ENDLESS: &str = "endless";
 
 fn frame(from: &str, channel: &str, what: &Value) -> Vec<u8> {
     let text = what.to_string();
@@ -89,6 +91,10 @@ async fn chromecast(refuses: bool) -> Cast {
         loop {
             let (whom, what) = tokio::select! {
                 Some((from, channel, what)) = say.recv() => {
+                    if channel == ENDLESS {
+                        let _ = to.write_all(&0x7FFF_FFFF_u32.to_be_bytes()).await;
+                        continue;
+                    }
                     let _ = to.write_all(&frame(&from, channel, &what)).await;
                     continue;
                 }
@@ -260,6 +266,18 @@ async fn another_phone_closing_it_is_seen_and_so_is_one_that_will_not_play() {
         .unwrap();
     until(&r, |s| s.phase == Phase::Taken).await;
 
+    // Or it is given something else to play, by whoever else is in the room.
+    let cast = chromecast(false).await;
+    let r = connect(&cast.device).await.unwrap();
+    r.ask(Do::Load(film())).await;
+    until(&r, |s| s.phase == Phase::Playing).await;
+    let other = json!({"type": "MEDIA_STATUS", "status": [{"mediaSessionId": 8, "playerState": "PLAYING", "currentTime": 3.0, "media": {"contentId": "http://other.example/a.mp4"}}]});
+    cast.says
+        .send(("web-1".into(), MEDIA, other))
+        .await
+        .unwrap();
+    until(&r, |s| s.phase == Phase::Taken).await;
+
     let cast = chromecast(true).await;
     let r = connect(&cast.device).await.unwrap();
     r.ask(Do::Load(film())).await;
@@ -281,6 +299,24 @@ async fn another_phone_closing_it_is_seen_and_so_is_one_that_will_not_play() {
         .map(|a| a["type"].clone())
         .collect::<Vec<_>>();
     assert_eq!(last, [json!("CLOSE"), json!("STOP")]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_that_claims_a_message_without_end_is_hung_up_on() {
+    let cast = chromecast(false).await;
+    let r = connect(&cast.device).await.unwrap();
+    r.ask(Do::Load(film())).await;
+    until(&r, |s| s.phase == Phase::Playing).await;
+    cast.says
+        .send((String::new(), ENDLESS, Value::Null))
+        .await
+        .unwrap();
+    // At once, rather than after it has said nothing for twenty seconds.
+    let mut seen = r.seen.clone();
+    let over = async { while seen.changed().await.is_ok() {} };
+    tokio::time::timeout(Duration::from_secs(3), over)
+        .await
+        .expect("still listening to it");
 }
 
 #[tokio::test]

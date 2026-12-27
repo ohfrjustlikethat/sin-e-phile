@@ -311,4 +311,28 @@ mod tests {
             Do::Load(load("as-it-is", "video/mp4", 700.0, 0.0, true))
         );
     }
+
+    #[tokio::test]
+    async fn a_file_a_screen_refused_is_not_tried_on_it_again() {
+        let (remote, mut asked, tell) = screen();
+        let cast = Abilities::chromecast("Chromecast");
+        let mut s = Session::begin(remote, &film("mp4"), &cast, Arc::new(Fake), 0.0);
+        next(&mut asked).await;
+        tell.send_replace(Seen {
+            phase: Phase::Failed("it cannot play this".into()),
+            ..Seen::default()
+        });
+        assert_eq!(
+            next(&mut asked).await,
+            Do::Load(load("made", "video/mp4", 0.0, 0.0, false))
+        );
+        tell.send_replace(playing(700.0));
+        s.showing.changed().await.unwrap();
+        // Subtitles chosen: sent again, and converted still.
+        assert!(s.again(film("mp4")).await);
+        assert_eq!(
+            next(&mut asked).await,
+            Do::Load(load("made", "video/mp4", 0.0, 700.0, false))
+        );
+    }
 }
