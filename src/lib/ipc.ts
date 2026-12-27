@@ -390,6 +390,15 @@ export const commands = {
 	castStart: (id: string, mediaItemId: number | null, title: string) => typedError<null, string>(__TAURI_INVOKE("cast_start", { id, mediaItemId, title })),
 	/**  Bring the film back: it waits here, paused, where it was there. */
 	castStop: () => typedError<null, string>(__TAURI_INVOKE("cast_stop")),
+	/**  Open a room, for the film playing or the next one. Its code is in the answer's `code`. */
+	togetherOpen: (name: string) => typedError<null, string>(__TAURI_INVOKE("together_open", { name })),
+	/**  Go into a friend's room by its code. */
+	togetherJoin: (code: string, name: string) => typedError<null, string>(__TAURI_INVOKE("together_join", { code, name })),
+	togetherSay: (text: string) => typedError<null, string>(__TAURI_INVOKE("together_say", { text })),
+	togetherLeave: () => typedError<null, string>(__TAURI_INVOKE("together_leave")),
+	togetherSettings: () => typedError<TogetherSettings, string>(__TAURI_INVOKE("together_settings")),
+	/**  The relay for the rooms opened from now on; an empty one is none. */
+	setTogetherRelay: (address: string) => typedError<null, string>(__TAURI_INVOKE("set_together_relay", { address })),
 	/**
 	 *  Hide or show the pointer over the picture, with the player's bars (Phase 16: they hide
 	 *  after three seconds without movement, in a window and in full screen).
@@ -410,9 +419,9 @@ export const commands = {
 	 *  Pause, and hand the page the frame on screen so it can draw the pause overlay over
 	 *  it while the video window is hidden (ADR-0021). Returns a `data:` URI.
 	 */
-	playerPauseStill: () => typedError<string, string>(__TAURI_INVOKE("player_pause_still")),
+	playerPauseStill: (still: StillFor) => typedError<string, string>(__TAURI_INVOKE("player_pause_still", { still })),
 	/**  Show the video again after the pause overlay. */
-	playerResumeVideo: () => typedError<null, string>(__TAURI_INVOKE("player_resume_video")),
+	playerResumeVideo: (friend: boolean) => typedError<null, string>(__TAURI_INVOKE("player_resume_video", { friend })),
 	/**  Stop and hide the video. */
 	playerClose: () => typedError<null, string>(__TAURI_INVOKE("player_close")),
 	playerState: () => typedError<{
@@ -2317,6 +2326,48 @@ export type ReviewOptionView = {
 	synopsis: string | null,
 };
 
+export type RoomFilm = {
+	/**  The film's name, or the show's. */
+	title: string,
+	year: number | null,
+	season: number | null,
+	episode: number | null,
+	length: number | null,
+	/**  The film or episode in the catalogue here; none when it does not have it. */
+	item: number | null,
+};
+
+export type RoomLine = {
+	name: string,
+	text: string,
+	mine: boolean,
+};
+
+export type RoomPerson = {
+	id: number,
+	name: string,
+	watching: boolean,
+};
+
+/**  A room, for the page. */
+export type RoomView = {
+	leading: boolean,
+	/**  `calling`, `in`, `lost` or `over`. */
+	phase: string,
+	/**  Why it is over. */
+	why: string | null,
+	me: number,
+	people: RoomPerson[],
+	film: RoomFilm | null,
+	waiting_for: string[],
+	said: RoomLine[],
+	apart: number | null,
+	/**  What lets a friend in. */
+	code: string | null,
+	/**  Why a friend outside this home cannot come, when they cannot. */
+	outside: string | null,
+};
+
 export type ScreenView = {
 	id: string,
 	name: string,
@@ -2608,6 +2659,11 @@ export type StatsView = {
 	read: ReadView | null,
 };
 
+/**  What the still frame is for. */
+export type StillFor = "pause" | "leaving" | 
+/**  A friend paused the film (Phase 27), and the page shows it as paused. */
+"friend";
+
 /**  What the page asks about before the app closes. */
 export type StillRunning = {
 	downloads: number,
@@ -2790,6 +2846,12 @@ export type TmdbStatus = {
 	has_key: boolean,
 	/**  When "showing now" was last fetched with it. */
 	fetched_on: string | null,
+};
+
+/**  How a friend sees the person here, and the relay their rooms use, if any. */
+export type TogetherSettings = {
+	name: string,
+	relay: string,
 };
 
 /**  Every torrent's progress, once a second while the engine runs. */

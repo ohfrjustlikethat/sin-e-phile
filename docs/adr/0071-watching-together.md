@@ -25,7 +25,7 @@ installer does not have (D112), and needs a signalling server and an address ser
    name and length), so a friend's app can offer it, and warns when the two lengths differ.
 6. **The host's place is the room's.** The clocks are compared as NTP does; a follower who is a little out plays up to 6 %
    faster or slower with the pitch kept, and jumps when more than 0.45 s out. Anyone's pause, play or skip is the room's.
-   When somebody's film is still loading, everyone waits for up to 20 seconds.
+   When somebody's film is still loading, everyone waits for up to 45 seconds.
 7. **A friend who loses the line is waited for** without stopping the film: their app calls again for a minute. When the
    host leaves, the film goes on alone and the room says why it is over.
 8. At most eight people, 300 letters a line, and a name the person chose. Nothing said is kept.

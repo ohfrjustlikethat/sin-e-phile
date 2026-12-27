@@ -27,6 +27,8 @@ const KEPT_LINES: usize = 200;
 const LOOK: Duration = Duration::from_millis(200);
 /// Nothing heard for this long: they are gone, whatever the network says.
 const SILENCE: Duration = Duration::from_secs(12);
+/// The host says where the film is every second. Not said for this long, it is not open there any more.
+const STALE: f64 = 3.5;
 /// A guest whose line broke tries this long to come back.
 const TO_RETURN: Duration = Duration::from_secs(60);
 const TO_ANSWER: Duration = Duration::from_secs(6);
@@ -697,7 +699,16 @@ async fn inside(
                     say.push(Word::Stuck { stuck });
                 }
                 let mut apart = None;
-                if let (Some(deck), Some((place, heard)), Some(there)) = (deck, place, clock.there(now())) {
+                let there = clock.there(now());
+                if place.zip(there).is_some_and(|((p, _), there)| there - p.when > STALE) {
+                    // Nothing is followed on a guess: the film is this person's own, at its own pace.
+                    place = None;
+                    follower.again();
+                    if deck.is_some() {
+                        screen.act(Act::Speed(1.0));
+                    }
+                }
+                if let (Some(deck), Some((place, heard)), Some(there)) = (deck, place, there) {
                     let (acts, want) = follower.look(now(), deck, there, &place, heard);
                     acts.into_iter().for_each(|a| screen.act(a));
                     say.extend(want.map(|(number, want)| Word::Want { number, want }));

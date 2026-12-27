@@ -58,6 +58,11 @@ pub(crate) fn is_on() -> bool {
     HELD.lock().expect("held").is_some()
 }
 
+/// That screen's name.
+pub(crate) fn on() -> Option<String> {
+    held().map(|h| h.device.name)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct ScreenView {
     pub id: String,
@@ -95,6 +100,10 @@ pub async fn cast_start(
 ) -> Result<(), String> {
     if FROM_A_CHANNEL.load(Ordering::SeqCst) {
         return Err("What a channel shows stays on this PC.".into());
+    }
+    // A television tells its place to the second: a friend cannot be kept in step with that.
+    if super::together::is_on() {
+        return Err("You are watching with a friend, and another screen cannot be kept in step. Leave the room first.".into());
     }
     let device = FOUND
         .lock()

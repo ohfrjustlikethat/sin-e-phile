@@ -112,6 +112,11 @@ impl Watch {
         let moved = deck.at - was.at;
         let leapt = moved < -LEAP || moved > (now - then) * was.speed.max(1.0) + LEAP;
         if leapt && !self.within(now, self.sent) {
+            // Played or paused in the same moment, as a skip of a paused film is: that is told next, not lost.
+            if was.paused != deck.paused {
+                let paused = was.paused;
+                self.last = Some((now, Deck { paused, ..deck }));
+            }
             return Some(Want::Seek(deck.at));
         }
         if was.paused == deck.paused || self.paused == Some(deck.paused) {
@@ -651,6 +656,19 @@ mod tests {
         assert_eq!(want, Some((2, Want::Seek(300.0))));
         let (acts, _) = f.look(13.0, deck(300.0, true), 13.0, &place(101.2, 1.5, false), 1);
         assert_eq!(acts, [Act::Seek(101.2)]);
+    }
+
+    #[test]
+    fn a_skip_that_also_plays_is_both() {
+        let mut f = Follower::default();
+        let p = place(100.0, 0.0, false);
+        f.look(1.0, deck(100.0, true), 1.0, &p, 0);
+        let (_, want) = f.look(1.2, deck(110.0, false), 1.2, &p, 0);
+        assert_eq!(want, Some((1, Want::Seek(110.0))));
+        let (_, want) = f.look(1.4, deck(110.2, false), 1.4, &p, 0);
+        assert_eq!(want, Some((2, Want::Play)));
+        let (acts, want) = f.look(1.6, deck(110.4, false), 1.6, &p, 1);
+        assert_eq!((acts, want), (vec![], None), "one answered, one to come");
     }
 
     #[test]

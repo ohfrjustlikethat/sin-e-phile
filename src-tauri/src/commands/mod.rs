@@ -43,5 +43,6 @@ pub mod system;
 pub mod taste;
 pub mod thumbs;
 pub mod title;
+pub mod together;
 pub mod torrent;
 pub mod voice;

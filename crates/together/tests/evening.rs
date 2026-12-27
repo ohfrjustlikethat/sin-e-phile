@@ -196,6 +196,35 @@ async fn a_friend_comes_in_by_the_code_and_the_two_stay_together() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_film_the_host_no_longer_has_open_is_followed_no_more() {
+    let (door, invite) = door().await;
+    let (mine, theirs) = (Tape::new(Some(film())), Tape::new(Some(film())));
+    let host = open(invite.clone(), door, "Alex", mine.clone());
+    host.film(Some(film())).await;
+    mine.with(|i| (i.at, i.paused) = (600.0, false));
+    let guest = join(sent(&invite), "Sam", theirs.clone());
+    soon("together", || {
+        (mine.at() - theirs.at()).abs() < 0.2 && !theirs.paused()
+    })
+    .await;
+    // Closed at the host's, with the room still open: the guest's is their own, wherever they go in it.
+    mine.with(|i| i.film = None);
+    until(&guest, "alone", |v| !v.people[0].watching).await;
+    theirs.with(|i| i.speed = 1.05);
+    sleep(Duration::from_millis(4200)).await;
+    assert_eq!(theirs.with(|i| i.speed), 1.0, "and at its own pace");
+    theirs.with(|i| (i.at, i.paused) = (50.0, true));
+    sleep(Duration::from_millis(1500)).await;
+    assert_eq!((theirs.at(), theirs.paused()), (50.0, true));
+    // Opened again, it is the room's again.
+    mine.with(|i| (i.film, i.at) = (Some(film()), 900.0));
+    soon("together again", || {
+        (mine.at() - theirs.at()).abs() < 0.2 && !theirs.paused()
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn whoever_goes_the_other_ones_film_goes_on() {
     let (door, invite) = door().await;
     let (mine, theirs, third) = (
