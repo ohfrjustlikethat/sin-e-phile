@@ -4,8 +4,7 @@
 local film library behind one semantic search engine and a discovery-first
 recommender.**
 
-> **Status: Phases 0–26 of 29 closed: Tiers A and C complete, and all of Tier B but the last, Phase 28; of Tier D,
-> Phase 27 remains.** The
+> **Status: Phases 0–27 of 29 closed: Tiers A, C and D complete, and all of Tier B but the last, Phase 28.** The
 > catalogue is real: 2.7 million titles ingested offline from public datasets, with no
 > API key of any kind, searchable by title, person, filter and meaning. And now it plays:
 > search, open a film, press Play, and it streams — from the Internet Archive's
@@ -239,8 +238,8 @@ Honestly:
 
 - ✅ Posture guard, secret scanner, and prerequisite doctor — all three verified by
   deliberately planted failures
-- ✅ CI on `windows-latest`; git hooks; GPL-3.0; specification at 3.2.0 with 43 ADRs recorded
-- ✅ Machine-readable project state for all 28 phases, generated from the spec and
+- ✅ CI on `windows-latest`; git hooks; GPL-3.0; specification at 4.17.0 with 72 ADRs recorded
+- ✅ Machine-readable project state for all 29 phases, generated from the spec and
   schema-validated so a criterion cannot be marked done without evidence
 - ✅ A Tauri window that opens, with a top masthead for navigation and hardware tier detection.
   Cold start measured to the first painted frame — 515ms and 660ms across two
@@ -414,6 +413,10 @@ Honestly:
   watch from what you read (of 3,178 films made from a work, that work comes first of 14,891 for 44%); reading in step
   with your AniList, and your MyAnimeList list read in. Chapters come from your files or an add-on you installed; none
   is suggested. Needed no change to the database, which had room for it since Phase 3.
+- ✅ **Another screen, and a friend** (Phase 27): a film sent to a DLNA television or a Chromecast in the home and driven from
+  here with the same controls, as it is whenever that screen can play it and otherwise converted as it is watched, with the
+  reason shown; and watched with a friend elsewhere, each with their own copy, within 0.2 s of each other over ninety minutes, with
+  pauses, skips and talk shared. The two PCs meet by a code over a sealed line; there is no server.
 - ⬜ Everything else described above this section
 
 ---

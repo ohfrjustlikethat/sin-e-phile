@@ -1707,7 +1707,7 @@ Size: **S** one commit · **M** a subtask · **L** several subtasks.
 | I28 | A drive that is not connected shows its films as "drive not connected", not gone; missing files purged after a quiet period (D74) | 21 | S | 6fb7470 |
 | I29 | A file holding two episodes is offered for both (D73) | 21 | S | 691ce89 |
 | I30 | A show IMDb splits where others do not (D85), mapped with TMDB's numbering when a key is present | 21 | M | a84c65f |
-| I31 | Optional rename-and-organise: off by default, a preview first, an undo log | 21 | L | |
+| I31 | Optional rename-and-organise: off by default, a preview first, an undo log | 28 | L | |
 | I32 | Library statistics: hours, size by resolution and codec | 20 | S | 8d3cea1 |
 
 **Search**
